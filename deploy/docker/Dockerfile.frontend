@@ -35,8 +35,8 @@ COPY frontend/ .
 # Fork (pucabala): the image is built on GitHub Actions only. `npm run build`
 # runs the full typecheck first (~9 GB heap at 12288 MB ceiling), which broke
 # the hosted runner. Type checking is covered by the CI workflows, so the image
-# build runs Vite alone with a ceiling that fits the 16 GB runner.
-RUN node --max-old-space-size=6144 ./node_modules/vite/bin/vite.js build
+# build runs Vite alone (it needs more than 6 GB of heap on its own).
+RUN node --max-old-space-size=12288 ./node_modules/vite/bin/vite.js build
 
 FROM nginx:alpine
 
