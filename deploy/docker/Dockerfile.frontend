@@ -32,7 +32,11 @@ COPY frontend/ .
 # frontend/package.json build script, which beats NODE_OPTIONS; the value
 # here only mirrors it. The type check alone peaks at about 9.2 GB, so the
 # Docker host needs about 14 GB of memory to build this stage.
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+# Fork (pucabala): the image is built on GitHub Actions only. `npm run build`
+# runs the full typecheck first (~9 GB heap at 12288 MB ceiling), which broke
+# the hosted runner. Type checking is covered by the CI workflows, so the image
+# build runs Vite alone with a ceiling that fits the 16 GB runner.
+RUN node --max-old-space-size=6144 ./node_modules/vite/bin/vite.js build
 
 FROM nginx:alpine
 
