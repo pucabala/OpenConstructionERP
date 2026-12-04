@@ -41,6 +41,8 @@ KPI_CATEGORIES: tuple[str, ...] = (
     "safety",
     "sustainability",
     "operational",
+    "site_control",
+    "cde",
 )
 #: What one computed KPI value is a value OF. Defined in ``kpi_spec``
 #: because that module is what knows which entities can carry which scope,
@@ -1387,3 +1389,15 @@ __all__ = [
     "WidgetRenderResult",
     "WidgetUpdate",
 ]
+
+
+class SnapshotScheduleCreate(BaseModel):
+    """Schedule a dashboard's readings to be filed as a PDF in the project."""
+
+    project_id: UUID
+    frequency: str = Field(default="weekly", pattern=r"^(daily|weekly|monthly)$")
+    day_of_week: int | None = Field(default=0, ge=0, le=6)
+    day_of_month: int | None = Field(default=None, ge=1, le=31)
+    time_of_day: str = Field(default="07:00", pattern=r"^\d{2}:\d{2}$")
+    include_in_digest: bool = False
+    recipient_user_ids: list[UUID] = Field(default_factory=list, max_length=50)

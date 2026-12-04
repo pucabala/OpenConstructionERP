@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Le tableau {table} contient des lignes.",
+  "document_tables.rules.empty_fail": "Le tableau {table} est vide.",
+  "document_tables.rules.no_tables": "Aucun tableau n'a été trouvé.",
+  "document_tables.rules.numeric_ok": "Chaque colonne numérique du tableau {table} contient des nombres.",
+  "document_tables.rules.numeric_fail": "Tableau {table}, colonne {column} : « {value} » n'est pas un nombre.",
+  "document_tables.rules.header_ok": "Le tableau {table} a une ligne d'en-tête.",
+  "document_tables.rules.header_fail": "Le tableau {table} n'a pas de ligne d'en-tête ; ses colonnes sont numérotées.",
   "costs.catalog_name_unavailable": "Ce nom ne peut pas être utilisé pour un nouveau catalogue. Choisissez un autre nom.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Sous-traitance"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Registre des réservations",
+        "col_number": "N°",
+        "col_level": "Niveau",
+        "col_host": "Élément support",
+        "col_title": "Description",
+        "col_system": "Réseau",
+        "col_size": "Dimensions (mm)",
+        "col_fire": "Degré coupe-feu",
+        "col_seal": "Calfeutrement",
+        "col_decided": "Décision",
+        "col_requesting": "Lot demandeur",
+        "col_host_stable_id": "ID élément",
+        "col_coordinates": "Coordonnées (m)",
+        "register_filename": "registre-reservations"
+      },
+      "labels": {
+        "status": {
+          "draft": "Brouillon",
+          "submitted": "Envoyée",
+          "under_review": "En examen",
+          "approved": "Approuvée",
+          "approved_with_changes": "Approuvée avec modifications",
+          "rejected": "Refusée",
+          "built": "Réalisée",
+          "verified": "Contrôlée",
+          "withdrawn": "Retirée",
+          "resolved": "Soldée"
+        },
+        "system": {
+          "duct": "Gaine",
+          "pipe": "Tuyau",
+          "cable_tray": "Chemin de câbles",
+          "conduit": "Conduit",
+          "busbar": "Canalisation électrique",
+          "sprinkler": "Sprinkler",
+          "drainage": "Évacuation",
+          "gas": "Gaz",
+          "other": "Autre"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Registre des problèmes",
+        "col_reference": "Réf.",
+        "col_source": "Origine",
+        "col_title": "Problème",
+        "col_status": "Statut",
+        "col_priority": "Priorité",
+        "col_assignee": "Responsable",
+        "col_company": "Entreprise",
+        "col_due": "Échéance",
+        "col_location": "Localisation",
+        "col_revision": "Signalé en rév.",
+        "empty_register": "Aucun problème ne correspond à ce registre.",
+        "register_filename": "registre-des-problemes"
+      },
+      "labels": {
+        "source": {
+          "punch": "Point de réserve",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Conflit",
+          "bcf": "Sujet BCF",
+          "inspection": "Contrôle",
+          "supervision": "Remarque de supervision",
+          "task": "Tâche",
+          "defect": "Défaut",
+          "commissioning": "Mise en service",
+          "neighbour": "Plainte de voisinage",
+          "markup": "Annotation",
+          "opening": "Demande de réservation",
+          "site_notice": "Avis de chantier"
+        },
+        "status": {
+          "open": "Ouvert",
+          "in_progress": "En cours",
+          "resolved": "Résolu",
+          "closed": "Clos"
+        },
+        "priority": {
+          "critical": "Critique",
+          "high": "Haute",
+          "medium": "Moyenne",
+          "low": "Basse",
+          "none": "Aucune"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Alerte de surveillance",
       "notifications.monitoring.action.title": "Seuil d'action de la surveillance",
       "notifications.monitoring.alarm.title": "Alarme de surveillance",
-      "notifications.monitoring.crossed.body": "Point {point} : {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Point {point} : {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Instantané du tableau de bord classé",
+      "notifications.bi.dashboard_snapshot.body": "Un instantané PDF de {dashboard} est dans le CDE du projet.",
+      "notification.opening_submitted_title": "Demande de réservation à examiner",
+      "notification.opening_submitted_body": "{number} - {title}, échéance {due_date}",
+      "notification.opening_approved_title": "Demande de réservation approuvée",
+      "notification.opening_approved_with_changes_title": "Réservation approuvée avec modifications",
+      "notification.opening_rejected_title": "Demande de réservation refusée",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Un problème vous a été assigné",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Réponse externe sur un problème",
+      "notifications.issues.guest_response.body": "{guest} ({company}) a répondu sur « {title} »."
     },
     "schedule_headers": {
       "headers": {
@@ -2716,7 +2826,15 @@
       "export_not_ready": "L'export n'est pas encore prêt",
       "gps_pair": "Renseignez ensemble la latitude et la longitude",
       "bad_ai_kinds": "Choisissez légende, étiquettes, avancement ou danger",
-      "file_missing": "Le fichier de la photo est absent du stockage"
+      "file_missing": "Le fichier de la photo est absent du stockage",
+      "walk_not_found": "Visite de chantier introuvable",
+      "walk_point_not_found": "Point de prise de vue introuvable dans cette visite",
+      "walk_route_not_found": "Aucune visite avec ce parcours dans le projet",
+      "walk_too_many_points": "Une visite peut compter au plus {max} points",
+      "walk_station_taken": "La station {station} est déjà utilisée dans cette visite",
+      "walk_reorder_mismatch": "Le nouvel ordre doit lister chaque point de la visite exactement une fois",
+      "issue_module_unavailable": "Le module de ce type de problème n'est pas installé",
+      "walk_without_sheet": "Cette visite n'est pas placée sur une feuille de plan"
     },
     "validation": {
       "taken_at_missing": "La photo '{name}' n'a pas d'heure de prise de vue",
@@ -2739,6 +2857,18 @@
       "hazard_open_fix": "Enregistrez une observation de sécurité et liez-y la photo",
       "file_missing": "Le fichier de la photo '{name}' est absent du stockage",
       "file_missing_fix": "Téléversez à nouveau la photo ou restaurez-la depuis une sauvegarde"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Le point {station} est en dehors de la feuille",
+      "point_off_sheet_fix": "Déplacez le point sur le plan",
+      "heading_missing": "Le point {station} n'a pas d'orientation",
+      "heading_missing_fix": "Indiquez la direction du centre du panorama",
+      "point_not_captured": "Le point {station} n'a pas encore de photo",
+      "point_not_captured_fix": "Prenez un panorama à ce point",
+      "not_panorama": "La photo du point {station} n'est pas un panorama 360°",
+      "not_panorama_fix": "Prenez une photo 360° ou marquez la photo comme panorama",
+      "panorama_small": "Le panorama du point {station} fait {width} px de large, moins de {min} px",
+      "panorama_small_fix": "Utilisez une résolution de capture plus élevée"
     }
   },
   "capital_plan": {
@@ -2781,5 +2911,11 @@
   "monitoring.report.findings": "Constats",
   "monitoring.report.no_profile": "Aucun profil, en définir un",
   "monitoring.report.ack_yes": "Oui",
-  "monitoring.report.ack_no": "Non"
+  "monitoring.report.ack_no": "Non",
+  "issues_register": {
+    "overdue": "Le problème '{title}' est ouvert et était dû le {due}",
+    "unassigned": "Le problème '{title}' est ouvert sans personne assignée",
+    "stale": "Le problème '{title}' a été signalé le {raised} ; la révision actuelle est {current}",
+    "urgent_no_due": "Le problème urgent '{title}' n'a pas d'échéance"
+  }
 }

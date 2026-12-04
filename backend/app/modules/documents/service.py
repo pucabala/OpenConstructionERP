@@ -373,6 +373,22 @@ def _ensure_photo_within_pixel_cap(source_bytes: bytes) -> None:
     # Defence in depth: cap what the decoder itself may allocate.
     Image.MAX_IMAGE_PIXELS = MAX_PHOTO_PIXELS
 
+    from app.core import panorama
+
+    # A JPEG panorama may carry up to MAX_PANORAMA_PIXELS: every decode of it runs in draft mode.
+    pano = panorama.detect(source_bytes)
+    cap = panorama.allowed_pixels(pano, MAX_PHOTO_PIXELS)
+    if cap > MAX_PHOTO_PIXELS and pano.width and pano.height:
+        if pano.width * pano.height <= cap:
+            return
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=(
+                f"Panorama has too many pixels: {pano.width}x{pano.height} "
+                f"(max {cap // (1024 * 1024)} MP). Export it at a lower resolution."
+            ),
+        )
+
     try:
         with Image.open(BytesIO(source_bytes)) as img:
             width, height = img.size
@@ -423,7 +439,15 @@ def _strip_exif_gps(source_bytes: bytes) -> bytes:
     JPEG is re-saved with ``quality="keep"`` so its quantisation tables are
     reused. Any failure returns the original bytes: stripping is a privacy
     default, not a reason to refuse an upload.
+
+    A JPEG is not re-encoded at all: only its EXIF segment is rewritten, which
+    keeps XMP (the panorama projection) and never decodes a large panorama.
     """
+    from app.core.panorama import strip_jpeg_exif_gps
+
+    lossless = strip_jpeg_exif_gps(source_bytes)
+    if lossless is not None:
+        return lossless
     try:
         from io import BytesIO
 
@@ -459,8 +483,6 @@ def _generate_photo_thumbnail(
     off the event loop.
     """
     try:
-        from io import BytesIO
-
         from PIL import Image, ImageOps
     except Exception:
         logger.warning("Pillow not available - skipping photo thumbnail")
@@ -472,7 +494,10 @@ def _generate_photo_thumbnail(
     Image.MAX_IMAGE_PIXELS = MAX_PHOTO_PIXELS
 
     try:
-        with Image.open(BytesIO(source_bytes)) as img:
+        from app.core.panorama import open_reduced
+
+        # JPEG decodes at a reduced scale (draft mode), so a large panorama never expands in memory.
+        with open_reduced(source_bytes, (PHOTO_THUMB_MAX_SIDE, PHOTO_THUMB_MAX_SIDE)) as img:
             # Respect EXIF orientation so the thumbnail matches what the user
             # will see in the full viewer.
             img = ImageOps.exif_transpose(img)
@@ -760,6 +785,11 @@ class DocumentService:
         if reality_capture_ext is not None:
             doc_tags = ["reality-capture", "point-cloud", reality_capture_ext.lstrip(".")]
 
+        # The uploader's CDE organisation owns the file, so its WIP stays inside that task team.
+        from app.modules.cde.organisations import org_of_user
+
+        owner_org = await org_of_user(self.session, project_id, user_id)
+
         # Create DB record FIRST - if this fails we haven't written a file
         document = Document(
             project_id=project_id,
@@ -770,6 +800,7 @@ class DocumentService:
             file_path=str(file_path),
             uploaded_by=user_id,
             tags=doc_tags,
+            owner_org_id=owner_org.id if owner_org is not None else None,
         )
         document = await self.repo.create(document)
 
@@ -1083,8 +1114,11 @@ class DocumentService:
         sort_by: str | None = None,
         sort_order: str = "desc",
         visible_categories: frozenset[str | None] | None = None,
+        org_visible: Any = None,
     ) -> tuple[list[Document], int]:
         """List documents for a project.
+
+        ``org_visible`` is the CDE organisation predicate: it narrows page and total.
 
         ``visible_categories`` narrows the total to the folders the caller may
         read; it does not touch the page, which the route filters itself. See
@@ -1099,6 +1133,7 @@ class DocumentService:
             sort_by=sort_by,
             sort_order=sort_order,
             visible_categories=visible_categories,
+            org_visible=org_visible,
         )
 
     # ── Update ─────────────────────────────────────────────────────────────
@@ -1568,13 +1603,14 @@ class DocumentService:
 
     # ── Summary ────────────────────────────────────────────────────────────
 
-    async def get_summary(self, project_id: uuid.UUID) -> dict[str, Any]:
+    async def get_summary(self, project_id: uuid.UUID, *, visible: Any = None) -> dict[str, Any]:
         """Get aggregated stats for a project's documents.
 
         Uses SQL COUNT/SUM aggregation instead of loading all records into memory.
+        ``visible`` is an extra row predicate (the caller's CDE organisation scope).
         """
-        total_count, total_size, cat_rows = await self.repo.summary_for_project(project_id)
-        recent_docs = await self.repo.recent_uploads(project_id, limit=5)
+        total_count, total_size, cat_rows = await self.repo.summary_for_project(project_id, visible=visible)
+        recent_docs = await self.repo.recent_uploads(project_id, limit=5, visible=visible)
 
         # Normalise to the documented whitelist (A-DOC-11). Upload coerces
         # unknown categories to ``other``, but seed rows and other raw
@@ -1729,6 +1765,13 @@ class PhotoService:
         # parse never blocks the event loop. Raises 413 for an over-cap image.
         await asyncio.to_thread(_ensure_photo_within_pixel_cap, content)
 
+        # 360 capture: detected on the original bytes (header + XMP), and a
+        # preview the viewer textures the sphere with, decoded in draft mode.
+        from app.core import panorama as _panorama
+
+        pano = await asyncio.to_thread(_panorama.detect, content)
+        pano_preview = await asyncio.to_thread(_panorama.render_preview, content) if pano.is_panorama else None
+
         # ── AI photo intelligence (Lane 7) ──────────────────────────────
         # 1) Auto-extract EXIF GPS so geotagged photos place themselves on
         #    the map. The CALLER's explicit lat/lon stays authoritative - we
@@ -1763,7 +1806,7 @@ class PhotoService:
         #    persisted ``category`` remains exactly what the caller chose.
         suggestion = await self._suggest_category_safe(
             user_id=user_id,
-            image_bytes=content,
+            image_bytes=pano_preview or content,
             media_type=stored_mime or content_type or "image/jpeg",
             filename=safe_name,
             caption=caption or "",
@@ -1771,6 +1814,8 @@ class PhotoService:
         )
         if suggestion is not None:
             ai_meta["category_suggestion"] = suggestion
+        if pano.is_panorama:
+            ai_meta["panorama"] = pano.as_meta()
 
         # 3) Drop the GPS block from the stored file unless the deployer opted
         #    to keep it. Runs after the reads above, so the coordinates still
@@ -1809,6 +1854,8 @@ class PhotoService:
             category=category,
             metadata_=ai_meta or {},
             created_by=user_id,
+            is_panorama=pano.is_panorama,
+            projection=pano.projection,
         )
         photo = await self.repo.create(photo)
 
@@ -1830,6 +1877,15 @@ class PhotoService:
         if thumb_generated:
             await self.repo.update_fields(photo.id, thumbnail_path=str(thumb_path))
             await self.session.refresh(photo)
+        if pano_preview is not None:
+            preview_path = thumb_dir / f"{file_uuid}_pano.jpg"
+            try:
+                thumb_dir.mkdir(parents=True, exist_ok=True)
+                await asyncio.to_thread(preview_path.write_bytes, pano_preview)
+                await self.repo.update_fields(photo.id, preview_path=str(preview_path))
+                await self.session.refresh(photo)
+            except OSError:
+                logger.warning("Failed to write panorama preview %s", preview_path, exc_info=True)
 
         logger.info(
             "Photo uploaded: %s (%d bytes, thumb=%s) for project %s",
@@ -1966,6 +2022,7 @@ class PhotoService:
         date_from: datetime | None = None,
         date_to: datetime | None = None,
         search: str | None = None,
+        location_id: uuid.UUID | None = None,
     ) -> tuple[list[ProjectPhoto], int]:
         """List photos for a project with filters."""
         photos, total = await self.repo.list_for_project(
@@ -1977,6 +2034,7 @@ class PhotoService:
             date_from=date_from,
             date_to=date_to,
             search=search,
+            location_id=location_id,
         )
 
         # Filter by tag in Python (JSON column)
@@ -2102,6 +2160,10 @@ class PhotoService:
         photo = await self.get_photo(photo_id)
 
         fields = data.model_dump(exclude_unset=True)
+        if fields.get("location_id") is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, photo.project_id, fields["location_id"])
         if not fields:
             return photo
 
@@ -2128,6 +2190,7 @@ class PhotoService:
         photo = await self.get_photo(photo_id)
         file_path_str = photo.file_path
         thumb_path_str = getattr(photo, "thumbnail_path", None)
+        preview_path_str = getattr(photo, "preview_path", None)
 
         # Remove the cross-linked Documents-hub row(s) created by
         # ``upload_photo``. The link is the shared ``file_path`` (the raw
@@ -2174,13 +2237,15 @@ class PhotoService:
         # Remove thumbnail too - orphan .jpg files in the thumbs directory
         # accumulate quickly and they share the same storage budget as the
         # originals.
-        if thumb_path_str:
+        for derived in (thumb_path_str, preview_path_str):
+            if not derived:
+                continue
             try:
-                thumb_path = Path(thumb_path_str)
-                if thumb_path.exists():
-                    thumb_path.unlink()
+                derived_path = Path(derived)
+                if derived_path.exists():
+                    derived_path.unlink()
             except Exception:
-                logger.warning("Failed to remove photo thumbnail: %s", thumb_path_str)
+                logger.warning("Failed to remove photo thumbnail: %s", derived)
 
 
 # Base directory for sheet thumbnails

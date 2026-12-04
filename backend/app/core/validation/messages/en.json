@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "The planned {pct}% for {period} conflicts with {other_pct}% planned for {other}; a cumulative plan never falls.",
       "suggestion": "Correct the planned percentages so they rise from one period to the next."
+    },
+    "location_hierarchy": {
+      "fail": "A {kind} cannot sit under a {parent_kind} ({ref}); the tree runs site > building > level > zone, room or grid area.",
+      "suggestion": "Pick a parent of a higher kind, or change the kind of this location."
+    },
+    "location_polygon": {
+      "fail": "The outline of {ref} has {points} usable points; an outline needs at least 3 points inside the sheet (0 to 1).",
+      "suggestion": "Redraw the outline on the sheet with at least three corners."
+    },
+    "location_code_taken": {
+      "fail": "The code {code} is already used by another location of this project.",
+      "suggestion": "Choose a code that is unique within the project."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} drops from {previous}% to {new}%; zone progress normally only rises.",
+      "suggestion": "Check the reading, or note why work was removed or redone."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} has no photo or note as evidence, and this project requires evidence for progress.",
+      "suggestion": "Attach a photo or add a note describing what was checked on site."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Position {ordinal} takes its quantity from the section above, but no section above it is linked to model elements any more",
       "suggestion": "Link the section to model elements again, or give the line its own elements or a manual quantity"
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} does not follow the naming mask (fields: {fields}). Suggested name: {suggestion}.",
+      "suggestion": "Rename the file to the suggested name or correct the listed fields."
+    },
+    "mask_configured": {
+      "fail": "The project has no document naming mask, so file names are not checked.",
+      "suggestion": "Pick a naming preset in the CDE settings and set the mode to warn or block."
+    },
+    "originator_matches_org": {
+      "fail": "Container {name} has originator code {originator}, but it is owned by organisation {org_code}.",
+      "suggestion": "Set the originator field to the owning organisation's code, or move the container to the right organisation."
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Example {value} of rule {skill} contradicts the rule.",
+      "suggestion": "Fix the example or rule {skill} so that they agree."
+    },
+    "template_unverified": {
+      "fail": "Rule {skill} comes from a template that has not been checked against the current edition.",
+      "suggestion": "Check rule {skill} against the current standard, then save it to confirm."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "The sheet {document} this issue is pinned to no longer exists.",
+      "suggestion": "Pin the issue to a sheet that is still in the project, or remove the pin."
+    },
+    "version_missing": {
+      "fail": "The sheet version {version} this issue is pinned to has been deleted.",
+      "suggestion": "Pin the issue to the current version of the sheet."
+    },
+    "model_missing": {
+      "fail": "The model {model} this issue is pinned to no longer exists.",
+      "suggestion": "Pin the issue to elements of a model that is still in the project."
+    },
+    "elements_missing": {
+      "fail": "{count} pinned element(s) are not in the model, first {first}.",
+      "suggestion": "Select the elements again in the current model and re-pin the issue."
+    },
+    "sheet_superseded": {
+      "fail": "The issue is pinned to a sheet revision that has been superseded (rev {revision}).",
+      "suggestion": "Check the pin on the current revision; it is carried over automatically."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "The widget type {widget_type} is not registered.",
+      "suggestion": "Pick a registered widget type, or enable the module that provides it."
+    },
+    "widget_kpi_unknown": {
+      "fail": "The widget reads the KPI {kpi_code}, which is not defined.",
+      "suggestion": "Pick an existing KPI, or define it as a custom KPI."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "The opening has no size: a {shape} opening needs its dimensions before it is submitted.",
+      "suggestion": "Enter width and height for a rectangular opening, or the diameter for a round one."
+    },
+    "size_implausible": {
+      "fail": "An opening dimension of {value} {unit} is outside the plausible range.",
+      "suggestion": "Check the units and the value; openings are entered in millimetres."
+    },
+    "host_thickness_implausible": {
+      "fail": "A host thickness of {value} {unit} is outside the plausible range for a wall, slab or beam.",
+      "suggestion": "Check the host element and its thickness, or enter the thickness by hand."
+    },
+    "beam_depth_ratio": {
+      "fail": "An opening of {size} mm cuts more than {ratio} % of a {depth} mm deep beam.",
+      "suggestion": "Ask the structural engineer to check the beam, or move or reduce the opening."
+    },
+    "fire_rating_missing": {
+      "fail": "The host element is fire rated ({rating}) but the opening states no fire rating.",
+      "suggestion": "Enter the fire rating the penetration seal must keep."
+    },
+    "firestop_missing": {
+      "fail": "The host element is fire rated ({rating}) but no firestop is required.",
+      "suggestion": "Mark the opening as needing a firestop and name the seal system."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} is declared applicable to this project but is no longer current (replaced by {successor}).",
+      "suggestion": "Select the current edition in the project's norm settings, or record why the older edition still governs."
+    },
+    "superseded_reference": {
+      "fail": "A record of type {record} cites {citation}, from a norm that is no longer current (replaced by {successor}).",
+      "suggestion": "Check the clause in the current edition and update the reference."
+    },
+    "unverified_reference": {
+      "fail": "{citation} comes from sample data not yet checked against the published text.",
+      "suggestion": "Confirm the number and title against the official edition before relying on it."
+    },
+    "effective_dates": {
+      "fail": "{document} stops applying on {end}, before it starts on {start}.",
+      "suggestion": "Correct the effective dates of the document."
     }
   }
 }

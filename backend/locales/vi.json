@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Bảng {table} có dữ liệu.",
+  "document_tables.rules.empty_fail": "Bảng {table} trống.",
+  "document_tables.rules.no_tables": "Không tìm thấy bảng nào.",
+  "document_tables.rules.numeric_ok": "Mọi cột số của bảng {table} đều chứa số.",
+  "document_tables.rules.numeric_fail": "Bảng {table}, cột {column}: \"{value}\" không phải là số.",
+  "document_tables.rules.header_ok": "Bảng {table} có dòng tiêu đề.",
+  "document_tables.rules.header_fail": "Bảng {table} không có dòng tiêu đề; các cột được đánh số.",
   "costs.catalog_name_unavailable": "Không thể dùng tên này cho danh mục mới. Hãy chọn tên khác.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Hợp đồng thầu phụ"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Sổ đăng ký lỗ mở",
+        "col_number": "Số",
+        "col_level": "Tầng",
+        "col_host": "Cấu kiện chủ",
+        "col_title": "Mô tả",
+        "col_system": "Hệ thống",
+        "col_size": "Kích thước (mm)",
+        "col_fire": "Giới hạn chịu lửa",
+        "col_seal": "Hệ thống chèn",
+        "col_decided": "Ngày quyết định",
+        "col_requesting": "Bộ môn yêu cầu",
+        "col_host_stable_id": "Mã cấu kiện",
+        "col_coordinates": "Tọa độ (m)",
+        "register_filename": "so-dang-ky-lo-mo"
+      },
+      "labels": {
+        "status": {
+          "draft": "Nháp",
+          "submitted": "Đã gửi",
+          "under_review": "Đang xem xét",
+          "approved": "Đã duyệt",
+          "approved_with_changes": "Duyệt có điều chỉnh",
+          "rejected": "Từ chối",
+          "built": "Đã thi công",
+          "verified": "Đã nghiệm thu",
+          "withdrawn": "Đã rút",
+          "resolved": "Đã xử lý"
+        },
+        "system": {
+          "duct": "Ống gió",
+          "pipe": "Ống",
+          "cable_tray": "Máng cáp",
+          "conduit": "Ống luồn dây",
+          "busbar": "Thanh dẫn",
+          "sprinkler": "Sprinkler",
+          "drainage": "Thoát nước",
+          "gas": "Khí đốt",
+          "other": "Khác"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Sổ đăng ký vấn đề",
+        "col_reference": "Tham chiếu",
+        "col_source": "Nguồn",
+        "col_title": "Vấn đề",
+        "col_status": "Trạng thái",
+        "col_priority": "Mức ưu tiên",
+        "col_assignee": "Người phụ trách",
+        "col_company": "Công ty",
+        "col_due": "Hạn xử lý",
+        "col_location": "Vị trí",
+        "col_revision": "Nêu ở phiên bản",
+        "empty_register": "Không có vấn đề nào khớp với sổ đăng ký này.",
+        "register_filename": "so-dang-ky-van-de"
+      },
+      "labels": {
+        "source": {
+          "punch": "Hạng mục tồn đọng",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Xung đột",
+          "bcf": "Chủ đề BCF",
+          "inspection": "Kiểm tra",
+          "supervision": "Nhận xét giám sát",
+          "task": "Công việc",
+          "defect": "Lỗi",
+          "commissioning": "Chạy thử nghiệm thu",
+          "neighbour": "Khiếu nại của hàng xóm",
+          "markup": "Đánh dấu bản vẽ",
+          "opening": "Yêu cầu lỗ mở",
+          "site_notice": "Thông báo công trường"
+        },
+        "status": {
+          "open": "Mở",
+          "in_progress": "Đang xử lý",
+          "resolved": "Đã giải quyết",
+          "closed": "Đã đóng"
+        },
+        "priority": {
+          "critical": "Nghiêm trọng",
+          "high": "Cao",
+          "medium": "Trung bình",
+          "low": "Thấp",
+          "none": "Không"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Cảnh báo quan trắc",
       "notifications.monitoring.action.title": "Mức hành động quan trắc",
       "notifications.monitoring.alarm.title": "Báo động quan trắc",
-      "notifications.monitoring.crossed.body": "Điểm {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Điểm {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Đã lưu ảnh chụp bảng điều khiển",
+      "notifications.bi.dashboard_snapshot.body": "Ảnh chụp PDF của {dashboard} nằm trong CDE của dự án.",
+      "notification.opening_submitted_title": "Yêu cầu lỗ mở cần xem xét",
+      "notification.opening_submitted_body": "{number} - {title}, hạn {due_date}",
+      "notification.opening_approved_title": "Yêu cầu lỗ mở đã được duyệt",
+      "notification.opening_approved_with_changes_title": "Lỗ mở được duyệt có điều chỉnh",
+      "notification.opening_rejected_title": "Yêu cầu lỗ mở bị từ chối",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Bạn được giao một vấn đề",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Phản hồi bên ngoài về một vấn đề",
+      "notifications.issues.guest_response.body": "{guest} ({company}) đã trả lời về “{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2737,7 +2847,15 @@
       "export_not_ready": "Bản xuất chưa sẵn sàng",
       "gps_pair": "Hãy nhập vĩ độ và kinh độ cùng nhau",
       "bad_ai_kinds": "Chọn chú thích, thẻ, tiến độ hoặc nguy cơ",
-      "file_missing": "Tệp ảnh không có trong kho lưu trữ"
+      "file_missing": "Tệp ảnh không có trong kho lưu trữ",
+      "walk_not_found": "Không tìm thấy đợt đi kiểm tra công trường",
+      "walk_point_not_found": "Không tìm thấy điểm chụp trong đợt kiểm tra này",
+      "walk_route_not_found": "Dự án không có đợt kiểm tra nào theo tuyến này",
+      "walk_too_many_points": "Một đợt kiểm tra có tối đa {max} điểm",
+      "walk_station_taken": "Trạm {station} đã được dùng trong đợt kiểm tra này",
+      "walk_reorder_mismatch": "Thứ tự mới phải liệt kê mỗi điểm của đợt kiểm tra đúng một lần",
+      "issue_module_unavailable": "Mô-đun cho loại vấn đề này chưa được cài đặt",
+      "walk_without_sheet": "Đợt kiểm tra này chưa được đặt trên tờ bản vẽ"
     },
     "validation": {
       "taken_at_missing": "Ảnh '{name}' không có thời gian chụp",
@@ -2760,6 +2878,18 @@
       "hazard_open_fix": "Ghi nhận một quan sát an toàn và liên kết ảnh với nó",
       "file_missing": "Tệp của ảnh '{name}' không có trong kho lưu trữ",
       "file_missing_fix": "Tải ảnh lên lại hoặc khôi phục từ bản sao lưu"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Điểm {station} nằm ngoài tờ bản vẽ",
+      "point_off_sheet_fix": "Hãy di chuyển điểm vào bản vẽ",
+      "heading_missing": "Điểm {station} chưa có hướng",
+      "heading_missing_fix": "Đặt hướng mà tâm ảnh toàn cảnh quay về",
+      "point_not_captured": "Điểm {station} chưa có ảnh",
+      "point_not_captured_fix": "Hãy chụp ảnh toàn cảnh tại điểm này",
+      "not_panorama": "Ảnh tại điểm {station} không phải ảnh toàn cảnh 360°",
+      "not_panorama_fix": "Chụp ảnh 360° hoặc đánh dấu ảnh là toàn cảnh",
+      "panorama_small": "Ảnh toàn cảnh tại điểm {station} rộng {width} px, dưới {min} px",
+      "panorama_small_fix": "Hãy dùng độ phân giải chụp cao hơn"
     }
   },
   "capital_plan": {
@@ -2802,5 +2932,11 @@
   "monitoring.report.findings": "Kết luận",
   "monitoring.report.no_profile": "Chưa có hồ sơ, hãy đặt một hồ sơ",
   "monitoring.report.ack_yes": "Có",
-  "monitoring.report.ack_no": "Không"
+  "monitoring.report.ack_no": "Không",
+  "issues_register": {
+    "overdue": "Vấn đề '{title}' đang mở và hạn xử lý là {due}",
+    "unassigned": "Vấn đề '{title}' đang mở và chưa giao cho ai",
+    "stale": "Vấn đề '{title}' được nêu ngày {raised}; phiên bản hiện tại là {current}",
+    "urgent_no_due": "Vấn đề khẩn '{title}' không có hạn xử lý"
+  }
 }

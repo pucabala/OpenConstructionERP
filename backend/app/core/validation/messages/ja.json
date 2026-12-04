@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "{period} の計画 {pct}% は {other} の計画 {other_pct}% と矛盾します。累計計画は減少しません。",
       "suggestion": "計画の割合が期間ごとに増えるように修正してください。"
+    },
+    "location_hierarchy": {
+      "fail": "{kind}は{parent_kind}（{ref}）の下に置けません。階層は 現場 > 建物 > 階 > ゾーン・部屋・グリッドエリア です。",
+      "suggestion": "上位の種別の親を選ぶか、この場所の種別を変更してください。"
+    },
+    "location_polygon": {
+      "fail": "{ref}のアウトラインには有効な点が{points}個あります。アウトラインにはシート内（0〜1）に少なくとも3点が必要です。",
+      "suggestion": "シート上で、3つ以上の角を持つようにアウトラインを描き直してください。"
+    },
+    "location_code_taken": {
+      "fail": "コード{code}は、このプロジェクトの別の場所で既に使われています。",
+      "suggestion": "プロジェクト内で一意のコードを選んでください。"
+    },
+    "zone_progress_regression": {
+      "fail": "{ref}が{previous}%から{new}%に下がっています。ゾーンの進捗は通常、上がるだけです。",
+      "suggestion": "測定値を確認するか、作業を撤去または手直しした理由を記録してください。"
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref}には証拠となる写真もメモもありませんが、このプロジェクトでは進捗に証拠が必要です。",
+      "suggestion": "写真を添付するか、現場で確認した内容を説明するメモを追加してください。"
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "明細 {ordinal} は上位セクションから数量を取得していますが、上位のどのセクションもモデル要素にリンクされていません",
       "suggestion": "セクションをモデル要素に再度リンクするか、明細に独自の要素または手入力の数量を設定してください"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "ルール {skill} の例 {value} がルールと矛盾しています。",
+      "suggestion": "例またはルール {skill} を修正して一致させてください。"
+    },
+    "template_unverified": {
+      "fail": "ルール {skill} は現行版と照合されていないテンプレートに由来します。",
+      "suggestion": "ルール {skill} を現行規格と照合し、保存して確認してください。"
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "この問題のピン留め先のシート {document} は存在しません。",
+      "suggestion": "プロジェクトに残っているシートにピン留めし直すか、ピンを削除してください。"
+    },
+    "version_missing": {
+      "fail": "この問題のピン留め先のシートバージョン {version} は削除されました。",
+      "suggestion": "シートの現在のバージョンにピン留めしてください。"
+    },
+    "model_missing": {
+      "fail": "この問題のピン留め先のモデル {model} は存在しません。",
+      "suggestion": "プロジェクトに残っているモデルの要素にピン留めしてください。"
+    },
+    "elements_missing": {
+      "fail": "ピン留めされた要素 {count} 件がモデルにありません。最初の要素: {first}。",
+      "suggestion": "現在のモデルで要素を選択し直し、問題を再度ピン留めしてください。"
+    },
+    "sheet_superseded": {
+      "fail": "問題は置き換え済みのシートリビジョン (リビジョン {revision}) にピン留めされています。",
+      "suggestion": "現在のリビジョンでピンを確認してください。ピンは自動的に引き継がれます。"
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "ウィジェットタイプ {widget_type} は登録されていません。",
+      "suggestion": "登録済みのウィジェットタイプを選ぶか、それを提供するモジュールを有効にしてください。"
+    },
+    "widget_kpi_unknown": {
+      "fail": "ウィジェットは未定義のKPI {kpi_code} を参照しています。",
+      "suggestion": "既存のKPIを選ぶか、カスタムKPIとして定義してください。"
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "開口に寸法がありません。形状 {shape} の開口は提出前に寸法が必要です。",
+      "suggestion": "矩形開口は幅と高さを、円形開口は直径を入力してください。"
+    },
+    "size_implausible": {
+      "fail": "開口寸法 {value} {unit} は妥当な範囲外です。",
+      "suggestion": "単位と値を確認してください。開口はミリメートルで入力します。"
+    },
+    "host_thickness_implausible": {
+      "fail": "厚さ {value} {unit} は壁、スラブ、梁として妥当ではありません。",
+      "suggestion": "ホスト部材とその厚さを確認するか、厚さを手入力してください。"
+    },
+    "beam_depth_ratio": {
+      "fail": "{size} mm の開口が梁せい {depth} mm の {ratio} % を超えて欠損させています。",
+      "suggestion": "構造設計者に梁の確認を依頼するか、開口を移動または縮小してください。"
+    },
+    "fire_rating_missing": {
+      "fail": "ホスト部材に耐火性能 ({rating}) がありますが、開口に耐火性能が記載されていません。",
+      "suggestion": "貫通部の区画処理が保持すべき耐火性能を入力してください。"
+    },
+    "firestop_missing": {
+      "fail": "ホスト部材に耐火性能 ({rating}) がありますが、防火区画処理が指定されていません。",
+      "suggestion": "開口に防火区画処理が必要であることを示し、工法を記入してください。"
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} はこのプロジェクトに適用と指定されていますが、すでに失効しています（後継: {successor}）。",
+      "suggestion": "プロジェクトの基準設定で現行版を選ぶか、旧版を引き続き適用する理由を記録してください。"
+    },
+    "superseded_reference": {
+      "fail": "{record} の記録が、失効した基準の {citation} を引用しています（後継: {successor}）。",
+      "suggestion": "現行版で該当条項を確認し、参照を更新してください。"
+    },
+    "unverified_reference": {
+      "fail": "{citation} は公表本文とまだ照合していないサンプルデータに基づいています。",
+      "suggestion": "利用する前に、番号と表題を公式版と照合してください。"
+    },
+    "effective_dates": {
+      "fail": "{document} の適用終了日 {end} が開始日 {start} より前です。",
+      "suggestion": "文書の適用期間を修正してください。"
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} は命名マスク（フィールド: {fields}）に従っていません。推奨名: {suggestion}。",
+      "suggestion": "ファイル名を推奨名に変更するか、指定されたフィールドを修正してください。"
+    },
+    "mask_configured": {
+      "fail": "このプロジェクトには文書の命名マスクが設定されていないため、ファイル名はチェックされません。",
+      "suggestion": "CDE設定で命名プリセットを選択し、モードを警告またはブロックに設定してください。"
+    },
+    "originator_matches_org": {
+      "fail": "コンテナ {name} の発行者コードは {originator} ですが、所有組織は {org_code} です。",
+      "suggestion": "発行者フィールドを所有組織のコードに設定するか、コンテナを正しい組織に移動してください。"
     }
   }
 }

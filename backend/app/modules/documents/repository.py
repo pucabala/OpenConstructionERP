@@ -8,6 +8,7 @@ No business logic - pure data access.
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import String, cast, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,6 +52,7 @@ class DocumentRepository:
         sort_by: str | None = None,
         sort_order: str = "desc",
         visible_categories: frozenset[str | None] | None = None,
+        org_visible: ClauseElement | None = None,
     ) -> tuple[list[Document], int]:
         """List documents for a project with pagination and filters.
 
@@ -79,6 +81,8 @@ class DocumentRepository:
         set stands for documents whose category is not folder-scoped.
         """
         base = select(Document).where(Document.project_id == project_id)
+        if org_visible is not None:
+            base = base.where(org_visible)
         if category is not None:
             base = base.where(Document.category == category)
         if search is not None:
@@ -183,32 +187,32 @@ class DocumentRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
-    async def summary_for_project(self, project_id: uuid.UUID) -> tuple[int, int, list[tuple[str, int]]]:
+    async def summary_for_project(
+        self, project_id: uuid.UUID, *, visible: Any = None
+    ) -> tuple[int, int, list[tuple[str, int]]]:
         """Return aggregated stats using SQL: (total_count, total_size, [(category, count)])."""
+        scope = [Document.project_id == project_id] + ([visible] if visible is not None else [])
         # Total count and size
         totals_stmt = select(
             func.count(Document.id),
             func.coalesce(func.sum(Document.file_size), 0),
-        ).where(Document.project_id == project_id)
+        ).where(*scope)
         totals_row = (await self.session.execute(totals_stmt)).one()
         total_count: int = totals_row[0]
         total_size: int = totals_row[1]
 
         # Count by category
-        cat_stmt = (
-            select(Document.category, func.count(Document.id))
-            .where(Document.project_id == project_id)
-            .group_by(Document.category)
-        )
+        cat_stmt = select(Document.category, func.count(Document.id)).where(*scope).group_by(Document.category)
         cat_rows = (await self.session.execute(cat_stmt)).all()
 
         return total_count, total_size, list(cat_rows)
 
-    async def recent_uploads(self, project_id: uuid.UUID, limit: int = 5) -> list[Document]:
+    async def recent_uploads(self, project_id: uuid.UUID, limit: int = 5, *, visible: Any = None) -> list[Document]:
         """Return the most recently uploaded documents for a project."""
-        stmt = (
-            select(Document).where(Document.project_id == project_id).order_by(Document.created_at.desc()).limit(limit)
-        )
+        stmt = select(Document).where(Document.project_id == project_id)
+        if visible is not None:
+            stmt = stmt.where(visible)
+        stmt = stmt.order_by(Document.created_at.desc()).limit(limit)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -240,12 +244,15 @@ class PhotoRepository:
         date_from: datetime | None = None,
         date_to: datetime | None = None,
         search: str | None = None,
+        location_id: uuid.UUID | None = None,
     ) -> tuple[list[ProjectPhoto], int]:
         """List photos for a project with filters."""
         base = select(ProjectPhoto).where(ProjectPhoto.project_id == project_id)
 
         if category is not None:
             base = base.where(ProjectPhoto.category == category)
+        if location_id is not None:
+            base = base.where(ProjectPhoto.location_id == location_id)
         if search is not None:
             pattern = f"%{search}%"
             base = base.where(

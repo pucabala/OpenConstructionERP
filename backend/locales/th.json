@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "ตาราง {table} มีแถวข้อมูล",
+  "document_tables.rules.empty_fail": "ตาราง {table} ว่างเปล่า",
+  "document_tables.rules.no_tables": "ไม่พบตาราง",
+  "document_tables.rules.numeric_ok": "ทุกคอลัมน์ตัวเลขของตาราง {table} มีตัวเลข",
+  "document_tables.rules.numeric_fail": "ตาราง {table} คอลัมน์ {column}: \"{value}\" ไม่ใช่ตัวเลข",
+  "document_tables.rules.header_ok": "ตาราง {table} มีแถวหัวเรื่อง",
+  "document_tables.rules.header_fail": "ตาราง {table} ไม่มีแถวหัวเรื่อง คอลัมน์ถูกกำกับด้วยตัวเลข",
   "costs.catalog_name_unavailable": "ไม่สามารถใช้ชื่อนี้สำหรับแคตตาล็อกใหม่ได้ กรุณาเลือกชื่ออื่น",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "สัญญาจ้างช่วง"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "ทะเบียนช่องเปิด",
+        "col_number": "ลำดับ",
+        "col_level": "ชั้น",
+        "col_host": "องค์อาคารหลัก",
+        "col_title": "รายละเอียด",
+        "col_system": "ระบบ",
+        "col_size": "ขนาด (มม.)",
+        "col_fire": "อัตราทนไฟ",
+        "col_seal": "ระบบอุดช่อง",
+        "col_decided": "วันที่ตัดสิน",
+        "col_requesting": "สาขาที่ขอ",
+        "col_host_stable_id": "รหัสองค์อาคาร",
+        "col_coordinates": "พิกัด (ม.)",
+        "register_filename": "thabian-chong-poet"
+      },
+      "labels": {
+        "status": {
+          "draft": "ร่าง",
+          "submitted": "ส่งแล้ว",
+          "under_review": "กำลังพิจารณา",
+          "approved": "อนุมัติ",
+          "approved_with_changes": "อนุมัติพร้อมแก้ไข",
+          "rejected": "ปฏิเสธ",
+          "built": "ก่อสร้างแล้ว",
+          "verified": "ตรวจแล้ว",
+          "withdrawn": "ถอนแล้ว",
+          "resolved": "ปิดแล้ว"
+        },
+        "system": {
+          "duct": "ท่อลม",
+          "pipe": "ท่อ",
+          "cable_tray": "รางเคเบิล",
+          "conduit": "ท่อร้อยสาย",
+          "busbar": "บัสเวย์",
+          "sprinkler": "สปริงเกลอร์",
+          "drainage": "ระบายน้ำ",
+          "gas": "แก๊ส",
+          "other": "อื่นๆ"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "ทะเบียนประเด็น",
+        "col_reference": "อ้างอิง",
+        "col_source": "แหล่งที่มา",
+        "col_title": "ประเด็น",
+        "col_status": "สถานะ",
+        "col_priority": "ลำดับความสำคัญ",
+        "col_assignee": "ผู้รับผิดชอบ",
+        "col_company": "บริษัท",
+        "col_due": "กำหนดส่ง",
+        "col_location": "สถานที่",
+        "col_revision": "แจ้งในฉบับแก้ไข",
+        "empty_register": "ไม่มีประเด็นที่ตรงกับทะเบียนนี้",
+        "register_filename": "thabian-praden"
+      },
+      "labels": {
+        "source": {
+          "punch": "รายการแก้ไขงานค้าง",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "ความขัดแย้งของแบบ",
+          "bcf": "หัวข้อ BCF",
+          "inspection": "การตรวจสอบ",
+          "supervision": "ข้อสังเกตจากผู้ควบคุมงาน",
+          "task": "งาน",
+          "defect": "ข้อบกพร่อง",
+          "commissioning": "การทดสอบเดินระบบ",
+          "neighbour": "ข้อร้องเรียนจากเพื่อนบ้าน",
+          "markup": "มาร์กอัป",
+          "opening": "คำขอช่องเปิด",
+          "site_notice": "ประกาศหน้างาน"
+        },
+        "status": {
+          "open": "เปิด",
+          "in_progress": "กำลังดำเนินการ",
+          "resolved": "แก้ไขแล้ว",
+          "closed": "ปิด"
+        },
+        "priority": {
+          "critical": "วิกฤต",
+          "high": "สูง",
+          "medium": "ปานกลาง",
+          "low": "ต่ำ",
+          "none": "ไม่มี"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "การแจ้งเตือนการตรวจวัด",
       "notifications.monitoring.action.title": "ระดับดำเนินการการตรวจวัด",
       "notifications.monitoring.alarm.title": "สัญญาณเตือนการตรวจวัด",
-      "notifications.monitoring.crossed.body": "จุด {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "จุด {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "จัดเก็บสแนปชอตแดชบอร์ดแล้ว",
+      "notifications.bi.dashboard_snapshot.body": "สแนปชอต PDF ของ {dashboard} อยู่ใน CDE ของโครงการ",
+      "notification.opening_submitted_title": "คำขอช่องเปิดรอพิจารณา",
+      "notification.opening_submitted_body": "{number} - {title} กำหนด {due_date}",
+      "notification.opening_approved_title": "อนุมัติคำขอช่องเปิดแล้ว",
+      "notification.opening_approved_with_changes_title": "อนุมัติช่องเปิดพร้อมแก้ไข",
+      "notification.opening_rejected_title": "ปฏิเสธคำขอช่องเปิดแล้ว",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "มีปัญหาถูกมอบหมายให้คุณ",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "มีการตอบกลับจากภายนอกในปัญหา",
+      "notifications.issues.guest_response.body": "{guest} ({company}) ตอบกลับใน “{title}”"
     },
     "schedule_headers": {
       "headers": {
@@ -2735,7 +2845,15 @@
       "export_not_ready": "ไฟล์ส่งออกยังไม่พร้อม",
       "gps_pair": "ระบุละติจูดและลองจิจูดพร้อมกัน",
       "bad_ai_kinds": "เลือกคำบรรยาย แท็ก ความคืบหน้า หรืออันตราย",
-      "file_missing": "ไม่พบไฟล์รูปถ่ายในที่จัดเก็บ"
+      "file_missing": "ไม่พบไฟล์รูปถ่ายในที่จัดเก็บ",
+      "walk_not_found": "ไม่พบการเดินตรวจหน้างาน",
+      "walk_point_not_found": "ไม่พบจุดถ่ายภาพในการเดินตรวจนี้",
+      "walk_route_not_found": "ไม่มีการเดินตรวจที่ใช้เส้นทางนี้ในโครงการ",
+      "walk_too_many_points": "การเดินตรวจหนึ่งครั้งมีได้ไม่เกิน {max} จุด",
+      "walk_station_taken": "สถานี {station} ถูกใช้ในการเดินตรวจนี้แล้ว",
+      "walk_reorder_mismatch": "ลำดับใหม่ต้องมีทุกจุดของการเดินตรวจเพียงครั้งเดียว",
+      "issue_module_unavailable": "ไม่ได้ติดตั้งโมดูลสำหรับปัญหาประเภทนี้",
+      "walk_without_sheet": "การเดินตรวจนี้ไม่ได้วางบนแผ่นแบบ"
     },
     "validation": {
       "taken_at_missing": "รูป '{name}' ไม่มีเวลาที่ถ่าย",
@@ -2758,6 +2876,18 @@
       "hazard_open_fix": "บันทึกการสังเกตด้านความปลอดภัยและเชื่อมรูปกับบันทึกนั้น",
       "file_missing": "ไม่พบไฟล์ของรูป '{name}' ในที่จัดเก็บ",
       "file_missing_fix": "อัปโหลดรูปใหม่หรือกู้คืนจากข้อมูลสำรอง"
+    },
+    "walk_validation": {
+      "point_off_sheet": "จุด {station} อยู่นอกแผ่นแบบ",
+      "point_off_sheet_fix": "ย้ายจุดไปไว้บนแบบ",
+      "heading_missing": "จุด {station} ไม่มีทิศทาง",
+      "heading_missing_fix": "กำหนดทิศที่จุดกึ่งกลางพาโนรามาหันไป",
+      "point_not_captured": "จุด {station} ยังไม่มีรูปภาพ",
+      "point_not_captured_fix": "ถ่ายภาพพาโนรามาที่จุดนี้",
+      "not_panorama": "รูปที่จุด {station} ไม่ใช่พาโนรามา 360°",
+      "not_panorama_fix": "ถ่ายภาพ 360° หรือทำเครื่องหมายว่าเป็นพาโนรามา",
+      "panorama_small": "พาโนรามาที่จุด {station} กว้าง {width} px ต่ำกว่า {min} px",
+      "panorama_small_fix": "ใช้ความละเอียดในการถ่ายที่สูงขึ้น"
     }
   },
   "capital_plan": {
@@ -2800,5 +2930,11 @@
   "monitoring.report.findings": "ข้อค้นพบ",
   "monitoring.report.no_profile": "ไม่มีโปรไฟล์ กรุณาตั้งค่า",
   "monitoring.report.ack_yes": "ใช่",
-  "monitoring.report.ack_no": "ไม่ใช่"
+  "monitoring.report.ack_no": "ไม่ใช่",
+  "issues_register": {
+    "overdue": "ประเด็น '{title}' ยังเปิดอยู่และครบกำหนดเมื่อ {due}",
+    "unassigned": "ประเด็น '{title}' ยังเปิดอยู่และไม่มีผู้รับผิดชอบ",
+    "stale": "ประเด็น '{title}' ถูกแจ้งเมื่อ {raised} ฉบับแก้ไขปัจจุบันคือ {current}",
+    "urgent_no_due": "ประเด็นเร่งด่วน '{title}' ไม่มีกำหนดส่ง"
+  }
 }

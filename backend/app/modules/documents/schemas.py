@@ -8,7 +8,7 @@ Defines create, update, and response schemas for documents.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -120,6 +120,8 @@ class DocumentResponse(BaseModel):
     parent_document_id: UUID | None = None
     security_classification: str | None = None
     discipline: str | None = None
+    # CDE organisation that owns the file (task-team badge).
+    owner_org_id: UUID | None = None
 
 
 class DocumentListResponse(BaseModel):
@@ -171,6 +173,7 @@ class PhotoUpdate(BaseModel):
     caption: str | None = None
     tags: list[str] | None = None
     category: str | None = Field(default=None, pattern=_PHOTO_CATEGORY_PATTERN)
+    location_id: UUID | None = None
 
 
 class PhotoResponse(BaseModel):
@@ -197,6 +200,7 @@ class PhotoResponse(BaseModel):
     # prefer the thumb endpoint for grid/timeline renders and only fall back
     # to the full file when this is false or the client needs the original.
     has_thumbnail: bool = False
+    location_id: UUID | None = None
 
 
 class PhotoListResponse(BaseModel):
@@ -622,6 +626,8 @@ class ShareLinkCreate(BaseModel):
 
     password: str | None = Field(default=None, min_length=1, max_length=128)
     expires_in_days: int | None = Field(default=None, ge=1, le=365)
+    permission: str = Field(default="view", pattern="^(view|comment|respond)$")
+    label: str | None = Field(default=None, max_length=255)
 
 
 class ShareLinkResponse(BaseModel):
@@ -632,7 +638,11 @@ class ShareLinkResponse(BaseModel):
     id: UUID
     token: str
     url: str
-    document_id: UUID
+    document_id: UUID | None = None
+    folder_id: UUID | None = None
+    scope: str = "document"
+    permission: str = "view"
+    label: str | None = None
     requires_password: bool = False
     expires_at: datetime | None = None
     created_at: datetime
@@ -648,11 +658,44 @@ class ShareLinkListItem(BaseModel):
     id: UUID
     token: str
     url: str
+    scope: str = "document"
+    permission: str = "view"
+    label: str | None = None
     requires_password: bool = False
     expires_at: datetime | None = None
     created_at: datetime
+    last_accessed_at: datetime | None = None
     download_count: int = 0
     revoked: bool = False
+
+
+class ShareLinkEventItem(BaseModel):
+    """One row of a share link's audit log, for the link's owner."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    action: str
+    target_kind: str | None = None
+    target_id: str | None = None
+    guest_name: str | None = None
+    guest_email: str | None = None
+    created_at: datetime
+
+
+class FolderShareFile(BaseModel):
+    """One file a folder link exposes."""
+
+    id: UUID
+    name: str
+    file_size: int | None = None
+    mime_type: str | None = None
+    download_url: str
+
+
+class FolderShareListing(BaseModel):
+    folder_name: str
+    files: list[FolderShareFile]
 
 
 class ShareLinkPublicInfo(BaseModel):
@@ -665,6 +708,8 @@ class ShareLinkPublicInfo(BaseModel):
     filename: str
     requires_password: bool = False
     expired: bool = False
+    scope: str = "document"
+    permission: str = "view"
 
 
 class ShareLinkAccessRequest(BaseModel):
@@ -846,3 +891,33 @@ class LinkedRecordsResponse(BaseModel):
     rfis: list[LinkedRecord] = Field(default_factory=list)
     ncrs: list[LinkedRecord] = Field(default_factory=list)
     change_orders: list[LinkedRecord] = Field(default_factory=list)
+
+
+class SignedLinkCreate(BaseModel):
+    """Options for an expiring signed download link."""
+
+    expires_in: int = Field(default=900, ge=60, le=7 * 24 * 3600)
+    disposition: Literal["attachment", "inline"] = "attachment"
+    one_time: bool = False
+
+
+class SignedLinkResponse(BaseModel):
+    """A minted signed link (same-origin path)."""
+
+    url: str
+    expires_at: datetime
+    one_time: bool
+
+
+class ShareLinkListResponse(BaseModel):
+    items: list[ShareLinkListItem]
+    total: int
+    offset: int = 0
+    limit: int = 500
+
+
+class ShareLinkEventListResponse(BaseModel):
+    items: list[ShareLinkEventItem]
+    total: int
+    offset: int = 0
+    limit: int = 500

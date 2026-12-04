@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Os {pct} % previstos para {period} contradizem os {other_pct} % previstos para {other}; um plano acumulado nunca desce.",
       "suggestion": "Corrija as percentagens previstas para que aumentem de um período para o seguinte."
+    },
+    "location_hierarchy": {
+      "fail": "Um(a) {kind} não pode ficar sob um(a) {parent_kind} ({ref}); a hierarquia é obra > edifício > nível > zona, divisão ou área da malha.",
+      "suggestion": "Escolha um elemento superior de tipo mais alto ou altere o tipo desta localização."
+    },
+    "location_polygon": {
+      "fail": "O contorno de {ref} tem {points} pontos utilizáveis; um contorno precisa de pelo menos 3 pontos dentro da folha (0 a 1).",
+      "suggestion": "Redesenhe o contorno na folha com pelo menos três cantos."
+    },
+    "location_code_taken": {
+      "fail": "O código {code} já é usado por outra localização deste projeto.",
+      "suggestion": "Escolha um código único dentro do projeto."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} cai de {previous}% para {new}%; o avanço de uma zona normalmente só sobe.",
+      "suggestion": "Verifique a leitura ou registre por que o trabalho foi removido ou refeito."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} não tem foto nem nota como evidência, e este projeto exige evidência para o avanço.",
+      "suggestion": "Anexe uma foto ou adicione uma nota descrevendo o que foi verificado na obra."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "O item {ordinal} obtém sua quantidade da seção acima, mas nenhuma seção acima dele está mais vinculada a elementos do modelo",
       "suggestion": "Vincule novamente a seção a elementos do modelo ou dê ao item elementos próprios ou uma quantidade manual"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "O exemplo {value} da regra {skill} contradiz a regra.",
+      "suggestion": "Corrija o exemplo ou a regra {skill} para que coincidam."
+    },
+    "template_unverified": {
+      "fail": "A regra {skill} vem de um modelo não verificado em relação à edição em vigor.",
+      "suggestion": "Verifique a regra {skill} em relação à norma em vigor e salve-a para confirmar."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "A folha {document} à qual este problema está fixado já não existe.",
+      "suggestion": "Fixe o problema a uma folha que ainda esteja no projeto ou remova o pin."
+    },
+    "version_missing": {
+      "fail": "A versão {version} da folha à qual este problema está fixado foi eliminada.",
+      "suggestion": "Fixe o problema à versão atual da folha."
+    },
+    "model_missing": {
+      "fail": "O modelo {model} ao qual este problema está fixado já não existe.",
+      "suggestion": "Fixe o problema a elementos de um modelo que ainda esteja no projeto."
+    },
+    "elements_missing": {
+      "fail": "{count} elemento(s) fixado(s) não estão no modelo, o primeiro {first}.",
+      "suggestion": "Selecione novamente os elementos no modelo atual e volte a fixar o problema."
+    },
+    "sheet_superseded": {
+      "fail": "O problema está fixado a uma revisão de folha substituída (rev. {revision}).",
+      "suggestion": "Verifique o pin na revisão atual; é transferido automaticamente."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "O tipo de widget {widget_type} não está registado.",
+      "suggestion": "Escolha um tipo de widget registado ou ative o módulo que o fornece."
+    },
+    "widget_kpi_unknown": {
+      "fail": "O widget lê o KPI {kpi_code}, que não está definido.",
+      "suggestion": "Escolha um KPI existente ou defina-o como KPI personalizado."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "A abertura não tem dimensões: uma abertura de forma {shape} precisa das medidas antes do envio.",
+      "suggestion": "Indique largura e altura para uma abertura retangular, ou o diâmetro para uma circular."
+    },
+    "size_implausible": {
+      "fail": "Uma dimensão de abertura de {value} {unit} está fora do intervalo plausível.",
+      "suggestion": "Verifique a unidade e o valor; as aberturas são indicadas em milímetros."
+    },
+    "host_thickness_implausible": {
+      "fail": "Uma espessura de {value} {unit} não é plausível para parede, laje ou viga.",
+      "suggestion": "Verifique o elemento hospedeiro e a sua espessura, ou indique a espessura manualmente."
+    },
+    "beam_depth_ratio": {
+      "fail": "Uma abertura de {size} mm corta mais de {ratio} % de uma viga com {depth} mm de altura.",
+      "suggestion": "Peça ao engenheiro de estruturas para verificar a viga, ou mova ou reduza a abertura."
+    },
+    "fire_rating_missing": {
+      "fail": "O elemento hospedeiro tem resistência ao fogo ({rating}) mas a abertura não indica nenhuma.",
+      "suggestion": "Indique a resistência ao fogo que a selagem da passagem deve manter."
+    },
+    "firestop_missing": {
+      "fail": "O elemento hospedeiro tem resistência ao fogo ({rating}) mas não está prevista selagem corta-fogo.",
+      "suggestion": "Assinale que a abertura precisa de selagem corta-fogo e indique o sistema."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} está declarado como aplicável a este projeto, mas já não está em vigor (substituído por {successor}).",
+      "suggestion": "Selecione a edição em vigor nas definições de normas do projeto ou registe porque a edição anterior ainda se aplica."
+    },
+    "superseded_reference": {
+      "fail": "Um registo do tipo {record} cita {citation}, de uma norma que já não está em vigor (substituída por {successor}).",
+      "suggestion": "Verifique a cláusula na edição em vigor e atualize a referência."
+    },
+    "unverified_reference": {
+      "fail": "{citation} provém de dados de exemplo ainda não conferidos com o texto publicado.",
+      "suggestion": "Confira o número e o título com a edição oficial antes de confiar neles."
+    },
+    "effective_dates": {
+      "fail": "{document} deixa de se aplicar em {end}, antes de entrar em vigor em {start}.",
+      "suggestion": "Corrija as datas de vigência do documento."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} não segue a máscara de nomenclatura (campos: {fields}). Nome sugerido: {suggestion}.",
+      "suggestion": "Renomeie o arquivo para o nome sugerido ou corrija os campos listados."
+    },
+    "mask_configured": {
+      "fail": "O projeto não possui máscara de nomenclatura de documentos, por isso os nomes de arquivo não são verificados.",
+      "suggestion": "Escolha uma predefinição de nomenclatura nas configurações do CDE e defina o modo como aviso ou bloqueio."
+    },
+    "originator_matches_org": {
+      "fail": "O contêiner {name} tem o código de originador {originator}, mas pertence à organização {org_code}.",
+      "suggestion": "Defina o campo originador com o código da organização proprietária ou mova o contêiner para a organização correta."
     }
   }
 }

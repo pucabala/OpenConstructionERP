@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "{table} таблицасында саптар бар.",
+  "document_tables.rules.empty_fail": "{table} таблицасы бош.",
+  "document_tables.rules.no_tables": "Таблицалар табылган жок.",
+  "document_tables.rules.numeric_ok": "{table} таблицасынын ар бир сан мамычасында сандар бар.",
+  "document_tables.rules.numeric_fail": "{table} таблицасы, {column} мамычасы: \"{value}\" сан эмес.",
+  "document_tables.rules.header_ok": "{table} таблицасында баш сап бар.",
+  "document_tables.rules.header_fail": "{table} таблицасында баш сап жок; мамычалары номерленген.",
   "capital_plan": {
     "export": {
       "sheet": "Капитал планы",
@@ -1881,6 +1888,97 @@
           "subcontractor": "Субподряддык келишим"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Тешиктер реестри",
+        "col_number": "№",
+        "col_level": "Деңгээл",
+        "col_host": "Көтөрүүчү элемент",
+        "col_title": "Сүрөттөмө",
+        "col_system": "Система",
+        "col_size": "Өлчөмү (мм)",
+        "col_fire": "Отко туруктуулук",
+        "col_seal": "Бекитме системасы",
+        "col_decided": "Чечим",
+        "col_requesting": "Арыз берген бөлүм",
+        "col_host_stable_id": "Элемент ID",
+        "col_coordinates": "Координаттар (м)",
+        "register_filename": "teshikter-reestri"
+      },
+      "labels": {
+        "status": {
+          "draft": "Долбоор",
+          "submitted": "Жөнөтүлдү",
+          "under_review": "Каралууда",
+          "approved": "Макулдашылды",
+          "approved_with_changes": "Өзгөртүүлөр менен макулдашылды",
+          "rejected": "Четке кагылды",
+          "built": "Аткарылды",
+          "verified": "Кабыл алынды",
+          "withdrawn": "Кайтарылды",
+          "resolved": "Чечилди"
+        },
+        "system": {
+          "duct": "Аба өткөргүч",
+          "pipe": "Түтүк",
+          "cable_tray": "Кабель науасы",
+          "conduit": "Кабель түтүгү",
+          "busbar": "Шина өткөргүч",
+          "sprinkler": "Спринклер",
+          "drainage": "Канализация",
+          "gas": "Газ",
+          "other": "Башка"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Маселелер реестри",
+        "col_reference": "Шилт.",
+        "col_source": "Булак",
+        "col_title": "Маселе",
+        "col_status": "Абалы",
+        "col_priority": "Артыкчылык",
+        "col_assignee": "Жооптуу",
+        "col_company": "Компания",
+        "col_due": "Мөөнөтү",
+        "col_location": "Жайгашкан жери",
+        "col_revision": "Көтөрүлгөн редакция",
+        "empty_register": "Бул реестрге туура келген маселе жок.",
+        "register_filename": "maseleler-reestri"
+      },
+      "labels": {
+        "source": {
+          "punch": "Кемчиликти оңдоо пункту",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Коллизия",
+          "bcf": "BCF темасы",
+          "inspection": "Текшерүү",
+          "supervision": "Көзөмөл эскертүүсү",
+          "task": "Тапшырма",
+          "defect": "Кемчилик",
+          "commissioning": "Ишке киргизүү-жөнгө салуу",
+          "neighbour": "Кошунанын даттануусу",
+          "markup": "Белгилөө",
+          "opening": "Тешик боюнча өтүнүч",
+          "site_notice": "Объект билдирүүсү"
+        },
+        "status": {
+          "open": "Ачык",
+          "in_progress": "Аткарылууда",
+          "resolved": "Чечилди",
+          "closed": "Жабык"
+        },
+        "priority": {
+          "critical": "Критикалык",
+          "high": "Жогору",
+          "medium": "Орто",
+          "low": "Төмөн",
+          "none": "Жок"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2174,7 +2272,19 @@
       "notifications.monitoring.alert.title": "Байкоо эскертүүсү",
       "notifications.monitoring.action.title": "Байкоонун аракет деңгээли",
       "notifications.monitoring.alarm.title": "Байкоо дабышы",
-      "notifications.monitoring.crossed.body": "Чекит {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Чекит {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Башкаруу панелинин снимогу сакталды",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} панелинин PDF-снимогу долбоордун CDE'синде.",
+      "notification.opening_submitted_title": "Кароого тешик боюнча арыз",
+      "notification.opening_submitted_body": "{number} - {title}, мөөнөтү {due_date}",
+      "notification.opening_approved_title": "Тешик боюнча арыз макулдашылды",
+      "notification.opening_approved_with_changes_title": "Тешик өзгөртүүлөр менен макулдашылды",
+      "notification.opening_rejected_title": "Тешик боюнча арыз четке кагылды",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Сизге маселе дайындалды",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Маселеге тышкы жооп",
+      "notifications.issues.guest_response.body": "{guest} ({company}) «{title}» маселесине жооп берди."
     },
     "schedule_headers": {
       "headers": {
@@ -2757,7 +2867,15 @@
       "export_not_ready": "Экспорт азырынча даяр эмес",
       "gps_pair": "Кеңдикти жана узундукту чогуу көрсөтүңүз",
       "bad_ai_kinds": "Жазууну, тегдерди, жүрүштү же коркунучту тандаңыз",
-      "file_missing": "Сүрөт файлы сактоочуда жок"
+      "file_missing": "Сүрөт файлы сактоочуда жок",
+      "walk_not_found": "Объектини кыдыруу табылган жок",
+      "walk_point_not_found": "Бул кыдырууда тартуу чекити табылган жок",
+      "walk_route_not_found": "Долбоордо бул маршруттагы кыдыруу жок",
+      "walk_too_many_points": "Кыдырууда эң көп {max} чекит болушу мүмкүн",
+      "walk_station_taken": "{station} станциясы бул кыдырууда мурунтан колдонулган",
+      "walk_reorder_mismatch": "Жаңы тартип кыдыруунун ар бир чекитин так бир жолу камтышы керек",
+      "issue_module_unavailable": "Бул көйгөй түрүнүн модулу орнотулган эмес",
+      "walk_without_sheet": "Бул кыдыруу чийме барагына жайгаштырылган эмес"
     },
     "validation": {
       "taken_at_missing": "'{name}' сүрөтүндө тартылган убакыт жок",
@@ -2780,6 +2898,18 @@
       "hazard_open_fix": "Коопсуздук байкоосун жазып, сүрөттү ага байланыштырыңыз",
       "file_missing": "'{name}' сүрөтүнүн файлы сактоочуда жок",
       "file_missing_fix": "Сүрөттү кайра жүктөңүз же камдык нускадан калыбына келтириңиз"
+    },
+    "walk_validation": {
+      "point_off_sheet": "{station} чекити барактан тышкары",
+      "point_off_sheet_fix": "Чекитти чиймеге жылдырыңыз",
+      "heading_missing": "{station} чекитинин багыты жок",
+      "heading_missing_fix": "Панораманын борбору кайсы жакты караарын көрсөтүңүз",
+      "point_not_captured": "{station} чекитинде азырынча сүрөт жок",
+      "point_not_captured_fix": "Бул чекитте панорама тартыңыз",
+      "not_panorama": "{station} чекитиндеги сүрөт 360° панорама эмес",
+      "not_panorama_fix": "360° сүрөт тартыңыз же сүрөттү панорама деп белгилеңиз",
+      "panorama_small": "{station} чекитиндеги панораманын туурасы {width} px, {min} px'ден аз",
+      "panorama_small_fix": "Жогорураак тартуу чечилишин колдонуңуз"
     }
   },
   "monitoring.crossed.fail": "Чекит {id}: жылышуу {d} мм же ылдамдык {r} мм/күн {level} деңгээлинен ашты",
@@ -2806,5 +2936,11 @@
   "monitoring.report.findings": "Корутундулар",
   "monitoring.report.no_profile": "Профиль жок, бирин коюңуз",
   "monitoring.report.ack_yes": "Ооба",
-  "monitoring.report.ack_no": "Жок"
+  "monitoring.report.ack_no": "Жок",
+  "issues_register": {
+    "overdue": "'{title}' маселеси ачык, анын мөөнөтү {due} болгон",
+    "unassigned": "'{title}' маселеси ачык, эч кимге дайындалган эмес",
+    "stale": "'{title}' маселеси {raised} күнү көтөрүлгөн; учурдагы редакция {current}",
+    "urgent_no_due": "'{title}' шашылыш маселесинин мөөнөтү жок"
+  }
 }

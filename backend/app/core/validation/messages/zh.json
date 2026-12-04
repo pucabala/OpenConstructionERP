@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "{period} 的计划 {pct}% 与 {other} 的计划 {other_pct}% 相矛盾；累计计划不会下降。",
       "suggestion": "请修正计划百分比，使其逐期递增。"
+    },
+    "location_hierarchy": {
+      "fail": "{kind}不能位于{parent_kind}（{ref}）之下；层级为 工地 > 建筑 > 楼层 > 区域、房间或网格区。",
+      "suggestion": "请选择更高类型的上级，或更改此位置的类型。"
+    },
+    "location_polygon": {
+      "fail": "{ref}的轮廓有 {points} 个可用点；轮廓需要在图纸范围内（0 到 1）至少有 3 个点。",
+      "suggestion": "请在图纸上重新绘制轮廓，至少包含三个角点。"
+    },
+    "location_code_taken": {
+      "fail": "编码 {code} 已被本项目的另一个位置使用。",
+      "suggestion": "请选择在项目内唯一的编码。"
+    },
+    "zone_progress_regression": {
+      "fail": "{ref}从 {previous}% 降到 {new}%；区域进度通常只会上升。",
+      "suggestion": "请核对读数，或注明为何拆除或返工。"
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref}没有照片或备注作为证据，而本项目要求进度必须有证据。",
+      "suggestion": "请附上照片，或添加说明现场检查内容的备注。"
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "清单项 {ordinal} 从上级分部取工程量，但其上方已没有任何分部关联模型构件",
       "suggestion": "将分部重新关联到模型构件，或为清单项指定自身构件或手工工程量"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "规则 {skill} 的示例 {value} 与规则相矛盾。",
+      "suggestion": "请修正示例或规则 {skill}，使两者一致。"
+    },
+    "template_unverified": {
+      "fail": "规则 {skill} 来自尚未按现行版本核对的模板。",
+      "suggestion": "请按现行标准核对规则 {skill}，然后保存以确认。"
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "此问题固定所在的图纸 {document} 已不存在。",
+      "suggestion": "请将问题固定到项目中仍存在的图纸，或移除标记。"
+    },
+    "version_missing": {
+      "fail": "此问题固定所在的图纸版本 {version} 已被删除。",
+      "suggestion": "请将问题固定到图纸的当前版本。"
+    },
+    "model_missing": {
+      "fail": "此问题固定所在的模型 {model} 已不存在。",
+      "suggestion": "请将问题固定到项目中仍存在的模型的构件上。"
+    },
+    "elements_missing": {
+      "fail": "已固定的 {count} 个构件不在模型中，第一个是 {first}。",
+      "suggestion": "请在当前模型中重新选择构件，并重新固定该问题。"
+    },
+    "sheet_superseded": {
+      "fail": "该问题固定在已被取代的图纸版本上（版本 {revision}）。",
+      "suggestion": "请在当前版本上检查标记；它会自动沿用。"
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "小组件类型 {widget_type} 未注册。",
+      "suggestion": "请选择已注册的小组件类型，或启用提供该类型的模块。"
+    },
+    "widget_kpi_unknown": {
+      "fail": "该小组件读取的 KPI {kpi_code} 未定义。",
+      "suggestion": "请选择现有 KPI，或将其定义为自定义 KPI。"
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "洞口没有尺寸：{shape} 形洞口在提交前需要填写尺寸。",
+      "suggestion": "矩形洞口请填写宽度和高度，圆形洞口请填写直径。"
+    },
+    "size_implausible": {
+      "fail": "洞口尺寸 {value} {unit} 超出合理范围。",
+      "suggestion": "请检查单位和数值；洞口尺寸以毫米填写。"
+    },
+    "host_thickness_implausible": {
+      "fail": "厚度 {value} {unit} 对墙、板或梁来说不合理。",
+      "suggestion": "请检查宿主构件及其厚度，或手动填写厚度。"
+    },
+    "beam_depth_ratio": {
+      "fail": "{size} mm 的洞口削弱了 {depth} mm 高梁的 {ratio} % 以上。",
+      "suggestion": "请结构工程师复核该梁，或移动、缩小洞口。"
+    },
+    "fire_rating_missing": {
+      "fail": "宿主构件有耐火等级（{rating}），但洞口未注明耐火等级。",
+      "suggestion": "请填写穿墙封堵必须保持的耐火等级。"
+    },
+    "firestop_missing": {
+      "fail": "宿主构件有耐火等级（{rating}），但未要求防火封堵。",
+      "suggestion": "请标明洞口需要防火封堵，并注明封堵系统。"
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} 被声明适用于本项目，但已失效（由 {successor} 替代）。",
+      "suggestion": "请在项目规范设置中选择现行版本，或记录旧版本仍适用的理由。"
+    },
+    "superseded_reference": {
+      "fail": "一条 {record} 记录引用了已失效规范中的 {citation}（由 {successor} 替代）。",
+      "suggestion": "请在现行版本中核对该条款并更新引用。"
+    },
+    "unverified_reference": {
+      "fail": "{citation} 来自尚未与正式文本核对的示例数据。",
+      "suggestion": "使用前请对照正式版本核对编号和标题。"
+    },
+    "effective_dates": {
+      "fail": "{document} 的失效日期 {end} 早于生效日期 {start}。",
+      "suggestion": "请更正文件的有效日期。"
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} 不符合命名规则（字段：{fields}）。建议名称：{suggestion}。",
+      "suggestion": "将文件重命名为建议名称，或更正所列字段。"
+    },
+    "mask_configured": {
+      "fail": "项目未设置文档命名规则，因此不会检查文件名。",
+      "suggestion": "在 CDE 设置中选择一个命名预设，并将模式设为警告或阻止。"
+    },
+    "originator_matches_org": {
+      "fail": "容器 {name} 的发起方代码为 {originator}，但它归属于组织 {org_code}。",
+      "suggestion": "将发起方字段设为所属组织的代码，或将容器移至正确的组织。"
     }
   }
 }

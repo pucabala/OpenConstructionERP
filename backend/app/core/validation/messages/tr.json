@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "{period} için planlanan %{pct}, {other} için planlanan %{other_pct} ile çelişiyor; kümülatif plan hiçbir zaman düşmez.",
       "suggestion": "Planlanan yüzdeleri dönemden döneme artacak şekilde düzeltin."
+    },
+    "location_hierarchy": {
+      "fail": "{kind}, {parent_kind} ({ref}) altında yer alamaz; hiyerarşi şantiye > bina > kat > bölge, oda veya aks alanı şeklindedir.",
+      "suggestion": "Daha üst türde bir üst öğe seçin veya bu konumun türünü değiştirin."
+    },
+    "location_polygon": {
+      "fail": "{ref} konturunun {points} kullanılabilir noktası var; bir kontur için paftanın içinde (0 ile 1 arası) en az 3 nokta gerekir.",
+      "suggestion": "Konturu paftada en az üç köşeyle yeniden çizin."
+    },
+    "location_code_taken": {
+      "fail": "{code} kodu bu projedeki başka bir konum tarafından zaten kullanılıyor.",
+      "suggestion": "Proje içinde benzersiz bir kod seçin."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} %{previous} değerinden %{new} değerine düşüyor; bölge ilerlemesi normalde yalnızca artar.",
+      "suggestion": "Ölçümü kontrol edin veya işin neden sökülüp yeniden yapıldığını not edin."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} için kanıt olarak fotoğraf veya not yok ve bu proje ilerleme için kanıt gerektiriyor.",
+      "suggestion": "Bir fotoğraf ekleyin veya şantiyede nelerin kontrol edildiğini anlatan bir not girin."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Kalem {ordinal} miktarını üst bölümden alıyor, ancak üstündeki hiçbir bölüm artık model öğelerine bağlı değil",
       "suggestion": "Bölümü yeniden model öğelerine bağlayın veya kaleme kendi öğelerini ya da elle girilmiş bir miktar verin"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "{skill} kuralının {value} örneği kuralla çelişiyor.",
+      "suggestion": "Örneği veya {skill} kuralını uyumlu olacak şekilde düzeltin."
+    },
+    "template_unverified": {
+      "fail": "{skill} kuralı, yürürlükteki baskıya göre kontrol edilmemiş bir şablondan geliyor.",
+      "suggestion": "{skill} kuralını yürürlükteki standarda göre kontrol edin ve onaylamak için kaydedin."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Bu sorunun sabitlendiği {document} paftası artık yok.",
+      "suggestion": "Sorunu projede hâlâ bulunan bir pafta üzerine sabitleyin veya pini kaldırın."
+    },
+    "version_missing": {
+      "fail": "Bu sorunun sabitlendiği {version} pafta sürümü silindi.",
+      "suggestion": "Sorunu paftanın güncel sürümüne sabitleyin."
+    },
+    "model_missing": {
+      "fail": "Bu sorunun sabitlendiği {model} modeli artık yok.",
+      "suggestion": "Sorunu projede hâlâ bulunan bir modelin öğelerine sabitleyin."
+    },
+    "elements_missing": {
+      "fail": "Sabitlenen {count} öğe modelde yok, ilki {first}.",
+      "suggestion": "Öğeleri güncel modelde yeniden seçin ve sorunu yeniden sabitleyin."
+    },
+    "sheet_superseded": {
+      "fail": "Sorun, yerine yenisi geçen bir pafta revizyonuna sabitlenmiş (rev. {revision}).",
+      "suggestion": "Pini güncel revizyonda kontrol edin; otomatik olarak taşınır."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "{widget_type} pano bileşeni türü kayıtlı değil.",
+      "suggestion": "Kayıtlı bir bileşen türü seçin veya onu sağlayan modülü etkinleştirin."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Bileşen, tanımlı olmayan {kpi_code} KPI'ını okuyor.",
+      "suggestion": "Mevcut bir KPI seçin veya özel KPI olarak tanımlayın."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Boşluğun ölçüsü yok: {shape} biçimindeki bir boşluğun gönderilmeden önce ölçüleri girilmelidir.",
+      "suggestion": "Dikdörtgen boşluk için genişlik ve yükseklik, dairesel boşluk için çap girin."
+    },
+    "size_implausible": {
+      "fail": "{value} {unit} boşluk ölçüsü makul aralığın dışında.",
+      "suggestion": "Birimi ve değeri kontrol edin; boşluklar milimetre olarak girilir."
+    },
+    "host_thickness_implausible": {
+      "fail": "{value} {unit} kalınlık bir duvar, döşeme veya kiriş için makul değil.",
+      "suggestion": "Taşıyıcı elemanı ve kalınlığını kontrol edin veya kalınlığı elle girin."
+    },
+    "beam_depth_ratio": {
+      "fail": "{size} mm'lik bir boşluk, {depth} mm yüksekliğindeki kirişin %{ratio} fazlasını zayıflatıyor.",
+      "suggestion": "Kirişi statik mühendisine kontrol ettirin veya boşluğu taşıyın ya da küçültün."
+    },
+    "fire_rating_missing": {
+      "fail": "Taşıyıcı eleman yangına dayanıklı ({rating}) ancak boşluk için yangın dayanımı belirtilmemiş.",
+      "suggestion": "Geçiş yalıtımının koruması gereken yangın dayanımını girin."
+    },
+    "firestop_missing": {
+      "fail": "Taşıyıcı eleman yangına dayanıklı ({rating}) ancak yangın durdurucu öngörülmemiş.",
+      "suggestion": "Boşluğun yangın durdurucu gerektirdiğini işaretleyin ve sistemi belirtin."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} bu projeye uygulanabilir olarak belirtilmiş ancak artık yürürlükte değil (yerine geçen: {successor}).",
+      "suggestion": "Projenin standart ayarlarından yürürlükteki baskıyı seçin veya eski baskının neden hâlâ geçerli olduğunu kaydedin."
+    },
+    "superseded_reference": {
+      "fail": "{record} türündeki bir kayıt, artık yürürlükte olmayan bir standarttan {citation} maddesine atıf yapıyor (yerine geçen: {successor}).",
+      "suggestion": "Maddeyi yürürlükteki baskıda kontrol edin ve atfı güncelleyin."
+    },
+    "unverified_reference": {
+      "fail": "{citation}, yayımlanmış metinle henüz karşılaştırılmamış örnek verilerden geliyor.",
+      "suggestion": "Güvenmeden önce numarayı ve başlığı resmî baskıyla karşılaştırın."
+    },
+    "effective_dates": {
+      "fail": "{document} {end} tarihinde sona eriyor; bu, {start} başlangıç tarihinden önce.",
+      "suggestion": "Belgenin yürürlük tarihlerini düzeltin."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name}, adlandırma maskesine uymuyor (alanlar: {fields}). Önerilen ad: {suggestion}.",
+      "suggestion": "Dosyayı önerilen ada yeniden adlandırın veya listelenen alanları düzeltin."
+    },
+    "mask_configured": {
+      "fail": "Projenin belge adlandırma maskesi yok, bu nedenle dosya adları denetlenmiyor.",
+      "suggestion": "CDE ayarlarında bir adlandırma ön ayarı seçin ve modu uyarı veya engelleme olarak ayarlayın."
+    },
+    "originator_matches_org": {
+      "fail": "{name} konteynerinin originator kodu {originator}, ancak {org_code} kuruluşuna ait.",
+      "suggestion": "Originator alanını sahip kuruluşun koduna ayarlayın veya konteyneri doğru kuruluşa taşıyın."
     }
   }
 }

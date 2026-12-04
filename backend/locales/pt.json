@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "A tabela {table} tem linhas.",
+  "document_tables.rules.empty_fail": "A tabela {table} está vazia.",
+  "document_tables.rules.no_tables": "Não foram encontradas tabelas.",
+  "document_tables.rules.numeric_ok": "Todas as colunas numéricas da tabela {table} contêm números.",
+  "document_tables.rules.numeric_fail": "Tabela {table}, coluna {column}: \"{value}\" não é um número.",
+  "document_tables.rules.header_ok": "A tabela {table} tem linha de cabeçalho.",
+  "document_tables.rules.header_fail": "A tabela {table} não tem linha de cabeçalho; as colunas estão numeradas.",
   "costs.catalog_name_unavailable": "Este nome não pode ser usado para um novo catálogo. Escolha outro nome.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Subcontrato"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Registo de aberturas",
+        "col_number": "N.º",
+        "col_level": "Piso",
+        "col_host": "Elemento hospedeiro",
+        "col_title": "Descrição",
+        "col_system": "Instalação",
+        "col_size": "Dimensões (mm)",
+        "col_fire": "Resistência ao fogo",
+        "col_seal": "Sistema de selagem",
+        "col_decided": "Decidido",
+        "col_requesting": "Disciplina requerente",
+        "col_host_stable_id": "ID do elemento",
+        "col_coordinates": "Coordenadas (m)",
+        "register_filename": "registo-aberturas"
+      },
+      "labels": {
+        "status": {
+          "draft": "Rascunho",
+          "submitted": "Enviado",
+          "under_review": "Em análise",
+          "approved": "Aprovado",
+          "approved_with_changes": "Aprovado com alterações",
+          "rejected": "Rejeitado",
+          "built": "Executado",
+          "verified": "Verificado",
+          "withdrawn": "Retirado",
+          "resolved": "Resolvido"
+        },
+        "system": {
+          "duct": "Conduta",
+          "pipe": "Tubo",
+          "cable_tray": "Esteira de cabos",
+          "conduit": "Tubo de proteção",
+          "busbar": "Barramento",
+          "sprinkler": "Sprinkler",
+          "drainage": "Drenagem",
+          "gas": "Gás",
+          "other": "Outro"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Registo de ocorrências",
+        "col_reference": "Ref.",
+        "col_source": "Origem",
+        "col_title": "Ocorrência",
+        "col_status": "Estado",
+        "col_priority": "Prioridade",
+        "col_assignee": "Responsável",
+        "col_company": "Empresa",
+        "col_due": "Prazo",
+        "col_location": "Localização",
+        "col_revision": "Criada na rev.",
+        "empty_register": "Nenhuma ocorrência corresponde a este registo.",
+        "register_filename": "registo-de-ocorrencias"
+      },
+      "labels": {
+        "source": {
+          "punch": "Item de pendência",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Interferência",
+          "bcf": "Tópico BCF",
+          "inspection": "Inspeção",
+          "supervision": "Observação de fiscalização",
+          "task": "Tarefa",
+          "defect": "Defeito",
+          "commissioning": "Comissionamento",
+          "neighbour": "Reclamação de vizinhos",
+          "markup": "Marcação",
+          "opening": "Pedido de abertura",
+          "site_notice": "Aviso de obra"
+        },
+        "status": {
+          "open": "Aberta",
+          "in_progress": "Em curso",
+          "resolved": "Resolvida",
+          "closed": "Fechada"
+        },
+        "priority": {
+          "critical": "Crítica",
+          "high": "Alta",
+          "medium": "Média",
+          "low": "Baixa",
+          "none": "Nenhuma"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Alerta de monitorização",
       "notifications.monitoring.action.title": "Nível de ação da monitorização",
       "notifications.monitoring.alarm.title": "Alarme de monitorização",
-      "notifications.monitoring.crossed.body": "Ponto {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Ponto {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Instantâneo do painel arquivado",
+      "notifications.bi.dashboard_snapshot.body": "Um instantâneo em PDF de {dashboard} está no CDE do projeto.",
+      "notification.opening_submitted_title": "Pedido de abertura para análise",
+      "notification.opening_submitted_body": "{number} - {title}, prazo {due_date}",
+      "notification.opening_approved_title": "Pedido de abertura aprovado",
+      "notification.opening_approved_with_changes_title": "Abertura aprovada com alterações",
+      "notification.opening_rejected_title": "Pedido de abertura rejeitado",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Um problema foi atribuído a você",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Resposta externa em um problema",
+      "notifications.issues.guest_response.body": "{guest} ({company}) respondeu em “{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2719,7 +2829,15 @@
       "export_not_ready": "A exportação ainda não está pronta",
       "gps_pair": "Informe latitude e longitude juntas",
       "bad_ai_kinds": "Escolha legenda, tags, avanço da obra ou perigo",
-      "file_missing": "O arquivo da foto não está no armazenamento"
+      "file_missing": "O arquivo da foto não está no armazenamento",
+      "walk_not_found": "Visita de obra não encontrada",
+      "walk_point_not_found": "Ponto de captura não encontrado nesta visita",
+      "walk_route_not_found": "Não existe visita com esta rota no projeto",
+      "walk_too_many_points": "Uma visita pode ter no máximo {max} pontos",
+      "walk_station_taken": "A estação {station} já é usada nesta visita",
+      "walk_reorder_mismatch": "A nova ordem deve listar cada ponto da visita exatamente uma vez",
+      "issue_module_unavailable": "O módulo deste tipo de ocorrência não está instalado",
+      "walk_without_sheet": "Esta visita não está colocada numa folha de desenho"
     },
     "validation": {
       "taken_at_missing": "A foto '{name}' não tem horário de captura",
@@ -2742,6 +2860,18 @@
       "hazard_open_fix": "Registre uma observação de segurança e vincule a foto",
       "file_missing": "O arquivo da foto '{name}' não está no armazenamento",
       "file_missing_fix": "Envie a foto de novo ou restaure-a de um backup"
+    },
+    "walk_validation": {
+      "point_off_sheet": "O ponto {station} está fora da folha",
+      "point_off_sheet_fix": "Mova o ponto para o desenho",
+      "heading_missing": "O ponto {station} não tem orientação",
+      "heading_missing_fix": "Defina para onde aponta o centro do panorama",
+      "point_not_captured": "O ponto {station} ainda não tem foto",
+      "point_not_captured_fix": "Capture um panorama neste ponto",
+      "not_panorama": "A foto do ponto {station} não é um panorama 360°",
+      "not_panorama_fix": "Capture uma foto 360° ou marque a foto como panorama",
+      "panorama_small": "O panorama do ponto {station} tem {width} px de largura, abaixo de {min} px",
+      "panorama_small_fix": "Use uma resolução de captura maior"
     }
   },
   "capital_plan": {
@@ -2784,5 +2914,11 @@
   "monitoring.report.findings": "Conclusões",
   "monitoring.report.no_profile": "Sem perfil, defina um",
   "monitoring.report.ack_yes": "Sim",
-  "monitoring.report.ack_no": "Não"
+  "monitoring.report.ack_no": "Não",
+  "issues_register": {
+    "overdue": "A ocorrência '{title}' está aberta e venceu em {due}",
+    "unassigned": "A ocorrência '{title}' está aberta sem responsável",
+    "stale": "A ocorrência '{title}' foi criada em {raised}; a revisão atual é {current}",
+    "urgent_no_due": "A ocorrência urgente '{title}' não tem prazo"
+  }
 }

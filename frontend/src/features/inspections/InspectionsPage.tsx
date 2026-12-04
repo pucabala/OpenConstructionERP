@@ -37,9 +37,11 @@ import {
   Upload,
 } from 'lucide-react';
 import { Button, Card, Badge, EmptyState, Breadcrumb, ConfirmDialog, RecoveryCard, SkeletonTable, IntroRichText, ModuleGuideButton, CollapsibleSection, WideModal } from '@/shared/ui';
+import { NormReferencesPanel } from '@/features/norms-registry';
 import { RequiresProject } from '@/shared/auth/RequiresProject';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SyncStatusPill } from '@/features/field/SyncStatusPill';
+import { LocationPicker } from '@/features/locations/LocationPicker';
 import { SavedOnDeviceBadge, MergeHistoryList } from '@/features/field/OfflineRecordBits';
 import { createOrQueue, updateOrQueue, type WithOfflineFlag } from '@/features/field/offlineWrite';
 import { overlayRecords } from '@/shared/lib/offline/recordSync';
@@ -52,6 +54,7 @@ import { DateDisplay } from '@/shared/ui/DateDisplay';
 import { apiPost, triggerDownload, extractErrorMessageFromBody } from '@/shared/lib/api';
 import { fetchProjectList } from '@/shared/lib/projectList';
 import { useToastStore } from '@/stores/useToastStore';
+import { IssueNoticeButton } from '@/features/site-notices/IssueNoticeButton';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
@@ -73,6 +76,7 @@ import { inspectionsGuide } from './inspectionsGuide';
 import { InsightsPanel, InsightsToggleButton, useModuleInsights } from '@/features/insights';
 import { buildInspectionsInsights } from './inspectionsInsights';
 import { AssessmentModal } from '@/features/condition/AssessmentModal';
+import { IssueHubLink } from '@/features/issues/IssueHubLink';
 
 /* -- Constants ------------------------------------------------------------- */
 
@@ -169,6 +173,7 @@ interface InspectionFormData {
   date: string;
   inspector: string;
   location: string;
+  location_id?: string | null;
   checklist: ChecklistRow[];
 }
 
@@ -180,6 +185,7 @@ const EMPTY_FORM: InspectionFormData = {
   date: todayStr(),
   inspector: '',
   location: '',
+  location_id: null,
   checklist: [],
 };
 
@@ -220,6 +226,7 @@ export function inspectionFormData(inspection: Inspection): InspectionFormData {
     date: inspection.date || todayStr(),
     inspector: inspection.inspector || '',
     location: inspection.location || '',
+    location_id: inspection.location_id ?? null,
     checklist: inspection.checklist.map((c) => ({
       question: c.description,
       critical: c.critical,
@@ -248,6 +255,7 @@ export function buildInspectionPatch(
   if (form.date !== base.date) data.inspection_date = form.date || null;
   if (form.inspector !== base.inspector) data.inspector_id = form.inspector || null;
   if (form.location !== base.location) data.location = form.location || null;
+  if ((form.location_id ?? null) !== (base.location_id ?? null)) data.location_id = form.location_id ?? null;
   // Compared by content, not identity: rebuilding the baseline makes fresh row
   // objects every time, so a reference test would resend the whole checklist on
   // every save and defeat the point.
@@ -469,6 +477,20 @@ function CreateInspectionModal({
               })}
             />
           </div>
+
+          {projectId && (
+            <div>
+              <label htmlFor="inspection-location-id" className="oe-label">
+                {t('locations.field_location', { defaultValue: 'Location' })}
+              </label>
+              <LocationPicker
+                id="inspection-location-id"
+                projectId={projectId}
+                value={form.location_id ?? null}
+                onChange={(id) => set('location_id', id)}
+              />
+            </div>
+          )}
 
           {/* ── Checklist Section ── */}
           <div className="flex items-center gap-2 pt-2 pb-1">
@@ -852,6 +874,7 @@ const InspectionRow = React.memo(function InspectionRow({
       {expanded && (
         <div className="px-4 pb-4 pl-12 space-y-3 animate-fade-in">
           <MergeHistoryList kind="inspection" id={inspection.id} />
+          <NormReferencesPanel targetKind="inspection" targetId={inspection.id} projectId={inspection.project_id} />
           {/* Checklist */}
           {inspection.checklist && inspection.checklist.length > 0 && (
             <div className="rounded-lg bg-surface-secondary p-3">
@@ -1194,6 +1217,7 @@ export function InspectionsPage() {
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<InspectionStatus | ''>('');
+  const [locationFilter, setLocationFilter] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<InspectionType | ''>('');
 
   // Data
@@ -1212,12 +1236,13 @@ export function InspectionsPage() {
     projects.find((p) => p.id === selectedProjectId)?.name || '';
 
   const { data: page, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['inspections', projectId, statusFilter, typeFilter],
+    queryKey: ['inspections', projectId, statusFilter, typeFilter, locationFilter],
     queryFn: () =>
       fetchInspections({
         project_id: projectId,
         status: statusFilter || undefined,
         type: typeFilter || undefined,
+        location_id: locationFilter,
       }),
     enabled: !!projectId,
   });
@@ -1286,6 +1311,7 @@ export function InspectionsPage() {
           inspector: data.inspector_id ?? '',
           date: data.inspection_date ?? '',
           location: data.location ?? '',
+          location_id: data.location_id ?? null,
           result: null,
           status: 'scheduled',
           checklist: (data.checklist_data ?? []).map((c, i) => ({
@@ -1365,6 +1391,7 @@ export function InspectionsPage() {
         inspection_date: formData.date,
         inspector_id: formData.inspector || undefined,
         location: formData.location || undefined,
+        location_id: formData.location_id ?? undefined,
         checklist_data: checklist.length > 0 ? checklist : undefined,
       });
     },
@@ -1646,9 +1673,11 @@ export function InspectionsPage() {
         })}
         actions={
           <>
+            <IssueHubLink />
             <SyncStatusPill />
             <InsightsToggleButton open={insights.open} onClick={insights.toggle} />
             <ModuleGuideButton content={inspectionsGuide} />
+            <IssueNoticeButton projectId={projectId} sourceType="inspection" />
             <Button
               variant="secondary"
               size="sm"
@@ -1833,6 +1862,11 @@ export function InspectionsPage() {
             <ChevronDown size={14} />
           </div>
         </div>
+
+        {/* Location filter */}
+        <div className="sm:w-48" aria-label={t('locations.filter_location', { defaultValue: 'Location' })}>
+          <LocationPicker projectId={projectId} value={locationFilter} onChange={(id) => setLocationFilter(id)} />
+        </div>
       </div>
 
       {/* Table */}
@@ -1845,12 +1879,12 @@ export function InspectionsPage() {
           <EmptyState
             icon={<ClipboardCheck size={28} strokeWidth={1.5} />}
             title={
-              searchQuery || statusFilter || typeFilter
+              searchQuery || statusFilter || typeFilter || locationFilter
                 ? t('inspections.no_results', { defaultValue: 'No matching inspections' })
                 : t('inspections.no_inspections', { defaultValue: 'No inspections yet' })
             }
             description={
-              searchQuery || statusFilter || typeFilter
+              searchQuery || statusFilter || typeFilter || locationFilter
                 ? t('inspections.no_results_hint', {
                     defaultValue: 'Try adjusting your search or filters',
                   })
@@ -1859,7 +1893,7 @@ export function InspectionsPage() {
                   })
             }
             action={
-              !searchQuery && !statusFilter && !typeFilter
+              !searchQuery && !statusFilter && !typeFilter && !locationFilter
                 ? {
                     label: t('inspections.new_inspection', {
                       defaultValue: 'New Inspection',

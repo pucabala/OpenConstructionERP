@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "तालिका {table} में पंक्तियाँ हैं।",
+  "document_tables.rules.empty_fail": "तालिका {table} खाली है।",
+  "document_tables.rules.no_tables": "कोई तालिका नहीं मिली।",
+  "document_tables.rules.numeric_ok": "तालिका {table} के हर संख्या स्तंभ में संख्याएँ हैं।",
+  "document_tables.rules.numeric_fail": "तालिका {table}, स्तंभ {column}: \"{value}\" संख्या नहीं है।",
+  "document_tables.rules.header_ok": "तालिका {table} में हेडर पंक्ति है।",
+  "document_tables.rules.header_fail": "तालिका {table} में हेडर पंक्ति नहीं है; इसके स्तंभ क्रमांकित हैं।",
   "capital_plan": {
     "export": {
       "sheet": "पूँजी योजना",
@@ -1881,6 +1888,97 @@
           "subcontractor": "उप-अनुबंध"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "ओपनिंग रजिस्टर",
+        "col_number": "क्रमांक",
+        "col_level": "तल",
+        "col_host": "होस्ट तत्व",
+        "col_title": "विवरण",
+        "col_system": "सिस्टम",
+        "col_size": "आकार (मिमी)",
+        "col_fire": "अग्नि रेटिंग",
+        "col_seal": "सील सिस्टम",
+        "col_decided": "निर्णय तिथि",
+        "col_requesting": "अनुरोधकर्ता विधा",
+        "col_host_stable_id": "तत्व आईडी",
+        "col_coordinates": "निर्देशांक (मी)",
+        "register_filename": "opening-register"
+      },
+      "labels": {
+        "status": {
+          "draft": "मसौदा",
+          "submitted": "भेजा गया",
+          "under_review": "समीक्षाधीन",
+          "approved": "स्वीकृत",
+          "approved_with_changes": "बदलावों के साथ स्वीकृत",
+          "rejected": "अस्वीकृत",
+          "built": "निर्मित",
+          "verified": "सत्यापित",
+          "withdrawn": "वापस लिया",
+          "resolved": "हल हुआ"
+        },
+        "system": {
+          "duct": "डक्ट",
+          "pipe": "पाइप",
+          "cable_tray": "केबल ट्रे",
+          "conduit": "कंड्यूट",
+          "busbar": "बसबार",
+          "sprinkler": "स्प्रिंकलर",
+          "drainage": "जल निकासी",
+          "gas": "गैस",
+          "other": "अन्य"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "समस्या रजिस्टर",
+        "col_reference": "संदर्भ",
+        "col_source": "स्रोत",
+        "col_title": "समस्या",
+        "col_status": "स्थिति",
+        "col_priority": "प्राथमिकता",
+        "col_assignee": "जिम्मेदार",
+        "col_company": "कंपनी",
+        "col_due": "नियत तिथि",
+        "col_location": "स्थान",
+        "col_revision": "संशोधन में उठाई गई",
+        "empty_register": "इस रजिस्टर से कोई समस्या मेल नहीं खाती।",
+        "register_filename": "samasya-register"
+      },
+      "labels": {
+        "source": {
+          "punch": "पंच आइटम (अधूरा कार्य)",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "टकराव",
+          "bcf": "BCF विषय",
+          "inspection": "निरीक्षण",
+          "supervision": "पर्यवेक्षण टिप्पणी",
+          "task": "कार्य",
+          "defect": "दोष",
+          "commissioning": "कमीशनिंग",
+          "neighbour": "पड़ोसी की शिकायत",
+          "markup": "मार्कअप",
+          "opening": "ओपनिंग अनुरोध",
+          "site_notice": "साइट सूचना"
+        },
+        "status": {
+          "open": "खुली",
+          "in_progress": "प्रगति में",
+          "resolved": "हल हुई",
+          "closed": "बंद"
+        },
+        "priority": {
+          "critical": "गंभीर",
+          "high": "उच्च",
+          "medium": "मध्यम",
+          "low": "निम्न",
+          "none": "कोई नहीं"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2174,7 +2272,19 @@
       "notifications.monitoring.alert.title": "मॉनिटरिंग अलर्ट",
       "notifications.monitoring.action.title": "मॉनिटरिंग एक्शन स्तर",
       "notifications.monitoring.alarm.title": "मॉनिटरिंग अलार्म",
-      "notifications.monitoring.crossed.body": "बिंदु {point}: {displacement} mm, {rate} mm/day।"
+      "notifications.monitoring.crossed.body": "बिंदु {point}: {displacement} mm, {rate} mm/day।",
+      "notifications.bi.dashboard_snapshot.title": "डैशबोर्ड स्नैपशॉट सहेजा गया",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} का PDF स्नैपशॉट प्रोजेक्ट के CDE में है।",
+      "notification.opening_submitted_title": "समीक्षा के लिए ओपनिंग अनुरोध",
+      "notification.opening_submitted_body": "{number} - {title}, नियत तिथि {due_date}",
+      "notification.opening_approved_title": "ओपनिंग अनुरोध स्वीकृत",
+      "notification.opening_approved_with_changes_title": "ओपनिंग बदलावों के साथ स्वीकृत",
+      "notification.opening_rejected_title": "ओपनिंग अनुरोध अस्वीकृत",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "आपको एक इश्यू सौंपा गया है",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "किसी इश्यू पर बाहरी उत्तर",
+      "notifications.issues.guest_response.body": "{guest} ({company}) ने “{title}” पर उत्तर दिया।"
     },
     "schedule_headers": {
       "headers": {
@@ -2761,7 +2871,15 @@
       "export_not_ready": "एक्सपोर्ट अभी तैयार नहीं है",
       "gps_pair": "अक्षांश और देशांतर साथ में दें",
       "bad_ai_kinds": "कैप्शन, टैग, प्रगति या जोखिम चुनें",
-      "file_missing": "फ़ोटो की फ़ाइल स्टोरेज में नहीं है"
+      "file_missing": "फ़ोटो की फ़ाइल स्टोरेज में नहीं है",
+      "walk_not_found": "साइट वॉक नहीं मिला",
+      "walk_point_not_found": "इस वॉक में कैप्चर पॉइंट नहीं मिला",
+      "walk_route_not_found": "प्रोजेक्ट में इस मार्ग वाला कोई वॉक नहीं है",
+      "walk_too_many_points": "एक वॉक में अधिकतम {max} पॉइंट हो सकते हैं",
+      "walk_station_taken": "स्टेशन {station} इस वॉक में पहले से उपयोग में है",
+      "walk_reorder_mismatch": "नए क्रम में वॉक का हर पॉइंट ठीक एक बार होना चाहिए",
+      "issue_module_unavailable": "इस प्रकार की समस्या का मॉड्यूल इंस्टॉल नहीं है",
+      "walk_without_sheet": "यह वॉक किसी ड्रॉइंग शीट पर नहीं रखा गया है"
     },
     "validation": {
       "taken_at_missing": "फ़ोटो '{name}' में खींचने का समय नहीं है",
@@ -2784,6 +2902,18 @@
       "hazard_open_fix": "सुरक्षा अवलोकन दर्ज करें और फ़ोटो को उससे जोड़ें",
       "file_missing": "फ़ोटो '{name}' की फ़ाइल स्टोरेज में नहीं है",
       "file_missing_fix": "फ़ोटो दोबारा अपलोड करें या बैकअप से बहाल करें"
+    },
+    "walk_validation": {
+      "point_off_sheet": "पॉइंट {station} शीट के बाहर है",
+      "point_off_sheet_fix": "पॉइंट को ड्रॉइंग पर ले जाएँ",
+      "heading_missing": "पॉइंट {station} की कोई दिशा नहीं है",
+      "heading_missing_fix": "बताएँ कि पैनोरमा का केंद्र किस ओर है",
+      "point_not_captured": "पॉइंट {station} की अभी कोई फ़ोटो नहीं है",
+      "point_not_captured_fix": "इस पॉइंट पर पैनोरमा लें",
+      "not_panorama": "पॉइंट {station} की फ़ोटो 360° पैनोरमा नहीं है",
+      "not_panorama_fix": "360° फ़ोटो लें या फ़ोटो को पैनोरमा चिह्नित करें",
+      "panorama_small": "पॉइंट {station} पर पैनोरमा {width} px चौड़ा है, {min} px से कम",
+      "panorama_small_fix": "अधिक कैप्चर रिज़ॉल्यूशन का उपयोग करें"
     }
   },
   "monitoring.crossed.fail": "बिंदु {id}: विस्थापन {d} मिमि या दर {r} मिमि/दिन ने {level} सीमा पार की",
@@ -2810,5 +2940,11 @@
   "monitoring.report.findings": "निष्कर्ष",
   "monitoring.report.no_profile": "कोई प्रोफ़ाइल नहीं, एक तय करें",
   "monitoring.report.ack_yes": "हाँ",
-  "monitoring.report.ack_no": "नहीं"
+  "monitoring.report.ack_no": "नहीं",
+  "issues_register": {
+    "overdue": "समस्या '{title}' खुली है और इसकी नियत तिथि {due} थी",
+    "unassigned": "समस्या '{title}' खुली है और किसी को सौंपी नहीं गई है",
+    "stale": "समस्या '{title}' {raised} को उठाई गई; वर्तमान संशोधन {current} है",
+    "urgent_no_due": "अत्यावश्यक समस्या '{title}' की कोई नियत तिथि नहीं है"
+  }
 }

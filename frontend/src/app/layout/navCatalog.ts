@@ -39,6 +39,7 @@ import {
   Ruler,
   Scissors,
   Sparkles,
+  MapPin,
   MessageSquare,
   FileEdit,
   Replace,
@@ -101,6 +102,7 @@ import {
   ScanEye,
   AlarmClock,
   Warehouse,
+  SquareDashed,
   Construction,
   Handshake,
   FileWarning,
@@ -109,6 +111,7 @@ import {
   MonitorPlay,
   GraduationCap,
   KeyRound,
+  BookCheck,
 } from 'lucide-react';
 
 
@@ -473,6 +476,7 @@ export const navGroups: NavGroup[] = [
       { labelKey: 'nav.bim_federations', to: '/bim/federations', icon: Layers },
       { labelKey: 'nav.clash_detection', to: '/clash', icon: Radar, badge: 'BETA' },
       { labelKey: 'nav.model_issues', to: '/bcf', icon: MessageSquare, badge: 'BETA' },
+      { labelKey: 'openings.title', to: '/openings', icon: SquareDashed, badge: 'BETA', moduleKey: 'openings' },
       { labelKey: 'nav.bim_rules', to: '/bim/rules?mode=requirements', icon: SlidersHorizontal },
       { labelKey: 'nav.eir_matrix', to: '/requirements/matrix', icon: FileCheck, advancedOnly: true, badge: 'BETA' },
     ],
@@ -510,6 +514,7 @@ export const navGroups: NavGroup[] = [
       { labelKey: 'nav.cost_control', to: '/cost-control', icon: Scale, moduleKey: '5d' },
       { labelKey: 'nav.5d_cost_model', to: '/5d', icon: TrendingUp, moduleKey: '5d', advancedOnly: true },
       { labelKey: 'nav.progress', to: '/progress', icon: Activity, advancedOnly: true },
+      { labelKey: 'nav.progress_zones', to: '/progress/zones', icon: MapPin, advancedOnly: true },
       { labelKey: 'nav.measurement_book', to: '/measurement-book', icon: Ruler, advancedOnly: true },
       { labelKey: 'nav.full_evm', to: '/full-evm', icon: LineChart, advancedOnly: true },
       { labelKey: 'nav.capacity_planning', to: '/portfolio/capacity', icon: CalendarRange, advancedOnly: true },
@@ -808,10 +813,19 @@ export const navGroups: NavGroup[] = [
       // because the builder had none of its own. No `moduleKey` - App.tsx
       // mounts the screen statically, so the row cannot outlive it.
       { labelKey: 'nav.compliance_rule_builder', to: '/compliance/builder', icon: Wand2 },
+      {
+        labelKey: 'nav.norms_registry',
+        defaultLabel: 'Codes & Norms',
+        to: '/norms-registry',
+        icon: BookOpen,
+        helpKey: 'sidebar.help.norms_registry',
+        defaultHelp: 'Building codes and standards down to the clause: search, cite, and set which apply to a project.',
+      },
       { labelKey: 'inspections.title', to: '/inspections', icon: ClipboardCheck },
       { labelKey: 'construction_control.title', to: '/construction-control', icon: ClipboardList },
       { labelKey: 'ncr.title', to: '/ncr', icon: AlertOctagon },
       { labelKey: 'nav.punchlist', to: '/punchlist', icon: ListChecks },
+      { labelKey: 'site_notices.title', to: '/site-notices', icon: FileWarning, defaultLabel: 'Site notices' },
       { labelKey: 'deadlines.title', to: '/deadlines', icon: AlarmClock, defaultLabel: 'Deadlines' },
       { labelKey: 'review_authority.title', to: '/review-authority', icon: FileCheck, advancedOnly: true },
       // Governance: permissions, approval routes, and validation rule
@@ -1055,6 +1069,7 @@ export const navGroups: NavGroup[] = [
       { labelKey: 'nav.ai_agents', to: '/ai-agents', icon: Bot, badge: 'BETA' },
       { labelKey: 'nav.project_agents', defaultLabel: 'Project Agents', to: '/ai-agents/catalogue', icon: Bot, moduleKey: 'ai_agents', badge: 'BETA' },
       { labelKey: 'nav.doc_assistant', defaultLabel: 'Document Assistant', to: '/document-assistant', icon: MessageSquare, moduleKey: 'doc_assistant' },
+      { labelKey: 'nav.project_skills', defaultLabel: 'Project Skills', to: '/project-skills', icon: BookCheck, moduleKey: 'project_skills' },
       { labelKey: 'nav.ai_advisor', to: '/advisor', icon: MessageSquare },
       { labelKey: 'nav.erp_chat', to: '/chat', icon: MessageSquare },
       { labelKey: 'nav.pipelines', to: '/pipelines', icon: GitBranch, moduleKey: 'pipelines', advancedOnly: true, badge: 'BETA' },

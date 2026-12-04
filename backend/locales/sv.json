@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabell {table} har rader.",
+  "document_tables.rules.empty_fail": "Tabell {table} är tom.",
+  "document_tables.rules.no_tables": "Inga tabeller hittades.",
+  "document_tables.rules.numeric_ok": "Varje talkolumn i tabell {table} innehåller tal.",
+  "document_tables.rules.numeric_fail": "Tabell {table}, kolumn {column}: \"{value}\" är inte ett tal.",
+  "document_tables.rules.header_ok": "Tabell {table} har en rubrikrad.",
+  "document_tables.rules.header_fail": "Tabell {table} saknar rubrikrad; kolumnerna är numrerade.",
   "costs.catalog_name_unavailable": "Det här namnet kan inte användas för en ny katalog. Välj ett annat namn.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Underentreprenadavtal"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Håltagningsförteckning",
+        "col_number": "Nr",
+        "col_level": "Plan",
+        "col_host": "Byggdel",
+        "col_title": "Beskrivning",
+        "col_system": "System",
+        "col_size": "Storlek (mm)",
+        "col_fire": "Brandklass",
+        "col_seal": "Tätningssystem",
+        "col_decided": "Beslutad",
+        "col_requesting": "Beställande disciplin",
+        "col_host_stable_id": "Byggdels-ID",
+        "col_coordinates": "Koordinater (m)",
+        "register_filename": "haltagningsforteckning"
+      },
+      "labels": {
+        "status": {
+          "draft": "Utkast",
+          "submitted": "Inskickad",
+          "under_review": "Under granskning",
+          "approved": "Godkänd",
+          "approved_with_changes": "Godkänd med ändringar",
+          "rejected": "Avslagen",
+          "built": "Utförd",
+          "verified": "Kontrollerad",
+          "withdrawn": "Återkallad",
+          "resolved": "Löst"
+        },
+        "system": {
+          "duct": "Ventilationskanal",
+          "pipe": "Rör",
+          "cable_tray": "Kabelstege",
+          "conduit": "Skyddsrör",
+          "busbar": "Skenkanal",
+          "sprinkler": "Sprinkler",
+          "drainage": "Avlopp",
+          "gas": "Gas",
+          "other": "Övrigt"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Ärenderegister",
+        "col_reference": "Ref.",
+        "col_source": "Källa",
+        "col_title": "Ärende",
+        "col_status": "Läge",
+        "col_priority": "Prioritet",
+        "col_assignee": "Ansvarig",
+        "col_company": "Företag",
+        "col_due": "Förfaller",
+        "col_location": "Plats",
+        "col_revision": "Skapat i rev.",
+        "empty_register": "Inga ärenden matchar detta register.",
+        "register_filename": "arenderegister"
+      },
+      "labels": {
+        "source": {
+          "punch": "Anmärkningspunkt",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kollision",
+          "bcf": "BCF-ärende",
+          "inspection": "Besiktning",
+          "supervision": "Kontrollanmärkning",
+          "task": "Uppgift",
+          "defect": "Defekt",
+          "commissioning": "Driftsättning",
+          "neighbour": "Grannklagomål",
+          "markup": "Markering",
+          "opening": "Begäran om håltagning",
+          "site_notice": "Byggplatsmeddelande"
+        },
+        "status": {
+          "open": "Öppen",
+          "in_progress": "Pågående",
+          "resolved": "Löst",
+          "closed": "Stängd"
+        },
+        "priority": {
+          "critical": "Kritisk",
+          "high": "Hög",
+          "medium": "Medel",
+          "low": "Låg",
+          "none": "Ingen"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Övervakningsvarning",
       "notifications.monitoring.action.title": "Övervakning: åtgärdsnivå",
       "notifications.monitoring.alarm.title": "Övervakningslarm",
-      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Ögonblicksbild av instrumentpanel arkiverad",
+      "notifications.bi.dashboard_snapshot.body": "En PDF-ögonblicksbild av {dashboard} finns i projektets CDE.",
+      "notification.opening_submitted_title": "Håltagningsbegäran att granska",
+      "notification.opening_submitted_body": "{number} - {title}, senast {due_date}",
+      "notification.opening_approved_title": "Håltagningsbegäran godkänd",
+      "notification.opening_approved_with_changes_title": "Håltagning godkänd med ändringar",
+      "notification.opening_rejected_title": "Håltagningsbegäran avslagen",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "En ärende har tilldelats dig",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Externt svar på ett ärende",
+      "notifications.issues.guest_response.body": "{guest} ({company}) svarade i ”{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2739,7 +2849,15 @@
       "export_not_ready": "Exporten är inte klar än",
       "gps_pair": "Ange latitud och longitud tillsammans",
       "bad_ai_kinds": "Välj bildtext, taggar, framsteg eller fara",
-      "file_missing": "Bildfilen finns inte i lagringen"
+      "file_missing": "Bildfilen finns inte i lagringen",
+      "walk_not_found": "Platsbesöket hittades inte",
+      "walk_point_not_found": "Fotopunkten hittades inte i detta platsbesök",
+      "walk_route_not_found": "Det finns inget platsbesök med denna rutt i projektet",
+      "walk_too_many_points": "Ett platsbesök kan ha högst {max} punkter",
+      "walk_station_taken": "Station {station} används redan i detta platsbesök",
+      "walk_reorder_mismatch": "Den nya ordningen måste innehålla varje punkt i besöket exakt en gång",
+      "issue_module_unavailable": "Modulen för denna ärendetyp är inte installerad",
+      "walk_without_sheet": "Detta platsbesök är inte placerat på ett ritningsblad"
     },
     "validation": {
       "taken_at_missing": "Bilden '{name}' saknar tagningstid",
@@ -2762,6 +2880,18 @@
       "hazard_open_fix": "Registrera en säkerhetsobservation och koppla bilden till den",
       "file_missing": "Filen för bilden '{name}' saknas i lagringen",
       "file_missing_fix": "Ladda upp bilden igen eller återställ den från en säkerhetskopia"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Punkt {station} ligger utanför bladet",
+      "point_off_sheet_fix": "Flytta punkten till ritningen",
+      "heading_missing": "Punkt {station} saknar riktning",
+      "heading_missing_fix": "Ange vart panoramats mitt pekar",
+      "point_not_captured": "Punkt {station} har inget foto än",
+      "point_not_captured_fix": "Ta ett panorama vid denna punkt",
+      "not_panorama": "Fotot vid punkt {station} är inte ett 360°-panorama",
+      "not_panorama_fix": "Ta ett 360°-foto eller markera fotot som panorama",
+      "panorama_small": "Panoramat vid punkt {station} är {width} px brett, under {min} px",
+      "panorama_small_fix": "Använd en högre upplösning"
     }
   },
   "capital_plan": {
@@ -2804,5 +2934,11 @@
   "monitoring.report.findings": "Iakttagelser",
   "monitoring.report.no_profile": "Ingen profil, ange en",
   "monitoring.report.ack_yes": "Ja",
-  "monitoring.report.ack_no": "Nej"
+  "monitoring.report.ack_no": "Nej",
+  "issues_register": {
+    "overdue": "Ärendet '{title}' är öppet och hade förfallodatum {due}",
+    "unassigned": "Ärendet '{title}' är öppet utan ansvarig",
+    "stale": "Ärendet '{title}' skapades {raised}; aktuell revision är {current}",
+    "urgent_no_due": "Det brådskande ärendet '{title}' saknar förfallodatum"
+  }
 }

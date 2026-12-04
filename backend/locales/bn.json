@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "টেবিল {table}-এ সারি আছে।",
+  "document_tables.rules.empty_fail": "টেবিল {table} খালি।",
+  "document_tables.rules.no_tables": "কোনো টেবিল পাওয়া যায়নি।",
+  "document_tables.rules.numeric_ok": "টেবিল {table}-এর প্রতিটি সংখ্যা কলামে সংখ্যা আছে।",
+  "document_tables.rules.numeric_fail": "টেবিল {table}, কলাম {column}: \"{value}\" সংখ্যা নয়।",
+  "document_tables.rules.header_ok": "টেবিল {table}-এ হেডার সারি আছে।",
+  "document_tables.rules.header_fail": "টেবিল {table}-এ হেডার সারি নেই; কলামগুলো সংখ্যায় চিহ্নিত।",
   "capital_plan": {
     "export": {
       "sheet": "মূলধন পরিকল্পনা",
@@ -1160,7 +1167,19 @@
       "notifications.monitoring.alert.title": "মনিটরিং সতর্কতা",
       "notifications.monitoring.action.title": "মনিটরিং অ্যাকশন স্তর",
       "notifications.monitoring.alarm.title": "মনিটরিং অ্যালার্ম",
-      "notifications.monitoring.crossed.body": "পয়েন্ট {point}: {displacement} mm, {rate} mm/day।"
+      "notifications.monitoring.crossed.body": "পয়েন্ট {point}: {displacement} mm, {rate} mm/day।",
+      "notifications.bi.dashboard_snapshot.title": "ড্যাশবোর্ড স্ন্যাপশট সংরক্ষিত",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard}-এর একটি PDF স্ন্যাপশট প্রকল্পের CDE-তে আছে।",
+      "notification.opening_submitted_title": "পর্যালোচনার জন্য ওপেনিং অনুরোধ",
+      "notification.opening_submitted_body": "{number} - {title}, শেষ তারিখ {due_date}",
+      "notification.opening_approved_title": "ওপেনিং অনুরোধ অনুমোদিত",
+      "notification.opening_approved_with_changes_title": "পরিবর্তনসহ ওপেনিং অনুমোদিত",
+      "notification.opening_rejected_title": "ওপেনিং অনুরোধ প্রত্যাখ্যাত",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "একটি ইস্যু আপনাকে বরাদ্দ করা হয়েছে",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "একটি ইস্যুতে বাইরের উত্তর",
+      "notifications.issues.guest_response.body": "{guest} ({company}) “{title}”-এ উত্তর দিয়েছেন।"
     },
     "schedule_headers": {
       "headers": {
@@ -1771,6 +1790,97 @@
           "subcontractor": "সাবকন্ট্রাক্ট"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "ওপেনিং রেজিস্টার",
+        "col_number": "নং",
+        "col_level": "তলা",
+        "col_host": "হোস্ট উপাদান",
+        "col_title": "বিবরণ",
+        "col_system": "সিস্টেম",
+        "col_size": "মাপ (মিমি)",
+        "col_fire": "অগ্নি রেটিং",
+        "col_seal": "সিল সিস্টেম",
+        "col_decided": "সিদ্ধান্তের তারিখ",
+        "col_requesting": "অনুরোধকারী শাখা",
+        "col_host_stable_id": "উপাদান আইডি",
+        "col_coordinates": "স্থানাঙ্ক (মি)",
+        "register_filename": "opening-register"
+      },
+      "labels": {
+        "status": {
+          "draft": "খসড়া",
+          "submitted": "জমা দেওয়া",
+          "under_review": "পর্যালোচনাধীন",
+          "approved": "অনুমোদিত",
+          "approved_with_changes": "পরিবর্তনসহ অনুমোদিত",
+          "rejected": "প্রত্যাখ্যাত",
+          "built": "নির্মিত",
+          "verified": "যাচাইকৃত",
+          "withdrawn": "প্রত্যাহৃত",
+          "resolved": "সমাধানকৃত"
+        },
+        "system": {
+          "duct": "ডাক্ট",
+          "pipe": "পাইপ",
+          "cable_tray": "কেবল ট্রে",
+          "conduit": "কন্ডুইট",
+          "busbar": "বাসবার",
+          "sprinkler": "স্প্রিংকলার",
+          "drainage": "নিষ্কাশন",
+          "gas": "গ্যাস",
+          "other": "অন্যান্য"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "সমস্যার নিবন্ধন",
+        "col_reference": "সূত্র",
+        "col_source": "উৎস",
+        "col_title": "সমস্যা",
+        "col_status": "অবস্থা",
+        "col_priority": "অগ্রাধিকার",
+        "col_assignee": "দায়িত্বপ্রাপ্ত",
+        "col_company": "কোম্পানি",
+        "col_due": "শেষ তারিখ",
+        "col_location": "অবস্থান",
+        "col_revision": "যে সংস্করণে উত্থাপিত",
+        "empty_register": "এই নিবন্ধনের সাথে কোনো সমস্যা মেলেনি।",
+        "register_filename": "somossha-nibondhon"
+      },
+      "labels": {
+        "source": {
+          "punch": "ত্রুটি সংশোধন আইটেম",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "সংঘাত",
+          "bcf": "BCF বিষয়",
+          "inspection": "পরিদর্শন",
+          "supervision": "তত্ত্বাবধান মন্তব্য",
+          "task": "কাজ",
+          "defect": "ত্রুটি",
+          "commissioning": "কমিশনিং",
+          "neighbour": "প্রতিবেশীর অভিযোগ",
+          "markup": "মার্কআপ",
+          "opening": "ওপেনিং অনুরোধ",
+          "site_notice": "সাইট নোটিশ"
+        },
+        "status": {
+          "open": "খোলা",
+          "in_progress": "চলমান",
+          "resolved": "সমাধানকৃত",
+          "closed": "বন্ধ"
+        },
+        "priority": {
+          "critical": "সংকটজনক",
+          "high": "উচ্চ",
+          "medium": "মাঝারি",
+          "low": "নিম্ন",
+          "none": "নেই"
+        }
+      }
     }
   },
   "property_dev": {
@@ -2180,7 +2290,15 @@
       "export_not_ready": "এক্সপোর্ট এখনও প্রস্তুত নয়",
       "gps_pair": "অক্ষাংশ ও দ্রাঘিমাংশ একসঙ্গে দিন",
       "bad_ai_kinds": "ক্যাপশন, ট্যাগ, অগ্রগতি বা ঝুঁকি বেছে নিন",
-      "file_missing": "ছবির ফাইল স্টোরেজে নেই"
+      "file_missing": "ছবির ফাইল স্টোরেজে নেই",
+      "walk_not_found": "সাইট ওয়াক পাওয়া যায়নি",
+      "walk_point_not_found": "এই ওয়াকে ক্যাপচার পয়েন্ট পাওয়া যায়নি",
+      "walk_route_not_found": "প্রকল্পে এই রুটের কোনো ওয়াক নেই",
+      "walk_too_many_points": "একটি ওয়াকে সর্বোচ্চ {max}টি পয়েন্ট থাকতে পারে",
+      "walk_station_taken": "স্টেশন {station} এই ওয়াকে ইতিমধ্যে ব্যবহৃত",
+      "walk_reorder_mismatch": "নতুন ক্রমে ওয়াকের প্রতিটি পয়েন্ট ঠিক একবার থাকতে হবে",
+      "issue_module_unavailable": "এই ধরনের সমস্যার মডিউল ইনস্টল করা নেই",
+      "walk_without_sheet": "এই ওয়াকটি কোনো ড্রয়িং শিটে রাখা হয়নি"
     },
     "validation": {
       "taken_at_missing": "ছবি '{name}'-এর তোলার সময় নেই",
@@ -2203,6 +2321,18 @@
       "hazard_open_fix": "নিরাপত্তা পর্যবেক্ষণ লিখুন এবং ছবিটি তার সঙ্গে যুক্ত করুন",
       "file_missing": "ছবি '{name}'-এর ফাইল স্টোরেজে নেই",
       "file_missing_fix": "ছবিটি আবার আপলোড করুন বা ব্যাকআপ থেকে ফিরিয়ে আনুন"
+    },
+    "walk_validation": {
+      "point_off_sheet": "পয়েন্ট {station} শিটের বাইরে",
+      "point_off_sheet_fix": "পয়েন্টটি ড্রয়িংয়ের উপর সরান",
+      "heading_missing": "পয়েন্ট {station}-এর কোনো দিক নেই",
+      "heading_missing_fix": "প্যানোরামার কেন্দ্র কোন দিকে তা নির্ধারণ করুন",
+      "point_not_captured": "পয়েন্ট {station}-এর এখনও কোনো ছবি নেই",
+      "point_not_captured_fix": "এই পয়েন্টে একটি প্যানোরামা তুলুন",
+      "not_panorama": "পয়েন্ট {station}-এর ছবি 360° প্যানোরামা নয়",
+      "not_panorama_fix": "একটি 360° ছবি তুলুন বা ছবিটিকে প্যানোরামা হিসেবে চিহ্নিত করুন",
+      "panorama_small": "পয়েন্ট {station}-এর প্যানোরামা {width} px চওড়া, {min} px-এর কম",
+      "panorama_small_fix": "উচ্চতর ক্যাপচার রেজোলিউশন ব্যবহার করুন"
     }
   },
   "monitoring.crossed.fail": "পয়েন্ট {id}: সরণ {d} মিমি বা হার {r} মিমি/দিন {level} স্তর অতিক্রম করেছে",
@@ -2229,5 +2359,11 @@
   "monitoring.report.findings": "পর্যবেক্ষণ",
   "monitoring.report.no_profile": "কোনো প্রোফাইল নেই, একটি ঠিক করুন",
   "monitoring.report.ack_yes": "হ্যাঁ",
-  "monitoring.report.ack_no": "না"
+  "monitoring.report.ack_no": "না",
+  "issues_register": {
+    "overdue": "সমস্যা '{title}' খোলা আছে এবং এর শেষ তারিখ ছিল {due}",
+    "unassigned": "সমস্যা '{title}' খোলা আছে কিন্তু কাউকে দায়িত্ব দেওয়া হয়নি",
+    "stale": "সমস্যা '{title}' {raised} তারিখে উত্থাপিত হয়েছে; বর্তমান সংস্করণ {current}",
+    "urgent_no_due": "জরুরি সমস্যা '{title}'-এর কোনো শেষ তারিখ নেই"
+  }
 }

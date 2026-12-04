@@ -30,6 +30,7 @@ from app.core.events import event_bus
 from app.core.json_merge import merge_metadata
 from app.core.party_names import resolve_party_names
 from app.core.storage import find_existing_upload, module_uploads_dir
+from app.modules.issues.linkage import resolve_file_version_id
 from app.modules.punchlist.models import PunchItem
 from app.modules.punchlist.repository import PunchListRepository
 from app.modules.punchlist.schemas import PunchItemCreate, PunchItemUpdate, PunchStatusTransition
@@ -212,12 +213,27 @@ class PunchListService:
     ) -> PunchItem:
         """Create a new punch list item."""
         await self._verify_contract_project(data.contract_id, data.project_id)
+        if data.location_id is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, data.project_id, data.location_id)
+        location_id = data.location_id
+        if location_id is None:
+            from app.modules.locations.service import location_id_at_point  # noqa: PLC0415
+
+            location_id = await location_id_at_point(
+                self.session, data.project_id, data.document_id, data.page, data.location_x, data.location_y
+            )
         item = PunchItem(
             project_id=data.project_id,
+            location_id=location_id,
             contract_id=data.contract_id,
             title=data.title,
             description=data.description,
             document_id=data.document_id,
+            file_version_id=await resolve_file_version_id(
+                self.session, document_id=data.document_id, explicit=data.file_version_id
+            ),
             page=data.page,
             location_x=data.location_x,
             location_y=data.location_y,
@@ -249,6 +265,7 @@ class PunchListService:
                 "status": item.status,
                 "assigned_to": item.assigned_to,
                 "created_by": user_id,
+                "title": item.title,
             },
         )
 
@@ -304,6 +321,7 @@ class PunchListService:
         trade_filter: str | None = None,
         area: str | None = None,
         asset_ref: str | None = None,
+        location_id: uuid.UUID | None = None,
     ) -> tuple[list[PunchItem], int]:
         """List punch items for a project."""
         return await self.repo.list_for_project(
@@ -317,6 +335,7 @@ class PunchListService:
             trade=trade_filter,
             area=area,
             asset_ref=asset_ref,
+            **({"location_id": location_id} if location_id is not None else {}),
         )
 
     # ── Update ────────────────────────────────────────────────────────────
@@ -340,6 +359,10 @@ class PunchListService:
         item = await self.get_item(item_id)
 
         fields = data.model_dump(exclude_unset=True)
+        if fields.get("location_id") is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, item.project_id, fields["location_id"])
         if "contract_id" in fields:
             await self._verify_contract_project(fields["contract_id"], item.project_id)
         if "metadata" in fields:
@@ -370,6 +393,8 @@ class PunchListService:
                 "item_id": str(item_id),
                 "project_id": str(item.project_id),
                 "updated_fields": list(fields.keys()),
+                "assigned_to": item.assigned_to,
+                "title": item.title,
             },
         )
 
@@ -733,6 +758,14 @@ class PunchListService:
             "location_x": location_x,
             "location_y": location_y,
         }
+        if item.location_id is None:
+            from app.modules.locations.service import location_id_at_point  # noqa: PLC0415
+
+            found = await location_id_at_point(
+                self.session, item.project_id, effective_doc_id, page, location_x, location_y
+            )
+            if found is not None:
+                update_fields["location_id"] = found
 
         await self.repo.update_fields(item_id, **update_fields)
         await self.session.refresh(item)

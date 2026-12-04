@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabulka {table} obsahuje řádky.",
+  "document_tables.rules.empty_fail": "Tabulka {table} je prázdná.",
+  "document_tables.rules.no_tables": "Nebyly nalezeny žádné tabulky.",
+  "document_tables.rules.numeric_ok": "Každý číselný sloupec tabulky {table} obsahuje čísla.",
+  "document_tables.rules.numeric_fail": "Tabulka {table}, sloupec {column}: „{value}“ není číslo.",
+  "document_tables.rules.header_ok": "Tabulka {table} má záhlaví.",
+  "document_tables.rules.header_fail": "Tabulka {table} nemá záhlaví; sloupce jsou očíslovány.",
   "costs.catalog_name_unavailable": "Tento název nelze použít pro nový katalog. Vyberte jiný název.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Subdodavatelská smlouva"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Registr prostupů",
+        "col_number": "Č.",
+        "col_level": "Podlaží",
+        "col_host": "Nosný prvek",
+        "col_title": "Popis",
+        "col_system": "Systém",
+        "col_size": "Rozměr (mm)",
+        "col_fire": "Požární odolnost",
+        "col_seal": "Systém ucpávky",
+        "col_decided": "Rozhodnuto",
+        "col_requesting": "Žádající profese",
+        "col_host_stable_id": "ID prvku",
+        "col_coordinates": "Souřadnice (m)",
+        "register_filename": "registr-prostupu"
+      },
+      "labels": {
+        "status": {
+          "draft": "Koncept",
+          "submitted": "Odesláno",
+          "under_review": "V posouzení",
+          "approved": "Schváleno",
+          "approved_with_changes": "Schváleno se změnami",
+          "rejected": "Zamítnuto",
+          "built": "Provedeno",
+          "verified": "Ověřeno",
+          "withdrawn": "Staženo",
+          "resolved": "Vyřešeno"
+        },
+        "system": {
+          "duct": "Vzduchotechnické potrubí",
+          "pipe": "Potrubí",
+          "cable_tray": "Kabelový žlab",
+          "conduit": "Chránička",
+          "busbar": "Přípojnicový rozvod",
+          "sprinkler": "Sprinkler",
+          "drainage": "Kanalizace",
+          "gas": "Plyn",
+          "other": "Jiné"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Rejstřík problémů",
+        "col_reference": "Ref.",
+        "col_source": "Zdroj",
+        "col_title": "Problém",
+        "col_status": "Stav",
+        "col_priority": "Priorita",
+        "col_assignee": "Řešitel",
+        "col_company": "Firma",
+        "col_due": "Termín",
+        "col_location": "Umístění",
+        "col_revision": "Vznesen v rev.",
+        "empty_register": "Tomuto rejstříku neodpovídají žádné problémy.",
+        "register_filename": "rejstrik-problemu"
+      },
+      "labels": {
+        "source": {
+          "punch": "Vada k odstranění",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kolize",
+          "bcf": "Téma BCF",
+          "inspection": "Kontrola",
+          "supervision": "Připomínka dozoru",
+          "task": "Úkol",
+          "defect": "Vada",
+          "commissioning": "Uvedení do provozu",
+          "neighbour": "Stížnost souseda",
+          "markup": "Poznámka ve výkresu",
+          "opening": "Žádost o prostup",
+          "site_notice": "Stavební oznámení"
+        },
+        "status": {
+          "open": "Otevřený",
+          "in_progress": "Rozpracovaný",
+          "resolved": "Vyřešený",
+          "closed": "Uzavřený"
+        },
+        "priority": {
+          "critical": "Kritická",
+          "high": "Vysoká",
+          "medium": "Střední",
+          "low": "Nízká",
+          "none": "Žádná"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Upozornění monitoringu",
       "notifications.monitoring.action.title": "Úroveň zásahu monitoringu",
       "notifications.monitoring.alarm.title": "Alarm monitoringu",
-      "notifications.monitoring.crossed.body": "Bod {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Bod {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Snímek dashboardu uložen",
+      "notifications.bi.dashboard_snapshot.body": "PDF snímek dashboardu {dashboard} je v CDE projektu.",
+      "notification.opening_submitted_title": "Žádost o prostup k posouzení",
+      "notification.opening_submitted_body": "{number} - {title}, termín {due_date}",
+      "notification.opening_approved_title": "Žádost o prostup schválena",
+      "notification.opening_approved_with_changes_title": "Prostup schválen se změnami",
+      "notification.opening_rejected_title": "Žádost o prostup zamítnuta",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Problém byl přiřazen vám",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Externí odpověď k problému",
+      "notifications.issues.guest_response.body": "{guest} ({company}) odpověděl(a) k „{title}“."
     },
     "schedule_headers": {
       "headers": {
@@ -2744,7 +2854,15 @@
       "export_not_ready": "Export ještě není připraven",
       "gps_pair": "Zadejte zeměpisnou šířku i délku společně",
       "bad_ai_kinds": "Vyberte: popisek, štítky, postup nebo nebezpečí",
-      "file_missing": "Soubor fotografie není v úložišti"
+      "file_missing": "Soubor fotografie není v úložišti",
+      "walk_not_found": "Prohlídka stavby nenalezena",
+      "walk_point_not_found": "Bod snímání v této prohlídce nenalezen",
+      "walk_route_not_found": "V projektu neexistuje prohlídka s touto trasou",
+      "walk_too_many_points": "Prohlídka může mít nejvýše {max} bodů",
+      "walk_station_taken": "Stanoviště {station} je v této prohlídce již použito",
+      "walk_reorder_mismatch": "Nové pořadí musí obsahovat každý bod prohlídky právě jednou",
+      "issue_module_unavailable": "Modul pro tento typ závady není nainstalován",
+      "walk_without_sheet": "Tato prohlídka není umístěna na výkresovém listu"
     },
     "validation": {
       "taken_at_missing": "Fotografie '{name}' nemá čas pořízení",
@@ -2767,6 +2885,18 @@
       "hazard_open_fix": "Zapište bezpečnostní zjištění a propojte s ním fotografii",
       "file_missing": "Soubor fotografie '{name}' chybí v úložišti",
       "file_missing_fix": "Nahrajte fotografii znovu nebo ji obnovte ze zálohy"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Bod {station} leží mimo list",
+      "point_off_sheet_fix": "Přesuňte bod na výkres",
+      "heading_missing": "Bod {station} nemá směr",
+      "heading_missing_fix": "Nastavte, kam míří střed panoramatu",
+      "point_not_captured": "Bod {station} zatím nemá fotografii",
+      "point_not_captured_fix": "Pořiďte v tomto bodě panorama",
+      "not_panorama": "Fotografie v bodě {station} není panorama 360°",
+      "not_panorama_fix": "Pořiďte fotografii 360° nebo ji označte jako panorama",
+      "panorama_small": "Panorama v bodě {station} má šířku {width} px, méně než {min} px",
+      "panorama_small_fix": "Použijte vyšší rozlišení snímání"
     }
   },
   "capital_plan": {
@@ -2809,5 +2939,11 @@
   "monitoring.report.findings": "Zjištění",
   "monitoring.report.no_profile": "Žádný profil, nastavte ho",
   "monitoring.report.ack_yes": "Ano",
-  "monitoring.report.ack_no": "Ne"
+  "monitoring.report.ack_no": "Ne",
+  "issues_register": {
+    "overdue": "Problém '{title}' je otevřený a termín byl {due}",
+    "unassigned": "Problém '{title}' je otevřený a nemá přiřazenou osobu",
+    "stale": "Problém '{title}' byl vznesen {raised}; aktuální revize je {current}",
+    "urgent_no_due": "Naléhavý problém '{title}' nemá termín"
+  }
 }

@@ -73,6 +73,7 @@ class RFICreate(BaseModel):
         max_length=32,
         description="Code of a type in the project's request type catalogue (RFI, TQ, SQ, ...).",
     )
+    location_id: UUID | None = None
 
     @field_validator("subject", "question", mode="after")
     @classmethod
@@ -105,6 +106,8 @@ class RFICreate(BaseModel):
     response_due_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     linked_drawing_ids: list[str] = Field(default_factory=list)
     change_order_id: str | None = Field(default=None, max_length=36)
+    document_id: str | None = Field(default=None, max_length=36)
+    file_version_id: UUID | None = None
     priority: str | None = Field(
         default=None,
         pattern=r"^(low|normal|high|critical)$",
@@ -121,6 +124,7 @@ class RFIUpdate(BaseModel):
 
     subject: str | None = Field(default=None, min_length=1, max_length=500)
     question: str | None = Field(default=None, min_length=1, max_length=10000)
+    location_id: UUID | None = None
 
     @field_validator("subject", "question", mode="after")
     @classmethod
@@ -147,6 +151,8 @@ class RFIUpdate(BaseModel):
     response_due_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     linked_drawing_ids: list[str] | None = None
     change_order_id: str | None = Field(default=None, max_length=36)
+    document_id: str | None = Field(default=None, max_length=36)
+    file_version_id: UUID | None = None
     priority: str | None = Field(
         default=None,
         pattern=r"^(low|normal|high|critical)$",
@@ -210,9 +216,13 @@ class RFIResponse(BaseModel):
         description="Server-derived relative paths under uploads/rfi/attachments/.",
     )
     change_order_id: str | None = None
+    document_id: str | None = None
+    file_version_id: UUID | None = None
     created_by: str | None = None
     priority: str | None = None
     discipline: str | None = None
+    # Sheet / model pin (issue_anchors.schemas.LocationAnchor), NULL when not pinned.
+    location_anchor: dict[str, Any] | None = None
     metadata: dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_")
     created_at: datetime
     updated_at: datetime
@@ -226,6 +236,7 @@ class RFIResponse(BaseModel):
         default=0,
         description="Number of days from created_at to now (or responded_at if answered/closed)",
     )
+    location_id: UUID | None = None
 
 
 class RFIListResponse(BaseModel):

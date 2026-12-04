@@ -32,6 +32,7 @@ import {
   Target,
   LandPlot,
   Warehouse,
+  SquareDashed,
   Pickaxe,
   Calculator,
   GitCompare,
@@ -104,6 +105,7 @@ import {
   Building2,
   Gauge,
   Bot,
+  MapPin,
   MessageSquare,
   Settings,
   Info,
@@ -114,6 +116,7 @@ import {
   AlarmClock,
   type LucideIcon,
   KeyRound,
+  BookCheck,
 } from 'lucide-react';
 import { getIconOverride } from './menuIcons';
 import { navGroups } from './navCatalog';
@@ -184,6 +187,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/survey/parcels': LandPlot,
   '/survey/monitoring': Activity,
   '/survey/stockpiles': Warehouse,
+  '/openings': SquareDashed,
   '/survey/mine': Pickaxe,
   '/survey/calc': Calculator,
   // ── 5. Model Coordination ─────────────────────────────────────────
@@ -203,6 +207,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/5d': TrendingUp,
   '/cost-control': Scale,
   '/progress': Activity,
+  '/progress/zones': MapPin,
   '/measurement-book': Ruler,
   '/capital-plan': Wallet,
   '/portfolio/capacity': CalendarRange,
@@ -211,6 +216,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   // ── 8. Commercial ─────────────────────────────────────────────────
   '/crm': Briefcase,
   '/win-loss': Scale,
+  '/norms-registry': BookOpen,
   '/contracts': FileSignature,
   '/framework-agreements': Layers3,
   '/central-purchasing': Boxes,
@@ -300,6 +306,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/ai-agents': Bot,
   '/ai-agents/catalogue': Bot,
   '/document-assistant': MessageSquare,
+  '/project-skills': BookCheck,
   '/advisor': MessageSquare,
   '/chat': MessageSquare,
   '/teams': ShieldCheck,

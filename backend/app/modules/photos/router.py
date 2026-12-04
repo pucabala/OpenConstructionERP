@@ -9,7 +9,7 @@ GET    /map/?project_id=                   GeoJSON of the located photos
 GET    /validation/?project_id=            rule set ``photos`` as a traffic light
 GET    /by-target/?project_id&kind&id      photos linked to one record
 GET|PATCH|DELETE /{id}/                    delete archives an indexed photo
-GET    /{id}/file/ | /{id}/thumb/          the image, auth-checked
+GET    /{id}/file/ | /{id}/thumb/ | /{id}/preview/  the image, auth-checked (preview: 360 texture)
 POST|DELETE /{id}/links/                   link to a BOQ position, activity, punch item, ...
 GET|POST /{id}/pins/                       drawing pins (plan room)
 POST   /{id}/ai/analyze/?kinds=            queue vision proposals
@@ -19,6 +19,7 @@ albums: GET|POST /albums/, PATCH|DELETE /albums/{id}/, POST /albums/{id}/items/,
 POST   /compare/, GET /compare/?project_id=, GET /compare/{id}/
 POST   /export/ -> job, GET /export/{job}/, GET /export/{job}/file/
 POST   /backfill/?project_id=              admin: index every module's photos
+/walks/...                                 site walks, see ``walks_router``
 """
 
 from __future__ import annotations
@@ -73,11 +74,16 @@ from app.modules.photos.service import (
     JOB_EXPORT,
     PhotosService,
     resolve_photo_file,
+    resolve_preview_file,
     resolve_thumb_file,
 )
+from app.modules.photos.walks_router import router as _walks_router
 
 router = APIRouter(tags=["photos"])
 logger = logging.getLogger(__name__)
+
+# Site walks first: ``/{photo_id}/`` would otherwise claim ``/walks/``.
+router.include_router(_walks_router)
 
 #: Vision calls cost money and time; ten per user per minute is plenty for review work.
 ai_limiter = RateLimiter(max_requests=10, window_seconds=60)
@@ -109,6 +115,7 @@ def _filters(
     has_gps: bool | None,
     include_archived: bool = False,
     category: str | None = None,
+    location_id: uuid.UUID | None = None,
 ) -> PhotoFilters:
     if source is not None and source not in SOURCE_MODULES:
         raise _fail(status.HTTP_422_UNPROCESSABLE_CONTENT, "photos.errors.bad_source")
@@ -124,6 +131,7 @@ def _filters(
         target_id=target_id or None,
         has_gps=has_gps,
         include_archived=include_archived,
+        location_id=location_id,
     )
 
 
@@ -206,12 +214,26 @@ async def list_photos(
     target_id: str | None = Query(None),
     has_gps: bool | None = Query(None),
     include_archived: bool = Query(False),
+    location_id: uuid.UUID | None = Query(None),
     cursor: str | None = Query(None, max_length=400),
     limit: int = Query(60, ge=1, le=200),
     _: None = Depends(RequirePermission("photos.read")),
 ) -> dict[str, Any]:
     await verify_project_access(project_id, user_id, session)
-    f = _filters(q, tag, album, date_from, date_to, source, target_kind, target_id, has_gps, include_archived, category)
+    f = _filters(
+        q,
+        tag,
+        album,
+        date_from,
+        date_to,
+        source,
+        target_kind,
+        target_id,
+        has_gps,
+        include_archived,
+        category,
+        location_id,
+    )
     return await PhotosService(session).search(project_id, f, cursor=cursor, limit=limit)
 
 
@@ -631,6 +653,26 @@ async def photo_thumb(
     if thumb is not None:
         return FileResponse(
             path=str(thumb), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
+        )
+    path = resolve_photo_file(photo)
+    if path is None:
+        raise _fail(status.HTTP_404_NOT_FOUND, "photos.errors.file_missing")
+    return FileResponse(path=str(path), media_type=_media_type(path.name), headers={"Cache-Control": "private"})
+
+
+@router.get("/{photo_id}/preview/", response_model=None)
+async def photo_preview(
+    photo_id: uuid.UUID,
+    user_id: CurrentUserId,
+    service: PhotosService = Depends(_svc),
+    _: None = Depends(RequirePermission("photos.read")),
+) -> FileResponse:
+    """The panorama preview the 360 viewer textures; falls back to the original."""
+    photo = await _photo_for(photo_id, user_id, service)
+    preview = resolve_preview_file(photo)
+    if preview is not None:
+        return FileResponse(
+            path=str(preview), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
         )
     path = resolve_photo_file(photo)
     if path is None:

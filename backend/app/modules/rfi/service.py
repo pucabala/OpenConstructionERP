@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import event_bus, publish_after_commit
 from app.core.json_merge import merge_metadata
+from app.modules.issues.linkage import resolve_file_version_id
 from app.modules.rfi.models import RFI
 from app.modules.rfi.repository import RFIRepository
 from app.modules.rfi.request_types import (
@@ -201,8 +202,13 @@ class RFIService:
             rfi_number = await self.repo.next_rfi_number(
                 data.project_id, prefix=spec.number_prefix, digits=spec.number_digits
             )
+            if data.location_id is not None:
+                from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+                await ensure_location_in_project(self.session, data.project_id, data.location_id)
             rfi = RFI(
                 project_id=data.project_id,
+                location_id=data.location_id,
                 rfi_number=rfi_number,
                 request_type=spec.code,
                 subject=data.subject,
@@ -219,6 +225,10 @@ class RFIService:
                 response_due_date=response_due_date,
                 linked_drawing_ids=data.linked_drawing_ids,
                 change_order_id=data.change_order_id,
+                document_id=data.document_id,
+                file_version_id=await resolve_file_version_id(
+                    self.session, document_id=data.document_id, explicit=data.file_version_id
+                ),
                 priority=data.priority,
                 discipline=data.discipline,
                 created_by=user_id,
@@ -302,6 +312,7 @@ class RFIService:
         search: str | None = None,
         with_total: bool = True,
         request_type: str | None = None,
+        location_id: uuid.UUID | None = None,
     ) -> tuple[list[RFI], int]:
         return await self.repo.list_for_project(
             project_id,
@@ -311,6 +322,7 @@ class RFIService:
             search=search,
             with_total=with_total,
             request_type=request_type,
+            **({"location_id": location_id} if location_id is not None else {}),
         )
 
     async def update_rfi(
@@ -343,6 +355,10 @@ class RFIService:
             )
 
         fields: dict[str, Any] = data.model_dump(exclude_unset=True)
+        if fields.get("location_id") is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, rfi.project_id, fields["location_id"])
         # Merge a partial metadata patch into the existing column instead of
         # replacing it wholesale, so a PATCH touching one key keeps the rest.
         if "metadata" in fields:

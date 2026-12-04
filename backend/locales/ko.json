@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "표 {table}에 행이 있습니다.",
+  "document_tables.rules.empty_fail": "표 {table}이(가) 비어 있습니다.",
+  "document_tables.rules.no_tables": "표를 찾지 못했습니다.",
+  "document_tables.rules.numeric_ok": "표 {table}의 모든 숫자 열에 숫자가 들어 있습니다.",
+  "document_tables.rules.numeric_fail": "표 {table}, 열 {column}: \"{value}\"은(는) 숫자가 아닙니다.",
+  "document_tables.rules.header_ok": "표 {table}에 머리글 행이 있습니다.",
+  "document_tables.rules.header_fail": "표 {table}에 머리글 행이 없어 열에 번호가 매겨집니다.",
   "costs.catalog_name_unavailable": "이 이름은 새 카탈로그에 사용할 수 없습니다. 다른 이름을 선택하세요.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "하도급 계약"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "개구부 대장",
+        "col_number": "번호",
+        "col_level": "층",
+        "col_host": "호스트 부재",
+        "col_title": "설명",
+        "col_system": "설비 계통",
+        "col_size": "크기 (mm)",
+        "col_fire": "내화 등급",
+        "col_seal": "충전 시스템",
+        "col_decided": "결정일",
+        "col_requesting": "요청 공종",
+        "col_host_stable_id": "부재 ID",
+        "col_coordinates": "좌표 (m)",
+        "register_filename": "gaegubu-daejang"
+      },
+      "labels": {
+        "status": {
+          "draft": "초안",
+          "submitted": "제출됨",
+          "under_review": "검토 중",
+          "approved": "승인",
+          "approved_with_changes": "조건부 승인",
+          "rejected": "반려",
+          "built": "시공 완료",
+          "verified": "검수 완료",
+          "withdrawn": "철회",
+          "resolved": "해결됨"
+        },
+        "system": {
+          "duct": "덕트",
+          "pipe": "배관",
+          "cable_tray": "케이블 트레이",
+          "conduit": "전선관",
+          "busbar": "버스덕트",
+          "sprinkler": "스프링클러",
+          "drainage": "배수",
+          "gas": "가스",
+          "other": "기타"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "이슈 대장",
+        "col_reference": "참조",
+        "col_source": "출처",
+        "col_title": "이슈",
+        "col_status": "상태",
+        "col_priority": "우선순위",
+        "col_assignee": "담당자",
+        "col_company": "회사",
+        "col_due": "기한",
+        "col_location": "위치",
+        "col_revision": "제기 리비전",
+        "empty_register": "이 대장과 일치하는 이슈가 없습니다.",
+        "register_filename": "isyu-daejang"
+      },
+      "labels": {
+        "source": {
+          "punch": "펀치 항목",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "간섭",
+          "bcf": "BCF 토픽",
+          "inspection": "검사",
+          "supervision": "감리 의견",
+          "task": "작업",
+          "defect": "결함",
+          "commissioning": "시운전",
+          "neighbour": "이웃 민원",
+          "markup": "마크업",
+          "opening": "개구부 요청",
+          "site_notice": "현장 통지"
+        },
+        "status": {
+          "open": "열림",
+          "in_progress": "진행 중",
+          "resolved": "해결됨",
+          "closed": "종료"
+        },
+        "priority": {
+          "critical": "치명적",
+          "high": "높음",
+          "medium": "보통",
+          "low": "낮음",
+          "none": "없음"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "모니터링 경고",
       "notifications.monitoring.action.title": "모니터링 조치 기준",
       "notifications.monitoring.alarm.title": "모니터링 경보",
-      "notifications.monitoring.crossed.body": "측점 {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "측점 {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "대시보드 스냅샷 보관됨",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard}의 PDF 스냅샷이 프로젝트 CDE에 있습니다.",
+      "notification.opening_submitted_title": "검토할 개구부 요청",
+      "notification.opening_submitted_body": "{number} - {title}, 기한 {due_date}",
+      "notification.opening_approved_title": "개구부 요청 승인",
+      "notification.opening_approved_with_changes_title": "개구부 조건부 승인",
+      "notification.opening_rejected_title": "개구부 요청 반려",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "이슈가 나에게 할당되었습니다",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "이슈에 대한 외부 답변",
+      "notifications.issues.guest_response.body": "{guest} ({company})님이 “{title}”에 답변했습니다."
     },
     "schedule_headers": {
       "headers": {
@@ -2740,7 +2850,15 @@
       "export_not_ready": "내보내기가 아직 준비되지 않았습니다",
       "gps_pair": "위도와 경도를 함께 입력하세요",
       "bad_ai_kinds": "캡션, 태그, 진행률, 위험 중에서 선택하세요",
-      "file_missing": "사진 파일이 저장소에 없습니다"
+      "file_missing": "사진 파일이 저장소에 없습니다",
+      "walk_not_found": "현장 순회를 찾을 수 없습니다",
+      "walk_point_not_found": "이 순회에서 촬영 지점을 찾을 수 없습니다",
+      "walk_route_not_found": "프로젝트에 이 경로의 순회가 없습니다",
+      "walk_too_many_points": "순회에는 최대 {max}개의 지점을 둘 수 있습니다",
+      "walk_station_taken": "스테이션 {station}은(는) 이 순회에서 이미 사용 중입니다",
+      "walk_reorder_mismatch": "새 순서에는 순회의 모든 지점이 정확히 한 번씩 포함되어야 합니다",
+      "issue_module_unavailable": "이 유형의 이슈 모듈이 설치되어 있지 않습니다",
+      "walk_without_sheet": "이 순회는 도면 시트에 배치되지 않았습니다"
     },
     "validation": {
       "taken_at_missing": "사진 '{name}'에 촬영 시각이 없습니다",
@@ -2763,6 +2881,18 @@
       "hazard_open_fix": "안전 관찰을 기록하고 사진을 연결하세요",
       "file_missing": "사진 '{name}'의 파일이 저장소에 없습니다",
       "file_missing_fix": "사진을 다시 업로드하거나 백업에서 복원하세요"
+    },
+    "walk_validation": {
+      "point_off_sheet": "지점 {station}이(가) 시트 밖에 있습니다",
+      "point_off_sheet_fix": "지점을 도면 위로 옮기세요",
+      "heading_missing": "지점 {station}에 방향이 없습니다",
+      "heading_missing_fix": "파노라마 중심이 향하는 방향을 설정하세요",
+      "point_not_captured": "지점 {station}에 아직 사진이 없습니다",
+      "point_not_captured_fix": "이 지점에서 파노라마를 촬영하세요",
+      "not_panorama": "지점 {station}의 사진은 360° 파노라마가 아닙니다",
+      "not_panorama_fix": "360° 사진을 촬영하거나 사진을 파노라마로 표시하세요",
+      "panorama_small": "지점 {station}의 파노라마 너비는 {width} px로 {min} px 미만입니다",
+      "panorama_small_fix": "더 높은 촬영 해상도를 사용하세요"
     }
   },
   "capital_plan": {
@@ -2805,5 +2935,11 @@
   "monitoring.report.findings": "결과",
   "monitoring.report.no_profile": "프로파일이 없습니다. 하나를 설정하세요",
   "monitoring.report.ack_yes": "예",
-  "monitoring.report.ack_no": "아니요"
+  "monitoring.report.ack_no": "아니요",
+  "issues_register": {
+    "overdue": "이슈 '{title}'이(가) 열려 있으며 기한은 {due}였습니다",
+    "unassigned": "이슈 '{title}'이(가) 열려 있으나 담당자가 없습니다",
+    "stale": "이슈 '{title}'은(는) {raised}에 제기되었으며 현재 리비전은 {current}입니다",
+    "urgent_no_due": "긴급 이슈 '{title}'에 기한이 없습니다"
+  }
 }

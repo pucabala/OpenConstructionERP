@@ -23,20 +23,21 @@ same as "unknown token": 404. This keeps enumeration symmetric
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.i18n import get_locale
 from app.core.validation.messages import translate
-from app.modules.documents.models import Document
-from app.modules.documents.share_models import DocumentShareLink
+from app.modules.documents.models import Document, DocumentFolder
+from app.modules.documents.share_models import DocumentShareLink, DocumentShareLinkEvent
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,10 @@ _BCRYPT_ROUNDS = 12
 # this stage of the project" use case. Callers that genuinely need
 # longer can opt in explicitly (capped at 365 days by the schema).
 _DEFAULT_EXPIRES_IN_DAYS = 30
+
+SHARE_SCOPES: tuple[str, ...] = ("document", "folder", "issue_set")
+#: view: read only; comment: may add a remark; respond: may answer on the record's behalf.
+SHARE_PERMISSIONS: tuple[str, ...] = ("view", "comment", "respond")
 
 
 def _hash_password(password: str) -> str:
@@ -135,10 +140,17 @@ async def _load_link_by_token(
 async def create_share_link(
     session: AsyncSession,
     *,
-    document_id: uuid.UUID,
+    document_id: uuid.UUID | None = None,
     created_by: uuid.UUID,
     password: str | None,
     expires_in_days: int | None,
+    scope: str = "document",
+    permission: str = "view",
+    project_id: uuid.UUID | None = None,
+    folder_id: uuid.UUID | None = None,
+    saved_view_id: uuid.UUID | None = None,
+    filter_spec: dict | None = None,
+    label: str | None = None,
 ) -> DocumentShareLink:
     """Mint a new share link for ``document_id``.
 
@@ -150,10 +162,21 @@ async def create_share_link(
     request transaction owns the commit, matching the existing
     documents-module pattern.
     """
-    # Ensure the document exists. This also surfaces a clean 404 to the
-    # router if the document was deleted between the access check and
-    # the call.
-    await _load_document(session, document_id)
+    if scope not in SHARE_SCOPES or permission not in SHARE_PERMISSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown share scope or permission"
+        )
+    if scope == "document":
+        if document_id is None:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="document_id is required")
+        # Also surfaces a clean 404 if the document was deleted after the access check.
+        project_id = (await _load_document(session, document_id)).project_id
+    elif scope == "folder":
+        if folder_id is None:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="folder_id is required")
+        project_id = (await _load_folder(session, folder_id)).project_id
+    elif project_id is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="project_id is required")
 
     token = secrets.token_urlsafe(_TOKEN_BYTES)
     pw_hash: str | None = None
@@ -167,7 +190,14 @@ async def create_share_link(
     expires_at: datetime = _now() + timedelta(days=effective_days)
 
     row = DocumentShareLink(
-        document_id=document_id,
+        document_id=document_id if scope == "document" else None,
+        project_id=project_id,
+        scope=scope,
+        permission=permission,
+        folder_id=folder_id if scope == "folder" else None,
+        saved_view_id=saved_view_id,
+        filter_spec=filter_spec or {},
+        label=label,
         token=token,
         password_hash=pw_hash,
         expires_at=expires_at,
@@ -178,8 +208,10 @@ async def create_share_link(
     session.add(row)
     await session.flush()
     logger.info(
-        "Minted share link for document=%s by user=%s (password=%s, expires=%s)",
-        document_id,
+        "Minted %s share link (%s) for project=%s by user=%s (password=%s, expires=%s)",
+        scope,
+        permission,
+        project_id,
         created_by,
         bool(pw_hash),
         expires_at,
@@ -204,6 +236,9 @@ async def get_share_link_public(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Share link not found",
         )
+    if link.scope != "document" or link.document_id is None:
+        # A folder or issue-set link has its own public routes.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
     doc = await _load_document(session, link.document_id)
     return link, doc
 
@@ -213,6 +248,7 @@ async def access_share_link(
     *,
     token: str,
     password: str | None,
+    request: Request | None = None,
 ) -> tuple[DocumentShareLink, Document]:
     """Verify password and bump ``download_count``.
 
@@ -220,36 +256,248 @@ async def access_share_link(
         HTTPException 404: link missing, revoked, or expired
         HTTPException 401: password required but absent/wrong
     """
-    link = await _load_link_by_token(session, token)
-    if link is None or link.revoked:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Share link not found",
-        )
-    if _is_expired(link):
-        # Expired = no longer accessible. 404 keeps the surface symmetric
-        # with revoked / unknown tokens.
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Share link not found",
-        )
-
-    if link.password_hash:
-        if not password or not _verify_password(password, link.password_hash):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid password",
-            )
-
-    # Bump counter. Done as a Python-side increment + flush rather than
-    # a SQL UPDATE so the returned row reflects the new count without a
-    # second round trip.
+    link = await open_link(session, token=token, password=password, scope="document", request=request)
+    # Python-side increment so the returned row carries the new count.
     link.download_count = (link.download_count or 0) + 1
     session.add(link)
     await session.flush()
 
     doc = await _load_document(session, link.document_id)
     return link, doc
+
+
+async def open_signed_share(session: AsyncSession, *, token: str, sig: str) -> tuple[DocumentShareLink, Document]:
+    """The active document link behind ``token`` plus its file, when ``sig`` is a live share grant for that file.
+
+    The unlock already counted this access, so the count is not bumped again.
+    """
+    link = await _load_link_by_token(session, token)
+    if link is None or link.revoked or _is_expired(link) or link.scope != "document":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
+    if not await _share_grant_ok(session, sig, link.document_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
+    link.last_accessed_at = _now()
+    return link, await _load_document(session, link.document_id)
+
+
+async def open_link(
+    session: AsyncSession,
+    *,
+    token: str,
+    password: str | None,
+    scope: str,
+    request: Request | None = None,
+) -> DocumentShareLink:
+    """An active link of ``scope`` whose password matches, or 404 / 401.
+
+    Unknown, revoked, expired and wrong-scope tokens all 404 alike. A wrong
+    password is written to the link's audit log (``denied``) and committed
+    before the 401 is raised, so the attempt survives the request rollback.
+    """
+    link = await _load_link_by_token(session, token)
+    if link is None or link.revoked or _is_expired(link) or link.scope != scope:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
+    if link.password_hash and (not password or not _verify_password(password, link.password_hash)):
+        await record_event(session, link, "denied", request=request)
+        await session.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid password")
+    link.last_accessed_at = _now()
+    return link
+
+
+def _ip_hash(request: Request | None) -> str | None:
+    if request is None:
+        return None
+    from app.core.rate_limiter import client_identifier
+
+    return hashlib.sha256(client_identifier(request).encode("utf-8")).hexdigest()[:32]
+
+
+async def record_event(
+    session: AsyncSession,
+    link: DocumentShareLink,
+    action: str,
+    *,
+    request: Request | None = None,
+    target_kind: str | None = None,
+    target_id: str | None = None,
+    guest_name: str | None = None,
+    guest_email: str | None = None,
+    detail: str | None = None,
+) -> DocumentShareLinkEvent:
+    """Append one row to a link's audit log. The client address is kept only as a hash."""
+    ua = request.headers.get("user-agent") if request is not None else None
+    row = DocumentShareLinkEvent(
+        link_id=link.id,
+        action=action,
+        target_kind=target_kind,
+        target_id=target_id,
+        guest_name=guest_name,
+        guest_email=guest_email,
+        ip_hash=_ip_hash(request),
+        user_agent=(ua or "")[:255] or None,
+        detail=detail,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def list_link_events(
+    session: AsyncSession, link_id: uuid.UUID, *, limit: int = 500
+) -> list[DocumentShareLinkEvent]:
+    """A link's audit log, newest first."""
+    stmt = (
+        select(DocumentShareLinkEvent)
+        .where(DocumentShareLinkEvent.link_id == link_id)
+        .order_by(DocumentShareLinkEvent.created_at.desc())
+        .limit(limit)
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def _load_folder(session: AsyncSession, folder_id: uuid.UUID) -> DocumentFolder:
+    folder = await session.get(DocumentFolder, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    return folder
+
+
+async def folder_subtree_ids(session: AsyncSession, folder_id: uuid.UUID) -> set[uuid.UUID]:
+    """The folder and every folder below it, read at request time so a moved folder follows."""
+    root = await _load_folder(session, folder_id)
+    rows = (
+        await session.execute(
+            select(DocumentFolder.id, DocumentFolder.parent_id).where(DocumentFolder.project_id == root.project_id)
+        )
+    ).all()
+    children: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for fid, parent in rows:
+        if parent is not None:
+            children.setdefault(parent, []).append(fid)
+    seen = {root.id}
+    stack = [root.id]
+    while stack:
+        for child in children.get(stack.pop(), []):
+            if child not in seen:
+                seen.add(child)
+                stack.append(child)
+    return seen
+
+
+async def _subtree_documents(session: AsyncSession, project_id: uuid.UUID, folder_id: uuid.UUID) -> list[Document]:
+    ids = await folder_subtree_ids(session, folder_id)
+    stmt = (
+        select(Document).where(Document.project_id == project_id, Document.folder_id.in_(ids)).order_by(Document.name)
+    )
+    docs = list((await session.execute(stmt)).scalars().all())
+    return [d for d in docs if getattr(d, "is_current_revision", True) is not False]
+
+
+async def readable_for(
+    session: AsyncSession, project_id: uuid.UUID, user_id: object, docs: list[Document], *, org_wip: bool = True
+) -> list[Document]:
+    """The documents ``user_id`` may read: folder-permission grants and, with ``org_wip``, CDE org WIP."""
+    from app.modules.documents.folder_permissions_service import folder_access_for, kind_and_path_for_document
+
+    if not docs or user_id is None:
+        return []
+    uid = uuid.UUID(str(user_id))
+    roles: dict[tuple[str, str | None], str | None] = {}
+    out: list[Document] = []
+    for d in docs:
+        key = kind_and_path_for_document(d.category)
+        if key not in roles:
+            roles[key] = await folder_access_for(
+                session, project_id=project_id, user_id=uid, scope_kind=key[0], scope_path=key[1]
+            )
+        if roles[key] is not None:
+            out.append(d)
+    if org_wip and out:
+        from app.modules.cde.organisations import hidden_document_ids
+
+        hidden = await hidden_document_ids(session, project_id, uid, [str(d.id) for d in out])
+        out = [d for d in out if str(d.id) not in hidden]
+    return out
+
+
+async def assert_folder_shareable(session: AsyncSession, folder: DocumentFolder, user_id: object) -> None:
+    """404 when the subtree holds a document in a restricted folder scope the sharer cannot read."""
+    docs = await _subtree_documents(session, folder.project_id, folder.id)
+    if len(await readable_for(session, folder.project_id, user_id, docs, org_wip=False)) < len(docs):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+
+
+async def folder_documents(session: AsyncSession, link: DocumentShareLink) -> list[Document]:
+    """Current documents in a folder link's subtree the link's creator may still read, by name."""
+    if link.folder_id is None or link.project_id is None:
+        return []
+    docs = await _subtree_documents(session, link.project_id, link.folder_id)
+    return await readable_for(session, link.project_id, link.created_by, docs)
+
+
+async def folder_document(session: AsyncSession, link: DocumentShareLink, document_id: uuid.UUID) -> Document:
+    """One document a folder link covers, or 404 (also outside the subtree or beyond the creator's rights)."""
+    doc = await session.get(Document, document_id)
+    if (
+        doc is None
+        or link.folder_id is None
+        or doc.project_id != link.project_id
+        or doc.folder_id not in await folder_subtree_ids(session, link.folder_id)
+        or not await readable_for(session, doc.project_id, link.created_by, [doc])
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    return doc
+
+
+async def open_signed_folder_file(
+    session: AsyncSession, *, token: str, document_id: uuid.UUID, sig: str
+) -> tuple[DocumentShareLink, Document]:
+    """The active folder link behind ``token`` and one of its files, when ``sig`` is a live grant for that file."""
+    link = await _load_link_by_token(session, token)
+    if link is None or link.revoked or _is_expired(link) or link.scope != "folder":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
+    if not await _share_grant_ok(session, sig, document_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
+    link.last_accessed_at = _now()
+    return link, await folder_document(session, link, document_id)
+
+
+async def _share_grant_ok(session: AsyncSession, sig: str, document_id: object) -> bool:
+    from app.core.signed_urls import FileRef, InvalidLink, verify_token
+    from app.modules.documents.file_links import KIND
+    from app.modules.file_links.service import current_nonce
+
+    try:
+        claims = verify_token(sig)
+    except InvalidLink:
+        return False
+    return (
+        claims.audience == "share_link"
+        and claims.kind == KIND
+        and str(claims.id) == str(document_id)
+        and claims.nonce == await current_nonce(session, FileRef(claims.kind, claims.id))
+    )
+
+
+async def list_links_for_project(
+    session: AsyncSession, project_id: uuid.UUID, *, scope: str | None = None
+) -> list[DocumentShareLink]:
+    """Every non-revoked link of a project, optionally of one scope, newest first."""
+    stmt = select(DocumentShareLink).where(
+        DocumentShareLink.project_id == project_id, DocumentShareLink.revoked.is_(False)
+    )
+    if scope:
+        stmt = stmt.where(DocumentShareLink.scope == scope)
+    return list((await session.execute(stmt.order_by(DocumentShareLink.created_at.desc()))).scalars().all())
+
+
+async def revoke_link(session: AsyncSession, link: DocumentShareLink, *, request: Request | None = None) -> None:
+    """Revoke a link the caller already proved access to, and log it."""
+    link.revoked = True
+    link.revoked_at = _now()
+    session.add(link)
+    await record_event(session, link, "revoked", request=request)
 
 
 async def list_share_links_for_document(
@@ -291,7 +539,5 @@ async def revoke_share_link(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Share link not found",
         )
-    link.revoked = True
-    session.add(link)
-    await session.flush()
+    await revoke_link(session, link)
     logger.info("Revoked share link %s for document=%s", link_id, document_id)

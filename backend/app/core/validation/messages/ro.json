@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Cei {pct} % planificați pentru {period} contrazic cei {other_pct} % planificați pentru {other}; un plan cumulat nu scade niciodată.",
       "suggestion": "Corectați procentele planificate astfel încât să crească de la o perioadă la alta."
+    },
+    "location_hierarchy": {
+      "fail": "Un element {kind} nu poate fi sub un element {parent_kind} ({ref}); ierarhia este șantier > clădire > nivel > zonă, încăpere sau zonă de grilă.",
+      "suggestion": "Alegeți un părinte de tip superior sau schimbați tipul acestei locații."
+    },
+    "location_polygon": {
+      "fail": "Conturul lui {ref} are {points} puncte utilizabile; un contur necesită cel puțin 3 puncte în interiorul planșei (0 până la 1).",
+      "suggestion": "Redesenați conturul pe planșă cu cel puțin trei colțuri."
+    },
+    "location_code_taken": {
+      "fail": "Codul {code} este deja folosit de altă locație a acestui proiect.",
+      "suggestion": "Alegeți un cod unic în cadrul proiectului."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} scade de la {previous}% la {new}%; progresul unei zone, în mod normal, doar crește.",
+      "suggestion": "Verificați citirea sau notați de ce lucrările au fost eliminate ori refăcute."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} nu are fotografie sau notă drept dovadă, iar acest proiect cere dovezi pentru progres.",
+      "suggestion": "Atașați o fotografie sau adăugați o notă care descrie ce s-a verificat pe șantier."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Poziția {ordinal} își ia cantitatea din secțiunea de deasupra, dar nicio secțiune de deasupra nu mai este legată de elemente ale modelului",
       "suggestion": "Legați din nou secțiunea de elemente ale modelului sau dați poziției elemente proprii ori o cantitate manuală"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Exemplul {value} al regulii {skill} contrazice regula.",
+      "suggestion": "Corectați exemplul sau regula {skill} astfel încât să concorde."
+    },
+    "template_unverified": {
+      "fail": "Regula {skill} provine dintr-un șablon neverificat față de ediția în vigoare.",
+      "suggestion": "Verificați regula {skill} față de standardul în vigoare, apoi salvați-o pentru confirmare."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Planșa {document} la care este fixată această problemă nu mai există.",
+      "suggestion": "Fixați problema la o planșă care este încă în proiect sau eliminați pinul."
+    },
+    "version_missing": {
+      "fail": "Versiunea planșei {version} la care este fixată această problemă a fost ștearsă.",
+      "suggestion": "Fixați problema la versiunea curentă a planșei."
+    },
+    "model_missing": {
+      "fail": "Modelul {model} la care este fixată această problemă nu mai există.",
+      "suggestion": "Fixați problema la elemente ale unui model care este încă în proiect."
+    },
+    "elements_missing": {
+      "fail": "{count} element(e) fixat(e) nu sunt în model, primul {first}.",
+      "suggestion": "Selectați din nou elementele în modelul curent și fixați din nou problema."
+    },
+    "sheet_superseded": {
+      "fail": "Problema este fixată la o revizie de planșă înlocuită (rev. {revision}).",
+      "suggestion": "Verificați pinul pe revizia curentă; este preluat automat."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Tipul de widget {widget_type} nu este înregistrat.",
+      "suggestion": "Alege un tip de widget înregistrat sau activează modulul care îl oferă."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Widgetul citește KPI-ul {kpi_code}, care nu este definit.",
+      "suggestion": "Alege un KPI existent sau definește-l ca KPI personalizat."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Golul nu are dimensiuni: un gol de formă {shape} are nevoie de dimensiuni înainte de trimitere.",
+      "suggestion": "Introduceți lățimea și înălțimea pentru un gol dreptunghiular sau diametrul pentru unul rotund."
+    },
+    "size_implausible": {
+      "fail": "O dimensiune a golului de {value} {unit} este în afara intervalului plauzibil.",
+      "suggestion": "Verificați unitatea și valoarea; golurile se introduc în milimetri."
+    },
+    "host_thickness_implausible": {
+      "fail": "O grosime de {value} {unit} nu este plauzibilă pentru un perete, o placă sau o grindă.",
+      "suggestion": "Verificați elementul gazdă și grosimea sa sau introduceți grosimea manual."
+    },
+    "beam_depth_ratio": {
+      "fail": "Un gol de {size} mm slăbește peste {ratio} % dintr-o grindă înaltă de {depth} mm.",
+      "suggestion": "Cereți inginerului structurist să verifice grinda sau mutați ori micșorați golul."
+    },
+    "fire_rating_missing": {
+      "fail": "Elementul gazdă este rezistent la foc ({rating}), dar golul nu indică nicio clasă.",
+      "suggestion": "Indicați rezistența la foc pe care trebuie să o păstreze etanșarea trecerii."
+    },
+    "firestop_missing": {
+      "fail": "Elementul gazdă este rezistent la foc ({rating}), dar nu este prevăzută etanșare antifoc.",
+      "suggestion": "Marcați că golul necesită etanșare antifoc și indicați sistemul."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} este declarat aplicabil acestui proiect, dar nu mai este în vigoare (înlocuit de {successor}).",
+      "suggestion": "Alegeți ediția în vigoare în setările de norme ale proiectului sau notați de ce ediția veche se aplică în continuare."
+    },
+    "superseded_reference": {
+      "fail": "O înregistrare de tip {record} citează {citation}, dintr-o normă care nu mai este în vigoare (înlocuită de {successor}).",
+      "suggestion": "Verificați punctul în ediția în vigoare și actualizați referința."
+    },
+    "unverified_reference": {
+      "fail": "{citation} provine din date de exemplu încă neverificate cu textul publicat.",
+      "suggestion": "Verificați numărul și titlul cu ediția oficială înainte de a vă baza pe ele."
+    },
+    "effective_dates": {
+      "fail": "{document} încetează să se aplice la {end}, înainte de intrarea în vigoare la {start}.",
+      "suggestion": "Corectați datele de aplicare ale documentului."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} nu respectă masca de denumire (câmpuri: {fields}). Nume sugerat: {suggestion}.",
+      "suggestion": "Redenumiți fișierul cu numele sugerat sau corectați câmpurile enumerate."
+    },
+    "mask_configured": {
+      "fail": "Proiectul nu are o mască de denumire a documentelor, prin urmare numele fișierelor nu sunt verificate.",
+      "suggestion": "Alegeți un preset de denumire în setările CDE și setați modul la avertizare sau blocare."
+    },
+    "originator_matches_org": {
+      "fail": "Containerul {name} are codul originatorului {originator}, dar aparține organizației {org_code}.",
+      "suggestion": "Setați câmpul originator la codul organizației proprietare sau mutați containerul în organizația corectă."
     }
   }
 }

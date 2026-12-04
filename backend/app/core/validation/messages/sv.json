@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Planerade {pct} % för {period} strider mot {other_pct} % planerade för {other}; en ackumulerad plan sjunker aldrig.",
       "suggestion": "Rätta de planerade procenten så att de ökar från period till period."
+    },
+    "location_hierarchy": {
+      "fail": "En {kind} kan inte ligga under en {parent_kind} ({ref}); hierarkin är byggplats > byggnad > plan > zon, rum eller rutnätsområde.",
+      "suggestion": "Välj en överordnad av högre typ eller ändra typen för den här platsen."
+    },
+    "location_polygon": {
+      "fail": "Konturen för {ref} har {points} användbara punkter; en kontur behöver minst 3 punkter inom arket (0 till 1).",
+      "suggestion": "Rita om konturen på arket med minst tre hörn."
+    },
+    "location_code_taken": {
+      "fail": "Koden {code} används redan av en annan plats i det här projektet.",
+      "suggestion": "Välj en kod som är unik inom projektet."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} sjunker från {previous} % till {new} %; zonens framsteg brukar bara öka.",
+      "suggestion": "Kontrollera avläsningen eller anteckna varför arbete har tagits bort eller gjorts om."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} saknar foto eller anteckning som underlag, och det här projektet kräver underlag för framsteg.",
+      "suggestion": "Bifoga ett foto eller lägg till en anteckning om vad som kontrollerades på byggplatsen."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Post {ordinal} hämtar sin mängd från den överordnade sektionen, men ingen sektion ovanför är längre kopplad till modellelement",
       "suggestion": "Koppla sektionen till modellelement igen, eller ge posten egna element eller en manuell mängd"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Exemplet {value} för regel {skill} strider mot regeln.",
+      "suggestion": "Rätta exemplet eller regel {skill} så att de stämmer överens."
+    },
+    "template_unverified": {
+      "fail": "Regel {skill} kommer från en mall som inte har kontrollerats mot gällande utgåva.",
+      "suggestion": "Kontrollera regel {skill} mot gällande standard och spara den för att bekräfta."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Ritningen {document} som det här problemet är fäst vid finns inte längre.",
+      "suggestion": "Fäst problemet vid en ritning som fortfarande finns i projektet, eller ta bort nålen."
+    },
+    "version_missing": {
+      "fail": "Ritningsversionen {version} som det här problemet är fäst vid har tagits bort.",
+      "suggestion": "Fäst problemet vid den aktuella versionen av ritningen."
+    },
+    "model_missing": {
+      "fail": "Modellen {model} som det här problemet är fäst vid finns inte längre.",
+      "suggestion": "Fäst problemet vid element i en modell som fortfarande finns i projektet."
+    },
+    "elements_missing": {
+      "fail": "{count} fästa element finns inte i modellen, första {first}.",
+      "suggestion": "Markera elementen igen i den aktuella modellen och fäst problemet på nytt."
+    },
+    "sheet_superseded": {
+      "fail": "Problemet är fäst vid en ersatt ritningsrevision (rev. {revision}).",
+      "suggestion": "Kontrollera nålen på den aktuella revisionen; den förs över automatiskt."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Widgettypen {widget_type} är inte registrerad.",
+      "suggestion": "Välj en registrerad widgettyp eller aktivera modulen som tillhandahåller den."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Widgeten läser KPI:n {kpi_code}, som inte är definierad.",
+      "suggestion": "Välj en befintlig KPI eller definiera den som en anpassad KPI."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Håltagningen saknar mått: en håltagning med formen {shape} behöver mått innan den skickas.",
+      "suggestion": "Ange bredd och höjd för en rektangulär håltagning, eller diametern för en rund."
+    },
+    "size_implausible": {
+      "fail": "Ett hålmått på {value} {unit} ligger utanför det rimliga intervallet.",
+      "suggestion": "Kontrollera enhet och värde; håltagningar anges i millimeter."
+    },
+    "host_thickness_implausible": {
+      "fail": "En tjocklek på {value} {unit} är inte rimlig för en vägg, ett bjälklag eller en balk.",
+      "suggestion": "Kontrollera den bärande byggdelen och dess tjocklek, eller ange tjockleken manuellt."
+    },
+    "beam_depth_ratio": {
+      "fail": "En håltagning på {size} mm försvagar mer än {ratio} % av en {depth} mm hög balk.",
+      "suggestion": "Be konstruktören kontrollera balken, eller flytta eller minska håltagningen."
+    },
+    "fire_rating_missing": {
+      "fail": "Byggdelen har brandklass ({rating}) men håltagningen anger ingen.",
+      "suggestion": "Ange den brandklass som genomföringstätningen måste behålla."
+    },
+    "firestop_missing": {
+      "fail": "Byggdelen har brandklass ({rating}) men ingen brandtätning är föreskriven.",
+      "suggestion": "Markera att håltagningen kräver brandtätning och ange systemet."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} anges som tillämplig för projektet men gäller inte längre (ersatt av {successor}).",
+      "suggestion": "Välj den gällande utgåvan i projektets norminställningar, eller notera varför den äldre utgåvan fortfarande gäller."
+    },
+    "superseded_reference": {
+      "fail": "En post av typen {record} hänvisar till {citation} från en norm som inte längre gäller (ersatt av {successor}).",
+      "suggestion": "Kontrollera avsnittet i den gällande utgåvan och uppdatera hänvisningen."
+    },
+    "unverified_reference": {
+      "fail": "{citation} kommer från exempeldata som ännu inte kontrollerats mot den publicerade texten.",
+      "suggestion": "Kontrollera nummer och titel mot den officiella utgåvan innan du förlitar dig på dem."
+    },
+    "effective_dates": {
+      "fail": "{document} upphör att gälla {end}, innan den börjar gälla {start}.",
+      "suggestion": "Rätta dokumentets giltighetsdatum."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} följer inte namngivningsmasken (fält: {fields}). Föreslaget namn: {suggestion}.",
+      "suggestion": "Byt namn på filen till det föreslagna namnet eller korrigera de angivna fälten."
+    },
+    "mask_configured": {
+      "fail": "Projektet har ingen namngivningsmask för dokument, så filnamn kontrolleras inte.",
+      "suggestion": "Välj en namngivningsförinställning i CDE-inställningarna och ställ in läget på varna eller blockera."
+    },
+    "originator_matches_org": {
+      "fail": "Containern {name} har ursprungskoden {originator}, men tillhör organisationen {org_code}.",
+      "suggestion": "Ange ursprungsfältet till den ägande organisationens kod eller flytta containern till rätt organisation."
     }
   }
 }

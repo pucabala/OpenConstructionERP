@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Suunniteltu {pct} % jaksolle {period} on ristiriidassa jaksolle {other} suunnitellun {other_pct} %:n kanssa; kumulatiivinen suunnitelma ei koskaan laske.",
       "suggestion": "Korjaa suunnitellut prosentit niin, että ne nousevat jaksosta toiseen."
+    },
+    "location_hierarchy": {
+      "fail": "{kind} ei voi olla kohteen {parent_kind} ({ref}) alla; hierarkia on työmaa > rakennus > kerros > alue, huone tai ruutualue.",
+      "suggestion": "Valitse ylempää tyyppiä oleva yläkohde tai vaihda tämän sijainnin tyyppiä."
+    },
+    "location_polygon": {
+      "fail": "Kohteen {ref} ääriviivassa on {points} käyttökelpoista pistettä; ääriviiva tarvitsee vähintään 3 pistettä piirustusarkin sisällä (0–1).",
+      "suggestion": "Piirrä ääriviiva arkille uudelleen vähintään kolmella kulmalla."
+    },
+    "location_code_taken": {
+      "fail": "Koodi {code} on jo toisen tämän projektin sijainnin käytössä.",
+      "suggestion": "Valitse koodi, joka on projektissa yksilöllinen."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} laskee arvosta {previous} % arvoon {new} %; alueen edistyminen yleensä vain kasvaa.",
+      "suggestion": "Tarkista lukema tai kirjaa, miksi työtä poistettiin tai tehtiin uudelleen."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "Kohteella {ref} ei ole valokuvaa tai muistiinpanoa todisteena, ja tämä projekti vaatii edistymiselle todisteet.",
+      "suggestion": "Liitä valokuva tai lisää muistiinpano siitä, mitä työmaalla tarkastettiin."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Nimike {ordinal} saa määränsä ylemmästä osiosta, mutta mikään sen yläpuolinen osio ei ole enää linkitetty mallin elementteihin",
       "suggestion": "Linkitä osio uudelleen mallin elementteihin tai anna nimikkeelle omat elementit tai käsin syötetty määrä"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Säännön {skill} esimerkki {value} on ristiriidassa säännön kanssa.",
+      "suggestion": "Korjaa esimerkki tai sääntö {skill}, jotta ne vastaavat toisiaan."
+    },
+    "template_unverified": {
+      "fail": "Sääntö {skill} on peräisin mallista, jota ei ole tarkistettu voimassa olevaa painosta vasten.",
+      "suggestion": "Tarkista sääntö {skill} voimassa olevaa standardia vasten ja vahvista tallentamalla."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Piirustusta {document}, johon tämä ongelma on kiinnitetty, ei ole enää olemassa.",
+      "suggestion": "Kiinnitä ongelma piirustukseen, joka on yhä projektissa, tai poista merkki."
+    },
+    "version_missing": {
+      "fail": "Piirustuksen versio {version}, johon tämä ongelma on kiinnitetty, on poistettu.",
+      "suggestion": "Kiinnitä ongelma piirustuksen nykyiseen versioon."
+    },
+    "model_missing": {
+      "fail": "Mallia {model}, johon tämä ongelma on kiinnitetty, ei ole enää olemassa.",
+      "suggestion": "Kiinnitä ongelma sellaisen mallin elementteihin, joka on yhä projektissa."
+    },
+    "elements_missing": {
+      "fail": "{count} kiinnitettyä elementtiä ei ole mallissa, ensimmäinen {first}.",
+      "suggestion": "Valitse elementit uudelleen nykyisestä mallista ja kiinnitä ongelma uudelleen."
+    },
+    "sheet_superseded": {
+      "fail": "Ongelma on kiinnitetty korvattuun piirustusrevisioon (rev. {revision}).",
+      "suggestion": "Tarkista merkki nykyisestä revisiosta; se siirtyy automaattisesti."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Widget-tyyppiä {widget_type} ei ole rekisteröity.",
+      "suggestion": "Valitse rekisteröity widget-tyyppi tai ota käyttöön moduuli, joka sen tarjoaa."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Widget lukee KPI:tä {kpi_code}, jota ei ole määritetty.",
+      "suggestion": "Valitse olemassa oleva KPI tai määritä se mukautetuksi KPI:ksi."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Reiällä ei ole mittoja: muodon {shape} reikä tarvitsee mitat ennen lähettämistä.",
+      "suggestion": "Anna suorakaidereiän leveys ja korkeus tai pyöreän reiän halkaisija."
+    },
+    "size_implausible": {
+      "fail": "Reiän mitta {value} {unit} on uskottavan alueen ulkopuolella.",
+      "suggestion": "Tarkista yksikkö ja arvo; reiät annetaan millimetreinä."
+    },
+    "host_thickness_implausible": {
+      "fail": "Paksuus {value} {unit} ei ole uskottava seinälle, laatalle tai palkille.",
+      "suggestion": "Tarkista isäntärakenne ja sen paksuus tai anna paksuus käsin."
+    },
+    "beam_depth_ratio": {
+      "fail": "{size} mm:n reikä heikentää yli {ratio} % {depth} mm korkeasta palkista.",
+      "suggestion": "Pyydä rakennesuunnittelijaa tarkistamaan palkki tai siirrä tai pienennä reikää."
+    },
+    "fire_rating_missing": {
+      "fail": "Isäntärakenteella on palonkestävyys ({rating}), mutta reiälle ei ole annettu luokkaa.",
+      "suggestion": "Anna palonkestävyys, joka läpiviennin tiivistyksen on säilytettävä."
+    },
+    "firestop_missing": {
+      "fail": "Isäntärakenteella on palonkestävyys ({rating}), mutta palokatkoa ei ole määrätty.",
+      "suggestion": "Merkitse, että reikä tarvitsee palokatkon, ja nimeä järjestelmä."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} on merkitty projektissa sovellettavaksi, mutta se ei ole enää voimassa (korvaaja: {successor}).",
+      "suggestion": "Valitse voimassa oleva painos projektin normiasetuksista tai kirjaa, miksi vanhempi painos on yhä voimassa."
+    },
+    "superseded_reference": {
+      "fail": "Tyypin {record} tietue viittaa kohtaan {citation} normista, joka ei ole enää voimassa (korvaaja: {successor}).",
+      "suggestion": "Tarkista kohta voimassa olevasta painoksesta ja päivitä viittaus."
+    },
+    "unverified_reference": {
+      "fail": "{citation} on peräisin esimerkkiaineistosta, jota ei ole vielä tarkistettu julkaistusta tekstistä.",
+      "suggestion": "Tarkista numero ja otsikko virallisesta painoksesta ennen kuin luotat niihin."
+    },
+    "effective_dates": {
+      "fail": "{document} lakkaa olemasta voimassa {end}, ennen voimaantuloa {start}.",
+      "suggestion": "Korjaa asiakirjan voimassaolopäivät."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} ei noudata nimeämismallia (kentät: {fields}). Ehdotettu nimi: {suggestion}.",
+      "suggestion": "Nimeä tiedosto uudelleen ehdotetulla nimellä tai korjaa mainitut kentät."
+    },
+    "mask_configured": {
+      "fail": "Projektissa ei ole asiakirjojen nimeämismallia, joten tiedostonimiä ei tarkisteta.",
+      "suggestion": "Valitse CDE-asetuksista nimeämisesitys ja aseta tilaksi varoitus tai esto."
+    },
+    "originator_matches_org": {
+      "fail": "Säiliön {name} lähdekoodi on {originator}, mutta se kuuluu organisaatiolle {org_code}.",
+      "suggestion": "Aseta lähdekenttään omistavan organisaation koodi tai siirrä säiliö oikeaan organisaatioon."
     }
   }
 }

@@ -7,6 +7,7 @@
  */
 
 import { apiGet, apiPatch, apiPost, apiDelete, type Page } from '@/shared/lib/api';
+import { NamingRefusalError, namingRefusalFrom } from '@/features/cde/naming';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
@@ -24,6 +25,7 @@ export interface PhotoItem {
   tags: string[];
   taken_at: string | null;
   category: PhotoCategory;
+  location_id?: string | null;
   metadata: Record<string, unknown>;
   created_by: string;
   created_at: string;
@@ -127,12 +129,14 @@ export interface PhotoFilters {
   date_from?: string;
   date_to?: string;
   search?: string;
+  location_id?: string | null;
 }
 
 export interface PhotoUpdatePayload {
   caption?: string;
   tags?: string[];
   category?: PhotoCategory;
+  location_id?: string | null;
 }
 
 /* ── API Functions ─────────────────────────────────────────────────────── */
@@ -156,6 +160,7 @@ export async function fetchPhotos(
   if (filters?.date_from) params.set('date_from', filters.date_from);
   if (filters?.date_to) params.set('date_to', filters.date_to);
   if (filters?.search) params.set('search', filters.search);
+  if (filters?.location_id) params.set('location_id', filters.location_id);
   return apiGet<Page<PhotoItem>>(`/v1/documents/photos/?${params.toString()}`);
 }
 
@@ -324,10 +329,14 @@ export async function uploadDocument(
   );
   if (!res.ok) {
     let detail = 'Upload failed';
+    let body: unknown = null;
     try {
-      const body = await res.json();
-      if (body?.detail) detail = body.detail;
+      body = await res.json();
     } catch { /* ignore */ }
+    const refusal = namingRefusalFrom(body);
+    if (refusal) throw new NamingRefusalError(refusal);
+    const d = (body as { detail?: unknown } | null)?.detail;
+    if (typeof d === 'string' && d) detail = d;
     throw new Error(detail);
   }
   return res.json();
@@ -439,12 +448,17 @@ export async function uploadDocumentRevision(
   });
   if (!res.ok) {
     let detail = 'Revision upload failed';
+    let body: unknown = null;
     try {
-      const body = await res.json();
-      if (body?.detail) detail = body.detail;
+      body = await res.json();
     } catch {
       /* ignore */
     }
+    // The mask checks the document's stored name: rename it, then upload again.
+    const refusal = namingRefusalFrom(body);
+    if (refusal) throw new NamingRefusalError(refusal);
+    const d = (body as { detail?: unknown } | null)?.detail;
+    if (typeof d === 'string' && d) detail = d;
     throw new Error(detail);
   }
   return res.json();

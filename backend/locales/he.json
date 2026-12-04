@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "בטבלה {table} יש שורות.",
+  "document_tables.rules.empty_fail": "הטבלה {table} ריקה.",
+  "document_tables.rules.no_tables": "לא נמצאו טבלאות.",
+  "document_tables.rules.numeric_ok": "כל עמודת מספרים בטבלה {table} מכילה מספרים.",
+  "document_tables.rules.numeric_fail": "טבלה {table}, עמודה {column}: \"{value}\" אינו מספר.",
+  "document_tables.rules.header_ok": "לטבלה {table} יש שורת כותרות.",
+  "document_tables.rules.header_fail": "לטבלה {table} אין שורת כותרות; העמודות ממוספרות.",
   "costs.catalog_name_unavailable": "אי אפשר להשתמש בשם זה לקטלוג חדש. בחרו שם אחר.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1725,6 +1732,97 @@
           "subcontractor": "חוזה קבלן משנה"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "רשימת פתחים",
+        "col_number": "מס׳",
+        "col_level": "מפלס",
+        "col_host": "אלמנט נושא",
+        "col_title": "תיאור",
+        "col_system": "מערכת",
+        "col_size": "מידה (מ״מ)",
+        "col_fire": "עמידות אש",
+        "col_seal": "מערכת איטום",
+        "col_decided": "הוחלט",
+        "col_requesting": "תחום מבקש",
+        "col_host_stable_id": "מזהה אלמנט",
+        "col_coordinates": "קואורדינטות (מ׳)",
+        "register_filename": "reshimat-ptachim"
+      },
+      "labels": {
+        "status": {
+          "draft": "טיוטה",
+          "submitted": "הוגשה",
+          "under_review": "בבדיקה",
+          "approved": "אושרה",
+          "approved_with_changes": "אושרה בשינויים",
+          "rejected": "נדחתה",
+          "built": "בוצע",
+          "verified": "נבדק",
+          "withdrawn": "בוטלה",
+          "resolved": "נפתרה"
+        },
+        "system": {
+          "duct": "תעלת אוויר",
+          "pipe": "צינור",
+          "cable_tray": "תעלת כבלים",
+          "conduit": "שרוול",
+          "busbar": "פס צבירה",
+          "sprinkler": "ספרינקלר",
+          "drainage": "ניקוז",
+          "gas": "גז",
+          "other": "אחר"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "רישום בעיות",
+        "col_reference": "מס'",
+        "col_source": "מקור",
+        "col_title": "בעיה",
+        "col_status": "סטטוס",
+        "col_priority": "עדיפות",
+        "col_assignee": "אחראי",
+        "col_company": "חברה",
+        "col_due": "מועד יעד",
+        "col_location": "מיקום",
+        "col_revision": "דווחה בגרסה",
+        "empty_register": "אין בעיות התואמות לרישום זה.",
+        "register_filename": "rishum-beayot"
+      },
+      "labels": {
+        "source": {
+          "punch": "פריט ליקוי",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "התנגשות",
+          "bcf": "נושא BCF",
+          "inspection": "בדיקה",
+          "supervision": "הערת פיקוח",
+          "task": "משימה",
+          "defect": "פגם",
+          "commissioning": "הרצה",
+          "neighbour": "תלונת שכנים",
+          "markup": "סימון",
+          "opening": "בקשת פתח",
+          "site_notice": "הודעת אתר"
+        },
+        "status": {
+          "open": "פתוח",
+          "in_progress": "בטיפול",
+          "resolved": "נפתר",
+          "closed": "סגור"
+        },
+        "priority": {
+          "critical": "קריטית",
+          "high": "גבוהה",
+          "medium": "בינונית",
+          "low": "נמוכה",
+          "none": "ללא"
+        }
+      }
     }
   },
   "cost_control": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "התראת ניטור",
       "notifications.monitoring.action.title": "רמת פעולה בניטור",
       "notifications.monitoring.alarm.title": "אזעקת ניטור",
-      "notifications.monitoring.crossed.body": "נקודה {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "נקודה {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "תצלום לוח המחוונים נשמר",
+      "notifications.bi.dashboard_snapshot.body": "תצלום PDF של {dashboard} נמצא ב-CDE של הפרויקט.",
+      "notification.opening_submitted_title": "בקשת פתח לבדיקה",
+      "notification.opening_submitted_body": "{number} - {title}, עד {due_date}",
+      "notification.opening_approved_title": "בקשת הפתח אושרה",
+      "notification.opening_approved_with_changes_title": "הפתח אושר בשינויים",
+      "notification.opening_rejected_title": "בקשת הפתח נדחתה",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "הוקצתה לך בעיה",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "תגובה חיצונית לבעיה",
+      "notifications.issues.guest_response.body": "{guest} ({company}) הגיב/ה ב-„{title}“."
     },
     "schedule_headers": {
       "headers": {
@@ -2742,7 +2852,15 @@
       "export_not_ready": "הייצוא עדיין לא מוכן",
       "gps_pair": "הגדירו קו רוחב וקו אורך יחד",
       "bad_ai_kinds": "בחרו כיתוב, תגיות, התקדמות או סיכון",
-      "file_missing": "קובץ התמונה חסר באחסון"
+      "file_missing": "קובץ התמונה חסר באחסון",
+      "walk_not_found": "סיור האתר לא נמצא",
+      "walk_point_not_found": "נקודת הצילום לא נמצאה בסיור זה",
+      "walk_route_not_found": "אין בפרויקט סיור עם מסלול זה",
+      "walk_too_many_points": "סיור יכול לכלול לכל היותר {max} נקודות",
+      "walk_station_taken": "התחנה {station} כבר בשימוש בסיור זה",
+      "walk_reorder_mismatch": "הסדר החדש חייב לכלול כל נקודה בסיור פעם אחת בדיוק",
+      "issue_module_unavailable": "המודול לסוג תקלה זה אינו מותקן",
+      "walk_without_sheet": "סיור זה אינו ממוקם על גיליון שרטוט"
     },
     "validation": {
       "taken_at_missing": "לתמונה '{name}' אין שעת צילום",
@@ -2765,6 +2883,18 @@
       "hazard_open_fix": "רשמו תצפית בטיחות וקשרו אליה את התמונה",
       "file_missing": "קובץ התמונה '{name}' חסר באחסון",
       "file_missing_fix": "העלו את התמונה שוב או שחזרו אותה מגיבוי"
+    },
+    "walk_validation": {
+      "point_off_sheet": "הנקודה {station} נמצאת מחוץ לגיליון",
+      "point_off_sheet_fix": "העבירו את הנקודה אל השרטוט",
+      "heading_missing": "לנקודה {station} אין כיוון",
+      "heading_missing_fix": "הגדירו לאן פונה מרכז הפנורמה",
+      "point_not_captured": "לנקודה {station} אין עדיין תמונה",
+      "point_not_captured_fix": "צלמו פנורמה בנקודה זו",
+      "not_panorama": "התמונה בנקודה {station} אינה פנורמת 360°",
+      "not_panorama_fix": "צלמו תמונת 360° או סמנו את התמונה כפנורמה",
+      "panorama_small": "רוחב הפנורמה בנקודה {station} הוא {width} פיקסלים, פחות מ-{min}",
+      "panorama_small_fix": "השתמשו ברזולוציית צילום גבוהה יותר"
     }
   },
   "capital_plan": {
@@ -2807,5 +2937,11 @@
   "monitoring.report.findings": "ממצאים",
   "monitoring.report.no_profile": "אין פרופיל, הגדירו אחד",
   "monitoring.report.ack_yes": "כן",
-  "monitoring.report.ack_no": "לא"
+  "monitoring.report.ack_no": "לא",
+  "issues_register": {
+    "overdue": "הבעיה '{title}' פתוחה ומועד היעד שלה היה {due}",
+    "unassigned": "הבעיה '{title}' פתוחה ואינה משויכת לאיש",
+    "stale": "הבעיה '{title}' דווחה ב-{raised}; הגרסה הנוכחית היא {current}",
+    "urgent_no_due": "לבעיה הדחופה '{title}' אין מועד יעד"
+  }
 }

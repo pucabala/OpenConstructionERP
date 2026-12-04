@@ -36,6 +36,14 @@ const SOURCE_PAGES: Record<string, string> = {
   clash: 'clash/ClashDetectionPage.tsx',
   // Neighbour complaints live in the logistics plan of the site logistics page.
   neighbour: 'site-logistics/SiteLogisticsPage.tsx',
+  rfi: 'rfi/RFIPage.tsx',
+  inspection: 'inspections/InspectionsPage.tsx',
+  supervision: 'site-supervision/SiteSupervisionPage.tsx',
+  task: 'tasks/TasksPage.tsx',
+  defect: 'defects-liability/DefectsLiabilityPage.tsx',
+  commissioning: 'commissioning/CommissioningPage.tsx',
+  opening: 'openings/OpeningsPage.tsx',
+  site_notice: 'site-notices/SiteNoticesPage.tsx',
 };
 
 function declaredSources(): string[] {
@@ -52,7 +60,22 @@ function declaredSources(): string[] {
 
 describe('issue hub back-links', () => {
   it('parses the source union from the file that defines it', () => {
-    expect(declaredSources().sort()).toEqual(['bcf', 'clash', 'markup', 'ncr', 'neighbour', 'punch']);
+    expect(declaredSources().sort()).toEqual([
+      'bcf',
+      'clash',
+      'commissioning',
+      'defect',
+      'inspection',
+      'markup',
+      'ncr',
+      'neighbour',
+      'opening',
+      'punch',
+      'rfi',
+      'site_notice',
+      'supervision',
+      'task',
+    ]);
   });
 
   it('maps every declared source to a page', () => {

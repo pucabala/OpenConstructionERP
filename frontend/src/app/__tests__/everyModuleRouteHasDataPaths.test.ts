@@ -21,11 +21,13 @@ const BUTTON_TAG = /<(PageHeader|ModuleGuideButton|DataPathsButton)\b/;
 const NO_MODULE: Record<string, string> = {
   '/': 'dashboard redirect',
   '/share/:token': 'public share link, no app shell',
+  '/share/issues/:token': 'public guest issue link, no app shell',
   '/buyer-portal/:token': 'public buyer portal, no app shell',
   '/login': 'authentication screen',
   '/login-next': 'authentication screen',
   '/register': 'authentication screen',
   '/auth/oidc/callback': 'authentication callback',
+  '/auth/saml/callback': 'authentication callback',
   '/forgot-password': 'authentication screen',
   '/auth/reset': 'authentication screen',
   '/auth/verify-email': 'authentication screen',
@@ -97,7 +99,7 @@ function importTable(): Table {
     }
   }
   for (const m of app.matchAll(
-    /const\s+(\w+)\s*=\s*lazy\(\s*\(\)\s*=>\s*import\(\s*'([^']+)'\s*\)(?:\s*\.then\(\s*\(?\w+\)?\s*=>\s*\(\{\s*default:\s*\w+\.(\w+))?/g,
+    /const\s+(\w+)\s*=\s*(?:lazy|heavyLazy)\(\s*\(\)\s*=>\s*import\(\s*'([^']+)'\s*\)(?:\s*\.then\(\s*\(?\w+\)?\s*=>\s*\(\{\s*default:\s*\w+\.(\w+))?/g,
   )) {
     table.set(m[1] ?? '', { spec: m[2] ?? '', exp: m[3] ?? 'default' });
   }

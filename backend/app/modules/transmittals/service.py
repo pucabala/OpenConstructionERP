@@ -152,6 +152,20 @@ class TransmittalService:
             target_type="transmittal",
         )
 
+        # The issuing CDE organisation is the sender; its originator code travels with the transmittal.
+        sender_org_id = data.sender_org_id
+        stored_metadata = data.metadata
+        from app.modules.cde.organisations import org_of_user
+
+        sender_org = await org_of_user(self.session, data.project_id, user_id) if sender_org_id is None else None
+        if sender_org is not None:
+            sender_org_id = sender_org.id
+            stored_metadata = {
+                **(data.metadata or {}),
+                "originator_code": sender_org.code,
+                "sender_org_name": sender_org.name,
+            }
+
         last_exc: Exception | None = None
         transmittal: Transmittal | None = None
         number = ""
@@ -161,13 +175,13 @@ class TransmittalService:
                 project_id=data.project_id,
                 transmittal_number=number,
                 subject=data.subject,
-                sender_org_id=data.sender_org_id,
+                sender_org_id=sender_org_id,
                 purpose_code=data.purpose_code,
                 issued_date=data.issued_date,
                 response_due_date=response_due_date,
                 cover_note=data.cover_note,
                 created_by=uuid.UUID(user_id) if user_id else None,
-                metadata_=data.metadata,
+                metadata_=stored_metadata,
             )
             try:
                 # A savepoint, so a collision undoes this insert only and not the caller's
@@ -432,6 +446,7 @@ class TransmittalService:
             target_type="transmittal",
             target_id=str(transmittal_id),
         )
+        self.findings += await self._issue_checks(transmittal)
 
         now = datetime.now(UTC).isoformat()
         project_id_s = str(transmittal.project_id)
@@ -489,6 +504,31 @@ class TransmittalService:
             )
 
         return updated  # type: ignore[return-value]
+
+    async def _issue_checks(self, transmittal: Transmittal) -> list[dict]:
+        """Objections other modules registered (``app.core.issue_checks``): errors refuse, warnings return."""
+        from app.core.issue_checks import errors_of, run_issue_checkers
+
+        revision_ids = [i.revision_id for i in (transmittal.items or []) if getattr(i, "revision_id", None)]
+        if not revision_ids:
+            return []
+        found = await run_issue_checkers(
+            self.session,
+            project_id=transmittal.project_id,
+            revision_ids=revision_ids,
+            context={"source": "transmittal", "metadata": dict(transmittal.metadata_ or {})},
+        )
+        errors = errors_of(found)
+        if errors:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "code": errors[0].code,
+                    "message": "Cannot issue this transmittal: " + ", ".join(f.code for f in errors),
+                    "violations": [f.as_dict() for f in errors],
+                },
+            )
+        return [f.as_dict() for f in found]
 
     # ── Acknowledge ───────────────────────────────────────────────────────
 

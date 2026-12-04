@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "В таблице {table} есть строки.",
+  "document_tables.rules.empty_fail": "Таблица {table} пуста.",
+  "document_tables.rules.no_tables": "Таблицы не найдены.",
+  "document_tables.rules.numeric_ok": "Каждый числовой столбец таблицы {table} содержит числа.",
+  "document_tables.rules.numeric_fail": "Таблица {table}, столбец {column}: «{value}» не является числом.",
+  "document_tables.rules.header_ok": "В таблице {table} есть строка заголовка.",
+  "document_tables.rules.header_fail": "В таблице {table} нет строки заголовка; столбцы пронумерованы.",
   "costs.catalog_name_unavailable": "Это имя нельзя использовать для нового каталога. Выберите другое имя.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1704,6 +1711,97 @@
           "subcontractor": "Договор субподряда"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Реестр проёмов",
+        "col_number": "№",
+        "col_level": "Уровень",
+        "col_host": "Несущий элемент",
+        "col_title": "Описание",
+        "col_system": "Система",
+        "col_size": "Размер (мм)",
+        "col_fire": "Огнестойкость",
+        "col_seal": "Система заделки",
+        "col_decided": "Решение",
+        "col_requesting": "Запрашивающий раздел",
+        "col_host_stable_id": "ID элемента",
+        "col_coordinates": "Координаты (м)",
+        "register_filename": "reestr-proemov"
+      },
+      "labels": {
+        "status": {
+          "draft": "Черновик",
+          "submitted": "Отправлена",
+          "under_review": "На рассмотрении",
+          "approved": "Согласована",
+          "approved_with_changes": "Согласована с изменениями",
+          "rejected": "Отклонена",
+          "built": "Выполнен",
+          "verified": "Принят",
+          "withdrawn": "Отозвана",
+          "resolved": "Снята"
+        },
+        "system": {
+          "duct": "Воздуховод",
+          "pipe": "Труба",
+          "cable_tray": "Кабельный лоток",
+          "conduit": "Кабелепровод",
+          "busbar": "Шинопровод",
+          "sprinkler": "Спринклер",
+          "drainage": "Канализация",
+          "gas": "Газ",
+          "other": "Прочее"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Реестр замечаний",
+        "col_reference": "Ссылка",
+        "col_source": "Источник",
+        "col_title": "Замечание",
+        "col_status": "Статус",
+        "col_priority": "Приоритет",
+        "col_assignee": "Исполнитель",
+        "col_company": "Компания",
+        "col_due": "Срок",
+        "col_location": "Место",
+        "col_revision": "Создано в рев.",
+        "empty_register": "Нет замечаний, соответствующих этому реестру.",
+        "register_filename": "reestr-zamechaniy"
+      },
+      "labels": {
+        "source": {
+          "punch": "Пункт списка недоделок",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Коллизия",
+          "bcf": "Тема BCF",
+          "inspection": "Инспекция",
+          "supervision": "Замечание надзора",
+          "task": "Задача",
+          "defect": "Дефект",
+          "commissioning": "Пусконаладка",
+          "neighbour": "Жалоба соседей",
+          "markup": "Пометка",
+          "opening": "Заявка на проём",
+          "site_notice": "Уведомление по объекту"
+        },
+        "status": {
+          "open": "Открыто",
+          "in_progress": "В работе",
+          "resolved": "Решено",
+          "closed": "Закрыто"
+        },
+        "priority": {
+          "critical": "Критический",
+          "high": "Высокий",
+          "medium": "Средний",
+          "low": "Низкий",
+          "none": "Нет"
+        }
+      }
     }
   },
   "cost_control": {
@@ -2137,7 +2235,19 @@
       "notifications.monitoring.alert.title": "Предупреждение мониторинга",
       "notifications.monitoring.action.title": "Порог действия мониторинга",
       "notifications.monitoring.alarm.title": "Тревога мониторинга",
-      "notifications.monitoring.crossed.body": "Точка {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Точка {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Снимок дашборда сохранён",
+      "notifications.bi.dashboard_snapshot.body": "PDF-снимок {dashboard} находится в CDE проекта.",
+      "notification.opening_submitted_title": "Заявка на проём на рассмотрение",
+      "notification.opening_submitted_body": "{number} - {title}, срок {due_date}",
+      "notification.opening_approved_title": "Заявка на проём согласована",
+      "notification.opening_approved_with_changes_title": "Проём согласован с изменениями",
+      "notification.opening_rejected_title": "Заявка на проём отклонена",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Вам назначена задача",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Внешний ответ по задаче",
+      "notifications.issues.guest_response.body": "{guest} ({company}) ответил(а) в «{title}»."
     },
     "schedule_headers": {
       "headers": {
@@ -2711,7 +2821,15 @@
       "export_not_ready": "Экспорт ещё не готов",
       "gps_pair": "Укажите широту и долготу вместе",
       "bad_ai_kinds": "Выберите подпись, теги, ход работ или опасность",
-      "file_missing": "Файла фото нет в хранилище"
+      "file_missing": "Файла фото нет в хранилище",
+      "walk_not_found": "Обход не найден",
+      "walk_point_not_found": "Точка съёмки не найдена в этом обходе",
+      "walk_route_not_found": "В проекте нет обхода с этим маршрутом",
+      "walk_too_many_points": "В обходе может быть не более {max} точек",
+      "walk_station_taken": "Станция {station} уже используется в этом обходе",
+      "walk_reorder_mismatch": "Новый порядок должен содержать каждую точку обхода ровно один раз",
+      "issue_module_unavailable": "Модуль для этого типа замечаний не установлен",
+      "walk_without_sheet": "Этот обход не привязан к листу чертежа"
     },
     "validation": {
       "taken_at_missing": "У фото '{name}' нет времени съёмки",
@@ -2734,6 +2852,18 @@
       "hazard_open_fix": "Внесите замечание по охране труда и привяжите к нему фото",
       "file_missing": "Файла фото '{name}' нет в хранилище",
       "file_missing_fix": "Загрузите фото снова или восстановите из резервной копии"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Точка {station} находится за пределами листа",
+      "point_off_sheet_fix": "Переместите точку на чертёж",
+      "heading_missing": "У точки {station} не задано направление",
+      "heading_missing_fix": "Укажите, куда смотрит центр панорамы",
+      "point_not_captured": "У точки {station} ещё нет фото",
+      "point_not_captured_fix": "Снимите панораму в этой точке",
+      "not_panorama": "Фото в точке {station} не является панорамой 360°",
+      "not_panorama_fix": "Снимите фото 360° или отметьте фото как панораму",
+      "panorama_small": "Панорама в точке {station} шириной {width} px, меньше {min} px",
+      "panorama_small_fix": "Используйте более высокое разрешение съёмки"
     }
   },
   "capital_plan": {
@@ -2776,5 +2906,11 @@
   "monitoring.report.findings": "Выводы",
   "monitoring.report.no_profile": "Профиля нет, задайте его",
   "monitoring.report.ack_yes": "Да",
-  "monitoring.report.ack_no": "Нет"
+  "monitoring.report.ack_no": "Нет",
+  "issues_register": {
+    "overdue": "Замечание '{title}' открыто, срок был {due}",
+    "unassigned": "Замечание '{title}' открыто, исполнитель не назначен",
+    "stale": "Замечание '{title}' создано {raised}; текущая ревизия — {current}",
+    "urgent_no_due": "У срочного замечания '{title}' нет срока"
+  }
 }

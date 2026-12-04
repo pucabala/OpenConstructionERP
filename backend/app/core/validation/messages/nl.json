@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "De geplande {pct}% voor {period} botst met de {other_pct}% gepland voor {other}; een cumulatieve planning daalt nooit.",
       "suggestion": "Corrigeer de geplande percentages zodat ze van periode tot periode stijgen."
+    },
+    "location_hierarchy": {
+      "fail": "Een {kind} kan niet onder een {parent_kind} ({ref}) vallen; de boom loopt bouwplaats > gebouw > niveau > zone, ruimte of rastergebied.",
+      "suggestion": "Kies een bovenliggend item van een hoger type, of wijzig het type van deze locatie."
+    },
+    "location_polygon": {
+      "fail": "De omtrek van {ref} heeft {points} bruikbare punten; een omtrek heeft minstens 3 punten binnen het blad nodig (0 tot 1).",
+      "suggestion": "Teken de omtrek opnieuw op het blad met minstens drie hoeken."
+    },
+    "location_code_taken": {
+      "fail": "De code {code} wordt al gebruikt door een andere locatie van dit project.",
+      "suggestion": "Kies een code die uniek is binnen het project."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} daalt van {previous}% naar {new}%; de voortgang van een zone stijgt normaal alleen.",
+      "suggestion": "Controleer de meting, of noteer waarom werk is verwijderd of opnieuw gedaan."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} heeft geen foto of notitie als bewijs, en dit project vereist bewijs voor voortgang.",
+      "suggestion": "Voeg een foto toe of een notitie over wat op de bouwplaats is gecontroleerd."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Post {ordinal} neemt zijn hoeveelheid over van de bovenliggende sectie, maar geen sectie erboven is nog aan modelelementen gekoppeld",
       "suggestion": "Koppel de sectie opnieuw aan modelelementen of geef de post eigen elementen of een handmatige hoeveelheid"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Voorbeeld {value} van regel {skill} is in strijd met de regel.",
+      "suggestion": "Corrigeer het voorbeeld of regel {skill} zodat ze overeenkomen."
+    },
+    "template_unverified": {
+      "fail": "Regel {skill} komt uit een sjabloon dat niet aan de huidige editie is getoetst.",
+      "suggestion": "Toets regel {skill} aan de huidige norm en sla hem op ter bevestiging."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "De tekening {document} waaraan dit probleem is vastgepind bestaat niet meer.",
+      "suggestion": "Pin het probleem vast aan een tekening die nog in het project staat, of verwijder de pin."
+    },
+    "version_missing": {
+      "fail": "De tekeningversie {version} waaraan dit probleem is vastgepind is verwijderd.",
+      "suggestion": "Pin het probleem vast aan de huidige versie van de tekening."
+    },
+    "model_missing": {
+      "fail": "Het model {model} waaraan dit probleem is vastgepind bestaat niet meer.",
+      "suggestion": "Pin het probleem vast aan elementen van een model dat nog in het project staat."
+    },
+    "elements_missing": {
+      "fail": "{count} vastgepinde element(en) zitten niet in het model, eerste {first}.",
+      "suggestion": "Selecteer de elementen opnieuw in het huidige model en pin het probleem opnieuw vast."
+    },
+    "sheet_superseded": {
+      "fail": "Het probleem is vastgepind aan een vervangen tekeningrevisie (rev. {revision}).",
+      "suggestion": "Controleer de pin op de huidige revisie; deze wordt automatisch overgenomen."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Het widgettype {widget_type} is niet geregistreerd.",
+      "suggestion": "Kies een geregistreerd widgettype of schakel de module in die het levert."
+    },
+    "widget_kpi_unknown": {
+      "fail": "De widget leest de KPI {kpi_code}, die niet is gedefinieerd.",
+      "suggestion": "Kies een bestaande KPI of definieer die als aangepaste KPI."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "De sparing heeft geen maat: een sparing met vorm {shape} heeft afmetingen nodig voordat ze wordt ingediend.",
+      "suggestion": "Vul breedte en hoogte in voor een rechthoekige sparing, of de diameter voor een ronde."
+    },
+    "size_implausible": {
+      "fail": "Een sparingsmaat van {value} {unit} valt buiten het plausibele bereik.",
+      "suggestion": "Controleer eenheid en waarde; sparingen worden in millimeters ingevoerd."
+    },
+    "host_thickness_implausible": {
+      "fail": "Een dikte van {value} {unit} is niet plausibel voor een wand, vloer of balk.",
+      "suggestion": "Controleer het dragende element en de dikte, of vul de dikte handmatig in."
+    },
+    "beam_depth_ratio": {
+      "fail": "Een sparing van {size} mm verzwakt meer dan {ratio} % van een {depth} mm hoge balk.",
+      "suggestion": "Laat de constructeur de balk controleren, of verplaats of verklein de sparing."
+    },
+    "fire_rating_missing": {
+      "fail": "Het dragende element is brandwerend ({rating}) maar de sparing noemt geen brandwerendheid.",
+      "suggestion": "Vul de brandwerendheid in die de doorvoerafdichting moet behouden."
+    },
+    "firestop_missing": {
+      "fail": "Het dragende element is brandwerend ({rating}) maar er is geen brandwerende afdichting voorzien.",
+      "suggestion": "Markeer dat de sparing een brandwerende afdichting nodig heeft en noem het systeem."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} is van toepassing verklaard op dit project maar is niet meer geldig (vervangen door {successor}).",
+      "suggestion": "Kies de geldige uitgave in de norminstellingen van het project, of leg vast waarom de oudere uitgave nog geldt."
+    },
+    "superseded_reference": {
+      "fail": "Een record van type {record} verwijst naar {citation}, uit een norm die niet meer geldig is (vervangen door {successor}).",
+      "suggestion": "Controleer het artikel in de geldige uitgave en werk de verwijzing bij."
+    },
+    "unverified_reference": {
+      "fail": "{citation} komt uit voorbeeldgegevens die nog niet met de gepubliceerde tekst zijn vergeleken.",
+      "suggestion": "Controleer nummer en titel aan de hand van de officiële uitgave voordat u erop vertrouwt."
+    },
+    "effective_dates": {
+      "fail": "{document} vervalt op {end}, vóór de ingangsdatum {start}.",
+      "suggestion": "Corrigeer de geldigheidsdata van het document."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} voldoet niet aan het naamgevingsmasker (velden: {fields}). Voorgestelde naam: {suggestion}.",
+      "suggestion": "Hernoem het bestand naar de voorgestelde naam of corrigeer de genoemde velden."
+    },
+    "mask_configured": {
+      "fail": "Het project heeft geen naamgevingsmasker voor documenten, dus bestandsnamen worden niet gecontroleerd.",
+      "suggestion": "Kies een naamgevingspreset in de CDE-instellingen en zet de modus op waarschuwen of blokkeren."
+    },
+    "originator_matches_org": {
+      "fail": "Container {name} heeft originatorcode {originator}, maar hoort bij organisatie {org_code}.",
+      "suggestion": "Stel het veld originator in op de code van de eigenaarsorganisatie, of verplaats de container naar de juiste organisatie."
     }
   }
 }

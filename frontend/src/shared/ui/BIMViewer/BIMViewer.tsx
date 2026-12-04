@@ -108,6 +108,7 @@ import { useDisplayQuantity } from '@/shared/hooks/useDisplayQuantity';
 import { useIsTouch } from '@/shared/hooks/useIsTouch';
 import { fmtList, getIntlLocale } from '@/shared/lib/formatters';
 import { getNumberLocale } from '@/stores/usePreferencesStore';
+import { HeavyGate } from '@/shared/ui/DemoHeavyGate';
 
 /**
  * One entry of the selection summary, rendered in the reader's language.
@@ -212,7 +213,8 @@ export interface BIMViewerProps {
     | '5d_cost'
     | '4d_schedule'
     | 'by_progress'
-    | 'install_status';
+    | 'install_status'
+    | 'zone_status';
   /** Latest BOQ percent-complete (0-100) per element id, used by the
    *  ``by_progress`` colour mode and surfaced in the element info panel /
    *  hover tooltip as "BOQ Progress: XX%". The viewer's element list is
@@ -221,6 +223,9 @@ export interface BIMViewerProps {
    *  each `BIMElementData`. Elements absent from the map are treated as
    *  "no data" (painted neutral grey). */
   progressByElementId?: Record<string, number>;
+  /** Hex colour per element id for the ``zone_status`` mode (progress by zone, resolved by the
+   *  host at the scrubber date). Elements absent from the map are faded. */
+  statusColorByElementId?: Record<string, string>;
   /** ISO-8601 recorded date of each element's headline progress entry (the
    *  same entry whose percentage is in `progressByElementId`), keyed by
    *  element id. Surfaced in the selected-element info panel as "as of
@@ -719,7 +724,16 @@ interface BuiltViewer {
   disposeNow: () => void;
 }
 
-export function BIMViewer({
+/** The 3D viewer; on the hosted demo the install notice stands in for it. */
+export function BIMViewer(props: BIMViewerProps) {
+  return (
+    <HeavyGate compact>
+      <BIMViewerInner {...props} />
+    </HeavyGate>
+  );
+}
+
+function BIMViewerInner({
   modelId,
   projectId,
   selectedElementIds,
@@ -741,6 +755,7 @@ export function BIMViewer({
   colorByMode = 'default',
   progressByElementId,
   progressDateByElementId,
+  statusColorByElementId,
   isolatedIds = null,
   onIsolationChange,
   highlightedIds = null,
@@ -2158,6 +2173,14 @@ export function BIMViewer({
           (el) => (pctMap[el.id] != null ? 1 : NO_LINK_OPACITY),
         );
       });
+    } else if (colorByMode === 'zone_status') {
+      const colours = statusColorByElementId ?? {};
+      import('three').then((THREE) => {
+        mgr.colorByDirect(
+          (el) => (colours[el.id] ? new THREE.Color(colours[el.id]) : null),
+          (el) => (colours[el.id] ? 1 : NO_LINK_OPACITY),
+        );
+      });
     } else if (colorByMode === 'install_status') {
       // Install-status overlay - a discrete green / amber / grey bucket per
       // element: installed, being installed, or still to come. The schedule
@@ -2192,6 +2215,7 @@ export function BIMViewer({
     colorByMode,
     elements,
     progressByElementId,
+    statusColorByElementId,
     diffChangeByStableId,
     // 4D mode is time-varying: recolour whenever the scrubber moves or
     // the schedule data re-arrives.  These deps are harmless for other

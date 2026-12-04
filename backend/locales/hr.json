@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tablica {table} ima retke.",
+  "document_tables.rules.empty_fail": "Tablica {table} je prazna.",
+  "document_tables.rules.no_tables": "Nisu pronađene tablice.",
+  "document_tables.rules.numeric_ok": "Svaki brojčani stupac tablice {table} sadrži brojeve.",
+  "document_tables.rules.numeric_fail": "Tablica {table}, stupac {column}: „{value}“ nije broj.",
+  "document_tables.rules.header_ok": "Tablica {table} ima redak zaglavlja.",
+  "document_tables.rules.header_fail": "Tablica {table} nema redak zaglavlja; stupci su numerirani.",
   "costs.catalog_name_unavailable": "Ovaj naziv ne može se koristiti za novi katalog. Odaberite drugi naziv.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Podugovor"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Registar otvora",
+        "col_number": "Br.",
+        "col_level": "Etaža",
+        "col_host": "Nosivi element",
+        "col_title": "Opis",
+        "col_system": "Sustav",
+        "col_size": "Dimenzija (mm)",
+        "col_fire": "Otpornost na požar",
+        "col_seal": "Sustav brtvljenja",
+        "col_decided": "Odlučeno",
+        "col_requesting": "Struka podnositelj",
+        "col_host_stable_id": "ID elementa",
+        "col_coordinates": "Koordinate (m)",
+        "register_filename": "registar-otvora"
+      },
+      "labels": {
+        "status": {
+          "draft": "Nacrt",
+          "submitted": "Poslano",
+          "under_review": "Na pregledu",
+          "approved": "Odobreno",
+          "approved_with_changes": "Odobreno s izmjenama",
+          "rejected": "Odbijeno",
+          "built": "Izvedeno",
+          "verified": "Provjereno",
+          "withdrawn": "Povučeno",
+          "resolved": "Riješeno"
+        },
+        "system": {
+          "duct": "Kanal",
+          "pipe": "Cijev",
+          "cable_tray": "Kabelska polica",
+          "conduit": "Zaštitna cijev",
+          "busbar": "Sabirnički razvod",
+          "sprinkler": "Sprinkler",
+          "drainage": "Odvodnja",
+          "gas": "Plin",
+          "other": "Ostalo"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Registar problema",
+        "col_reference": "Ref.",
+        "col_source": "Izvor",
+        "col_title": "Problem",
+        "col_status": "Stanje",
+        "col_priority": "Prioritet",
+        "col_assignee": "Zaduženi",
+        "col_company": "Tvrtka",
+        "col_due": "Rok",
+        "col_location": "Lokacija",
+        "col_revision": "Prijavljen u rev.",
+        "empty_register": "Nijedan problem ne odgovara ovom registru.",
+        "register_filename": "registar-problema"
+      },
+      "labels": {
+        "source": {
+          "punch": "Stavka za popravak",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kolizija",
+          "bcf": "BCF tema",
+          "inspection": "Pregled",
+          "supervision": "Primjedba nadzora",
+          "task": "Zadatak",
+          "defect": "Nedostatak",
+          "commissioning": "Puštanje u pogon",
+          "neighbour": "Pritužba susjeda",
+          "markup": "Oznaka",
+          "opening": "Zahtjev za otvor",
+          "site_notice": "Obavijest gradilišta"
+        },
+        "status": {
+          "open": "Otvoren",
+          "in_progress": "U tijeku",
+          "resolved": "Riješen",
+          "closed": "Zatvoren"
+        },
+        "priority": {
+          "critical": "Kritičan",
+          "high": "Visok",
+          "medium": "Srednji",
+          "low": "Nizak",
+          "none": "Nema"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Upozorenje praćenja",
       "notifications.monitoring.action.title": "Razina djelovanja praćenja",
       "notifications.monitoring.alarm.title": "Alarm praćenja",
-      "notifications.monitoring.crossed.body": "Točka {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Točka {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Snimka nadzorne ploče pohranjena",
+      "notifications.bi.dashboard_snapshot.body": "PDF snimka ploče {dashboard} nalazi se u CDE-u projekta.",
+      "notification.opening_submitted_title": "Zahtjev za otvor na pregled",
+      "notification.opening_submitted_body": "{number} - {title}, rok {due_date}",
+      "notification.opening_approved_title": "Zahtjev za otvor odobren",
+      "notification.opening_approved_with_changes_title": "Otvor odobren s izmjenama",
+      "notification.opening_rejected_title": "Zahtjev za otvor odbijen",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Dodijeljen vam je problem",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Vanjski odgovor na problem",
+      "notifications.issues.guest_response.body": "{guest} ({company}) odgovorio/la je na „{title}“."
     },
     "schedule_headers": {
       "headers": {
@@ -2740,7 +2850,15 @@
       "export_not_ready": "Izvoz još nije spreman",
       "gps_pair": "Unesite zemljopisnu širinu i dužinu zajedno",
       "bad_ai_kinds": "Odaberite opis, oznake, napredak ili opasnost",
-      "file_missing": "Datoteka fotografije nije u pohrani"
+      "file_missing": "Datoteka fotografije nije u pohrani",
+      "walk_not_found": "Obilazak gradilišta nije pronađen",
+      "walk_point_not_found": "Točka snimanja nije pronađena u ovom obilasku",
+      "walk_route_not_found": "U projektu ne postoji obilazak s ovom rutom",
+      "walk_too_many_points": "Obilazak može imati najviše {max} točaka",
+      "walk_station_taken": "Stanica {station} već se koristi u ovom obilasku",
+      "walk_reorder_mismatch": "Novi redoslijed mora sadržavati svaku točku obilaska točno jednom",
+      "issue_module_unavailable": "Modul za ovu vrstu problema nije instaliran",
+      "walk_without_sheet": "Ovaj obilazak nije postavljen na list nacrta"
     },
     "validation": {
       "taken_at_missing": "Fotografija '{name}' nema vrijeme snimanja",
@@ -2763,6 +2881,18 @@
       "hazard_open_fix": "Zabilježite zapažanje o sigurnosti i povežite fotografiju s njim",
       "file_missing": "Datoteka fotografije '{name}' nedostaje u pohrani",
       "file_missing_fix": "Ponovno prenesite fotografiju ili je vratite iz sigurnosne kopije"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Točka {station} nalazi se izvan lista",
+      "point_off_sheet_fix": "Premjestite točku na nacrt",
+      "heading_missing": "Točka {station} nema smjer",
+      "heading_missing_fix": "Postavite kamo gleda središte panorame",
+      "point_not_captured": "Točka {station} još nema fotografiju",
+      "point_not_captured_fix": "Snimite panoramu na ovoj točki",
+      "not_panorama": "Fotografija na točki {station} nije panorama 360°",
+      "not_panorama_fix": "Snimite fotografiju 360° ili je označite kao panoramu",
+      "panorama_small": "Panorama na točki {station} široka je {width} px, manje od {min} px",
+      "panorama_small_fix": "Koristite veću razlučivost snimanja"
     }
   },
   "capital_plan": {
@@ -2805,5 +2935,11 @@
   "monitoring.report.findings": "Nalazi",
   "monitoring.report.no_profile": "Nema profila, postavite ga",
   "monitoring.report.ack_yes": "Da",
-  "monitoring.report.ack_no": "Ne"
+  "monitoring.report.ack_no": "Ne",
+  "issues_register": {
+    "overdue": "Problem '{title}' je otvoren, a rok je bio {due}",
+    "unassigned": "Problem '{title}' je otvoren i nije nikome dodijeljen",
+    "stale": "Problem '{title}' prijavljen je {raised}; trenutačna revizija je {current}",
+    "urgent_no_due": "Hitan problem '{title}' nema rok"
+  }
 }

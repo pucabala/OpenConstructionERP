@@ -410,20 +410,31 @@ def register_catalogue() -> None:
     for tool in tools:
         global_tool_registry.register(tool)
     for spec in CATALOGUE.values():
-        register_agent(
-            Agent(
-                name=spec.name,
-                display_name=spec.display_name,
-                category="project_catalogue",
-                icon=spec.icon,
-                tagline=spec.tagline,
-                description=spec.tagline,
-                system_prompt=(
-                    "You are a construction project assistant. Use only the tool results. Cite the document, "
-                    "revision, page or sheet for every statement. Produce a draft for a human to review; never "
-                    "claim that a record was created."
-                ),
-                allowed_tools=list(spec.tools),
-                max_total_tokens=DEFAULT_MAX_TOKENS_PER_RUN,
-            )
+        register_catalogue_agent(spec)
+
+
+def register_catalogue_spec(spec: CatalogueSpec) -> None:
+    """Add an agent to the catalogue from another module (its tools must be registered by that module)."""
+    CATALOGUE[spec.name] = spec
+    register_catalogue_agent(spec)
+
+
+def register_catalogue_agent(spec: CatalogueSpec) -> None:
+    """Put one catalogue agent in the global agent registry."""
+    register_agent(
+        Agent(
+            name=spec.name,
+            display_name=spec.display_name,
+            category="project_catalogue",
+            icon=spec.icon,
+            tagline=spec.tagline,
+            description=spec.tagline,
+            system_prompt=(
+                "You are a construction project assistant. Use only the tool results. Cite the document, "
+                "revision, page or sheet for every statement. Produce a draft for a human to review; never "
+                "claim that a record was created."
+            ),
+            allowed_tools=list(spec.tools),
+            max_total_tokens=DEFAULT_MAX_TOKENS_PER_RUN,
         )
+    )

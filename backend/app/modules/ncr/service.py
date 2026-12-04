@@ -18,6 +18,7 @@ from app.core.json_merge import merge_metadata
 from app.core.validation.engine import ValidationReport, validation_engine
 from app.core.validation.failure import introduced_errors
 from app.core.validation.quality_rules import rule_errors_detail, warning_findings
+from app.modules.issues.linkage import resolve_file_version_id
 from app.modules.ncr.models import NCR
 from app.modules.ncr.repository import NCRRepository
 from app.modules.ncr.schemas import NCRCreate, NCRUpdate
@@ -203,8 +204,13 @@ class NCRService:
             "due_date": data.due_date,
         }
         report = await self._check_rules(state, ncr_id="", project_id=data.project_id, operation="create")
+        if data.location_id is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, data.project_id, data.location_id)
         ncr = NCR(
             project_id=data.project_id,
+            location_id=data.location_id,
             title=data.title,
             description=data.description,
             ncr_type=data.ncr_type,
@@ -224,6 +230,10 @@ class NCRService:
             linked_document_ids=await self._check_documents(data.project_id, data.linked_document_ids or []),
             package_ref=data.package_ref,
             change_order_id=change_order_id,
+            document_id=data.document_id,
+            file_version_id=await resolve_file_version_id(
+                self.session, document_id=data.document_id, explicit=data.file_version_id
+            ),
             due_date=data.due_date,
             created_by=user_id,
             metadata_=data.metadata,
@@ -339,6 +349,7 @@ class NCRService:
         ncr_type: str | None = None,
         status_filter: str | None = None,
         severity: str | None = None,
+        location_id: uuid.UUID | None = None,
     ) -> tuple[list[NCR], int]:
         return await self.repo.list_for_project(
             project_id,
@@ -347,6 +358,7 @@ class NCRService:
             ncr_type=ncr_type,
             status=status_filter,
             severity=severity,
+            **({"location_id": location_id} if location_id is not None else {}),
         )
 
     async def update_ncr(
@@ -364,6 +376,10 @@ class NCRService:
             )
 
         fields: dict[str, Any] = data.model_dump(exclude_unset=True)
+        if fields.get("location_id") is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, ncr.project_id, fields["location_id"])
         # Checked only when it changes: a row written before the check may hold
         # a free string, and echoing it back on an unrelated edit must not fail.
         if "linked_document_ids" in fields:

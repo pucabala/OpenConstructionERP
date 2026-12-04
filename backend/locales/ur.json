@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "جدول {table} میں قطاریں ہیں۔",
+  "document_tables.rules.empty_fail": "جدول {table} خالی ہے۔",
+  "document_tables.rules.no_tables": "کوئی جدول نہیں ملی۔",
+  "document_tables.rules.numeric_ok": "جدول {table} کے ہر عددی کالم میں اعداد ہیں۔",
+  "document_tables.rules.numeric_fail": "جدول {table}، کالم {column}: \"{value}\" عدد نہیں ہے۔",
+  "document_tables.rules.header_ok": "جدول {table} میں ہیڈر قطار ہے۔",
+  "document_tables.rules.header_fail": "جدول {table} میں ہیڈر قطار نہیں ہے؛ اس کے کالم نمبر شدہ ہیں۔",
   "costs.catalog_name_unavailable": "یہ نام نئے کیٹلاگ کے لیے استعمال نہیں ہو سکتا۔ کوئی اور نام منتخب کریں۔",
   "app": {
     "name": "OpenConstructionERP",
@@ -1725,6 +1732,97 @@
           "subcontractor": "ذیلی معاہدہ"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "اوپننگ رجسٹر",
+        "col_number": "نمبر",
+        "col_level": "منزل",
+        "col_host": "میزبان عنصر",
+        "col_title": "تفصیل",
+        "col_system": "سسٹم",
+        "col_size": "سائز (ملی میٹر)",
+        "col_fire": "فائر ریٹنگ",
+        "col_seal": "سیل سسٹم",
+        "col_decided": "فیصلے کی تاریخ",
+        "col_requesting": "درخواست گزار شعبہ",
+        "col_host_stable_id": "عنصر آئی ڈی",
+        "col_coordinates": "نقاط (میٹر)",
+        "register_filename": "opening-register"
+      },
+      "labels": {
+        "status": {
+          "draft": "مسودہ",
+          "submitted": "جمع کرایا گیا",
+          "under_review": "زیر جائزہ",
+          "approved": "منظور",
+          "approved_with_changes": "تبدیلیوں کے ساتھ منظور",
+          "rejected": "مسترد",
+          "built": "تعمیر شدہ",
+          "verified": "تصدیق شدہ",
+          "withdrawn": "واپس لیا گیا",
+          "resolved": "حل شدہ"
+        },
+        "system": {
+          "duct": "ڈکٹ",
+          "pipe": "پائپ",
+          "cable_tray": "کیبل ٹرے",
+          "conduit": "کنڈیوٹ",
+          "busbar": "بس بار",
+          "sprinkler": "اسپرنکلر",
+          "drainage": "نکاسی",
+          "gas": "گیس",
+          "other": "دیگر"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "مسائل کا رجسٹر",
+        "col_reference": "حوالہ",
+        "col_source": "ماخذ",
+        "col_title": "مسئلہ",
+        "col_status": "حیثیت",
+        "col_priority": "ترجیح",
+        "col_assignee": "ذمہ دار",
+        "col_company": "کمپنی",
+        "col_due": "آخری تاریخ",
+        "col_location": "مقام",
+        "col_revision": "جس نظرِ ثانی میں اٹھایا گیا",
+        "empty_register": "اس رجسٹر سے کوئی مسئلہ مطابقت نہیں رکھتا۔",
+        "register_filename": "masail-register"
+      },
+      "labels": {
+        "source": {
+          "punch": "ادھورا کام کا آئٹم",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "ٹکراؤ",
+          "bcf": "BCF موضوع",
+          "inspection": "معائنہ",
+          "supervision": "نگرانی کا ریمارک",
+          "task": "کام",
+          "defect": "نقص",
+          "commissioning": "کمیشننگ",
+          "neighbour": "پڑوسی کی شکایت",
+          "markup": "مارک اپ",
+          "opening": "کھلی جگہ کی درخواست",
+          "site_notice": "سائٹ نوٹس"
+        },
+        "status": {
+          "open": "کھلا",
+          "in_progress": "جاری",
+          "resolved": "حل شدہ",
+          "closed": "بند"
+        },
+        "priority": {
+          "critical": "نازک",
+          "high": "اعلیٰ",
+          "medium": "درمیانی",
+          "low": "کم",
+          "none": "کوئی نہیں"
+        }
+      }
     }
   },
   "cost_control": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "نگرانی کا انتباہ",
       "notifications.monitoring.action.title": "نگرانی کی کارروائی کی سطح",
       "notifications.monitoring.alarm.title": "نگرانی کا الارم",
-      "notifications.monitoring.crossed.body": "نقطہ {point}: {displacement} mm، {rate} mm/day۔"
+      "notifications.monitoring.crossed.body": "نقطہ {point}: {displacement} mm، {rate} mm/day۔",
+      "notifications.bi.dashboard_snapshot.title": "ڈیش بورڈ اسنیپ شاٹ محفوظ ہو گیا",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} کا PDF اسنیپ شاٹ پروجیکٹ کے CDE میں ہے۔",
+      "notification.opening_submitted_title": "جائزے کے لیے اوپننگ کی درخواست",
+      "notification.opening_submitted_body": "{number} - {title}، آخری تاریخ {due_date}",
+      "notification.opening_approved_title": "اوپننگ کی درخواست منظور",
+      "notification.opening_approved_with_changes_title": "اوپننگ تبدیلیوں کے ساتھ منظور",
+      "notification.opening_rejected_title": "اوپننگ کی درخواست مسترد",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "آپ کو ایک مسئلہ تفویض کیا گیا",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "کسی مسئلے پر بیرونی جواب",
+      "notifications.issues.guest_response.body": "{guest} ({company}) نے “{title}” پر جواب دیا۔"
     },
     "schedule_headers": {
       "headers": {
@@ -2744,7 +2854,15 @@
       "export_not_ready": "ایکسپورٹ ابھی تیار نہیں ہے",
       "gps_pair": "عرض بلد اور طول بلد ایک ساتھ دیں",
       "bad_ai_kinds": "کیپشن، ٹیگ، پیش رفت یا خطرہ منتخب کریں",
-      "file_missing": "تصویر کی فائل اسٹوریج میں موجود نہیں"
+      "file_missing": "تصویر کی فائل اسٹوریج میں موجود نہیں",
+      "walk_not_found": "سائٹ واک نہیں ملی",
+      "walk_point_not_found": "اس واک میں تصویر کا نقطہ نہیں ملا",
+      "walk_route_not_found": "پروجیکٹ میں اس راستے والی کوئی واک نہیں ہے",
+      "walk_too_many_points": "ایک واک میں زیادہ سے زیادہ {max} نقطے ہو سکتے ہیں",
+      "walk_station_taken": "اسٹیشن {station} اس واک میں پہلے سے استعمال ہو رہا ہے",
+      "walk_reorder_mismatch": "نئی ترتیب میں واک کا ہر نقطہ بالکل ایک بار ہونا چاہیے",
+      "issue_module_unavailable": "اس قسم کے مسئلے کا ماڈیول انسٹال نہیں ہے",
+      "walk_without_sheet": "یہ واک کسی ڈرائنگ شیٹ پر نہیں رکھی گئی"
     },
     "validation": {
       "taken_at_missing": "تصویر '{name}' میں کھینچنے کا وقت نہیں ہے",
@@ -2767,6 +2885,18 @@
       "hazard_open_fix": "حفاظتی مشاہدہ درج کریں اور تصویر کو اس سے جوڑیں",
       "file_missing": "تصویر '{name}' کی فائل اسٹوریج میں موجود نہیں",
       "file_missing_fix": "تصویر دوبارہ اپ لوڈ کریں یا بیک اپ سے بحال کریں"
+    },
+    "walk_validation": {
+      "point_off_sheet": "نقطہ {station} شیٹ سے باہر ہے",
+      "point_off_sheet_fix": "نقطے کو ڈرائنگ پر منتقل کریں",
+      "heading_missing": "نقطہ {station} کی کوئی سمت نہیں",
+      "heading_missing_fix": "بتائیں کہ پینوراما کا مرکز کس طرف ہے",
+      "point_not_captured": "نقطہ {station} کی ابھی کوئی تصویر نہیں",
+      "point_not_captured_fix": "اس نقطے پر پینوراما لیں",
+      "not_panorama": "نقطہ {station} کی تصویر 360° پینوراما نہیں ہے",
+      "not_panorama_fix": "360° تصویر لیں یا تصویر کو پینوراما کے طور پر نشان زد کریں",
+      "panorama_small": "نقطہ {station} پر پینوراما کی چوڑائی {width} px ہے، جو {min} px سے کم ہے",
+      "panorama_small_fix": "زیادہ ریزولوشن استعمال کریں"
     }
   },
   "capital_plan": {
@@ -2809,5 +2939,11 @@
   "monitoring.report.findings": "نتائج",
   "monitoring.report.no_profile": "کوئی پروفائل نہیں، ایک مقرر کریں",
   "monitoring.report.ack_yes": "ہاں",
-  "monitoring.report.ack_no": "نہیں"
+  "monitoring.report.ack_no": "نہیں",
+  "issues_register": {
+    "overdue": "مسئلہ '{title}' کھلا ہے اور اس کی آخری تاریخ {due} تھی",
+    "unassigned": "مسئلہ '{title}' کھلا ہے اور کسی کو تفویض نہیں کیا گیا",
+    "stale": "مسئلہ '{title}' {raised} کو اٹھایا گیا؛ موجودہ نظرِ ثانی {current} ہے",
+    "urgent_no_due": "فوری مسئلہ '{title}' کی کوئی آخری تاریخ نہیں"
+  }
 }

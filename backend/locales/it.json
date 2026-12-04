@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "La tabella {table} contiene righe.",
+  "document_tables.rules.empty_fail": "La tabella {table} è vuota.",
+  "document_tables.rules.no_tables": "Non sono state trovate tabelle.",
+  "document_tables.rules.numeric_ok": "Ogni colonna numerica della tabella {table} contiene numeri.",
+  "document_tables.rules.numeric_fail": "Tabella {table}, colonna {column}: \"{value}\" non è un numero.",
+  "document_tables.rules.header_ok": "La tabella {table} ha una riga di intestazione.",
+  "document_tables.rules.header_fail": "La tabella {table} non ha una riga di intestazione; le sue colonne sono numerate.",
   "costs.catalog_name_unavailable": "Questo nome non può essere usato per un nuovo catalogo. Scegli un altro nome.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Subappalto"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Registro dei fori",
+        "col_number": "N.",
+        "col_level": "Piano",
+        "col_host": "Elemento ospitante",
+        "col_title": "Descrizione",
+        "col_system": "Impianto",
+        "col_size": "Dimensioni (mm)",
+        "col_fire": "Resistenza al fuoco",
+        "col_seal": "Sistema di sigillatura",
+        "col_decided": "Deciso",
+        "col_requesting": "Disciplina richiedente",
+        "col_host_stable_id": "ID elemento",
+        "col_coordinates": "Coordinate (m)",
+        "register_filename": "registro-fori"
+      },
+      "labels": {
+        "status": {
+          "draft": "Bozza",
+          "submitted": "Inviata",
+          "under_review": "In esame",
+          "approved": "Approvata",
+          "approved_with_changes": "Approvata con modifiche",
+          "rejected": "Respinta",
+          "built": "Realizzato",
+          "verified": "Verificato",
+          "withdrawn": "Ritirata",
+          "resolved": "Risolta"
+        },
+        "system": {
+          "duct": "Canale",
+          "pipe": "Tubo",
+          "cable_tray": "Passerella portacavi",
+          "conduit": "Tubo protettivo",
+          "busbar": "Condotto sbarre",
+          "sprinkler": "Sprinkler",
+          "drainage": "Scarico",
+          "gas": "Gas",
+          "other": "Altro"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Registro delle segnalazioni",
+        "col_reference": "Rif.",
+        "col_source": "Origine",
+        "col_title": "Segnalazione",
+        "col_status": "Stato",
+        "col_priority": "Priorità",
+        "col_assignee": "Assegnatario",
+        "col_company": "Azienda",
+        "col_due": "Scadenza",
+        "col_location": "Ubicazione",
+        "col_revision": "Aperta alla rev.",
+        "empty_register": "Nessuna segnalazione corrisponde a questo registro.",
+        "register_filename": "registro-segnalazioni"
+      },
+      "labels": {
+        "source": {
+          "punch": "Voce di punch list",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Interferenza",
+          "bcf": "Argomento BCF",
+          "inspection": "Ispezione",
+          "supervision": "Osservazione di supervisione",
+          "task": "Attività",
+          "defect": "Difetto",
+          "commissioning": "Messa in servizio",
+          "neighbour": "Reclamo del vicinato",
+          "markup": "Annotazione",
+          "opening": "Richiesta di apertura",
+          "site_notice": "Avviso di cantiere"
+        },
+        "status": {
+          "open": "Aperta",
+          "in_progress": "In corso",
+          "resolved": "Risolta",
+          "closed": "Chiusa"
+        },
+        "priority": {
+          "critical": "Critica",
+          "high": "Alta",
+          "medium": "Media",
+          "low": "Bassa",
+          "none": "Nessuna"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Avviso di monitoraggio",
       "notifications.monitoring.action.title": "Livello di azione del monitoraggio",
       "notifications.monitoring.alarm.title": "Allarme di monitoraggio",
-      "notifications.monitoring.crossed.body": "Punto {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punto {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Istantanea della dashboard archiviata",
+      "notifications.bi.dashboard_snapshot.body": "Un'istantanea PDF di {dashboard} è nel CDE del progetto.",
+      "notification.opening_submitted_title": "Richiesta di foro da esaminare",
+      "notification.opening_submitted_body": "{number} - {title}, scadenza {due_date}",
+      "notification.opening_approved_title": "Richiesta di foro approvata",
+      "notification.opening_approved_with_changes_title": "Foro approvato con modifiche",
+      "notification.opening_rejected_title": "Richiesta di foro respinta",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Un problema le è stato assegnato",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Risposta esterna su un problema",
+      "notifications.issues.guest_response.body": "{guest} ({company}) ha risposto su «{title}»."
     },
     "schedule_headers": {
       "headers": {
@@ -2711,7 +2821,15 @@
       "export_not_ready": "L'esportazione non è ancora pronta",
       "gps_pair": "Indica insieme latitudine e longitudine",
       "bad_ai_kinds": "Scegli didascalia, tag, avanzamento lavori o pericolo",
-      "file_missing": "Il file della foto non è presente nell'archivio"
+      "file_missing": "Il file della foto non è presente nell'archivio",
+      "walk_not_found": "Sopralluogo non trovato",
+      "walk_point_not_found": "Punto di ripresa non trovato in questo sopralluogo",
+      "walk_route_not_found": "Nel progetto non esiste un sopralluogo con questo percorso",
+      "walk_too_many_points": "Un sopralluogo può avere al massimo {max} punti",
+      "walk_station_taken": "La stazione {station} è già usata in questo sopralluogo",
+      "walk_reorder_mismatch": "Il nuovo ordine deve elencare ogni punto del sopralluogo esattamente una volta",
+      "issue_module_unavailable": "Il modulo per questo tipo di problema non è installato",
+      "walk_without_sheet": "Questo sopralluogo non è posizionato su una tavola"
     },
     "validation": {
       "taken_at_missing": "La foto '{name}' non ha l'ora di scatto",
@@ -2734,6 +2852,18 @@
       "hazard_open_fix": "Registra un'osservazione sulla sicurezza e collega la foto",
       "file_missing": "Il file della foto '{name}' manca nell'archivio",
       "file_missing_fix": "Carica di nuovo la foto o ripristinala da un backup"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Il punto {station} è fuori dalla tavola",
+      "point_off_sheet_fix": "Sposta il punto sul disegno",
+      "heading_missing": "Il punto {station} non ha orientamento",
+      "heading_missing_fix": "Imposta la direzione del centro del panorama",
+      "point_not_captured": "Il punto {station} non ha ancora una foto",
+      "point_not_captured_fix": "Scatta un panorama in questo punto",
+      "not_panorama": "La foto del punto {station} non è un panorama a 360°",
+      "not_panorama_fix": "Scatta una foto a 360° o segna la foto come panorama",
+      "panorama_small": "Il panorama del punto {station} è largo {width} px, meno di {min} px",
+      "panorama_small_fix": "Usa una risoluzione di ripresa più alta"
     }
   },
   "capital_plan": {
@@ -2776,5 +2906,11 @@
   "monitoring.report.findings": "Risultanze",
   "monitoring.report.no_profile": "Nessun profilo, impostane uno",
   "monitoring.report.ack_yes": "Sì",
-  "monitoring.report.ack_no": "No"
+  "monitoring.report.ack_no": "No",
+  "issues_register": {
+    "overdue": "La segnalazione '{title}' è aperta e scadeva il {due}",
+    "unassigned": "La segnalazione '{title}' è aperta e non è assegnata a nessuno",
+    "stale": "La segnalazione '{title}' è stata aperta il {raised}; la revisione attuale è {current}",
+    "urgent_no_due": "La segnalazione urgente '{title}' non ha una scadenza"
+  }
 }

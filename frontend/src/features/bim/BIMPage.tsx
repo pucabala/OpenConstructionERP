@@ -59,6 +59,7 @@ import {
   Zap,
   Palette,
   Footprints,
+  Table2,
 } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
 import { HeaderMoreMenu, MoreItem, moreItemClass } from './BIMHeaderMenu';
@@ -80,6 +81,9 @@ import { metresToModelUnits as unitsToModelScale } from '@/shared/ui/BIMViewer/g
 import { buildElementQuestion } from '@/shared/ui/BIMViewer/elementQuestion';
 import { useFloatingChatStore } from '@/features/erp-chat/useFloatingChat';
 import { listAnchors } from '@/features/geo-hub/api';
+import { ModelScheduleDialog } from '@/features/document-tables/ModelScheduleDialog';
+import { fetchRecordAnchor, parseIssueRef } from '@/features/issue-anchors/api';
+import { IssueMarkersLayer } from '@/features/issue-anchors/IssueMarkersLayer';
 import BIMFilterGroupsPanel from './BIMFilterGroupsPanel';
 import BIMRightPanelTabs from './BIMRightPanelTabs';
 import PropertySearchPanel from './PropertySearchPanel';
@@ -1994,6 +1998,7 @@ export function BIMPage() {
   // The same gate covers model uploads: the server answers 403 to a reader anyway.
   const canUploadModels = canCreateBimLinks;
   const canDeleteModels = useHasPermission('bim.delete');
+  const canRaiseIssues = useHasPermission('issue_anchors.write');
   // "Link from model" in the BOQ editor lands here with one position in the
   // query. Read once, on mount: the model-URL sync below rewrites the path
   // and drops the query string.
@@ -2018,6 +2023,7 @@ export function BIMPage() {
    *  routed to ``POST /models/{id}/dataframe/query/``; results are piped
    *  into the existing isolation set via ``setIsolatedIds``. */
   const [propertySearchOpen, setPropertySearchOpen] = useState(false);
+  const [modelScheduleOpen, setModelScheduleOpen] = useState(false);
   // Right-panel visibility lives in the shared BIM viewer store so the
   // keyboard shortcut `S` (RFC 19) can open the Tools tab from anywhere.
   const boqPanelOpen = useBIMViewerStore((s) => s.rightPanelOpen);
@@ -2592,6 +2598,55 @@ export function BIMPage() {
     setSearchParams,
     setBIMSelection,
   ]);
+
+  // `?issue=kind:id` ("Show in model" from an issue): isolate the anchored
+  // elements and restore the camera the issue was raised from. One shot.
+  const issueParam = searchParams.get('issue');
+  useEffect(() => {
+    const ref = parseIssueRef(issueParam);
+    if (!ref || elements.length === 0) return;
+    let cancelled = false;
+    fetchRecordAnchor(ref.kind, ref.id)
+      .then((record) => {
+        if (cancelled) return;
+        const ids = record.resolution?.element_ids ?? [];
+        if (ids.length > 0) setIsolatedIds(ids);
+        const camera = record.anchor?.model?.camera;
+        if (camera?.position && camera?.target) {
+          // The bridge appears a frame or two after the scene mounts.
+          let tries = 0;
+          const apply = () => {
+            const b = (window as unknown as {
+              __oeBim?: { sceneManager: unknown; setViewpoint: (p: unknown, t: unknown) => void };
+            }).__oeBim;
+            if (b?.sceneManager) b.setViewpoint(camera.position, camera.target);
+            else if (tries++ < 120) requestAnimationFrame(apply);
+          };
+          apply();
+        }
+        if ((record.resolution?.missing_element_ids.length ?? 0) > 0) {
+          addToast({
+            type: 'warning',
+            title: t('issue_anchors.elements_gone', {
+              defaultValue: '{{count}} anchored element(s) are no longer in the model.',
+              count: record.resolution!.missing_element_ids.length,
+            }),
+          });
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (cancelled) return;
+        const next = new URLSearchParams(window.location.search);
+        next.delete('issue');
+        setSearchParams(next, { replace: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Run once per issue reference, after elements are loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issueParam, elements.length > 0]);
 
   // Saved element groups for the current model - populated by the
   // /api/v1/bim_hub/element-groups/ endpoint and rendered at the top
@@ -3541,6 +3596,13 @@ export function BIMPage() {
                     onClick={() => setAssetCardEnabled(!assetCardEnabled)}
                     testId="bim-asset-card-toggle"
                   />
+                  <MoreItem
+                    icon={<Table2 size={16} />}
+                    label={t('document_tables.model_title', { defaultValue: 'Model quantity schedule' })}
+                    disabled={!activeModel || !projectId}
+                    onClick={() => setModelScheduleOpen(true)}
+                    testId="bim-model-schedule"
+                  />
                 </>
               )}
               <div role="separator" className="my-1 h-px bg-border-light" />
@@ -4148,6 +4210,19 @@ export function BIMPage() {
             className="h-full"
           />
 
+          {projectId && (
+            <IssueMarkersLayer
+              modelId={activeModelId}
+              projectId={projectId}
+              canWrite={canRaiseIssues}
+              selectedStableIds={selectedElementIds
+                .map((id) => elements.find((e) => e.id === id))
+                .filter((e): e is BIMElementData => !!e)
+                .map((e) => e.stable_id ?? e.id)}
+              onIsolate={(ids) => setIsolatedIds(ids)}
+            />
+          )}
+
           {linkTarget && (
             <LinkToPositionBanner
               target={linkTarget}
@@ -4305,6 +4380,15 @@ export function BIMPage() {
 
       </div>
       </section>
+
+      {modelScheduleOpen && activeModel && projectId && (
+        <ModelScheduleDialog
+          projectId={projectId}
+          modelId={activeModel.id}
+          modelName={activeModel.name}
+          onClose={() => setModelScheduleOpen(false)}
+        />
+      )}
 
       {/* BIM ↔ BOQ linking modal - opened from the properties panel
           ("Add to BOQ" button) or the filter panel's quick-takeoff

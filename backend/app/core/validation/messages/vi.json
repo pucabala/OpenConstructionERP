@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "{pct}% kế hoạch cho {period} mâu thuẫn với {other_pct}% kế hoạch cho {other}; kế hoạch lũy kế không bao giờ giảm.",
       "suggestion": "Hãy sửa các tỷ lệ phần trăm kế hoạch để chúng tăng dần từ kỳ này sang kỳ khác."
+    },
+    "location_hierarchy": {
+      "fail": "{kind} không thể nằm dưới {parent_kind} ({ref}); phân cấp là công trường > tòa nhà > tầng > khu vực, phòng hoặc ô lưới.",
+      "suggestion": "Chọn mục cha thuộc loại cao hơn, hoặc đổi loại của vị trí này."
+    },
+    "location_polygon": {
+      "fail": "Đường viền của {ref} có {points} điểm dùng được; đường viền cần ít nhất 3 điểm nằm trong bản vẽ (từ 0 đến 1).",
+      "suggestion": "Vẽ lại đường viền trên bản vẽ với ít nhất ba góc."
+    },
+    "location_code_taken": {
+      "fail": "Mã {code} đã được dùng bởi một vị trí khác của dự án này.",
+      "suggestion": "Chọn mã duy nhất trong dự án."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} giảm từ {previous}% xuống {new}%; tiến độ khu vực thông thường chỉ tăng.",
+      "suggestion": "Kiểm tra số đo, hoặc ghi chú lý do công việc bị dỡ bỏ hoặc làm lại."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} không có ảnh hay ghi chú làm bằng chứng, và dự án này yêu cầu bằng chứng cho tiến độ.",
+      "suggestion": "Đính kèm ảnh hoặc thêm ghi chú mô tả những gì đã kiểm tra tại công trường."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Hạng mục {ordinal} lấy khối lượng từ phần bên trên, nhưng không còn phần nào phía trên được liên kết với cấu kiện của mô hình",
       "suggestion": "Liên kết lại phần với các cấu kiện của mô hình, hoặc gán cho hạng mục cấu kiện riêng hay khối lượng nhập tay"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Ví dụ {value} của quy tắc {skill} mâu thuẫn với quy tắc.",
+      "suggestion": "Sửa ví dụ hoặc quy tắc {skill} để chúng khớp nhau."
+    },
+    "template_unverified": {
+      "fail": "Quy tắc {skill} lấy từ mẫu chưa được đối chiếu với phiên bản hiện hành.",
+      "suggestion": "Đối chiếu quy tắc {skill} với tiêu chuẩn hiện hành, sau đó lưu để xác nhận."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Tờ bản vẽ {document} mà vấn đề này được ghim vào không còn tồn tại.",
+      "suggestion": "Hãy ghim vấn đề vào tờ bản vẽ còn trong dự án, hoặc xóa ghim."
+    },
+    "version_missing": {
+      "fail": "Phiên bản {version} của tờ bản vẽ mà vấn đề này được ghim vào đã bị xóa.",
+      "suggestion": "Hãy ghim vấn đề vào phiên bản hiện tại của tờ bản vẽ."
+    },
+    "model_missing": {
+      "fail": "Mô hình {model} mà vấn đề này được ghim vào không còn tồn tại.",
+      "suggestion": "Hãy ghim vấn đề vào các phần tử của mô hình còn trong dự án."
+    },
+    "elements_missing": {
+      "fail": "{count} phần tử đã ghim không có trong mô hình, đầu tiên là {first}.",
+      "suggestion": "Hãy chọn lại các phần tử trong mô hình hiện tại và ghim lại vấn đề."
+    },
+    "sheet_superseded": {
+      "fail": "Vấn đề được ghim vào bản sửa đổi tờ bản vẽ đã bị thay thế (rev {revision}).",
+      "suggestion": "Hãy kiểm tra ghim trên bản sửa đổi hiện tại; ghim được chuyển tự động."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Loại tiện ích {widget_type} chưa được đăng ký.",
+      "suggestion": "Hãy chọn loại tiện ích đã đăng ký, hoặc bật mô-đun cung cấp loại đó."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Tiện ích đọc KPI {kpi_code}, nhưng KPI này chưa được định nghĩa.",
+      "suggestion": "Hãy chọn một KPI hiện có, hoặc định nghĩa nó thành KPI tùy chỉnh."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Lỗ mở chưa có kích thước: lỗ mở dạng {shape} cần kích thước trước khi gửi.",
+      "suggestion": "Nhập chiều rộng và chiều cao cho lỗ chữ nhật, hoặc đường kính cho lỗ tròn."
+    },
+    "size_implausible": {
+      "fail": "Kích thước lỗ mở {value} {unit} nằm ngoài khoảng hợp lý.",
+      "suggestion": "Kiểm tra đơn vị và giá trị; lỗ mở được nhập bằng milimét."
+    },
+    "host_thickness_implausible": {
+      "fail": "Chiều dày {value} {unit} không hợp lý cho tường, sàn hoặc dầm.",
+      "suggestion": "Kiểm tra cấu kiện chủ và chiều dày, hoặc nhập chiều dày thủ công."
+    },
+    "beam_depth_ratio": {
+      "fail": "Lỗ mở {size} mm cắt hơn {ratio} % dầm cao {depth} mm.",
+      "suggestion": "Đề nghị kỹ sư kết cấu kiểm tra dầm, hoặc dời hay thu nhỏ lỗ mở."
+    },
+    "fire_rating_missing": {
+      "fail": "Cấu kiện chủ có giới hạn chịu lửa ({rating}) nhưng lỗ mở không nêu giới hạn chịu lửa.",
+      "suggestion": "Nhập giới hạn chịu lửa mà vật liệu chèn lỗ xuyên phải duy trì."
+    },
+    "firestop_missing": {
+      "fail": "Cấu kiện chủ có giới hạn chịu lửa ({rating}) nhưng không yêu cầu chèn chống cháy.",
+      "suggestion": "Đánh dấu lỗ mở cần chèn chống cháy và nêu hệ thống."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} được khai báo là áp dụng cho dự án này nhưng không còn hiệu lực (thay thế bởi {successor}).",
+      "suggestion": "Chọn phiên bản đang có hiệu lực trong cài đặt tiêu chuẩn của dự án, hoặc ghi lại lý do phiên bản cũ vẫn được áp dụng."
+    },
+    "superseded_reference": {
+      "fail": "Một bản ghi loại {record} trích dẫn {citation} từ tiêu chuẩn không còn hiệu lực (thay thế bởi {successor}).",
+      "suggestion": "Kiểm tra điều khoản trong phiên bản có hiệu lực và cập nhật tham chiếu."
+    },
+    "unverified_reference": {
+      "fail": "{citation} lấy từ dữ liệu mẫu chưa được đối chiếu với văn bản đã công bố.",
+      "suggestion": "Đối chiếu số hiệu và tiêu đề với phiên bản chính thức trước khi sử dụng."
+    },
+    "effective_dates": {
+      "fail": "{document} hết hiệu lực ngày {end}, trước ngày bắt đầu hiệu lực {start}.",
+      "suggestion": "Sửa ngày hiệu lực của tài liệu."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} không tuân theo mẫu đặt tên (trường: {fields}). Tên gợi ý: {suggestion}.",
+      "suggestion": "Đổi tên tệp thành tên gợi ý hoặc sửa các trường được liệt kê."
+    },
+    "mask_configured": {
+      "fail": "Dự án không có mẫu đặt tên tài liệu nên tên tệp không được kiểm tra.",
+      "suggestion": "Chọn mẫu đặt tên sẵn trong cài đặt CDE và đặt chế độ thành cảnh báo hoặc chặn."
+    },
+    "originator_matches_org": {
+      "fail": "Container {name} có mã người tạo {originator} nhưng thuộc tổ chức {org_code}.",
+      "suggestion": "Đặt trường người tạo thành mã của tổ chức sở hữu hoặc chuyển container sang đúng tổ chức."
     }
   }
 }

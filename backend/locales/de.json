@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabelle {table} enthält Zeilen.",
+  "document_tables.rules.empty_fail": "Tabelle {table} ist leer.",
+  "document_tables.rules.no_tables": "Es wurden keine Tabellen gefunden.",
+  "document_tables.rules.numeric_ok": "Jede Zahlenspalte der Tabelle {table} enthält Zahlen.",
+  "document_tables.rules.numeric_fail": "Tabelle {table}, Spalte {column}: „{value}“ ist keine Zahl.",
+  "document_tables.rules.header_ok": "Tabelle {table} hat eine Kopfzeile.",
+  "document_tables.rules.header_fail": "Tabelle {table} hat keine Kopfzeile; ihre Spalten sind nummeriert.",
   "costs.catalog_name_unavailable": "Dieser Name kann nicht für einen neuen Katalog verwendet werden. Wählen Sie einen anderen Namen.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1704,6 +1711,97 @@
           "subcontractor": "Nachunternehmervertrag"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Öffnungsverzeichnis",
+        "col_number": "Nr.",
+        "col_level": "Geschoss",
+        "col_host": "Wirtsbauteil",
+        "col_title": "Beschreibung",
+        "col_system": "Gewerk",
+        "col_size": "Größe (mm)",
+        "col_fire": "Feuerwiderstand",
+        "col_seal": "Abschottungssystem",
+        "col_decided": "Entschieden",
+        "col_requesting": "Anfordernde Fachdisziplin",
+        "col_host_stable_id": "Bauteil-ID",
+        "col_coordinates": "Koordinaten (m)",
+        "register_filename": "oeffnungsverzeichnis"
+      },
+      "labels": {
+        "status": {
+          "draft": "Entwurf",
+          "submitted": "Eingereicht",
+          "under_review": "In Prüfung",
+          "approved": "Freigegeben",
+          "approved_with_changes": "Mit Änderungen freigegeben",
+          "rejected": "Abgelehnt",
+          "built": "Hergestellt",
+          "verified": "Abgenommen",
+          "withdrawn": "Zurückgezogen",
+          "resolved": "Erledigt"
+        },
+        "system": {
+          "duct": "Lüftungskanal",
+          "pipe": "Rohr",
+          "cable_tray": "Kabeltrasse",
+          "conduit": "Leerrohr",
+          "busbar": "Stromschiene",
+          "sprinkler": "Sprinkler",
+          "drainage": "Entwässerung",
+          "gas": "Gas",
+          "other": "Sonstiges"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Vorgangsregister",
+        "col_reference": "Nr.",
+        "col_source": "Quelle",
+        "col_title": "Vorgang",
+        "col_status": "Bearbeitungsstatus",
+        "col_priority": "Priorität",
+        "col_assignee": "Bearbeiter",
+        "col_company": "Firma",
+        "col_due": "Fällig",
+        "col_location": "Ort",
+        "col_revision": "Erfasst in Rev.",
+        "empty_register": "Keine Vorgänge entsprechen diesem Register.",
+        "register_filename": "vorgangsregister"
+      },
+      "labels": {
+        "source": {
+          "punch": "Mängelpunkt",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kollision",
+          "bcf": "BCF-Thema",
+          "inspection": "Prüfung",
+          "supervision": "Aufsichtsbemerkung",
+          "task": "Aufgabe",
+          "defect": "Mangel",
+          "commissioning": "Inbetriebnahme",
+          "neighbour": "Nachbarbeschwerde",
+          "markup": "Markierung",
+          "opening": "Durchbruchsantrag",
+          "site_notice": "Baustellenmitteilung"
+        },
+        "status": {
+          "open": "Offen",
+          "in_progress": "In Bearbeitung",
+          "resolved": "Gelöst",
+          "closed": "Geschlossen"
+        },
+        "priority": {
+          "critical": "Kritisch",
+          "high": "Hoch",
+          "medium": "Mittel",
+          "low": "Niedrig",
+          "none": "Keine"
+        }
+      }
     }
   },
   "cost_control": {
@@ -2137,7 +2235,19 @@
       "notifications.monitoring.alert.title": "Überwachungswarnung",
       "notifications.monitoring.action.title": "Überwachung: Maßnahmenwert",
       "notifications.monitoring.alarm.title": "Überwachungsalarm",
-      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Dashboard-Snapshot abgelegt",
+      "notifications.bi.dashboard_snapshot.body": "Ein PDF-Snapshot von {dashboard} liegt im Projekt-CDE.",
+      "notification.opening_submitted_title": "Öffnungsantrag zur Prüfung",
+      "notification.opening_submitted_body": "{number} - {title}, fällig am {due_date}",
+      "notification.opening_approved_title": "Öffnungsantrag freigegeben",
+      "notification.opening_approved_with_changes_title": "Öffnung mit Änderungen freigegeben",
+      "notification.opening_rejected_title": "Öffnungsantrag abgelehnt",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Ihnen wurde ein Problem zugewiesen",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Externe Antwort zu einem Problem",
+      "notifications.issues.guest_response.body": "{guest} ({company}) hat zu „{title}“ geantwortet."
     },
     "schedule_headers": {
       "headers": {
@@ -2716,7 +2826,15 @@
       "export_not_ready": "Der Export ist noch nicht fertig",
       "gps_pair": "Breiten- und Längengrad nur zusammen angeben",
       "bad_ai_kinds": "Wählen Sie Beschriftung, Tags, Baufortschritt oder Gefährdung",
-      "file_missing": "Die Fotodatei ist nicht im Speicher vorhanden"
+      "file_missing": "Die Fotodatei ist nicht im Speicher vorhanden",
+      "walk_not_found": "Begehung nicht gefunden",
+      "walk_point_not_found": "Aufnahmepunkt in dieser Begehung nicht gefunden",
+      "walk_route_not_found": "Im Projekt gibt es keine Begehung mit dieser Route",
+      "walk_too_many_points": "Eine Begehung kann höchstens {max} Punkte haben",
+      "walk_station_taken": "Station {station} ist in dieser Begehung bereits vergeben",
+      "walk_reorder_mismatch": "Die neue Reihenfolge muss jeden Punkt der Begehung genau einmal enthalten",
+      "issue_module_unavailable": "Das Modul für diese Art von Mangel ist nicht installiert",
+      "walk_without_sheet": "Diese Begehung ist keinem Planblatt zugeordnet"
     },
     "validation": {
       "taken_at_missing": "Foto '{name}' hat keine Aufnahmezeit",
@@ -2739,6 +2857,18 @@
       "hazard_open_fix": "Sicherheitsbeobachtung erfassen und das Foto damit verknüpfen",
       "file_missing": "Die Datei von Foto '{name}' fehlt im Speicher",
       "file_missing_fix": "Foto erneut hochladen oder aus einer Sicherung wiederherstellen"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Punkt {station} liegt außerhalb des Plans",
+      "point_off_sheet_fix": "Verschieben Sie den Punkt auf die Zeichnung",
+      "heading_missing": "Punkt {station} hat keine Blickrichtung",
+      "heading_missing_fix": "Legen Sie fest, wohin die Panoramamitte zeigt",
+      "point_not_captured": "Punkt {station} hat noch kein Foto",
+      "point_not_captured_fix": "Nehmen Sie an diesem Punkt ein Panorama auf",
+      "not_panorama": "Das Foto an Punkt {station} ist kein 360-Grad-Panorama",
+      "not_panorama_fix": "Nehmen Sie ein 360-Grad-Foto auf oder markieren Sie das Foto als Panorama",
+      "panorama_small": "Das Panorama an Punkt {station} ist {width} px breit, weniger als {min} px",
+      "panorama_small_fix": "Verwenden Sie eine höhere Aufnahmeauflösung"
     }
   },
   "capital_plan": {
@@ -2781,5 +2911,11 @@
   "monitoring.report.findings": "Befunde",
   "monitoring.report.no_profile": "Kein Profil, bitte festlegen",
   "monitoring.report.ack_yes": "Ja",
-  "monitoring.report.ack_no": "Nein"
+  "monitoring.report.ack_no": "Nein",
+  "issues_register": {
+    "overdue": "Vorgang '{title}' ist offen und war fällig am {due}",
+    "unassigned": "Vorgang '{title}' ist offen und niemandem zugewiesen",
+    "stale": "Vorgang '{title}' wurde zu Revision {raised} erfasst; aktuell gilt {current}",
+    "urgent_no_due": "Dringender Vorgang '{title}' hat keinen Fälligkeitstermin"
+  }
 }

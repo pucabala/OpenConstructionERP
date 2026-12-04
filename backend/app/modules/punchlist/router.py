@@ -123,6 +123,7 @@ def _item_to_response(item: object, names: Mapping[str, str] | None = None) -> P
         title=item.title,  # type: ignore[attr-defined]
         description=item.description,  # type: ignore[attr-defined]
         document_id=item.document_id,  # type: ignore[attr-defined]
+        file_version_id=getattr(item, "file_version_id", None),
         page=item.page,  # type: ignore[attr-defined]
         location_x=item.location_x,  # type: ignore[attr-defined]
         location_y=item.location_y,  # type: ignore[attr-defined]
@@ -239,6 +240,7 @@ async def list_items(
     trade: str | None = Query(default=None),
     area: str | None = Query(default=None, max_length=255),
     asset_ref: str | None = Query(default=None, max_length=100),
+    location_id: uuid.UUID | None = Query(default=None),
     _perm: None = Depends(RequirePermission("punchlist.read")),
     service: PunchListService = Depends(_get_service),
 ) -> PunchItemListResponse:
@@ -262,6 +264,7 @@ async def list_items(
         trade_filter=trade,
         area=area,
         asset_ref=asset_ref,
+        location_id=location_id,
     )
     return PunchItemListResponse(
         items=await _item_responses(service, items),
@@ -294,6 +297,7 @@ async def list_items_root_alias(
     trade: str | None = Query(default=None),
     area: str | None = Query(default=None, max_length=255),
     asset_ref: str | None = Query(default=None, max_length=100),
+    location_id: uuid.UUID | None = Query(default=None),
     _perm: None = Depends(RequirePermission("punchlist.read")),
     service: PunchListService = Depends(_get_service),
 ) -> PunchItemListResponse:
@@ -311,6 +315,7 @@ async def list_items_root_alias(
         trade=trade,
         area=area,
         asset_ref=asset_ref,
+        location_id=location_id,
         service=service,
     )
 

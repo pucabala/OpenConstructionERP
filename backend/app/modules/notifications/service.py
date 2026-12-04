@@ -26,6 +26,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import event_bus
+from app.modules.notifications.digest_content import MESSENGER_CHANNELS, RenderedDigest
 from app.modules.notifications.models import (
     Notification,
     NotificationDigestQueue,
@@ -232,7 +233,7 @@ class NotificationService:
     ) -> NotificationPreference:
         """Upsert a per-user, per-event-type, per-channel preference.
 
-        Channel must be one of ``email|inapp|webhook|none``; digest must be
+        Channel must be one of ``email|inapp|webhook|telegram|slack|teams|discord|whatsapp|none``; digest must be
         one of ``realtime|hourly|daily``.  Validation is enforced by the
         Pydantic schema at the router edge - service layer trusts callers.
         """
@@ -372,6 +373,10 @@ class NotificationService:
             )
             return
 
+        if channel in MESSENGER_CHANNELS:
+            await self._send_messenger(event_type, user_id, payload, channel)
+            return
+
         name = f"notifications.dispatch.{channel}"
         data = {
             "user_id": str(user_id),
@@ -383,6 +388,41 @@ class NotificationService:
             deferred.append((name, data))
             return
         await _safe_publish(name, data)
+
+    async def _send_messenger(
+        self,
+        event_type: str,
+        user_id: uuid.UUID,
+        payload: dict[str, Any],
+        channel: str,
+    ) -> bool:
+        """Post one notification (or a combined digest payload) to the user's connectors of ``channel``."""
+        from app.modules.notifications import digest_senders
+        from app.modules.notifications.dispatcher import render_email_parts
+        from app.modules.users.models import User
+
+        user = await self.session.get(User, user_id)
+        if user is None or not user.is_active or user.deleted_at is not None:
+            return False
+        subject, body = render_email_parts(event_type, payload, user.locale, user.date_format)
+        text = body or subject
+        digest = RenderedDigest(subject=subject, text=text, compact=f"{subject} {body}".strip()[:900], count=1)
+        return await digest_senders.send_messenger(self.session, user_id, channel, digest, payload.get("action_url"))
+
+    async def _digest_file_link(self, payload: dict, channel: str) -> dict[str, str]:
+        """A signed link for an email digest entry that names a file (``file_kind`` + ``file_id``)."""
+        kind, file_id = payload.get("file_kind"), payload.get("file_id")
+        if channel != "email" or not kind or not file_id:
+            return {}
+        from app.core.signed_urls import get_file_resolver
+        from app.modules.file_links.service import signed_url
+
+        if get_file_resolver(str(kind)) is None:
+            return {}
+        link = await signed_url(
+            self.session, (str(kind), str(file_id)), expires_in=72 * 3600, audience="digest", absolute=True
+        )
+        return {"file_url": link.url, "file_url_expires_at": link.expires_at.isoformat()}
 
     async def flush_digest_queue(
         self,
@@ -445,6 +485,7 @@ class NotificationService:
                     "event_type": r.event_type,
                     "payload": r.payload or {},
                     "queued_at": r.created_at.isoformat() if r.created_at else None,
+                    **await self._digest_file_link(r.payload or {}, channel),
                 }
                 for r in group
             ]
@@ -462,6 +503,8 @@ class NotificationService:
                     body_context={"count": len(group), "channel": channel},
                     metadata=combined_payload,
                 )
+            elif channel in MESSENGER_CHANNELS:
+                await self._send_messenger("notifications.digest", uid, combined_payload, channel)
             else:
                 await _safe_publish(
                     f"notifications.dispatch.{channel}",
@@ -622,6 +665,11 @@ KNOWN_EVENT_TYPES: list[dict[str, str]] = [
         "description": "Punch item overdue",
     },
     {
+        "event_type": "deadlines.site_notices.overdue",
+        "module": "deadlines",
+        "description": "Site notice remark overdue",
+    },
+    {
         "event_type": "deadlines.rfi.overdue",
         "module": "deadlines",
         "description": "RFI past the date its answer is due",
@@ -657,6 +705,26 @@ KNOWN_EVENT_TYPES: list[dict[str, str]] = [
         "description": "Quality inspection still scheduled after its date",
     },
     {
+        "event_type": "deadlines.ncr.overdue",
+        "module": "deadlines",
+        "description": "Non-conformance report open past its close-out date",
+    },
+    {
+        "event_type": "deadlines.clash.overdue",
+        "module": "deadlines",
+        "description": "Clash issue open past its due date",
+    },
+    {
+        "event_type": "deadlines.bcf.overdue",
+        "module": "deadlines",
+        "description": "BCF topic open past its due date",
+    },
+    {
+        "event_type": "deadlines.issue_tasks.overdue",
+        "module": "deadlines",
+        "description": "Issue-type task open past its due date",
+    },
+    {
         "event_type": "deadlines.compliance_docs.overdue",
         "module": "deadlines",
         "description": "Insurance / permit / certification past its expiry",
@@ -686,6 +754,11 @@ KNOWN_EVENT_TYPES: list[dict[str, str]] = [
         "module": "deadlines",
         "description": "Payment-plan instalment falling due soon",
     },
+    {
+        "event_type": "deadlines.site_notices.approaching",
+        "module": "deadlines",
+        "description": "Site notice response falling due soon",
+    },
     # Records of modules built with the module builder that have a deadline.
     {
         "event_type": "deadlines.built_modules.overdue",
@@ -696,5 +769,15 @@ KNOWN_EVENT_TYPES: list[dict[str, str]] = [
         "event_type": "deadlines.built_modules.approaching",
         "module": "deadlines",
         "description": "Record of a module you built, falling due soon",
+    },
+    {
+        "event_type": "deadlines.openings.overdue",
+        "module": "deadlines",
+        "description": "Opening request whose review decision is past due",
+    },
+    {
+        "event_type": "deadlines.openings.approaching",
+        "module": "deadlines",
+        "description": "Opening request whose review decision falls due soon",
     },
 ]

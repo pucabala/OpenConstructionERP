@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "May mga hilera ang talahanayang {table}.",
+  "document_tables.rules.empty_fail": "Walang laman ang talahanayang {table}.",
+  "document_tables.rules.no_tables": "Walang nahanap na talahanayan.",
+  "document_tables.rules.numeric_ok": "Lahat ng hanay ng numero sa talahanayang {table} ay may mga numero.",
+  "document_tables.rules.numeric_fail": "Talahanayang {table}, hanay {column}: ang \"{value}\" ay hindi numero.",
+  "document_tables.rules.header_ok": "May hilera ng header ang talahanayang {table}.",
+  "document_tables.rules.header_fail": "Walang hilera ng header ang talahanayang {table}; may numero ang mga hanay nito.",
   "costs.catalog_name_unavailable": "Hindi magagamit ang pangalang ito para sa bagong katalogo. Pumili ng ibang pangalan.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Subkontrata"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Talaan ng mga Butas",
+        "col_number": "Blg.",
+        "col_level": "Palapag",
+        "col_host": "Host na elemento",
+        "col_title": "Paglalarawan",
+        "col_system": "Sistema",
+        "col_size": "Sukat (mm)",
+        "col_fire": "Fire rating",
+        "col_seal": "Sistema ng seal",
+        "col_decided": "Napagpasyahan",
+        "col_requesting": "Humihiling na disiplina",
+        "col_host_stable_id": "ID ng elemento",
+        "col_coordinates": "Koordinado (m)",
+        "register_filename": "talaan-ng-butas"
+      },
+      "labels": {
+        "status": {
+          "draft": "Draft",
+          "submitted": "Naisumite",
+          "under_review": "Sinusuri",
+          "approved": "Inaprubahan",
+          "approved_with_changes": "Inaprubahan na may pagbabago",
+          "rejected": "Tinanggihan",
+          "built": "Naitayo",
+          "verified": "Napatunayan",
+          "withdrawn": "Binawi",
+          "resolved": "Nalutas"
+        },
+        "system": {
+          "duct": "Daluyan ng hangin",
+          "pipe": "Tubo",
+          "cable_tray": "Cable tray",
+          "conduit": "Conduit",
+          "busbar": "Busbar",
+          "sprinkler": "Sprinkler",
+          "drainage": "Drenahe",
+          "gas": "Gas",
+          "other": "Iba pa"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Rehistro ng mga Isyu",
+        "col_reference": "Sanggunian",
+        "col_source": "Pinagmulan",
+        "col_title": "Isyu",
+        "col_status": "Katayuan",
+        "col_priority": "Prayoridad",
+        "col_assignee": "Nakatalaga",
+        "col_company": "Kumpanya",
+        "col_due": "Takdang Petsa",
+        "col_location": "Lokasyon",
+        "col_revision": "Iniulat sa rev.",
+        "empty_register": "Walang isyung tumutugma sa rehistrong ito.",
+        "register_filename": "rehistro-ng-isyu"
+      },
+      "labels": {
+        "source": {
+          "punch": "Aytem sa punch list",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Banggaan",
+          "bcf": "Paksa ng BCF",
+          "inspection": "Inspeksyon",
+          "supervision": "Puna ng superbisyon",
+          "task": "Gawain",
+          "defect": "Depekto",
+          "commissioning": "Komisyoning",
+          "neighbour": "Reklamo ng kapitbahay",
+          "markup": "Marka",
+          "opening": "Kahilingan sa butas",
+          "site_notice": "Abiso sa site"
+        },
+        "status": {
+          "open": "Bukas",
+          "in_progress": "Isinasagawa",
+          "resolved": "Nalutas",
+          "closed": "Sarado"
+        },
+        "priority": {
+          "critical": "Kritikal",
+          "high": "Mataas",
+          "medium": "Katamtaman",
+          "low": "Mababa",
+          "none": "Wala"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Babala ng monitoring",
       "notifications.monitoring.action.title": "Antas ng aksyon sa monitoring",
       "notifications.monitoring.alarm.title": "Alarma ng monitoring",
-      "notifications.monitoring.crossed.body": "Punto {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punto {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Na-file ang snapshot ng dashboard",
+      "notifications.bi.dashboard_snapshot.body": "Nasa CDE ng proyekto ang PDF snapshot ng {dashboard}.",
+      "notification.opening_submitted_title": "Kahilingan sa butas na susuriin",
+      "notification.opening_submitted_body": "{number} - {title}, takdang petsa {due_date}",
+      "notification.opening_approved_title": "Inaprubahan ang kahilingan sa butas",
+      "notification.opening_approved_with_changes_title": "Inaprubahan ang butas na may pagbabago",
+      "notification.opening_rejected_title": "Tinanggihan ang kahilingan sa butas",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "May isyung itinalaga sa iyo",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Panlabas na tugon sa isyu",
+      "notifications.issues.guest_response.body": "Tumugon si {guest} ({company}) sa “{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2751,7 +2861,15 @@
       "export_not_ready": "Hindi pa handa ang export",
       "gps_pair": "Itakda nang magkasama ang latitude at longitude",
       "bad_ai_kinds": "Pumili ng caption, tags, progreso o panganib",
-      "file_missing": "Wala sa storage ang file ng larawan"
+      "file_missing": "Wala sa storage ang file ng larawan",
+      "walk_not_found": "Hindi nahanap ang site walk",
+      "walk_point_not_found": "Hindi nahanap ang capture point sa walk na ito",
+      "walk_route_not_found": "Walang walk na may ganitong ruta sa proyekto",
+      "walk_too_many_points": "Hanggang {max} point lamang ang maaaring nasa isang walk",
+      "walk_station_taken": "Ginagamit na ang istasyong {station} sa walk na ito",
+      "walk_reorder_mismatch": "Dapat isama ng bagong ayos ang bawat point ng walk nang eksaktong isang beses",
+      "issue_module_unavailable": "Hindi naka-install ang module para sa ganitong uri ng isyu",
+      "walk_without_sheet": "Hindi nakalagay ang walk na ito sa isang drawing sheet"
     },
     "validation": {
       "taken_at_missing": "Walang oras ng pagkuha ang larawang '{name}'",
@@ -2774,6 +2892,18 @@
       "hazard_open_fix": "Magtala ng obserbasyon sa kaligtasan at i-link ang larawan dito",
       "file_missing": "Nawawala sa storage ang file ng larawang '{name}'",
       "file_missing_fix": "I-upload ulit ang larawan o ibalik mula sa backup"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Nasa labas ng sheet ang point {station}",
+      "point_off_sheet_fix": "Ilipat ang point sa drawing",
+      "heading_missing": "Walang direksyon ang point {station}",
+      "heading_missing_fix": "Itakda kung saan nakaharap ang gitna ng panorama",
+      "point_not_captured": "Wala pang larawan ang point {station}",
+      "point_not_captured_fix": "Kumuha ng panorama sa point na ito",
+      "not_panorama": "Hindi 360° panorama ang larawan sa point {station}",
+      "not_panorama_fix": "Kumuha ng 360° na larawan o markahan ang larawan bilang panorama",
+      "panorama_small": "{width} px ang lapad ng panorama sa point {station}, mas mababa sa {min} px",
+      "panorama_small_fix": "Gumamit ng mas mataas na resolusyon sa pagkuha"
     }
   },
   "capital_plan": {
@@ -2816,5 +2946,11 @@
   "monitoring.report.findings": "Mga natuklasan",
   "monitoring.report.no_profile": "Walang profile, magtakda ng isa",
   "monitoring.report.ack_yes": "Oo",
-  "monitoring.report.ack_no": "Hindi"
+  "monitoring.report.ack_no": "Hindi",
+  "issues_register": {
+    "overdue": "Bukas ang isyung '{title}' at ang takdang petsa ay {due}",
+    "unassigned": "Bukas ang isyung '{title}' at walang nakatalaga",
+    "stale": "Naiulat ang isyung '{title}' noong {raised}; ang kasalukuyang rebisyon ay {current}",
+    "urgent_no_due": "Ang agarang isyung '{title}' ay walang takdang petsa"
+  }
 }

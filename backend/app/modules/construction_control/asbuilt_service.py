@@ -136,9 +136,14 @@ class AsBuiltService:
     async def create_asbuilt(self, data: AsBuiltRecordCreate, user_id: str | None) -> AsBuiltRecord:
         if data.criterion_id is not None:
             await self._get_criterion_in_project(data.criterion_id, data.project_id)
+        if data.location_id is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, data.project_id, data.location_id)
 
         record = AsBuiltRecord(
             project_id=data.project_id,
+            location_id=data.location_id,
             title=data.title,
             discipline=data.discipline,
             location_description=data.location_description,
@@ -181,6 +186,7 @@ class AsBuiltService:
         status_filter: str | None = None,
         discipline: str | None = None,
         source_kind: str | None = None,
+        location_id: uuid.UUID | None = None,
     ) -> tuple[list[AsBuiltRecord], int]:
         return await self.records.list_for_project(
             project_id,
@@ -189,6 +195,7 @@ class AsBuiltService:
             status=status_filter,
             discipline=discipline,
             source_kind=source_kind,
+            location_id=location_id,
         )
 
     @staticmethod
@@ -256,6 +263,10 @@ class AsBuiltService:
                 ),
             )
         fields = data.model_dump(exclude_unset=True)
+        if fields.get("location_id") is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, record.project_id, fields["location_id"])
         if fields.get("criterion_id") is not None:
             await self._get_criterion_in_project(fields["criterion_id"], record.project_id)
             fields["criterion_id"] = str(fields["criterion_id"])

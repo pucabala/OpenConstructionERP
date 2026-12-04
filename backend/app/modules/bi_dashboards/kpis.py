@@ -103,6 +103,8 @@ KPIFormula = Callable[..., Awaitable[KPIComputation]]
 
 # Global registry - populated by @register_kpi decorators below.
 KPI_FORMULAS: dict[str, KPIFormula] = {}
+#: Formulas whose figure depends on the requesting user (they declare a ``viewer`` parameter).
+_VIEWER_FORMULAS = frozenset({"naming_compliance"})
 
 # Metadata for system KPIs - drives the seed step that writes KPIDefinition
 # rows. Order must match @register_kpi declarations or seeding is wrong.
@@ -2313,6 +2315,149 @@ async def ncr_open_count_kpi(
     )
 
 
+async def _meeting_action_counts(
+    session: AsyncSession,
+    project_id: uuid.UUID | None,
+    allowed_project_ids: set[uuid.UUID] | None,
+) -> tuple[int, int]:
+    """(live, overdue) counts of tracked meeting action items."""
+    from app.modules.meetings.models import MeetingActionItem
+
+    stmt = select(MeetingActionItem.due_date).where(MeetingActionItem.status.in_(("open", "in_progress")))
+    if project_id is not None:
+        stmt = stmt.where(MeetingActionItem.project_id == project_id)
+    stmt = _scope_portfolio(stmt, MeetingActionItem.project_id, project_id, allowed_project_ids)
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    due = (await session.execute(stmt)).scalars().all()
+    return len(due), sum(1 for d in due if d and str(d)[:10] < today)
+
+
+@register_kpi(
+    "meetings_open_actions",
+    name="Open Meeting Actions",
+    unit="count",
+    category="operational",
+    source_modules=["meetings"],
+    description="Meeting action items still open or in progress across the project's series.",
+)
+async def meetings_open_actions_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Open meeting action items - the follow-up backlog carried from meeting to meeting."""
+    live, overdue = await _meeting_action_counts(session, project_id, allowed_project_ids)
+    return KPIComputation(
+        value=Decimal(live),
+        unit="count",
+        source_record_count=live,
+        breakdown={"overdue": overdue},
+    )
+
+
+@register_kpi(
+    "meetings_overdue_actions",
+    name="Overdue Meeting Actions",
+    unit="count",
+    category="operational",
+    source_modules=["meetings"],
+    target_default=Decimal("0"),
+    description="Open meeting action items whose due date has passed.",
+)
+async def meetings_overdue_actions_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Overdue meeting action items."""
+    live, overdue = await _meeting_action_counts(session, project_id, allowed_project_ids)
+    return KPIComputation(
+        value=Decimal(overdue),
+        unit="count",
+        source_record_count=live,
+        breakdown={"open": live},
+    )
+
+
+@register_kpi(
+    "openings_open_count",
+    name="Open opening requests",
+    unit="count",
+    category="quality",
+    source_modules=["openings"],
+    description="Opening and penetration requests in draft, submitted, under review or rejected.",
+)
+async def openings_open_count_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Opening requests the disciplines still have to settle."""
+    try:
+        from app.modules.openings.models import OpeningRequest  # type: ignore
+
+        stmt = select(OpeningRequest.status)
+        if project_id is not None:
+            stmt = stmt.where(OpeningRequest.project_id == project_id)
+        stmt = _scope_portfolio(stmt, OpeningRequest.project_id, project_id, allowed_project_ids)
+        statuses = [str(s or "") for s in (await session.execute(stmt)).scalars().all()]
+    except ImportError:
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+    except Exception:
+        logger.exception("openings_open_count: probe failed")
+        statuses = []
+    open_states = {"draft", "submitted", "under_review", "rejected"}
+    count = sum(1 for s in statuses if s in open_states)
+    return KPIComputation(
+        value=Decimal(count),
+        unit="count",
+        source_record_count=count,
+        breakdown={"total_opening_count": len(statuses)},
+    )
+
+
+@register_kpi(
+    "openings_avg_approval_days",
+    name="Average opening approval time",
+    unit="days",
+    category="quality",
+    source_modules=["openings"],
+    description="Mean days from submission to the approval of an opening request.",
+)
+async def openings_avg_approval_days_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """How long the host discipline takes to approve an opening."""
+    waits: list[float] = []
+    try:
+        from app.modules.openings.models import OpeningRequest  # type: ignore
+
+        stmt = select(OpeningRequest.submitted_at, OpeningRequest.decided_at).where(
+            OpeningRequest.status.in_(("approved", "approved_with_changes", "built", "verified")),
+            OpeningRequest.submitted_at.is_not(None),
+            OpeningRequest.decided_at.is_not(None),
+        )
+        if project_id is not None:
+            stmt = stmt.where(OpeningRequest.project_id == project_id)
+        stmt = _scope_portfolio(stmt, OpeningRequest.project_id, project_id, allowed_project_ids)
+        for submitted, decided in (await session.execute(stmt)).all():
+            waits.append(max((decided - submitted).total_seconds(), 0) / 86400)
+    except ImportError:
+        return KPIComputation(value=Decimal("0"), unit="days", source_record_count=0)
+    except Exception:
+        logger.exception("openings_avg_approval_days: probe failed")
+    if not waits:
+        return KPIComputation(value=Decimal("0"), unit="days", source_record_count=0)
+    avg = Decimal(str(round(sum(waits) / len(waits), 1)))
+    return KPIComputation(value=avg, unit="days", source_record_count=len(waits))
+
+
 @register_kpi(
     "incident_count",
     name="Safety Incidents",
@@ -3163,6 +3308,166 @@ async def cost_split_by_category_kpi(
     )
 
 
+@register_kpi(
+    "naming_compliance",
+    name="Naming Compliance",
+    unit="percent",
+    category="quality",
+    source_modules=["cde", "documents"],
+    target_default=Decimal("100"),
+    description="Share of document names and container codes that follow the project's naming mask.",
+)
+async def naming_compliance_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    viewer: Any = None,
+    **_: Any,
+) -> KPIComputation:
+    """Naming compliance = names that fit the mask in force where they sit / names checked.
+
+    Only projects with an active mask (warn or block) count; a project without
+    one is not 100% compliant, it is not measured, so a portfolio of such
+    projects reports no value rather than a perfect score.
+    """
+    checked = valid = projects = 0
+    try:
+        from app.modules.cde.models import CdeNamingRule
+        from app.modules.cde.naming_service import check_project
+        from app.modules.cde.organisations import OrgScope, org_scope
+
+        # Without a viewer (snapshots, alerts sent to many) no organisation's WIP counts.
+        no_wip = OrgScope(bypass=False)
+
+        if project_id is not None:
+            ids = [project_id]
+        else:
+            stmt = select(CdeNamingRule.project_id).where(CdeNamingRule.mode.in_(("warn", "block"))).distinct()
+            stmt = _scope_portfolio(stmt, CdeNamingRule.project_id, project_id, allowed_project_ids)
+            ids = list((await session.execute(stmt)).scalars().all())
+        for pid in ids:
+            scope = no_wip if viewer is None else await org_scope(session, pid, viewer)
+            result = await check_project(session, pid, scope)
+            if result is None:
+                continue
+            projects += 1
+            checked += int(result["checked"])
+            valid += int(result["valid"])
+    except Exception:
+        logger.exception("naming_compliance KPI: source unavailable")
+        return KPIComputation(unit="percent", unavailable_reason="source_unavailable")
+    if checked == 0:
+        return KPIComputation(
+            unit="percent",
+            source_record_count=0,
+            breakdown={"projects": projects},
+            unavailable_reason="no_naming_mask" if projects == 0 else "no_named_files",
+        )
+    return KPIComputation(
+        value=(Decimal(valid) * Decimal("100") / Decimal(checked)).quantize(Decimal("0.1")),
+        unit="percent",
+        source_record_count=checked,
+        breakdown={"projects": projects, "checked": checked, "valid": valid, "failing": checked - valid},
+    )
+
+
+async def _design_sheet_verdicts(
+    session: AsyncSession,
+    project_id: uuid.UUID | None,
+    allowed_project_ids: set[uuid.UUID] | None,
+) -> list[dict[str, Any]]:
+    """Cached verdicts of design packages that carry an explicit expected sheet list."""
+    from app.modules.design_management.models import DesignDeliverable
+
+    stmt = select(DesignDeliverable.completeness).where(
+        DesignDeliverable.completeness_state.in_(("complete", "incomplete"))
+    )
+    if project_id is not None:
+        stmt = stmt.where(DesignDeliverable.project_id == project_id)
+    stmt = _scope_portfolio(stmt, DesignDeliverable.project_id, project_id, allowed_project_ids)
+    rows = (await session.execute(stmt)).scalars().all()
+    return [v for v in rows if isinstance(v, dict) and not v.get("derived")]
+
+
+@register_kpi(
+    "design_packages_complete_pct",
+    name="Design Packages Complete",
+    unit="percent",
+    category="schedule",
+    source_modules=["design_management", "cde"],
+    description="Share of design packages whose expected sheets are all in the CDE at their required status.",
+)
+async def design_packages_complete_pct_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Complete packages over packages with an expected list; unavailable when none has one."""
+    verdicts = await _design_sheet_verdicts(session, project_id, allowed_project_ids)
+    if not verdicts:
+        return KPIComputation(unit="percent", unavailable_reason="no_expected_sheet_lists")
+    complete = sum(1 for v in verdicts if v.get("state") == "complete")
+    return KPIComputation(
+        value=(Decimal(complete) * 100 / Decimal(len(verdicts))).quantize(Decimal("0.1")),
+        unit="percent",
+        source_record_count=len(verdicts),
+        breakdown={"packages": len(verdicts), "complete": complete},
+    )
+
+
+@register_kpi(
+    "design_missing_sheets",
+    name="Design Sheets Missing",
+    unit="count",
+    category="schedule",
+    source_modules=["design_management", "cde"],
+    description="Expected sheets not yet in the CDE, plus those below their required status.",
+)
+async def design_missing_sheets_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Missing sheets across packages with an expected list; wrong-status and late ride in the breakdown."""
+    verdicts = await _design_sheet_verdicts(session, project_id, allowed_project_ids)
+    missing = sum(len(v.get("missing") or []) for v in verdicts)
+    wrong = sum(len(v.get("wrong_status") or []) for v in verdicts)
+    late = sum(len(v.get("late") or []) for v in verdicts)
+    return KPIComputation(
+        value=Decimal(missing),
+        unit="count",
+        source_record_count=len(verdicts),
+        breakdown={"missing": missing, "wrong_status": wrong, "late": late, "packages": len(verdicts)},
+    )
+
+
+@register_kpi(
+    "norm_superseded_references",
+    name="References to Superseded Norms",
+    unit="count",
+    category="quality",
+    source_modules=["norms_registry"],
+    target_default=Decimal("0"),
+    description="Clause citations and applicable-norm selections that point at a superseded or withdrawn norm.",
+)
+async def norm_superseded_references_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """References to building codes and standards that are no longer current."""
+    try:
+        from app.modules.norms_registry.service import superseded_reference_count
+
+        count, breakdown = await superseded_reference_count(session, project_id, allowed_project_ids)
+    except ImportError:
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+    return KPIComputation(value=Decimal(count), unit="count", source_record_count=count, breakdown=breakdown)
+
+
 # ── Bootstrap ──────────────────────────────────────────────────────────
 
 
@@ -3849,6 +4154,267 @@ async def drilldown(
         return []
 
 
+@register_kpi(
+    "federations_updates_pending",
+    name="Federations With Updates Pending",
+    unit="count",
+    category="coordination",
+    source_modules=["bim_hub"],
+    target_default=Decimal("0"),
+    description="Federations where a member model has a newer published revision waiting to be switched to.",
+)
+async def federations_updates_pending_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Count federations with at least one member carrying an update notice."""
+    try:
+        from app.modules.bim_hub.models import BIMFederation, BIMFederationModel  # type: ignore
+
+        stmt = select(BIMFederation.id, BIMFederationModel.update_notice).join(
+            BIMFederationModel, BIMFederationModel.federation_id == BIMFederation.id
+        )
+        if project_id is not None:
+            stmt = stmt.where(BIMFederation.project_id == project_id)
+        stmt = _scope_portfolio(stmt, BIMFederation.project_id, project_id, allowed_project_ids)
+        rows = (await session.execute(stmt)).all()
+        total = len({r[0] for r in rows})
+        pending = len({r[0] for r in rows if r[1]})
+        return KPIComputation(
+            value=Decimal(pending),
+            unit="count",
+            source_record_count=total,
+            breakdown={"federations": total, "with_updates": pending},
+        )
+    except ImportError:
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+    except Exception:
+        logger.exception("federations_updates_pending: probe failed")
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+
+
+@register_kpi(
+    "federation_open_issues",
+    name="Open Issues In Federations",
+    unit="count",
+    category="coordination",
+    source_modules=["bcf", "bim_hub"],
+    target_default=Decimal("0"),
+    description="Open BCF topics raised from a federated view (stamped with a federation context).",
+)
+async def federation_open_issues_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Open BCF topics that carry a federation context, per federation in the breakdown."""
+    try:
+        from app.modules.bcf.models import BCFTopic  # type: ignore
+
+        stmt = select(BCFTopic)
+        if project_id is not None:
+            stmt = stmt.where(BCFTopic.project_id == project_id)
+        stmt = _scope_portfolio(stmt, BCFTopic.project_id, project_id, allowed_project_ids)
+        per: dict[str, int] = {}
+        for topic in (await session.execute(stmt)).scalars().all():
+            ctx = (getattr(topic, "metadata_", None) or {}).get("federation_context")
+            if not isinstance(ctx, dict) or not ctx.get("federation_id"):
+                continue
+            if str(topic.topic_status or "").strip().lower() in ("closed", "resolved", "done"):
+                continue
+            key = str(ctx["federation_id"])
+            per[key] = per.get(key, 0) + 1
+        count = sum(per.values())
+        return KPIComputation(
+            value=Decimal(count),
+            unit="count",
+            source_record_count=count,
+            breakdown={"by_federation": per},
+        )
+    except ImportError:
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+    except Exception:
+        logger.exception("federation_open_issues: probe failed")
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+
+
+# ── Issues register (punch, NCR, RFI, inspections, clashes, tasks ...) ──
+
+_ISSUE_SOURCE_MODULES = ["issues", "punchlist", "ncr", "rfi", "inspections", "clash", "bcf", "tasks"]
+_ISSUE_PORTFOLIO_CAP = 200
+
+
+async def _issue_kpi_viewer(session: AsyncSession, viewer_cls: Any) -> Any:
+    """The register reader for a KPI: the requesting user's role, so a source they
+    may not read is not counted; a system run outside a request reads as admin."""
+    from app.core.audit_log import get_audit_context
+
+    ctx = get_audit_context()
+    actor = ctx.actor_id if ctx is not None else None
+    if not actor:
+        return viewer_cls()
+    try:
+        from app.modules.users.models import User
+
+        user = await session.get(User, uuid.UUID(str(actor)))
+    except Exception:
+        logger.exception("issues KPI: viewer lookup failed")
+        return None
+    if user is None:
+        return None
+    return viewer_cls(user_id=str(user.id), role=str(user.role or ""))
+
+
+async def _issue_register_totals(
+    session: AsyncSession,
+    project_id: uuid.UUID | None,
+    allowed_project_ids: set[uuid.UUID] | None,
+) -> dict[str, Any] | None:
+    """Sum the issues register KPIs over one project or the caller's portfolio."""
+    try:
+        from app.modules.issues import service as issues_svc
+        from app.modules.projects.models import Project
+    except ImportError:
+        return None
+    if project_id is not None:
+        project_ids = [project_id]
+    else:
+        stmt = _scope_portfolio(select(Project.id), Project.id, None, allowed_project_ids)
+        try:
+            async with session.begin_nested():
+                project_ids = list((await session.execute(stmt.limit(_ISSUE_PORTFOLIO_CAP))).scalars().all())
+        except Exception:
+            logger.exception("issues KPI: project list failed")
+            return None
+    total = {"open": 0, "overdue": 0, "closed": 0, "days": 0.0}
+    by_source: dict[str, dict[str, float]] = {}
+    by_company: dict[str, dict[str, float]] = {}
+
+    def add(acc: dict[str, dict[str, float]], key: str, k: Any) -> None:
+        slot = acc.setdefault(key, {"open": 0, "overdue": 0, "closed": 0, "days": 0.0})
+        slot["open"] += k.open
+        slot["overdue"] += k.overdue
+        slot["closed"] += k.closed
+        slot["days"] += (k.avg_days_to_close or 0) * k.closed
+
+    viewer = await _issue_kpi_viewer(session, issues_svc.Viewer)
+    if viewer is None:
+        return None
+    for pid in project_ids:
+        try:
+            res = await issues_svc.kpis(session, pid, viewer)
+        except Exception:
+            logger.exception("issues KPI: project %s failed", pid)
+            continue
+        total["open"] += res.open
+        total["overdue"] += res.overdue
+        total["closed"] += res.closed
+        total["days"] += (res.avg_days_to_close or 0) * res.closed
+        for key, k in res.by_source.items():
+            add(by_source, key, k)
+        for key, k in res.by_company.items():
+            add(by_company, key, k)
+    return {"total": total, "by_source": by_source, "by_company": by_company, "projects": len(project_ids)}
+
+
+def _issue_breakdown(acc: dict[str, dict[str, float]], field_name: str) -> dict[str, Any]:
+    if field_name == "avg_days":
+        return {k: round(v["days"] / v["closed"], 1) for k, v in acc.items() if v["closed"]}
+    return {k: int(v[field_name]) for k, v in acc.items() if v[field_name]}
+
+
+@register_kpi(
+    "issues_open",
+    name="Open Issues",
+    unit="count",
+    category="quality",
+    source_modules=_ISSUE_SOURCE_MODULES,
+    description="Open issues across every register source, by source and by company.",
+)
+async def issues_open_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    data = await _issue_register_totals(session, project_id, allowed_project_ids)
+    if data is None:
+        return KPIComputation(unit="count")
+    n = int(data["total"]["open"])
+    return KPIComputation(
+        value=Decimal(n),
+        unit="count",
+        source_record_count=n,
+        breakdown={
+            "by_source": _issue_breakdown(data["by_source"], "open"),
+            "by_company": _issue_breakdown(data["by_company"], "open"),
+        },
+    )
+
+
+@register_kpi(
+    "issues_overdue",
+    name="Overdue Issues",
+    unit="count",
+    category="quality",
+    source_modules=_ISSUE_SOURCE_MODULES,
+    target_default=Decimal("0"),
+    description="Open issues past their due date, by source and by company.",
+)
+async def issues_overdue_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    data = await _issue_register_totals(session, project_id, allowed_project_ids)
+    if data is None:
+        return KPIComputation(unit="count")
+    n = int(data["total"]["overdue"])
+    return KPIComputation(
+        value=Decimal(n),
+        unit="count",
+        source_record_count=int(data["total"]["open"]),
+        breakdown={
+            "by_source": _issue_breakdown(data["by_source"], "overdue"),
+            "by_company": _issue_breakdown(data["by_company"], "overdue"),
+        },
+    )
+
+
+@register_kpi(
+    "issues_avg_days_to_close",
+    name="Issue Days to Close",
+    unit="days",
+    category="quality",
+    source_modules=_ISSUE_SOURCE_MODULES,
+    description="Average days from raising an issue to closing it, by source and by company.",
+)
+async def issues_avg_days_to_close_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    data = await _issue_register_totals(session, project_id, allowed_project_ids)
+    if data is None or not data["total"]["closed"]:
+        return KPIComputation(unit="days", unavailable_reason="no closed issues")
+    closed = int(data["total"]["closed"])
+    avg = Decimal(str(round(data["total"]["days"] / closed, 1)))
+    return KPIComputation(
+        value=avg,
+        unit="days",
+        source_record_count=closed,
+        breakdown={
+            "by_source": _issue_breakdown(data["by_source"], "avg_days"),
+            "by_company": _issue_breakdown(data["by_company"], "avg_days"),
+        },
+    )
+
+
 # ── Benchmark (portfolio median) ────────────────────────────────────────
 
 
@@ -3935,6 +4501,7 @@ async def _compute_from_spec(
     period_end: _date | None = None,
     allowed_project_ids: set[uuid.UUID] | None = None,
     boq_id: uuid.UUID | None = None,
+    viewer: Any = None,
 ) -> KPIComputation:
     """Resolve a code with no Python formula against the custom KPI table.
 
@@ -3980,6 +4547,7 @@ async def _compute_from_spec(
             period_end=period_end,
             allowed_project_ids=allowed_project_ids,
             boq_id=boq_id,
+            viewer=viewer,
         )
     except ImportError:
         # The entity's source module is not installed. Designed condition,
@@ -4007,6 +4575,7 @@ async def compute(
     filters: dict[str, Any] | None = None,
     allowed_project_ids: set[uuid.UUID] | None = None,
     boq_id: uuid.UUID | None = None,
+    viewer: Any = None,
 ) -> KPIComputation:
     """Invoke a registered KPI safely.
 
@@ -4035,6 +4604,10 @@ async def compute(
     is a zero here because this function never raises at its callers; the
     service layer refuses the same combination loudly, which is where a
     person who asked for it finds out.
+
+    ``viewer`` is the requesting user id. Figures that depend on who looks
+    (organisation-owned WIP) use it; ``None`` (snapshots, alerts) counts no
+    organisation's WIP. Only formulas declaring a ``viewer`` parameter get it.
     """
     fn = KPI_FORMULAS.get(code)
     if fn is None:
@@ -4052,6 +4625,7 @@ async def compute(
             period_end=period_end,
             allowed_project_ids=allowed_project_ids,
             boq_id=boq_id,
+            viewer=viewer,
         )
     if boq_id is not None:
         logger.warning(
@@ -4059,6 +4633,7 @@ async def compute(
             code,
         )
         return KPIComputation()
+    extra: dict[str, Any] = {"viewer": viewer} if viewer is not None and code in _VIEWER_FORMULAS else {}
     try:
         return await fn(
             session,
@@ -4067,10 +4642,125 @@ async def compute(
             period_end=period_end,
             filters=filters or {},
             allowed_project_ids=allowed_project_ids,
+            **extra,
         )
     except Exception:
         logger.exception("compute: KPI %s formula raised", code)
         return KPIComputation()
+
+
+# ── Site notices ────────────────────────────────────────────────────────
+
+
+async def _site_notices(
+    session: AsyncSession,
+    project_id: uuid.UUID | None,
+    allowed_project_ids: set[uuid.UUID] | None,
+) -> list[Any] | None:
+    try:
+        from app.modules.site_notices.models import SiteNotice
+    except ImportError:
+        return None
+    stmt = select(SiteNotice).where(SiteNotice.status != "draft")
+    if project_id is not None:
+        stmt = stmt.where(SiteNotice.project_id == project_id)
+    stmt = _scope_portfolio(stmt, SiteNotice.project_id, project_id, allowed_project_ids)
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def _site_notice_stats(session: AsyncSession, project_id: Any, allowed_project_ids: Any) -> dict[str, Any] | None:
+    try:
+        rows = await _site_notices(session, project_id, allowed_project_ids)
+        if rows is None:
+            return None
+        from app.modules.site_notices.service import compute_stats
+
+        return compute_stats(rows)
+    except Exception:
+        logger.exception("site notice KPIs: probe failed")
+        return None
+
+
+@register_kpi(
+    "site_notices_open",
+    name="Open site notices",
+    unit="count",
+    category="quality",
+    source_modules=["site_notices"],
+    description="Issued site notices not yet closed or withdrawn.",
+)
+async def site_notices_open_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Site instructions, non-conformance, stop-work and defect notices the contractor still owes."""
+    stats = await _site_notice_stats(session, project_id, allowed_project_ids)
+    if stats is None:
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+    return KPIComputation(
+        value=Decimal(stats["open"]),
+        unit="count",
+        source_record_count=stats["open"],
+        breakdown={c["contractor"]: c["open"] for c in stats["by_contractor"] if c["open"]},
+    )
+
+
+@register_kpi(
+    "site_notices_overdue",
+    name="Overdue site notices",
+    unit="count",
+    category="quality",
+    source_modules=["site_notices"],
+    description="Open site notices with a remark unanswered past its due date.",
+)
+async def site_notices_overdue_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """Notices whose contractor is late on at least one remark."""
+    stats = await _site_notice_stats(session, project_id, allowed_project_ids)
+    if stats is None:
+        return KPIComputation(value=Decimal("0"), unit="count", source_record_count=0)
+    return KPIComputation(
+        value=Decimal(stats["overdue"]),
+        unit="count",
+        source_record_count=stats["open"],
+        breakdown={c["contractor"]: c["overdue"] for c in stats["by_contractor"] if c["overdue"]},
+    )
+
+
+@register_kpi(
+    "site_notice_avg_days_to_close",
+    name="Average days to close a site notice",
+    unit="days",
+    category="quality",
+    source_modules=["site_notices"],
+    description="Mean days from issue to verified close, with the figure per contractor.",
+)
+async def site_notice_avg_days_to_close_kpi(
+    session: AsyncSession,
+    project_id: uuid.UUID | None = None,
+    allowed_project_ids: set[uuid.UUID] | None = None,
+    **_: Any,
+) -> KPIComputation:
+    """How fast contractors rectify what a notice asks, per contractor in the breakdown."""
+    stats = await _site_notice_stats(session, project_id, allowed_project_ids)
+    if stats is None or stats["avg_days_to_close"] is None:
+        return KPIComputation(value=Decimal("0"), unit="days", source_record_count=0)
+    return KPIComputation(
+        value=Decimal(str(stats["avg_days_to_close"])),
+        unit="days",
+        source_record_count=stats["closed"],
+        breakdown={
+            c["contractor"]: c["avg_days_to_close"]
+            for c in stats["by_contractor"]
+            if c["avg_days_to_close"] is not None
+        },
+    )
 
 
 __all__ = [
@@ -4088,3 +4778,7 @@ __all__ = [
     "register_kpi",
     "register_kpi_records",
 ]
+
+
+# Site-control and CDE formulas register themselves into the registries above.
+from app.modules.bi_dashboards import kpis_site as _kpis_site  # noqa: E402, F401

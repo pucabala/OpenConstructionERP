@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabell {table} har rader.",
+  "document_tables.rules.empty_fail": "Tabell {table} er tom.",
+  "document_tables.rules.no_tables": "Ingen tabeller ble funnet.",
+  "document_tables.rules.numeric_ok": "Hver tallkolonne i tabell {table} inneholder tall.",
+  "document_tables.rules.numeric_fail": "Tabell {table}, kolonne {column}: «{value}» er ikke et tall.",
+  "document_tables.rules.header_ok": "Tabell {table} har en overskriftsrad.",
+  "document_tables.rules.header_fail": "Tabell {table} har ingen overskriftsrad; kolonnene er nummerert.",
   "costs.catalog_name_unavailable": "Dette navnet kan ikke brukes for en ny katalog. Velg et annet navn.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Underentreprise"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Utsparingsregister",
+        "col_number": "Nr.",
+        "col_level": "Etasje",
+        "col_host": "Bygningsdel",
+        "col_title": "Beskrivelse",
+        "col_system": "System",
+        "col_size": "Størrelse (mm)",
+        "col_fire": "Brannklasse",
+        "col_seal": "Tettesystem",
+        "col_decided": "Besluttet",
+        "col_requesting": "Bestillende fag",
+        "col_host_stable_id": "Bygningsdel-ID",
+        "col_coordinates": "Koordinater (m)",
+        "register_filename": "utsparingsregister"
+      },
+      "labels": {
+        "status": {
+          "draft": "Utkast",
+          "submitted": "Sendt inn",
+          "under_review": "Under gjennomgang",
+          "approved": "Godkjent",
+          "approved_with_changes": "Godkjent med endringer",
+          "rejected": "Avvist",
+          "built": "Utført",
+          "verified": "Kontrollert",
+          "withdrawn": "Trukket tilbake",
+          "resolved": "Løst"
+        },
+        "system": {
+          "duct": "Ventilasjonskanal",
+          "pipe": "Rør",
+          "cable_tray": "Kabelbru",
+          "conduit": "Trekkrør",
+          "busbar": "Skinnekanal",
+          "sprinkler": "Sprinkler",
+          "drainage": "Avløp",
+          "gas": "Gass",
+          "other": "Annet"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Saksregister",
+        "col_reference": "Ref.",
+        "col_source": "Kilde",
+        "col_title": "Sak",
+        "col_status": "Tilstand",
+        "col_priority": "Prioritet",
+        "col_assignee": "Ansvarlig",
+        "col_company": "Firma",
+        "col_due": "Frist",
+        "col_location": "Plassering",
+        "col_revision": "Opprettet i rev.",
+        "empty_register": "Ingen saker samsvarer med dette registeret.",
+        "register_filename": "saksregister"
+      },
+      "labels": {
+        "source": {
+          "punch": "Avviksliste-punkt",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kollisjon",
+          "bcf": "BCF-emne",
+          "inspection": "Inspeksjon",
+          "supervision": "Tilsynsmerknad",
+          "task": "Oppgave",
+          "defect": "Mangel",
+          "commissioning": "Igangkjøring",
+          "neighbour": "Naboklage",
+          "markup": "Markering",
+          "opening": "Forespørsel om åpning",
+          "site_notice": "Byggeplassmelding"
+        },
+        "status": {
+          "open": "Åpen",
+          "in_progress": "Pågår",
+          "resolved": "Løst",
+          "closed": "Lukket"
+        },
+        "priority": {
+          "critical": "Kritisk",
+          "high": "Høy",
+          "medium": "Middels",
+          "low": "Lav",
+          "none": "Ingen"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Overvåkingsvarsel",
       "notifications.monitoring.action.title": "Overvåking: tiltaksnivå",
       "notifications.monitoring.alarm.title": "Overvåkingsalarm",
-      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Dashbord-øyeblikksbilde arkivert",
+      "notifications.bi.dashboard_snapshot.body": "Et PDF-øyeblikksbilde av {dashboard} ligger i prosjektets CDE.",
+      "notification.opening_submitted_title": "Utsparingsforespørsel til gjennomgang",
+      "notification.opening_submitted_body": "{number} - {title}, frist {due_date}",
+      "notification.opening_approved_title": "Utsparingsforespørsel godkjent",
+      "notification.opening_approved_with_changes_title": "Utsparing godkjent med endringer",
+      "notification.opening_rejected_title": "Utsparingsforespørsel avvist",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Du har fått tildelt en sak",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Ekstern svar på en sak",
+      "notifications.issues.guest_response.body": "{guest} ({company}) svarte på «{title}»."
     },
     "schedule_headers": {
       "headers": {
@@ -2740,7 +2850,15 @@
       "export_not_ready": "Eksporten er ikke klar ennå",
       "gps_pair": "Oppgi bredde- og lengdegrad sammen",
       "bad_ai_kinds": "Velg bildetekst, tagger, fremdrift eller fare",
-      "file_missing": "Bildefilen finnes ikke i lagringen"
+      "file_missing": "Bildefilen finnes ikke i lagringen",
+      "walk_not_found": "Befaringen ble ikke funnet",
+      "walk_point_not_found": "Fotopunktet ble ikke funnet i denne befaringen",
+      "walk_route_not_found": "Det finnes ingen befaring med denne ruten i prosjektet",
+      "walk_too_many_points": "En befaring kan ha høyst {max} punkter",
+      "walk_station_taken": "Stasjon {station} er allerede brukt i denne befaringen",
+      "walk_reorder_mismatch": "Den nye rekkefølgen må inneholde hvert punkt i befaringen nøyaktig én gang",
+      "issue_module_unavailable": "Modulen for denne sakstypen er ikke installert",
+      "walk_without_sheet": "Denne befaringen er ikke plassert på et tegningsark"
     },
     "validation": {
       "taken_at_missing": "Bildet '{name}' har ikke opptakstidspunkt",
@@ -2763,6 +2881,18 @@
       "hazard_open_fix": "Registrer en sikkerhetsobservasjon og koble bildet til den",
       "file_missing": "Filen til bildet '{name}' mangler i lagringen",
       "file_missing_fix": "Last opp bildet på nytt, eller gjenopprett det fra sikkerhetskopi"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Punkt {station} ligger utenfor arket",
+      "point_off_sheet_fix": "Flytt punktet inn på tegningen",
+      "heading_missing": "Punkt {station} mangler retning",
+      "heading_missing_fix": "Angi hvor midten av panoramaet peker",
+      "point_not_captured": "Punkt {station} har ikke noe bilde ennå",
+      "point_not_captured_fix": "Ta et panorama ved dette punktet",
+      "not_panorama": "Bildet ved punkt {station} er ikke et 360°-panorama",
+      "not_panorama_fix": "Ta et 360°-bilde eller merk bildet som panorama",
+      "panorama_small": "Panoramaet ved punkt {station} er {width} px bredt, under {min} px",
+      "panorama_small_fix": "Bruk høyere opptaksoppløsning"
     }
   },
   "capital_plan": {
@@ -2805,5 +2935,11 @@
   "monitoring.report.findings": "Funn",
   "monitoring.report.no_profile": "Ingen profil, angi en",
   "monitoring.report.ack_yes": "Ja",
-  "monitoring.report.ack_no": "Nei"
+  "monitoring.report.ack_no": "Nei",
+  "issues_register": {
+    "overdue": "Saken '{title}' er åpen og hadde frist {due}",
+    "unassigned": "Saken '{title}' er åpen uten ansvarlig",
+    "stale": "Saken '{title}' ble opprettet {raised}; gjeldende revisjon er {current}",
+    "urgent_no_due": "Hastesaken '{title}' har ingen frist"
+  }
 }

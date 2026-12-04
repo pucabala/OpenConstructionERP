@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
 // Photo archive: every site photo of the project, whichever module took it, in one place.
 
+import { LocationPicker } from '@/features/locations/LocationPicker';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Columns2, FolderPlus, Grid3x3, Images, Loader2, Map as MapIcon, X, Upload } from 'lucide-react';
+import { CalendarDays, Columns2, FolderPlus, Footprints, Grid3x3, Images, Loader2, Map as MapIcon, X, Upload } from 'lucide-react';
 import { AuthImage, Button, EmptyState, ErrorState, ModuleGuideButton, Badge } from '@/shared/ui';
 import { DateDisplay } from '@/shared/ui/DateDisplay';
 import { FieldItemsMap } from '@/shared/ui/FieldItemsMap';
@@ -49,7 +50,9 @@ import { BulkBar } from './components/BulkBar';
 import { BeforeAfterSlider } from './components/BeforeAfterSlider';
 import { PhotoLightbox } from './components/PhotoLightbox';
 import { PhotoUploadDropzone } from './components/PhotoUploadDropzone';
+import { SiteWalksPanel } from './components/SiteWalksPanel';
 import { photosGuide } from './photosGuide';
+import { DraftInstructionButton } from '@/features/site-notices/PhotoDraftButton';
 
 const VIEW_ICONS: Record<PhotoView, typeof Grid3x3> = {
   grid: Grid3x3,
@@ -57,13 +60,16 @@ const VIEW_ICONS: Record<PhotoView, typeof Grid3x3> = {
   map: MapIcon,
   albums: Images,
   compare: Columns2,
+  walks: Footprints,
 };
 
 function FilterBar({
+  projectId,
   filters,
   albums,
   onChange,
 }: {
+  projectId: string;
   filters: PhotoFilters;
   albums: Album[];
   onChange: (next: PhotoFilters) => void;
@@ -154,6 +160,13 @@ function FilterBar({
         />
         {t('photoArchive.filters.has_gps')}
       </label>
+      <div className="w-48" title={t('locations.filter_location', { defaultValue: 'Location' })}>
+        <LocationPicker
+          projectId={projectId}
+          value={filters.locationId ?? null}
+          onChange={(id) => onChange({ ...filters, locationId: id ?? undefined })}
+        />
+      </div>
       {filters.tag && (
         <button
           type="button"
@@ -478,14 +491,14 @@ function PhotosArchive({ projectId }: { projectId: string }) {
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden />
-              {t(`photoArchive.view.${v}`)}
+              {t(`photoArchive.view.${v}`, { defaultValue: v })}
             </button>
           );
         })}
       </nav>
 
-      {view !== 'albums' && view !== 'compare' && (
-        <FilterBar filters={filters} albums={albums.data ?? []} onChange={setFilters} />
+      {view !== 'albums' && view !== 'compare' && view !== 'walks' && (
+        <FilterBar projectId={projectId} filters={filters} albums={albums.data ?? []} onChange={setFilters} />
       )}
 
       {selectMode && view === 'grid' && (
@@ -524,6 +537,7 @@ function PhotosArchive({ projectId }: { projectId: string }) {
             <Upload className="h-3 w-3" aria-hidden />
             {t('photoArchive.export.selected')}
           </button>
+          <DraftInstructionButton projectId={projectId} photoIds={selected} />
         </BulkBar>
       )}
 
@@ -646,6 +660,8 @@ function PhotosArchive({ projectId }: { projectId: string }) {
             ))}
           </ul>
         ))}
+
+      {view === 'walks' && <SiteWalksPanel projectId={projectId} />}
 
       {open && (
         <PhotoLightbox

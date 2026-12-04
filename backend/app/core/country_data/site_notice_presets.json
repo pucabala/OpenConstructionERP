@@ -1,0 +1,304 @@
+{
+  "_comment": "Site notice presets: the form of a site instruction, notice of non-conformance, stop-work order and defect notice per market. Read by app/core/site_notice_presets.py. Wording is short standard phrasing written for this product, never statute text; a firm overrides it in Document templates. 'inherits' copies another preset and overlays the keys given. 'required_fields' are remark fields a notice may not be issued without. 'response_days' is the default reply window per remark. Merge fields: {{doc.number}}, {{doc.subject}}, {{doc.date}}, {{doc.due_date}}, {{project.name}}, {{entity.legal_name}}, {{recipient.name}}, {{sender.name}}.",
+  "kinds": ["site_instruction", "nonconformance_notice", "stop_work_order", "defect_notice"],
+  "photo_categories": {"crack": ["crack", "cracks", "cracking", "riss", "risse", "fissure", "fissures", "трещин", "شرخ"], "water": ["leak", "leakage", "water", "damp", "moisture", "ingress", "wasser", "undicht", "feucht", "fuite", "humidité", "infiltration", "протечк", "течь", "влаг", "намокан", "تسرب"], "fire_stopping": ["fire stopping", "firestop", "penetration", "fire door", "brandschutz", "abschottung", "coupe-feu", "calfeutrement", "огнезащит", "противопожарн", "حريق"], "safety": ["ppe", "hazard", "guardrail", "edge protection", "fall", "scaffold", "harness", "safety", "absturz", "gerüst", "sicherheit", "garde-corps", "échafaudage", "sécurité", "огражден", "леса", "каска", "безопасност", "سلامة"], "reinforcement": ["rebar", "reinforcement", "cover", "lap", "bewehrung", "betondeckung", "armature", "enrobage", "арматур", "армирован", "защитный слой", "تسليح"], "concrete": ["honeycomb", "segregation", "concrete", "spalling", "beton", "kiesnest", "béton", "nid de cailloux", "бетон", "раковин", "خرسانة"], "finishes": ["finish", "plaster", "paint", "tile", "putz", "fliesen", "anstrich", "enduit", "peinture", "carrelage", "штукатур", "окраск", "плитк", "отделк", "تشطيب"], "housekeeping": ["debris", "rubbish", "waste", "housekeeping", "clutter", "müll", "abfall", "ordnung", "déchets", "gravats", "мусор", "захламлен", "نفايات"], "damage": ["damage", "damaged", "broken", "dent", "beschädigt", "schaden", "endommagé", "dégât", "поврежд", "تلف"]},
+  "presets": {
+    "ISO": {
+      "photo_remarks": {"crack": {"description": "Cracking observed in the element shown in the attached photographs.", "required_action": "Investigate the cause, record crack widths and submit a repair method for acceptance.", "norm_terms": ["crack", "crack width"]}, "water": {"description": "Water ingress or leakage observed at the location shown.", "required_action": "Find and stop the source of water, dry out and make good affected work.", "norm_terms": ["waterproofing", "water tightness"]}, "fire_stopping": {"description": "Fire stopping incomplete or missing at service penetrations.", "required_action": "Install tested fire stopping to all penetrations and provide installation records.", "norm_terms": ["fire stopping", "penetration"]}, "safety": {"description": "Unsafe condition observed: protection against falls or hazards is missing.", "required_action": "Make the area safe immediately and confirm the corrective measures taken.", "norm_terms": ["guardrail", "fall protection"]}, "reinforcement": {"description": "Reinforcement does not appear to meet the drawings (cover, spacing or laps).", "required_action": "Correct the reinforcement before concreting and offer it for inspection.", "norm_terms": ["reinforcement", "concrete cover"]}, "concrete": {"description": "Concrete defects observed (honeycombing, segregation or spalling).", "required_action": "Submit a repair proposal for acceptance before carrying out repairs.", "norm_terms": ["concrete surface", "honeycombing"]}, "finishes": {"description": "Finishes are defective or not to the specified standard.", "required_action": "Make good the finishes to the specified tolerance and appearance.", "norm_terms": ["finish", "tolerance"]}, "housekeeping": {"description": "Debris and waste left in the work area.", "required_action": "Clear the area and keep access routes free of waste.", "norm_terms": ["waste", "housekeeping"]}, "damage": {"description": "Damage to completed work observed.", "required_action": "Repair or replace the damaged work and protect it from further damage.", "norm_terms": ["protection", "damage"]}, "general": {"description": "Work not in accordance with the contract documents, as shown in the attached photographs.", "required_action": "Correct the work and reply with photographs of the completed correction.", "norm_terms": []}},
+      "label": "International (neutral)",
+      "country": null,
+      "language": "en",
+      "response_days": 7,
+      "require_photo_evidence": true,
+      "number_prefix": {"site_instruction": "SI", "nonconformance_notice": "NCN", "stop_work_order": "SWO", "defect_notice": "DN"},
+      "fields": ["description", "location", "norm_ref", "required_action", "due_date"],
+      "required_fields": {"stop_work_order": ["required_action"]},
+      "labels": {
+        "number": "Number", "date": "Date", "project": "Project", "recipient": "To", "issuer": "Issued by",
+        "response_due": "Reply due", "subject": "Subject",
+        "col_no": "No.", "col_remark": "Remark", "col_location": "Location", "col_norm": "Reference",
+        "col_action": "Required action", "col_due": "Due"
+      },
+      "kinds": {
+        "site_instruction": {
+          "title": "Site instruction {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\non {{project.name}} you are instructed to carry out the actions listed below by the dates stated.",
+          "terms": "Please confirm receipt and reply to each item by {{doc.due_date}}, with photographs of the completed work.",
+          "closing": "Issued for {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["This instruction does not relieve the contractor of any obligation under the contract."]
+        },
+        "nonconformance_notice": {
+          "title": "Notice of non-conformance {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\nthe work on {{project.name}} listed below does not conform to the contract documents or the cited requirements.",
+          "terms": "Correct each item and reply by the date stated, with evidence of the correction. Covered or follow-on work that depends on these items may not proceed until they are verified.",
+          "closing": "Issued for {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Acceptance of any work does not waive a non-conformance recorded in this notice."]
+        },
+        "stop_work_order": {
+          "title": "Stop-work order {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\nyou are directed to stop the work on {{project.name}} described below with immediate effect, for the reasons stated.",
+          "terms": "Work may resume only after a written release. Make the area safe and keep it so while work is stopped.",
+          "closing": "Issued for {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["This order takes effect on receipt and remains in force until withdrawn in writing."]
+        },
+        "defect_notice": {
+          "title": "Defect notice {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\nthe defects on {{project.name}} listed below have been found. You are asked to remedy them by the dates stated.",
+          "terms": "Reply to each item with the remedy carried out and photographs of the result.",
+          "closing": "Issued for {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["This notice is given without prejudice to any other rights under the contract."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Issued by (name, signature, date)"},
+        {"role": "recipient", "label": "Received by the contractor (name, signature, date)"}
+      ]
+    },
+    "UK": {
+      "inherits": "ISO",
+      "label": "United Kingdom",
+      "country": "GB",
+      "language": "en",
+      "kinds": {
+        "nonconformance_notice": {
+          "title": "Notice of non-conformity {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\nthe following work on {{project.name}} is not in accordance with the Works Information / contract documents.",
+          "terms": "Please correct each item and notify us when it is ready for inspection, by the date stated.",
+          "closing": "For and on behalf of {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["This notice does not constitute acceptance of the work, nor a change to the contract."]
+        },
+        "defect_notice": {
+          "title": "Notification of defects {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\nwe notify you of the following defects on {{project.name}}.",
+          "terms": "Please correct each defect within the period stated and notify us when it is corrected.",
+          "closing": "For and on behalf of {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Notified under the defects provisions of the contract; the contract terms govern the correction period."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Issued by (supervisor / contract administrator)"},
+        {"role": "recipient", "label": "Received for the contractor"}
+      ]
+    },
+    "US": {
+      "inherits": "ISO",
+      "label": "United States",
+      "country": "US",
+      "language": "en",
+      "number_prefix": {"site_instruction": "FD", "nonconformance_notice": "NCN", "stop_work_order": "SWO", "defect_notice": "NDW"},
+      "kinds": {
+        "site_instruction": {
+          "title": "Field directive {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\non {{project.name}} you are directed to perform the following.",
+          "terms": "If you consider this directive a change in the work, notify us in writing before proceeding.",
+          "closing": "{{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["This directive does not change the contract sum or contract time unless confirmed by a change order."]
+        },
+        "defect_notice": {
+          "title": "Notice of defective work {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\nthe following work on {{project.name}} has been found defective or not in accordance with the contract documents.",
+          "terms": "Correct the work at no additional cost by the dates stated and submit evidence of the correction.",
+          "closing": "{{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Rejection of defective work is made under the contract documents; costs of correction remain with the contractor."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Issued by (owner's representative / architect)"},
+        {"role": "recipient", "label": "Acknowledged by the contractor"}
+      ]
+    },
+    "AE": {
+      "inherits": "ISO",
+      "label": "United Arab Emirates",
+      "country": "AE",
+      "language": "en",
+      "labels": {"recipient": "To (Contractor)", "issuer": "Issued by (Consultant / Engineer)"},
+      "kinds": {
+        "site_instruction": {
+          "title": "Site instruction {{doc.number}}: {{doc.subject}}",
+          "intro": "To {{recipient.name}},\n\nfor {{project.name}} the Engineer instructs the following.",
+          "terms": "Should you consider that this instruction involves a variation, notify the Engineer in writing before proceeding.",
+          "closing": "For the Engineer, {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["This instruction is issued under the contract and does not on its own constitute a variation."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Issued by the Engineer (name, signature, stamp, date)"},
+        {"role": "recipient", "label": "Received by the Contractor (name, signature, stamp, date)"}
+      ]
+    },
+    "DE": {
+      "photo_remarks": {"crack": {"description": "Rissbildung am Bauteil, siehe beigefügte Fotos.", "required_action": "Ursache klären, Rissbreiten dokumentieren und ein Sanierungskonzept zur Freigabe vorlegen.", "norm_terms": ["Riss", "Rissbreite"]}, "water": {"description": "Wassereintritt bzw. Undichtigkeit an der gezeigten Stelle.", "required_action": "Ursache beseitigen, Bauteile trocknen und betroffene Leistungen instand setzen.", "norm_terms": ["Abdichtung", "Wasserundurchlässigkeit"]}, "fire_stopping": {"description": "Brandschutzabschottungen an Durchführungen fehlen oder sind unvollständig.", "required_action": "Zugelassene Abschottungen herstellen und Nachweise übergeben.", "norm_terms": ["Abschottung", "Brandschutz"]}, "safety": {"description": "Unsichere Situation: Absturzsicherung oder Schutzmaßnahmen fehlen.", "required_action": "Bereich sofort sichern und die getroffenen Maßnahmen bestätigen.", "norm_terms": ["Absturzsicherung", "Seitenschutz"]}, "reinforcement": {"description": "Bewehrung entspricht nicht den Plänen (Betondeckung, Abstände oder Übergreifungen).", "required_action": "Bewehrung vor dem Betonieren korrigieren und zur Abnahme anmelden.", "norm_terms": ["Bewehrung", "Betondeckung"]}, "concrete": {"description": "Betonfehlstellen (Kiesnester, Entmischung oder Abplatzungen).", "required_action": "Instandsetzungskonzept vor Ausführung zur Freigabe vorlegen.", "norm_terms": ["Betonoberfläche", "Kiesnester"]}, "finishes": {"description": "Oberflächen mangelhaft bzw. nicht in der vereinbarten Qualität.", "required_action": "Oberflächen gemäß vereinbarter Toleranz und Qualität nachbessern.", "norm_terms": ["Oberfläche", "Toleranz"]}, "housekeeping": {"description": "Bauschutt und Abfälle im Arbeitsbereich.", "required_action": "Bereich räumen und Verkehrswege freihalten.", "norm_terms": ["Abfall", "Baustellenordnung"]}, "damage": {"description": "Beschädigung fertiggestellter Leistungen.", "required_action": "Beschädigte Leistungen instand setzen oder ersetzen und schützen.", "norm_terms": ["Schutz", "Beschädigung"]}, "general": {"description": "Leistung entspricht nicht den Vertragsunterlagen, siehe beigefügte Fotos.", "required_action": "Leistung nachbessern und mit Fotos der erledigten Nachbesserung antworten.", "norm_terms": []}},
+      "inherits": "ISO",
+      "label": "Deutschland",
+      "country": "DE",
+      "language": "de",
+      "response_days": 14,
+      "number_prefix": {"site_instruction": "AO", "nonconformance_notice": "MA", "stop_work_order": "BS", "defect_notice": "MB"},
+      "labels": {
+        "number": "Nummer", "date": "Datum", "project": "Bauvorhaben", "recipient": "An", "issuer": "Aussteller",
+        "response_due": "Frist", "subject": "Betreff",
+        "col_no": "Nr.", "col_remark": "Mangel / Feststellung", "col_location": "Ort", "col_norm": "Bezug",
+        "col_action": "Geforderte Maßnahme", "col_due": "Frist"
+      },
+      "kinds": {
+        "site_instruction": {
+          "title": "Anordnung {{doc.number}}: {{doc.subject}}",
+          "intro": "Sehr geehrte Damen und Herren,\n\nzum Bauvorhaben {{project.name}} ordnen wir die nachstehenden Maßnahmen an.",
+          "terms": "Bitte bestätigen Sie den Eingang und melden Sie die Erledigung je Position bis zum {{doc.due_date}} mit Fotonachweis.",
+          "closing": "Mit freundlichen Grüßen\n{{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Ihre vertraglichen Pflichten bleiben von dieser Anordnung unberührt."]
+        },
+        "nonconformance_notice": {
+          "title": "Mängelanzeige {{doc.number}}: {{doc.subject}}",
+          "intro": "Sehr geehrte Damen und Herren,\n\nbei der Begehung des Bauvorhabens {{project.name}} wurden die nachstehenden Mängel festgestellt.",
+          "terms": "Wir fordern Sie auf, die aufgeführten Mängel bis zu den genannten Fristen zu beseitigen und uns die Beseitigung schriftlich mit Fotonachweis anzuzeigen.",
+          "closing": "Mit freundlichen Grüßen\n{{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Weitergehende Ansprüche bleiben ausdrücklich vorbehalten."]
+        },
+        "stop_work_order": {
+          "title": "Anordnung zur Arbeitseinstellung {{doc.number}}: {{doc.subject}}",
+          "intro": "Sehr geehrte Damen und Herren,\n\nzum Bauvorhaben {{project.name}} ordnen wir die sofortige Einstellung der nachstehend beschriebenen Arbeiten an.",
+          "terms": "Die Arbeiten dürfen erst nach schriftlicher Freigabe wieder aufgenommen werden. Sichern Sie den Arbeitsbereich.",
+          "closing": "Mit freundlichen Grüßen\n{{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Die Anordnung gilt ab Zugang bis zu ihrer schriftlichen Aufhebung."]
+        },
+        "defect_notice": {
+          "title": "Aufforderung zur Mängelbeseitigung {{doc.number}}: {{doc.subject}}",
+          "intro": "Sehr geehrte Damen und Herren,\n\nam Bauvorhaben {{project.name}} bestehen die nachstehenden Mängel.",
+          "terms": "Wir setzen Ihnen zur Beseitigung die je Position genannte Frist und bitten um schriftliche Fertigmeldung mit Fotonachweis.",
+          "closing": "Mit freundlichen Grüßen\n{{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Weitergehende Ansprüche bleiben ausdrücklich vorbehalten."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Bauleitung / Bauüberwachung (Name, Unterschrift, Datum)"},
+        {"role": "recipient", "label": "Empfang bestätigt, Auftragnehmer (Name, Unterschrift, Datum)"}
+      ]
+    },
+    "FR": {
+      "photo_remarks": {"crack": {"description": "Fissuration constatée sur l'ouvrage, voir photos jointes.", "required_action": "Rechercher la cause, relever les ouvertures de fissures et soumettre un mode de réparation.", "norm_terms": ["fissure", "ouverture de fissure"]}, "water": {"description": "Infiltration ou fuite d'eau constatée à l'endroit indiqué.", "required_action": "Supprimer la cause, assécher et reprendre les ouvrages atteints.", "norm_terms": ["étanchéité", "infiltration"]}, "fire_stopping": {"description": "Calfeutrements coupe-feu absents ou incomplets aux traversées.", "required_action": "Réaliser des calfeutrements conformes et fournir les justificatifs.", "norm_terms": ["calfeutrement", "coupe-feu"]}, "safety": {"description": "Situation dangereuse : protections contre les chutes absentes.", "required_action": "Sécuriser immédiatement la zone et confirmer les mesures prises.", "norm_terms": ["garde-corps", "protection collective"]}, "reinforcement": {"description": "Armatures non conformes aux plans (enrobage, espacement ou recouvrements).", "required_action": "Corriger les armatures avant bétonnage et les présenter à la réception.", "norm_terms": ["armature", "enrobage"]}, "concrete": {"description": "Défauts de béton constatés (nids de cailloux, ségrégation ou épaufrures).", "required_action": "Soumettre une proposition de réparation avant exécution.", "norm_terms": ["parement", "nid de cailloux"]}, "finishes": {"description": "Finitions défectueuses ou non conformes au niveau prescrit.", "required_action": "Reprendre les finitions selon la tolérance et l'aspect prescrits.", "norm_terms": ["finition", "tolérance"]}, "housekeeping": {"description": "Gravats et déchets laissés dans la zone de travail.", "required_action": "Nettoyer la zone et dégager les circulations.", "norm_terms": ["déchets", "propreté du chantier"]}, "damage": {"description": "Dégradation d'ouvrages terminés constatée.", "required_action": "Réparer ou remplacer les ouvrages dégradés et les protéger.", "norm_terms": ["protection", "dégradation"]}, "general": {"description": "Travaux non conformes aux pièces du marché, voir photos jointes.", "required_action": "Reprendre les travaux et répondre avec des photos de la reprise.", "norm_terms": []}},
+      "inherits": "ISO",
+      "label": "France",
+      "country": "FR",
+      "language": "fr",
+      "number_prefix": {"site_instruction": "OS", "nonconformance_notice": "FNC", "stop_work_order": "OAT", "defect_notice": "NR"},
+      "labels": {
+        "number": "Numéro", "date": "Date", "project": "Opération", "recipient": "Destinataire", "issuer": "Émetteur",
+        "response_due": "Délai", "subject": "Objet",
+        "col_no": "N°", "col_remark": "Constat", "col_location": "Localisation", "col_norm": "Référence",
+        "col_action": "Action demandée", "col_due": "Échéance"
+      },
+      "kinds": {
+        "site_instruction": {
+          "title": "Ordre de service {{doc.number}} : {{doc.subject}}",
+          "intro": "Madame, Monsieur,\n\npour l'opération {{project.name}}, il vous est demandé d'exécuter les prestations ci-dessous dans les délais indiqués.",
+          "terms": "Merci d'accuser réception et de répondre pour chaque point avant le {{doc.due_date}}, photos à l'appui.",
+          "closing": "Pour {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Le présent ordre ne modifie pas les obligations contractuelles de l'entreprise."]
+        },
+        "nonconformance_notice": {
+          "title": "Fiche de non-conformité {{doc.number}} : {{doc.subject}}",
+          "intro": "Madame, Monsieur,\n\nles ouvrages ci-dessous de l'opération {{project.name}} ne sont pas conformes aux pièces du marché ou aux références citées.",
+          "terms": "Merci de reprendre chaque point avant l'échéance indiquée et d'en justifier, photos à l'appui.",
+          "closing": "Pour {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["La réception d'un ouvrage ne vaut pas renonciation aux non-conformités relevées dans la présente fiche."]
+        },
+        "stop_work_order": {
+          "title": "Ordre d'arrêt des travaux {{doc.number}} : {{doc.subject}}",
+          "intro": "Madame, Monsieur,\n\nil vous est ordonné d'arrêter immédiatement les travaux décrits ci-dessous sur l'opération {{project.name}}.",
+          "terms": "La reprise des travaux est subordonnée à un ordre écrit. La zone doit être mise en sécurité.",
+          "closing": "Pour {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["Le présent ordre prend effet à réception et jusqu'à sa levée écrite."]
+        },
+        "defect_notice": {
+          "title": "Notification de défauts {{doc.number}} : {{doc.subject}}",
+          "intro": "Madame, Monsieur,\n\nles défauts suivants ont été constatés sur l'opération {{project.name}}.",
+          "terms": "Merci d'y remédier dans les délais indiqués et de nous en informer par écrit, photos à l'appui.",
+          "closing": "Pour {{entity.legal_name}}\n{{sender.name}}",
+          "legal": ["La présente notification est faite sous réserve de tous autres droits au titre du marché."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Maîtrise d'œuvre (nom, signature, date)"},
+        {"role": "recipient", "label": "Reçu par l'entreprise (nom, signature, date)"}
+      ]
+    },
+    "RU": {
+      "photo_remarks": {"crack": {"description": "Выявлены трещины в конструкции, см. приложенные фото.", "required_action": "Установить причину, зафиксировать ширину раскрытия трещин и представить решение по ремонту.", "norm_terms": ["трещина", "ширина раскрытия трещин"]}, "water": {"description": "Выявлены протечки или намокание в указанном месте.", "required_action": "Устранить причину, просушить и восстановить повреждённые конструкции.", "norm_terms": ["гидроизоляция", "водонепроницаемость"]}, "fire_stopping": {"description": "Отсутствует или не завершена огнезащита проходок инженерных сетей.", "required_action": "Выполнить огнестойкие проходки и представить исполнительную документацию.", "norm_terms": ["огнестойкая проходка", "огнезащита"]}, "safety": {"description": "Опасная ситуация: отсутствуют ограждения или защита от падения.", "required_action": "Немедленно обеспечить безопасность участка и подтвердить принятые меры.", "norm_terms": ["ограждение", "защита от падения"]}, "reinforcement": {"description": "Армирование не соответствует проекту (защитный слой, шаг или нахлёсты).", "required_action": "Исправить армирование до бетонирования и предъявить к освидетельствованию.", "norm_terms": ["армирование", "защитный слой бетона"]}, "concrete": {"description": "Выявлены дефекты бетона (раковины, расслоение или сколы).", "required_action": "Представить решение по ремонту до начала работ.", "norm_terms": ["поверхность бетона", "раковины"]}, "finishes": {"description": "Отделка выполнена с дефектами или не соответствует требованиям.", "required_action": "Исправить отделку в пределах допусков и требований к качеству.", "norm_terms": ["отделка", "допуск"]}, "housekeeping": {"description": "Строительный мусор на рабочем участке.", "required_action": "Убрать мусор и освободить проходы.", "norm_terms": ["мусор", "содержание строительной площадки"]}, "damage": {"description": "Выявлено повреждение выполненных работ.", "required_action": "Восстановить или заменить повреждённые конструкции и обеспечить их защиту.", "norm_terms": ["защита", "повреждение"]}, "general": {"description": "Работы выполнены с отступлением от проектной документации, см. приложенные фото.", "required_action": "Устранить замечание и ответить с фото выполненного устранения.", "norm_terms": []}},
+      "inherits": "ISO",
+      "label": "Россия",
+      "country": "RU",
+      "language": "ru",
+      "response_days": 10,
+      "number_prefix": {"site_instruction": "П", "nonconformance_notice": "УН", "stop_work_order": "ПП", "defect_notice": "УД"},
+      "required_fields": {"site_instruction": ["norm_ref"], "nonconformance_notice": ["norm_ref"], "stop_work_order": ["required_action"]},
+      "labels": {
+        "number": "Номер", "date": "Дата", "project": "Объект", "recipient": "Кому", "issuer": "Выдал",
+        "response_due": "Срок", "subject": "Предмет",
+        "col_no": "№", "col_remark": "Выявленное нарушение", "col_location": "Место", "col_norm": "Нормативный документ",
+        "col_action": "Требуемые меры", "col_due": "Срок устранения"
+      },
+      "kinds": {
+        "site_instruction": {
+          "title": "Предписание строительного контроля № {{doc.number}}: {{doc.subject}}",
+          "intro": "{{recipient.name}}\n\nПри осуществлении строительного контроля на объекте «{{project.name}}» выявлены нарушения, указанные ниже. Предписывается устранить их в установленные сроки.",
+          "terms": "Об устранении нарушений сообщить письменно с приложением фотофиксации не позднее {{doc.due_date}}.",
+          "closing": "Предписание выдал: {{sender.name}}\n{{entity.legal_name}}",
+          "legal": ["Выдача предписания не освобождает подрядчика от обязательств по договору."]
+        },
+        "nonconformance_notice": {
+          "title": "Уведомление о несоответствии № {{doc.number}}: {{doc.subject}}",
+          "intro": "{{recipient.name}}\n\nНа объекте «{{project.name}}» выявлены несоответствия выполненных работ проектной документации и требованиям нормативных документов.",
+          "terms": "Несоответствия устранить в указанные сроки. Последующие работы по затронутым участкам до подтверждения устранения не выполнять.",
+          "closing": "{{sender.name}}\n{{entity.legal_name}}",
+          "legal": ["Приёмка работ не означает отказа от требований по несоответствиям, указанным в уведомлении."]
+        },
+        "stop_work_order": {
+          "title": "Предписание о приостановке работ № {{doc.number}}: {{doc.subject}}",
+          "intro": "{{recipient.name}}\n\nНа объекте «{{project.name}}» предписывается немедленно приостановить работы, указанные ниже, по изложенным причинам.",
+          "terms": "Возобновление работ допускается только после письменного разрешения. Обеспечить безопасность участка.",
+          "closing": "{{sender.name}}\n{{entity.legal_name}}",
+          "legal": ["Предписание действует с момента получения до его письменной отмены."]
+        },
+        "defect_notice": {
+          "title": "Уведомление о дефектах № {{doc.number}}: {{doc.subject}}",
+          "intro": "{{recipient.name}}\n\nНа объекте «{{project.name}}» выявлены следующие дефекты.",
+          "terms": "Дефекты устранить в указанные сроки и сообщить об устранении с приложением фотофиксации.",
+          "closing": "{{sender.name}}\n{{entity.legal_name}}",
+          "legal": ["Уведомление направлено без ущерба для иных прав по договору."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Представитель строительного контроля (ФИО, подпись, дата)"},
+        {"role": "recipient", "label": "Предписание получил представитель подрядчика (ФИО, подпись, дата)"}
+      ]
+    },
+    "KZ": {
+      "inherits": "RU",
+      "label": "Қазақстан",
+      "country": "KZ",
+      "language": "ru",
+      "kinds": {
+        "site_instruction": {
+          "title": "Предписание технического надзора № {{doc.number}}: {{doc.subject}}",
+          "intro": "{{recipient.name}}\n\nПри осуществлении технического надзора на объекте «{{project.name}}» выявлены нарушения, указанные ниже. Предписывается устранить их в установленные сроки.",
+          "terms": "Об устранении нарушений сообщить письменно с приложением фотофиксации не позднее {{doc.due_date}}.",
+          "closing": "Предписание выдал: {{sender.name}}\n{{entity.legal_name}}",
+          "legal": ["Выдача предписания не освобождает подрядчика от обязательств по договору."]
+        }
+      },
+      "signatures": [
+        {"role": "issuer", "label": "Представитель технического надзора (ФИО, подпись, дата)"},
+        {"role": "recipient", "label": "Предписание получил представитель подрядчика (ФИО, подпись, дата)"}
+      ]
+    },
+    "CUSTOM": {
+      "inherits": "ISO",
+      "label": "Custom (firm wording)",
+      "country": null,
+      "language": "en",
+      "custom": true
+    }
+  }
+}

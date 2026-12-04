@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabelis {table} on ridu.",
+  "document_tables.rules.empty_fail": "Tabel {table} on tühi.",
+  "document_tables.rules.no_tables": "Tabeleid ei leitud.",
+  "document_tables.rules.numeric_ok": "Tabeli {table} iga arvuveerg sisaldab arve.",
+  "document_tables.rules.numeric_fail": "Tabel {table}, veerg {column}: „{value}“ ei ole arv.",
+  "document_tables.rules.header_ok": "Tabelil {table} on päiserida.",
+  "document_tables.rules.header_fail": "Tabelil {table} pole päiserida; selle veerud on nummerdatud.",
   "costs.catalog_name_unavailable": "Seda nime ei saa uue kataloogi jaoks kasutada. Valige teine nimi.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Alltöövõtuleping"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Avade register",
+        "col_number": "Nr",
+        "col_level": "Korrus",
+        "col_host": "Kandev element",
+        "col_title": "Kirjeldus",
+        "col_system": "Süsteem",
+        "col_size": "Mõõt (mm)",
+        "col_fire": "Tulepüsivus",
+        "col_seal": "Tihendussüsteem",
+        "col_decided": "Otsustatud",
+        "col_requesting": "Taotlev eriala",
+        "col_host_stable_id": "Elemendi ID",
+        "col_coordinates": "Koordinaadid (m)",
+        "register_filename": "avade-register"
+      },
+      "labels": {
+        "status": {
+          "draft": "Mustand",
+          "submitted": "Saadetud",
+          "under_review": "Läbivaatamisel",
+          "approved": "Kinnitatud",
+          "approved_with_changes": "Kinnitatud muudatustega",
+          "rejected": "Tagasi lükatud",
+          "built": "Tehtud",
+          "verified": "Kontrollitud",
+          "withdrawn": "Tagasi võetud",
+          "resolved": "Lahendatud"
+        },
+        "system": {
+          "duct": "Õhukanal",
+          "pipe": "Toru",
+          "cable_tray": "Kaablirenn",
+          "conduit": "Kaitsetoru",
+          "busbar": "Lattsüsteem",
+          "sprinkler": "Sprinkler",
+          "drainage": "Kanalisatsioon",
+          "gas": "Gaas",
+          "other": "Muu"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Probleemide register",
+        "col_reference": "Viide",
+        "col_source": "Allikas",
+        "col_title": "Probleem",
+        "col_status": "Olek",
+        "col_priority": "Prioriteet",
+        "col_assignee": "Vastutaja",
+        "col_company": "Ettevõte",
+        "col_due": "Tähtaeg",
+        "col_location": "Asukoht",
+        "col_revision": "Tõstatatud red.",
+        "empty_register": "Sellele registrile ei vasta ükski probleem.",
+        "register_filename": "probleemide-register"
+      },
+      "labels": {
+        "source": {
+          "punch": "Puuduse kõrvaldamine",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kokkupõrge",
+          "bcf": "BCF-teema",
+          "inspection": "Kontroll",
+          "supervision": "Järelevalve märkus",
+          "task": "Ülesanne",
+          "defect": "Defekt",
+          "commissioning": "Kasutuselevõtt",
+          "neighbour": "Naabri kaebus",
+          "markup": "Märgistus",
+          "opening": "Avataotsing",
+          "site_notice": "Ehitusplatsi teade"
+        },
+        "status": {
+          "open": "Avatud",
+          "in_progress": "Töös",
+          "resolved": "Lahendatud",
+          "closed": "Suletud"
+        },
+        "priority": {
+          "critical": "Kriitiline",
+          "high": "Kõrge",
+          "medium": "Keskmine",
+          "low": "Madal",
+          "none": "Puudub"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Jälgimise hoiatus",
       "notifications.monitoring.action.title": "Jälgimise sekkumistase",
       "notifications.monitoring.alarm.title": "Jälgimise alarm",
-      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Töölaua hetktõmmis salvestatud",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} PDF-hetktõmmis on projekti CDE-s.",
+      "notification.opening_submitted_title": "Avataotlus läbivaatamiseks",
+      "notification.opening_submitted_body": "{number} - {title}, tähtaeg {due_date}",
+      "notification.opening_approved_title": "Avataotlus kinnitatud",
+      "notification.opening_approved_with_changes_title": "Ava kinnitatud muudatustega",
+      "notification.opening_rejected_title": "Avataotlus tagasi lükatud",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Teile on määratud probleem",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Väline vastus probleemile",
+      "notifications.issues.guest_response.body": "{guest} ({company}) vastas teemale „{title}“."
     },
     "schedule_headers": {
       "headers": {
@@ -2741,7 +2851,15 @@
       "export_not_ready": "Eksport pole veel valmis",
       "gps_pair": "Määrake laius- ja pikkuskraad koos",
       "bad_ai_kinds": "Valige kirjeldus, sildid, edenemine või oht",
-      "file_missing": "Foto faili pole salvestusruumis"
+      "file_missing": "Foto faili pole salvestusruumis",
+      "walk_not_found": "Objektiülevaatust ei leitud",
+      "walk_point_not_found": "Pildistuspunkti selles ülevaatuses ei leitud",
+      "walk_route_not_found": "Projektis pole selle marsruudiga ülevaatust",
+      "walk_too_many_points": "Ülevaatusel võib olla kuni {max} punkti",
+      "walk_station_taken": "Jaam {station} on selles ülevaatuses juba kasutusel",
+      "walk_reorder_mismatch": "Uus järjekord peab sisaldama iga ülevaatuse punkti täpselt üks kord",
+      "issue_module_unavailable": "Selle probleemitüübi moodul pole paigaldatud",
+      "walk_without_sheet": "See ülevaatus pole joonise lehel"
     },
     "validation": {
       "taken_at_missing": "Fotol '{name}' puudub tegemise aeg",
@@ -2764,6 +2882,18 @@
       "hazard_open_fix": "Salvestage ohutusvaatlus ja siduge foto sellega",
       "file_missing": "Foto '{name}' faili pole salvestusruumis",
       "file_missing_fix": "Laadige foto uuesti üles või taastage see varukoopiast"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Punkt {station} asub lehelt väljaspool",
+      "point_off_sheet_fix": "Liigutage punkt joonisele",
+      "heading_missing": "Punktil {station} pole suunda",
+      "heading_missing_fix": "Määrake, kuhu panoraami keskpunkt suundub",
+      "point_not_captured": "Punktil {station} pole veel fotot",
+      "point_not_captured_fix": "Tehke selles punktis panoraam",
+      "not_panorama": "Punkti {station} foto pole 360° panoraam",
+      "not_panorama_fix": "Tehke 360° foto või märkige foto panoraamiks",
+      "panorama_small": "Punkti {station} panoraam on {width} px lai, alla {min} px",
+      "panorama_small_fix": "Kasutage suuremat pildistuse eraldusvõimet"
     }
   },
   "capital_plan": {
@@ -2806,5 +2936,11 @@
   "monitoring.report.findings": "Järeldused",
   "monitoring.report.no_profile": "Profiil puudub, määrake see",
   "monitoring.report.ack_yes": "Jah",
-  "monitoring.report.ack_no": "Ei"
+  "monitoring.report.ack_no": "Ei",
+  "issues_register": {
+    "overdue": "Probleem '{title}' on avatud ja selle tähtaeg oli {due}",
+    "unassigned": "Probleem '{title}' on avatud ja vastutajat pole määratud",
+    "stale": "Probleem '{title}' tõstatati {raised}; praegune redaktsioon on {current}",
+    "urgent_no_due": "Kiireloomulisel probleemil '{title}' puudub tähtaeg"
+  }
 }

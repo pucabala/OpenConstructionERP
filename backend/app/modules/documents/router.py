@@ -30,6 +30,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
+from app.core.cde_naming import check_document_name, record_document_name
 from app.core.demo_placeholders import materialize_placeholder
 from app.core.i18n import get_locale
 from app.core.rate_limiter import (
@@ -61,6 +62,8 @@ from app.modules.documents.schemas import (
     DocumentResponse,
     DocumentSummary,
     DocumentUpdate,
+    FolderShareFile,
+    FolderShareListing,
     LinkedRecordsResponse,
     PhotoListResponse,
     PhotoResponse,
@@ -71,7 +74,10 @@ from app.modules.documents.schemas import (
     ShareLinkAccessRequest,
     ShareLinkAccessResponse,
     ShareLinkCreate,
+    ShareLinkEventItem,
+    ShareLinkEventListResponse,
     ShareLinkListItem,
+    ShareLinkListResponse,
     ShareLinkPublicInfo,
     ShareLinkResponse,
     SheetBulkUpdate,
@@ -85,6 +91,8 @@ from app.modules.documents.schemas import (
     SheetResponse,
     SheetUpdate,
     SheetVersionHistory,
+    SignedLinkCreate,
+    SignedLinkResponse,
 )
 from app.modules.documents.service import (
     PHOTO_BASE,
@@ -167,6 +175,13 @@ async def _verify_project_membership_or_404(
         )
 
 
+async def _assert_org_visible(session: Any, doc: Any, user_id: Any) -> None:
+    """404 when the document is another organisation's work in progress (CDE task-team isolation)."""
+    from app.modules.cde.organisations import assert_document_visible
+
+    await assert_document_visible(session, doc, user_id)
+
+
 def _doc_to_response(doc: object) -> DocumentResponse:
     """Build a DocumentResponse from a Document ORM object."""
     return DocumentResponse(
@@ -192,6 +207,7 @@ def _doc_to_response(doc: object) -> DocumentResponse:
         parent_document_id=getattr(doc, "parent_document_id", None),  # type: ignore[attr-defined]
         security_classification=getattr(doc, "security_classification", None),  # type: ignore[attr-defined]
         discipline=getattr(doc, "discipline", None),  # type: ignore[attr-defined]
+        owner_org_id=getattr(doc, "owner_org_id", None),
     )
 
 
@@ -207,11 +223,29 @@ async def get_summary(
 ) -> DocumentSummary:
     """Aggregated document stats for a project."""
     await verify_project_access(project_id, user_id, session)
-    data = await service.get_summary(project_id)
+    from app.modules.cde.organisations import document_visible, org_scope
+
+    visible = document_visible(await org_scope(session, project_id, user_id))
+    data = await service.get_summary(project_id, visible=visible)
     return DocumentSummary(**data)
 
 
 # ── Upload ───────────────────────────────────────────────────────────────────
+
+
+async def _require_project_folder(session: Any, project_id: uuid.UUID, folder_id: uuid.UUID) -> None:
+    """404 unless the folder belongs to the project the file goes into."""
+    from sqlalchemy import select
+
+    from app.modules.documents.models import DocumentFolder
+
+    found = (
+        await session.execute(
+            select(DocumentFolder.id).where(DocumentFolder.id == folder_id, DocumentFolder.project_id == project_id)
+        )
+    ).scalar_one_or_none()
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
 
 
 @router.post("/upload/", response_model=DocumentResponse, status_code=201)
@@ -221,6 +255,7 @@ async def upload_document(
     category: str = Query(default="other"),
     revision_code: str | None = Query(default=None, max_length=20),
     drawing_number: str | None = Query(default=None, max_length=100),
+    folder_id: uuid.UUID | None = Query(default=None),
     file: UploadFile = File(...),
     content_length: int | None = Header(default=None),
     user_id: CurrentUserId = "",  # type: ignore[assignment]
@@ -262,6 +297,10 @@ async def upload_document(
             detail="Too many uploads. Please wait a moment and try again.",
             headers={"Retry-After": "60"},
         )
+    if folder_id is not None:
+        await _require_project_folder(session, project_id, folder_id)
+    # The project's naming mask (or the folder's own) is checked before any byte is stored.
+    naming = await check_document_name(session, project_id, file.filename or "", folder_id=folder_id)
     # No upload size cap - per product policy.
     try:
         doc = await service.upload_document(project_id, file, category, user_id)
@@ -269,9 +308,12 @@ async def upload_document(
             doc.revision_code = revision_code
         if drawing_number is not None:
             doc.drawing_number = drawing_number
-        if revision_code is not None or drawing_number is not None:
+        if folder_id is not None:
+            doc.folder_id = folder_id
+        if revision_code is not None or drawing_number is not None or folder_id is not None:
             session.add(doc)
             await session.flush()
+        await record_document_name(session, project_id, "document", doc.id, doc.name, naming)
         return _doc_to_response(doc)
     except HTTPException:
         raise
@@ -327,6 +369,7 @@ async def list_documents(
     here; ``total`` at least makes it visible.
     """
     await _verify_project_membership_or_404(project_id, user_id, session)
+    from app.modules.cde.organisations import document_visible, org_scope
 
     # Owners and admins bypass folder filtering entirely.
     from app.modules.documents.folder_permissions_service import (
@@ -367,6 +410,7 @@ async def list_documents(
         sort_by=sort_by,
         sort_order=sort_order,
         visible_categories=visible_categories,
+        org_visible=document_visible(await org_scope(session, project_id, user_id)),
     )
 
     if filtered:
@@ -505,6 +549,8 @@ async def upload_photo(
 ) -> PhotoResponse:
     """Upload a photo with metadata to a project."""
     await verify_project_access(project_id, user_id, session)
+    # Photos are checked only when the project's mask lists them (camera names rarely fit one).
+    naming = await check_document_name(session, project_id, file.filename or "", file_kind="photo")
     # Parse tags from comma-separated string
     parsed_tags: list[str] = []
     if tags:
@@ -529,6 +575,7 @@ async def upload_photo(
         tags=parsed_tags,
         taken_at=parsed_taken_at,
     )
+    await record_document_name(session, project_id, "photo", photo.id, file.filename or "", naming)
     return _photo_to_response(photo)
 
 
@@ -544,6 +591,7 @@ async def list_photos(
     date_from: str | None = Query(default=None),
     date_to: str | None = Query(default=None),
     search: str | None = Query(default=None),
+    location_id: uuid.UUID | None = Query(default=None),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=500),
     user_id: CurrentUserId = None,  # type: ignore[assignment]
@@ -583,6 +631,7 @@ async def list_photos(
         date_from=parsed_date_from,
         date_to=parsed_date_to,
         search=search,
+        location_id=location_id,
     )
     return PhotoListResponse(
         items=[_photo_to_response(p) for p in photos],
@@ -1070,9 +1119,12 @@ async def split_pdf(
     Generates thumbnails for each page.
     """
     await verify_project_access(project_id, user_id, session)
+    naming = await check_document_name(session, project_id, file.filename or "", file_kind="sheet")
     # No upload size cap - per product policy.
     try:
         sheets = await service.split_pdf_to_sheets(project_id, file, user_id)
+        for sheet in sheets:
+            await record_document_name(session, project_id, "sheet", sheet.id, file.filename or "", naming)
         # Counts for the register's "needs review" chip; the body stays the list of sheets.
         flagged = [s for s in sheets if (s.metadata_ or {}).get("extraction", {}).get("needs_review")]
         response.headers["X-Sheets-Needs-Review"] = str(len(flagged))
@@ -1579,6 +1631,17 @@ async def _readable_document_ids(
             if role == "editor" and uploaded_by and str(uploaded_by) != str(user_id):
                 continue
         readable.append(doc_id)
+    # Another organisation's work in progress stays out of a batch too.
+    from app.modules.cde.organisations import hidden_document_ids
+
+    by_project: dict[uuid.UUID, list[str]] = {}
+    for doc_id, project_id, _category, _uploaded_by in rows:
+        if doc_id in readable:
+            by_project.setdefault(project_id, []).append(str(doc_id))
+    hidden: set[str] = set()
+    for project_id, doc_ids in by_project.items():
+        hidden |= await hidden_document_ids(session, project_id, user_id, doc_ids)
+    readable = [d for d in readable if str(d) not in hidden]
     # Keep the caller's order, which is the order the selection was made in.
     order = {doc_id: index for index, doc_id in enumerate(ids)}
     readable.sort(key=lambda doc_id: order.get(doc_id, len(order)))
@@ -1708,15 +1771,33 @@ async def get_share_link_info(
     """
     from app.modules.documents.share_service import (
         _is_expired,
+        _load_link_by_token,
         get_share_link_public,
     )
 
     _throttle_share_link(request, token)
+    probe = await _load_link_by_token(session, token)
+    if probe is not None and not probe.revoked and probe.scope != "document":
+        name = probe.label or ""
+        if probe.scope == "folder" and probe.folder_id is not None and not name:
+            from app.modules.documents.models import DocumentFolder
+
+            folder = await session.get(DocumentFolder, probe.folder_id)
+            name = folder.name if folder is not None else ""
+        return ShareLinkPublicInfo(
+            filename=name,
+            requires_password=bool(probe.password_hash),
+            expired=_is_expired(probe),
+            scope=probe.scope,
+            permission=probe.permission,
+        )
     link, doc = await get_share_link_public(session, token)
     return ShareLinkPublicInfo(
         filename=doc.name,
         requires_password=bool(link.password_hash),
         expired=_is_expired(link),
+        scope=link.scope,
+        permission=link.permission,
     )
 
 
@@ -1735,17 +1816,23 @@ async def access_share_link_endpoint(
     Returns 401 when a password is required and missing/wrong;
     404 when the link is unknown, revoked, or expired.
     """
-    from app.modules.documents.share_service import access_share_link
+    from app.modules.documents.file_links import KIND
+    from app.modules.documents.share_service import access_share_link, record_event
+    from app.modules.file_links.service import signed_url
 
     _throttle_share_link(request, token)
     link, doc = await access_share_link(
         session,
         token=token,
         password=body.password,
+        request=request,
     )
+    await record_event(session, link, "view", request=request, target_kind="document", target_id=str(doc.id))
+    # A short signed link instead of the password riding along in a query string.
+    signed = await signed_url(session, (KIND, doc.id), expires_in=600, audience="share_link")
+    # Downloads go through the share link's own route so each one lands in its audit log.
     return ShareLinkAccessResponse(
-        download_url=f"/api/v1/documents/share-links/{link.token}/file/",
-        filename=doc.name,
+        download_url=f"/api/v1/documents/share-links/{token}/file/?sig={signed.token}", filename=doc.name
     )
 
 
@@ -1757,22 +1844,85 @@ async def serve_share_link_file(
     request: Request,
     session: SessionDep,
     password: str | None = Query(default=None),
+    sig: str | None = Query(default=None),
 ) -> FileResponse:
     """Stream the actual file bytes for a share link.
 
-    This is the URL we return from :func:`access_share_link_endpoint`.
-    Because share-link recipients are unauthenticated, we re-verify
-    the token + password here on every download rather than trusting
-    a short-lived signed URL.
+    :func:`access_share_link_endpoint` returns this URL with ``sig``, a short
+    signed grant minted after the password check, so no password rides in the
+    query string. Without ``sig`` the token + password are re-verified (and
+    the download counted) as before.
 
     Security: re-uses the same containment / symlink rules as the
     authenticated ``/{document_id}/download/`` route.
     """
-    from app.modules.documents.share_service import access_share_link
+    from app.modules.documents.share_service import access_share_link, record_event
 
     _throttle_share_link(request, token)
-    link, doc = await access_share_link(session, token=token, password=password)
+    if sig is not None:
+        from app.modules.documents.share_service import open_signed_share
 
+        link, doc = await open_signed_share(session, token=token, sig=sig)
+    else:
+        link, doc = await access_share_link(session, token=token, password=password, request=request)
+    await record_event(session, link, "download", request=request, target_kind="document", target_id=str(doc.id))
+    return _shared_file_response(doc)
+
+
+@router.post("/share-links/{token}/folder/", response_model=FolderShareListing)
+async def list_folder_share(
+    token: str,
+    body: ShareLinkAccessRequest,
+    request: Request,
+    session: SessionDep,
+) -> FolderShareListing:
+    """Public: the current files under a shared folder, read at request time."""
+    from app.modules.documents.file_links import KIND
+    from app.modules.documents.models import DocumentFolder
+    from app.modules.documents.share_service import folder_documents, open_link, record_event
+    from app.modules.file_links.service import signed_url
+
+    _throttle_share_link(request, token)
+    link = await open_link(session, token=token, password=body.password, scope="folder", request=request)
+    folder = await session.get(DocumentFolder, link.folder_id) if link.folder_id else None
+    docs = await folder_documents(session, link)
+    await record_event(session, link, "view", request=request, target_kind="folder", target_id=str(link.folder_id))
+    files = []
+    for d in docs:
+        # A short signed grant per file, so the password never rides in a download URL.
+        signed = await signed_url(session, (KIND, d.id), expires_in=600, audience="share_link")
+        files.append(
+            FolderShareFile(
+                id=d.id,
+                name=d.name,
+                file_size=d.file_size,
+                mime_type=d.mime_type,
+                download_url=f"/api/v1/documents/share-links/{link.token}/folder/{d.id}/file/?sig={signed.token}",
+            )
+        )
+    return FolderShareListing(folder_name=folder.name if folder is not None else (link.label or ""), files=files)
+
+
+@router.get("/share-links/{token}/folder/{document_id}/file/")
+async def serve_folder_share_file(
+    token: str,
+    document_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    sig: str = Query(..., max_length=2048),
+) -> FileResponse:
+    """Public: one file of a shared folder, with the ``sig`` grant the folder listing minted."""
+    from app.modules.documents.share_service import open_signed_folder_file, record_event
+
+    _throttle_share_link(request, token)
+    link, doc = await open_signed_folder_file(session, token=token, document_id=document_id, sig=sig)
+    link.download_count = (link.download_count or 0) + 1
+    await record_event(session, link, "download", request=request, target_kind="document", target_id=str(doc.id))
+    return _shared_file_response(doc)
+
+
+def _shared_file_response(doc: Any) -> FileResponse:
+    """Serve a shared document's bytes under the same containment rules as the owner download."""
     upload_base = Path(UPLOAD_BASE).resolve()
     raw = Path(doc.file_path) if doc.file_path else None
     if raw is None:
@@ -1847,7 +1997,146 @@ def _link_to_response(link: object, public_url: str) -> ShareLinkResponse:
         created_at=link.created_at,  # type: ignore[attr-defined]
         download_count=link.download_count or 0,  # type: ignore[attr-defined]
         revoked=link.revoked,  # type: ignore[attr-defined]
+        folder_id=link.folder_id,  # type: ignore[attr-defined]
+        scope=link.scope,  # type: ignore[attr-defined]
+        permission=link.permission,  # type: ignore[attr-defined]
+        label=link.label,  # type: ignore[attr-defined]
     )
+
+
+def _link_list_item(link: Any) -> ShareLinkListItem:
+    from app.modules.documents.share_service import _build_public_url
+
+    return ShareLinkListItem(
+        id=link.id,
+        token=link.token,
+        url=_build_public_url(link.token),
+        scope=link.scope,
+        permission=link.permission,
+        label=link.label,
+        requires_password=bool(link.password_hash),
+        expires_at=link.expires_at,
+        created_at=link.created_at,
+        last_accessed_at=link.last_accessed_at,
+        download_count=link.download_count or 0,
+        revoked=link.revoked,
+    )
+
+
+async def _owned_link(session: Any, link_id: uuid.UUID, user_id: str) -> Any:
+    """A share link of a project the caller can access, or 404."""
+    from app.modules.documents.share_models import DocumentShareLink
+
+    link = await session.get(DocumentShareLink, link_id)
+    if link is None or link.project_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
+    await verify_project_access(link.project_id, user_id, session)
+    return link
+
+
+@router.post("/folders/{folder_id}/share-links/", response_model=ShareLinkResponse, status_code=201)
+async def create_folder_share_link(
+    folder_id: uuid.UUID,
+    body: ShareLinkCreate,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    _perm: None = Depends(RequirePermission("documents.update")),
+) -> ShareLinkResponse:
+    """Share a folder and everything below it; the subtree is re-read on every guest request."""
+    from app.modules.documents.models import DocumentFolder
+    from app.modules.documents.share_service import _build_public_url, assert_folder_shareable, create_share_link
+
+    folder = await session.get(DocumentFolder, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    await verify_project_access(folder.project_id, user_id, session)
+    await assert_folder_shareable(session, folder, user_id)
+    link = await create_share_link(
+        session,
+        scope="folder",
+        folder_id=folder_id,
+        created_by=uuid.UUID(str(user_id)),
+        password=body.password,
+        expires_in_days=body.expires_in_days,
+        permission="view",
+        label=body.label,
+    )
+    return _link_to_response(link, _build_public_url(link.token))
+
+
+@router.get("/folders/{folder_id}/share-links/", response_model=ShareLinkListResponse)
+async def list_folder_share_links(
+    folder_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=500, ge=1, le=500),
+    _perm: None = Depends(RequirePermission("documents.read")),
+) -> ShareLinkListResponse:
+    """Active links of one folder."""
+    from sqlalchemy import select as _select
+
+    from app.modules.documents.models import DocumentFolder
+    from app.modules.documents.share_models import DocumentShareLink
+
+    folder = await session.get(DocumentFolder, folder_id)
+    if folder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    await verify_project_access(folder.project_id, user_id, session)
+    rows = (
+        (
+            await session.execute(
+                _select(DocumentShareLink)
+                .where(DocumentShareLink.folder_id == folder_id, DocumentShareLink.revoked.is_(False))
+                .order_by(DocumentShareLink.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return ShareLinkListResponse(
+        items=[_link_list_item(link) for link in rows[offset : offset + limit]],
+        total=len(rows),
+        offset=offset,
+        limit=limit,
+    )
+
+
+@router.get("/share-links/by-id/{link_id}/events/", response_model=ShareLinkEventListResponse)
+async def list_share_link_events(
+    link_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=500, ge=1, le=500),
+    _perm: None = Depends(RequirePermission("documents.read")),
+) -> ShareLinkEventListResponse:
+    """Audit log of any share link (views, downloads, guest replies, refused passwords, revocation)."""
+    from app.modules.documents.share_service import list_link_events
+
+    link = await _owned_link(session, link_id, user_id)
+    events = await list_link_events(session, link.id)
+    return ShareLinkEventListResponse(
+        items=[ShareLinkEventItem.model_validate(e) for e in events[offset : offset + limit]],
+        total=len(events),
+        offset=offset,
+        limit=limit,
+    )
+
+
+@router.delete("/share-links/by-id/{link_id}/", status_code=204)
+async def revoke_share_link_by_id(
+    link_id: uuid.UUID,
+    request: Request,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    _perm: None = Depends(RequirePermission("documents.update")),
+) -> None:
+    """Revoke a share link of any scope."""
+    from app.modules.documents.share_service import revoke_link
+
+    link = await _owned_link(session, link_id, user_id)
+    await revoke_link(session, link, request=request)
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -1873,6 +2162,7 @@ async def get_document(
     """
     doc = await service.get_document(document_id)
     await _verify_project_membership_or_404(doc.project_id, user_id, session)
+    await _assert_org_visible(session, doc, user_id)
 
     from app.modules.documents.folder_permissions_service import (
         folder_access_for,
@@ -1924,6 +2214,7 @@ async def download_document(
     """
     doc = await service.get_document(document_id)
     await verify_project_access(doc.project_id, user_id, session)
+    await _assert_org_visible(session, doc, user_id)
     upload_base = Path(UPLOAD_BASE).resolve()
     meta = getattr(doc, "metadata_", None) or {}
     is_demo = bool(meta.get("is_demo"))
@@ -2077,12 +2368,22 @@ async def update_document(
     """
     existing = await service.get_document(document_id)
     await verify_project_access(existing.project_id, user_id, session)
+    await _assert_org_visible(session, existing, user_id)
+    # Only a rename is checked: retagging or a state change must not trip over a legacy name.
+    renamed = data.name is not None and data.name != existing.name
+    naming = (
+        await check_document_name(session, existing.project_id, data.name or "", folder_id=existing.folder_id)
+        if renamed
+        else None
+    )
     doc = await service.update_document(
         document_id,
         data,
         user_id=str(user_id) if user_id else None,
         user_role=payload.get("role"),
     )
+    if renamed:
+        await record_document_name(session, doc.project_id, "document", doc.id, doc.name, naming)
     return _doc_to_response(doc)
 
 
@@ -2116,6 +2417,7 @@ async def upload_document_revision(
     """
     existing = await service.get_document(document_id)
     await verify_project_access(existing.project_id, user_id, session)
+    await _assert_org_visible(session, existing, user_id)
 
     # Folder-level write gate. Uploading a revision replaces the served
     # file bytes, so it must require the same write capability as
@@ -2156,8 +2458,14 @@ async def upload_document_revision(
             headers={"Retry-After": "60"},
         )
 
+    # A revision keeps the document's name, so that stored name is what the mask checks.
+    stored_name = getattr(existing, "name", None) or file.filename or ""
+    naming = await check_document_name(
+        session, existing.project_id, stored_name, folder_id=getattr(existing, "folder_id", None)
+    )
     try:
         doc = await service.upload_document_revision(document_id, file, str(user_id) if user_id else "", notes=notes)
+        await record_document_name(session, doc.project_id, "document", doc.id, stored_name, naming)
         if revision_code is not None:
             doc.revision_code = revision_code
             session.add(doc)
@@ -2196,6 +2504,7 @@ async def get_document_references(
     """
     doc = await service.get_document(document_id)
     await _verify_project_membership_or_404(doc.project_id, user_id, session)
+    await _assert_org_visible(session, doc, user_id)
 
     from app.modules.documents.folder_permissions_service import (
         folder_access_for,
@@ -2232,6 +2541,7 @@ async def _readable_document(
     """
     doc = await service.get_document(document_id)
     await _verify_project_membership_or_404(doc.project_id, user_id, session)
+    await _assert_org_visible(session, doc, user_id)
     from app.modules.documents.folder_permissions_service import (
         can_write,
         folder_access_for,
@@ -2331,6 +2641,7 @@ async def delete_document(
     """
     existing = await service.get_document(document_id)
     await _verify_project_membership_or_404(existing.project_id, user_id, session)
+    await _assert_org_visible(session, existing, user_id)
 
     from app.modules.documents.folder_permissions_service import (
         can_write,
@@ -2398,6 +2709,7 @@ async def list_document_activity(
 
     existing = await service.get_document(document_id)
     await verify_project_access(existing.project_id, user_id, session)
+    await _assert_org_visible(session, existing, user_id)
     rows, total = await list_activity(session, document_id, limit=limit)
     return DocumentActivityListResponse(
         items=[DocumentActivityResponse.model_validate(r) for r in rows],
@@ -2435,6 +2747,7 @@ async def create_document_share_link(
 
     existing = await service.get_document(document_id)
     await verify_project_access(existing.project_id, user_id, session)
+    await _assert_org_visible(session, existing, user_id)
 
     try:
         created_by_uuid = uuid.UUID(str(user_id))
@@ -2450,6 +2763,8 @@ async def create_document_share_link(
         created_by=created_by_uuid,
         password=body.password,
         expires_in_days=body.expires_in_days,
+        permission=body.permission,
+        label=body.label,
     )
     return _link_to_response(link, _build_public_url(link.token))
 
@@ -2471,26 +2786,14 @@ async def list_document_share_links(
     side so the UI list stays focused on the actionable surface.
     """
     from app.modules.documents.share_service import (
-        _build_public_url,
         list_share_links_for_document,
     )
 
     existing = await service.get_document(document_id)
     await verify_project_access(existing.project_id, user_id, session)
+    await _assert_org_visible(session, existing, user_id)
     links = await list_share_links_for_document(session, document_id)
-    return [
-        ShareLinkListItem(
-            id=link.id,
-            token=link.token,
-            url=_build_public_url(link.token),
-            requires_password=bool(link.password_hash),
-            expires_at=link.expires_at,
-            created_at=link.created_at,
-            download_count=link.download_count or 0,
-            revoked=link.revoked,
-        )
-        for link in links
-    ]
+    return [_link_list_item(link) for link in links]
 
 
 @router.delete(
@@ -2510,11 +2813,49 @@ async def revoke_document_share_link(
     Owner-only. After revocation the token returns 404 (same as unknown
     / expired) so attackers cannot distinguish the three states.
     """
+    from app.modules.documents.file_links import KIND
     from app.modules.documents.share_service import revoke_share_link
+    from app.modules.file_links.service import revoke as revoke_signed_links
 
     existing = await service.get_document(document_id)
     await verify_project_access(existing.project_id, user_id, session)
+    await _assert_org_visible(session, existing, user_id)
     await revoke_share_link(session, link_id=link_id, document_id=document_id)
+    # Signed links already handed out through this share link die with it.
+    await revoke_signed_links(session, (KIND, document_id), actor_id=user_id)
+
+
+@router.post(
+    "/{document_id}/signed-link/",
+    response_model=SignedLinkResponse,
+    dependencies=[Depends(RequirePermission("documents.read"))],
+)
+async def create_document_signed_link(
+    document_id: uuid.UUID,
+    body: SignedLinkCreate,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    service: DocumentService = Depends(_get_service),
+) -> SignedLinkResponse:
+    """Mint an expiring signed download link for a document the caller can read."""
+    from app.modules.documents.file_links import KIND
+    from app.modules.file_links.service import signed_url
+
+    doc = await service.get_document(document_id)
+    await verify_project_access(doc.project_id, user_id, session)
+    await _assert_org_visible(session, doc, user_id)
+    try:
+        signed = await signed_url(
+            session,
+            (KIND, doc.id),
+            expires_in=body.expires_in,
+            disposition=body.disposition,
+            audience="internal",
+            one_time=body.one_time,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return SignedLinkResponse(url=signed.url, expires_at=signed.expires_at, one_time=signed.one_time)
 
 
 # ── Vector / semantic memory endpoints ───────────────────────────────────
@@ -2566,6 +2907,7 @@ async def documents_similar(
     # sibling /{id}/* endpoint enforces it.
     if row.project_id is not None:
         await _verify_project_membership_or_404(row.project_id, _user_id, session)
+    await _assert_org_visible(session, row, _user_id)
 
     project_id = str(row.project_id) if row.project_id is not None else None
     # Restrict cross-project hits to projects the caller may access so the
@@ -2580,6 +2922,19 @@ async def documents_similar(
         limit=limit,
         allowed_project_ids=allowed,
     )
+    from app.modules.cde.organisations import hidden_document_ids
+
+    by_project: dict[uuid.UUID, list[str]] = {}
+    for h in hits:
+        try:
+            by_project.setdefault(uuid.UUID(str(h.project_id or project_id)), []).append(str(h.id))
+        except ValueError:
+            continue
+    visible: set[str] = set()
+    for pid, ids in by_project.items():
+        hidden = await hidden_document_ids(session, pid, _user_id, ids)
+        visible |= {i for i in ids if i not in hidden}
+    hits = [h for h in hits if str(h.id) in visible]
     return {
         "source_id": str(document_id),
         "limit": limit,

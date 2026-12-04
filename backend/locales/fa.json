@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "جدول {table} ردیف دارد.",
+  "document_tables.rules.empty_fail": "جدول {table} خالی است.",
+  "document_tables.rules.no_tables": "جدولی پیدا نشد.",
+  "document_tables.rules.numeric_ok": "هر ستون عددی جدول {table} شامل عدد است.",
+  "document_tables.rules.numeric_fail": "جدول {table}، ستون {column}: «{value}» عدد نیست.",
+  "document_tables.rules.header_ok": "جدول {table} ردیف سرستون دارد.",
+  "document_tables.rules.header_fail": "جدول {table} ردیف سرستون ندارد؛ ستون‌های آن شماره‌گذاری شده‌اند.",
   "costs.catalog_name_unavailable": "این نام را نمی‌توان برای کاتالوگ جدید استفاده کرد. نام دیگری انتخاب کنید.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1725,6 +1732,97 @@
           "subcontractor": "قرارداد با پیمانکار جزء"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "فهرست بازشوها",
+        "col_number": "شماره",
+        "col_level": "تراز",
+        "col_host": "عضو میزبان",
+        "col_title": "شرح",
+        "col_system": "سامانه",
+        "col_size": "ابعاد (mm)",
+        "col_fire": "مقاومت در برابر آتش",
+        "col_seal": "سامانه درزبندی",
+        "col_decided": "تاریخ تصمیم",
+        "col_requesting": "رشته درخواست‌کننده",
+        "col_host_stable_id": "شناسه عضو",
+        "col_coordinates": "مختصات (m)",
+        "register_filename": "fehrest-bazshoha"
+      },
+      "labels": {
+        "status": {
+          "draft": "پیش‌نویس",
+          "submitted": "ارسال‌شده",
+          "under_review": "در حال بررسی",
+          "approved": "تأییدشده",
+          "approved_with_changes": "تأییدشده با تغییرات",
+          "rejected": "ردشده",
+          "built": "اجراشده",
+          "verified": "بازرسی‌شده",
+          "withdrawn": "پس‌گرفته‌شده",
+          "resolved": "حل‌شده"
+        },
+        "system": {
+          "duct": "کانال هوا",
+          "pipe": "لوله",
+          "cable_tray": "سینی کابل",
+          "conduit": "لوله محافظ",
+          "busbar": "باس‌داکت",
+          "sprinkler": "اسپرینکلر",
+          "drainage": "فاضلاب",
+          "gas": "گاز",
+          "other": "سایر"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "فهرست مشکلات",
+        "col_reference": "ارجاع",
+        "col_source": "منبع",
+        "col_title": "مشکل",
+        "col_status": "وضعیت",
+        "col_priority": "اولویت",
+        "col_assignee": "مسئول",
+        "col_company": "شرکت",
+        "col_due": "سررسید",
+        "col_location": "محل",
+        "col_revision": "ثبت‌شده در بازنگری",
+        "empty_register": "هیچ مشکلی با این فهرست مطابقت ندارد.",
+        "register_filename": "fehrest-moshkelat"
+      },
+      "labels": {
+        "source": {
+          "punch": "مورد رفع نواقص",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "تداخل",
+          "bcf": "موضوع BCF",
+          "inspection": "بازرسی",
+          "supervision": "ملاحظه نظارت",
+          "task": "وظیفه",
+          "defect": "عیب",
+          "commissioning": "راه‌اندازی آزمایشی",
+          "neighbour": "شکایت همسایه",
+          "markup": "نشانه‌گذاری",
+          "opening": "درخواست بازشو",
+          "site_notice": "اطلاعیه کارگاه"
+        },
+        "status": {
+          "open": "باز",
+          "in_progress": "در حال انجام",
+          "resolved": "حل‌شده",
+          "closed": "بسته"
+        },
+        "priority": {
+          "critical": "بحرانی",
+          "high": "زیاد",
+          "medium": "متوسط",
+          "low": "کم",
+          "none": "هیچ"
+        }
+      }
     }
   },
   "cost_control": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "هشدار پایش",
       "notifications.monitoring.action.title": "سطح اقدام پایش",
       "notifications.monitoring.alarm.title": "آلارم پایش",
-      "notifications.monitoring.crossed.body": "نقطه {point}: {displacement} mm، {rate} mm/day."
+      "notifications.monitoring.crossed.body": "نقطه {point}: {displacement} mm، {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "تصویر لحظه‌ای داشبورد بایگانی شد",
+      "notifications.bi.dashboard_snapshot.body": "یک تصویر لحظه‌ای PDF از {dashboard} در CDE پروژه است.",
+      "notification.opening_submitted_title": "درخواست بازشو برای بررسی",
+      "notification.opening_submitted_body": "{number} - {title}، مهلت {due_date}",
+      "notification.opening_approved_title": "درخواست بازشو تأیید شد",
+      "notification.opening_approved_with_changes_title": "بازشو با تغییرات تأیید شد",
+      "notification.opening_rejected_title": "درخواست بازشو رد شد",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "یک موضوع به شما واگذار شد",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "پاسخ بیرونی به یک موضوع",
+      "notifications.issues.guest_response.body": "{guest} ({company}) در «{title}» پاسخ داد."
     },
     "schedule_headers": {
       "headers": {
@@ -2741,7 +2851,15 @@
       "export_not_ready": "خروجی هنوز آماده نیست",
       "gps_pair": "عرض و طول جغرافیایی را با هم وارد کنید",
       "bad_ai_kinds": "شرح، برچسب‌ها، پیشرفت یا خطر را انتخاب کنید",
-      "file_missing": "فایل عکس در فضای ذخیره‌سازی نیست"
+      "file_missing": "فایل عکس در فضای ذخیره‌سازی نیست",
+      "walk_not_found": "بازدید کارگاه یافت نشد",
+      "walk_point_not_found": "نقطه عکس‌برداری در این بازدید یافت نشد",
+      "walk_route_not_found": "در پروژه بازدیدی با این مسیر وجود ندارد",
+      "walk_too_many_points": "یک بازدید حداکثر می‌تواند {max} نقطه داشته باشد",
+      "walk_station_taken": "ایستگاه {station} قبلاً در این بازدید استفاده شده است",
+      "walk_reorder_mismatch": "ترتیب جدید باید هر نقطه بازدید را دقیقاً یک بار شامل شود",
+      "issue_module_unavailable": "ماژول این نوع مشکل نصب نشده است",
+      "walk_without_sheet": "این بازدید روی برگه نقشه قرار نگرفته است"
     },
     "validation": {
       "taken_at_missing": "عکس '{name}' زمان ثبت ندارد",
@@ -2764,6 +2882,18 @@
       "hazard_open_fix": "یک مشاهده ایمنی ثبت کنید و عکس را به آن پیوند بزنید",
       "file_missing": "فایل عکس '{name}' در فضای ذخیره‌سازی نیست",
       "file_missing_fix": "عکس را دوباره بارگذاری کنید یا از پشتیبان بازیابی کنید"
+    },
+    "walk_validation": {
+      "point_off_sheet": "نقطه {station} خارج از برگه است",
+      "point_off_sheet_fix": "نقطه را روی نقشه جابه‌جا کنید",
+      "heading_missing": "نقطه {station} جهت ندارد",
+      "heading_missing_fix": "مشخص کنید مرکز پانوراما به کدام سو است",
+      "point_not_captured": "نقطه {station} هنوز عکس ندارد",
+      "point_not_captured_fix": "در این نقطه یک پانوراما بگیرید",
+      "not_panorama": "عکس نقطه {station} پانورامای ۳۶۰ درجه نیست",
+      "not_panorama_fix": "یک عکس ۳۶۰ درجه بگیرید یا عکس را پانوراما علامت بزنید",
+      "panorama_small": "عرض پانورامای نقطه {station} برابر {width} پیکسل و کمتر از {min} پیکسل است",
+      "panorama_small_fix": "از وضوح عکس‌برداری بالاتری استفاده کنید"
     }
   },
   "capital_plan": {
@@ -2806,5 +2936,11 @@
   "monitoring.report.findings": "یافته‌ها",
   "monitoring.report.no_profile": "پروفایلی نیست، یکی تعیین کنید",
   "monitoring.report.ack_yes": "بله",
-  "monitoring.report.ack_no": "خیر"
+  "monitoring.report.ack_no": "خیر",
+  "issues_register": {
+    "overdue": "مشکل '{title}' باز است و سررسید آن {due} بود",
+    "unassigned": "مشکل '{title}' باز است و به کسی واگذار نشده است",
+    "stale": "مشکل '{title}' در تاریخ {raised} ثبت شده است؛ بازنگری فعلی {current} است",
+    "urgent_no_due": "مشکل فوری '{title}' تاریخ سررسید ندارد"
+  }
 }

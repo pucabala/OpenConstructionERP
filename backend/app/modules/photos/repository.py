@@ -13,6 +13,7 @@ from sqlalchemy import and_, delete, func, insert, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents.models import ProjectPhoto
+from app.modules.photos.logic import AI_KINDS
 from app.modules.photos.models import (
     PhotoAISuggestion,
     PhotoAlbum,
@@ -41,6 +42,9 @@ TARGET_PROJECT_SQL: dict[str, str] = {
     "diary": "SELECT project_id FROM oe_daily_diary_diary WHERE id = :id",
     "field_report": "SELECT project_id FROM oe_fieldreports_report WHERE id = :id",
     "safety_obs": "SELECT project_id FROM oe_safety_observation WHERE id = :id",
+    "progress_entry": "SELECT project_id FROM oe_progress_entry WHERE id = :id",
+    "ncr": "SELECT project_id FROM oe_ncr_ncr WHERE id = :id",
+    "rfi": "SELECT project_id FROM oe_rfi_rfi WHERE id = :id",
 }
 
 
@@ -60,6 +64,7 @@ class PhotoFilters:
     has_gps: bool | None = None
     include_archived: bool = False
     photo_ids: list[uuid.UUID] | None = None
+    location_id: uuid.UUID | None = None
 
 
 def _sort_at() -> Any:
@@ -98,6 +103,8 @@ class PhotosRepository:
             stmt = stmt.where(_sort_at() >= f.date_from)
         if f.date_to is not None:
             stmt = stmt.where(_sort_at() <= f.date_to)
+        if f.location_id is not None:
+            stmt = stmt.where(ProjectPhoto.location_id == f.location_id)
         if f.has_gps is True:
             stmt = stmt.where(ProjectPhoto.gps_lat.is_not(None), ProjectPhoto.gps_lon.is_not(None))
         elif f.has_gps is False:
@@ -303,20 +310,24 @@ class PhotosRepository:
     ) -> tuple[list[PhotoAISuggestion], int]:
         stmt = (
             select(PhotoAISuggestion)
-            .where(PhotoAISuggestion.photo_id == photo_id)
+            .where(PhotoAISuggestion.photo_id == photo_id, PhotoAISuggestion.kind.in_(AI_KINDS))
             .order_by(PhotoAISuggestion.created_at.desc(), PhotoAISuggestion.id)
             .offset(offset)
             .limit(limit)
         )
         rows = list((await self.session.execute(stmt)).scalars().all())
-        count = select(func.count()).select_from(PhotoAISuggestion).where(PhotoAISuggestion.photo_id == photo_id)
+        count = (
+            select(func.count())
+            .select_from(PhotoAISuggestion)
+            .where(PhotoAISuggestion.photo_id == photo_id, PhotoAISuggestion.kind.in_(AI_KINDS))
+        )
         return rows, int((await self.session.execute(count)).scalar() or 0)
 
     async def suggestions_for_project(self, project_id: uuid.UUID) -> list[PhotoAISuggestion]:
         stmt = (
             select(PhotoAISuggestion)
             .join(ProjectPhoto, ProjectPhoto.id == PhotoAISuggestion.photo_id)
-            .where(ProjectPhoto.project_id == project_id)
+            .where(ProjectPhoto.project_id == project_id, PhotoAISuggestion.kind.in_(AI_KINDS))
         )
         return list((await self.session.execute(stmt)).scalars().all())
 

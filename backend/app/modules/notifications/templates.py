@@ -104,6 +104,12 @@ _TEMPLATES: dict[str, str] = {
     "notification.meeting_scheduled_body": "{title} on {meeting_date}",
     "notification.ncr_created_title": "Non-conformance raised",
     "notification.ncr_created_body": "NCR {ncr_number} - {title} ({severity})",
+    "notification.opening_submitted_title": "Opening request to review",
+    "notification.opening_submitted_body": "{number} - {title}, due {due_date}",
+    "notification.opening_approved_title": "Opening request approved",
+    "notification.opening_approved_with_changes_title": "Opening approved with changes",
+    "notification.opening_rejected_title": "Opening request rejected",
+    "notification.opening_decided_body": "{number} - {title}",
     "notification.document_uploaded_title": "Document uploaded",
     "notification.document_uploaded_body": "{document_name}",
     # ── File comments (Epic B / B1) ──────────────────────────────────
@@ -251,6 +257,14 @@ _TEMPLATES: dict[str, str] = {
     "notifications.portal.user_invited.body": "{portal_user_email} invited as {portal_role}.",
     "notifications.portal.message_received.title": "New portal message",
     "notifications.portal.message_received.body": "{buyer_name} sent a message.",
+    # ── BI dashboards ─────────────────────────────────────────────────
+    "notifications.bi.dashboard_snapshot.title": "Dashboard snapshot filed",
+    "notifications.bi.dashboard_snapshot.body": "A PDF snapshot of {dashboard} is in the project CDE.",
+    # ── Issues register ──────────────────────────────────────────────
+    "notifications.issues.assigned.title": "An issue was assigned to you",
+    "notifications.issues.assigned.body": "{source}: {title}",
+    "notifications.issues.guest_response.title": "External reply on an issue",
+    "notifications.issues.guest_response.body": '{guest} ({company}) replied on "{title}".',
 }
 
 
@@ -271,6 +285,8 @@ _TYPE_TO_ICON: dict[str, str] = {
     "system": "system",
     # Assignments - a person now owes something
     "task_assigned": "warning",
+    "issue_assigned": "warning",
+    "issue_guest_response": "info",
     "rfi_assigned": "warning",
     "risk_assigned": "warning",
     "transmittal_issued": "warning",

@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "{period}의 계획 {pct}%가 {other}의 계획 {other_pct}%와 모순됩니다. 누적 계획은 줄어들지 않습니다.",
       "suggestion": "계획 비율이 기간마다 증가하도록 수정하세요."
+    },
+    "location_hierarchy": {
+      "fail": "{kind}은(는) {parent_kind}({ref}) 아래에 둘 수 없습니다. 계층은 현장 > 건물 > 층 > 구역, 실 또는 그리드 영역입니다.",
+      "suggestion": "더 상위 종류의 상위 항목을 선택하거나 이 위치의 종류를 변경하세요."
+    },
+    "location_polygon": {
+      "fail": "{ref}의 외곽선에는 사용할 수 있는 점이 {points}개 있습니다. 외곽선에는 시트(0~1) 안에 최소 3개의 점이 필요합니다.",
+      "suggestion": "시트에서 모서리가 최소 3개가 되도록 외곽선을 다시 그리세요."
+    },
+    "location_code_taken": {
+      "fail": "코드 {code}은(는) 이 프로젝트의 다른 위치에서 이미 사용 중입니다.",
+      "suggestion": "프로젝트 내에서 고유한 코드를 선택하세요."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref}이(가) {previous}%에서 {new}%로 내려갔습니다. 구역 진행률은 보통 올라가기만 합니다.",
+      "suggestion": "측정값을 확인하거나 작업이 철거되었거나 재시공된 이유를 기록하세요."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref}에는 증빙 사진이나 메모가 없으며, 이 프로젝트는 진행률에 증빙을 요구합니다.",
+      "suggestion": "사진을 첨부하거나 현장에서 확인한 내용을 설명하는 메모를 추가하세요."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "항목 {ordinal}은(는) 상위 섹션에서 수량을 가져오지만, 위의 어떤 섹션도 더 이상 모델 요소에 연결되어 있지 않습니다",
       "suggestion": "섹션을 모델 요소에 다시 연결하거나, 항목에 자체 요소 또는 수동 수량을 지정하세요"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "규칙 {skill}의 예시 {value}이(가) 규칙과 모순됩니다.",
+      "suggestion": "예시 또는 규칙 {skill}을(를) 수정하여 일치시키세요."
+    },
+    "template_unverified": {
+      "fail": "규칙 {skill}은(는) 현행 판과 대조되지 않은 템플릿에서 왔습니다.",
+      "suggestion": "규칙 {skill}을(를) 현행 표준과 대조한 후 저장하여 확인하세요."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "이 이슈가 고정된 시트 {document}이(가) 더 이상 없습니다.",
+      "suggestion": "프로젝트에 남아 있는 시트에 이슈를 고정하거나 핀을 제거하세요."
+    },
+    "version_missing": {
+      "fail": "이 이슈가 고정된 시트 버전 {version}이(가) 삭제되었습니다.",
+      "suggestion": "시트의 현재 버전에 이슈를 고정하세요."
+    },
+    "model_missing": {
+      "fail": "이 이슈가 고정된 모델 {model}이(가) 더 이상 없습니다.",
+      "suggestion": "프로젝트에 남아 있는 모델의 요소에 이슈를 고정하세요."
+    },
+    "elements_missing": {
+      "fail": "고정된 요소 {count}개가 모델에 없습니다. 첫 번째: {first}.",
+      "suggestion": "현재 모델에서 요소를 다시 선택하고 이슈를 다시 고정하세요."
+    },
+    "sheet_superseded": {
+      "fail": "이슈가 대체된 시트 개정판(개정 {revision})에 고정되어 있습니다.",
+      "suggestion": "현재 개정판에서 핀을 확인하세요. 핀은 자동으로 이월됩니다."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "위젯 유형 {widget_type}이(가) 등록되어 있지 않습니다.",
+      "suggestion": "등록된 위젯 유형을 선택하거나 해당 유형을 제공하는 모듈을 활성화하세요."
+    },
+    "widget_kpi_unknown": {
+      "fail": "위젯이 정의되지 않은 KPI {kpi_code}을(를) 읽고 있습니다.",
+      "suggestion": "기존 KPI를 선택하거나 사용자 지정 KPI로 정의하세요."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "개구부에 치수가 없습니다. {shape} 형태의 개구부는 제출 전에 치수가 필요합니다.",
+      "suggestion": "사각형 개구부는 폭과 높이를, 원형 개구부는 지름을 입력하세요."
+    },
+    "size_implausible": {
+      "fail": "개구부 치수 {value} {unit}이(가) 타당한 범위를 벗어났습니다.",
+      "suggestion": "단위와 값을 확인하세요. 개구부는 밀리미터로 입력합니다."
+    },
+    "host_thickness_implausible": {
+      "fail": "두께 {value} {unit}은(는) 벽, 슬래브 또는 보로서 타당하지 않습니다.",
+      "suggestion": "호스트 부재와 두께를 확인하거나 두께를 직접 입력하세요."
+    },
+    "beam_depth_ratio": {
+      "fail": "{size} mm 개구부가 춤 {depth} mm 보의 {ratio} % 이상을 결손시킵니다.",
+      "suggestion": "구조 기술자에게 보 검토를 요청하거나 개구부를 옮기거나 줄이세요."
+    },
+    "fire_rating_missing": {
+      "fail": "호스트 부재에 내화 등급({rating})이 있으나 개구부에 내화 등급이 없습니다.",
+      "suggestion": "관통부 충전재가 유지해야 할 내화 등급을 입력하세요."
+    },
+    "firestop_missing": {
+      "fail": "호스트 부재에 내화 등급({rating})이 있으나 내화 충전이 지정되지 않았습니다.",
+      "suggestion": "개구부에 내화 충전이 필요함을 표시하고 시스템을 지정하세요."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document}은(는) 이 프로젝트에 적용으로 지정되었지만 더 이상 유효하지 않습니다(대체: {successor}).",
+      "suggestion": "프로젝트 기준 설정에서 현행판을 선택하거나, 이전 판이 계속 적용되는 이유를 기록하세요."
+    },
+    "superseded_reference": {
+      "fail": "{record} 유형의 레코드가 더 이상 유효하지 않은 기준의 {citation}을(를) 인용합니다(대체: {successor}).",
+      "suggestion": "현행판에서 해당 조항을 확인하고 참조를 갱신하세요."
+    },
+    "unverified_reference": {
+      "fail": "{citation}은(는) 아직 공표 원문과 대조하지 않은 예시 데이터에서 왔습니다.",
+      "suggestion": "의존하기 전에 번호와 제목을 공식판과 대조하세요."
+    },
+    "effective_dates": {
+      "fail": "{document}의 적용 종료일 {end}이(가) 시작일 {start}보다 앞섭니다.",
+      "suggestion": "문서의 적용 기간을 수정하세요."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name}이(가) 명명 마스크(필드: {fields})를 따르지 않습니다. 제안 이름: {suggestion}.",
+      "suggestion": "파일 이름을 제안된 이름으로 바꾸거나 나열된 필드를 수정하세요."
+    },
+    "mask_configured": {
+      "fail": "프로젝트에 문서 명명 마스크가 설정되어 있지 않아 파일 이름을 검사하지 않습니다.",
+      "suggestion": "CDE 설정에서 명명 프리셋을 선택하고 모드를 경고 또는 차단으로 설정하세요."
+    },
+    "originator_matches_org": {
+      "fail": "컨테이너 {name}의 originator 코드는 {originator}이지만 소유 조직은 {org_code}입니다.",
+      "suggestion": "originator 필드를 소유 조직의 코드로 설정하거나 컨테이너를 올바른 조직으로 옮기세요."
     }
   }
 }

@@ -67,6 +67,20 @@ const UNRELEASED: ChangelogEntry | null = null;
 // carry the long form and are left alone as the record of what shipped.
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '20.7.1',
+    date: '2026-12-03',
+    tag: 'NEW',
+    summary:
+      'Element groups become a resource-based estimate in one step, with labour, material and machine rows and a record of where each position came from. All cost regions can share one vector collection, a bill section can take its first model elements from its menu, and the hosted demo shows an install notice instead of loading 3D.',
+  },
+  {
+    version: '20.7.0',
+    date: '2026-12-02',
+    tag: 'NEW',
+    summary:
+      'A full common data environment for site and design teams: organisations with private work in progress, naming masks, one issues register for every source, citable building codes, site notices, zones with progress, opening requests and model federation. Files are shared through signed links, and SAML sign-in is optional.',
+  },
+  {
     version: '20.6.2',
     date: '2026-11-30',
     tag: 'FIX',

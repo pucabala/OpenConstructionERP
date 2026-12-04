@@ -517,6 +517,10 @@ class Settings(BaseSettings):
     # and password reset answer 403 auth.sso_required. An admin with metadata.break_glass
     # set to true is exempt, so a broken IdP cannot lock everybody out.
     sso_enforced_domains: str = ""
+    # SAML 2.0 (module oe_saml, optional extra ``[saml]``). IdPs are configured in the admin UI;
+    # these bound the clock drift tolerated on NotBefore / NotOnOrAfter and request lifetimes.
+    saml_clock_skew_seconds: int = Field(default=120, ge=0, le=600)
+    saml_request_ttl_seconds: int = Field(default=600, ge=60, le=3600)
     # Default role handed to users who self-register after the very first
     # (bootstrap) user. ``viewer`` is the safe default - read-only across
     # the app. Can be raised to ``editor`` or ``manager`` for trusted
@@ -667,6 +671,11 @@ class Settings(BaseSettings):
     # collections without a code change. Empty string strips the suffix
     # for legacy installs that vectorised before the v3 cutover.
     cwicr_collection_version: str = "v3"
+    # One collection for every region (see app/modules/costs/cwicr_unified.py).
+    # auto: read a region from it when present, else the language collection;
+    # unified: only it; legacy: per-language v3 only. Env: CWICR_COLLECTION_LAYOUT.
+    cwicr_collection_layout: str = "auto"
+    cwicr_unified_collection: str = "cwicr_all_v4"
     # When True (production default), ``country_to_collection`` probes the
     # live Qdrant for the set of present ``cwicr_*`` collections and, when
     # a project's native-language collection is absent, falls back to the

@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabel {table} bevat rijen.",
+  "document_tables.rules.empty_fail": "Tabel {table} is leeg.",
+  "document_tables.rules.no_tables": "Er zijn geen tabellen gevonden.",
+  "document_tables.rules.numeric_ok": "Elke getalkolom van tabel {table} bevat getallen.",
+  "document_tables.rules.numeric_fail": "Tabel {table}, kolom {column}: \"{value}\" is geen getal.",
+  "document_tables.rules.header_ok": "Tabel {table} heeft een koprij.",
+  "document_tables.rules.header_fail": "Tabel {table} heeft geen koprij; de kolommen zijn genummerd.",
   "costs.catalog_name_unavailable": "Deze naam kan niet worden gebruikt voor een nieuwe catalogus. Kies een andere naam.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Onderaannemingscontract"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Sparingenregister",
+        "col_number": "Nr.",
+        "col_level": "Bouwlaag",
+        "col_host": "Dragend element",
+        "col_title": "Omschrijving",
+        "col_system": "Systeem",
+        "col_size": "Maat (mm)",
+        "col_fire": "Brandwerendheid",
+        "col_seal": "Afdichtingssysteem",
+        "col_decided": "Besloten",
+        "col_requesting": "Aanvragende discipline",
+        "col_host_stable_id": "Element-ID",
+        "col_coordinates": "Coördinaten (m)",
+        "register_filename": "sparingenregister"
+      },
+      "labels": {
+        "status": {
+          "draft": "Concept",
+          "submitted": "Ingediend",
+          "under_review": "In beoordeling",
+          "approved": "Goedgekeurd",
+          "approved_with_changes": "Goedgekeurd met wijzigingen",
+          "rejected": "Afgewezen",
+          "built": "Uitgevoerd",
+          "verified": "Gecontroleerd",
+          "withdrawn": "Ingetrokken",
+          "resolved": "Opgelost"
+        },
+        "system": {
+          "duct": "Luchtkanaal",
+          "pipe": "Leiding",
+          "cable_tray": "Kabelgoot",
+          "conduit": "Mantelbuis",
+          "busbar": "Railkoker",
+          "sprinkler": "Sprinkler",
+          "drainage": "Afvoer",
+          "gas": "Gas",
+          "other": "Overig"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Registratie van meldingen",
+        "col_reference": "Ref.",
+        "col_source": "Bron",
+        "col_title": "Melding",
+        "col_status": "Stand",
+        "col_priority": "Prioriteit",
+        "col_assignee": "Toegewezen aan",
+        "col_company": "Bedrijf",
+        "col_due": "Deadline",
+        "col_location": "Locatie",
+        "col_revision": "Gemeld op rev.",
+        "empty_register": "Geen meldingen komen overeen met dit register.",
+        "register_filename": "meldingenregister"
+      },
+      "labels": {
+        "source": {
+          "punch": "Restpunt",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Botsing",
+          "bcf": "BCF-onderwerp",
+          "inspection": "Inspectie",
+          "supervision": "Toezichtopmerking",
+          "task": "Taak",
+          "defect": "Gebrek",
+          "commissioning": "Inbedrijfstelling",
+          "neighbour": "Klacht van buren",
+          "markup": "Markering",
+          "opening": "Aanvraag sparing",
+          "site_notice": "Bouwplaatsmelding"
+        },
+        "status": {
+          "open": "Open",
+          "in_progress": "In behandeling",
+          "resolved": "Opgelost",
+          "closed": "Gesloten"
+        },
+        "priority": {
+          "critical": "Kritiek",
+          "high": "Hoog",
+          "medium": "Gemiddeld",
+          "low": "Laag",
+          "none": "Geen"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Monitoringmelding",
       "notifications.monitoring.action.title": "Monitoring: actieniveau",
       "notifications.monitoring.alarm.title": "Monitoringalarm",
-      "notifications.monitoring.crossed.body": "Punt {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punt {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Dashboardmomentopname opgeslagen",
+      "notifications.bi.dashboard_snapshot.body": "Een PDF-momentopname van {dashboard} staat in het project-CDE.",
+      "notification.opening_submitted_title": "Sparingsaanvraag ter beoordeling",
+      "notification.opening_submitted_body": "{number} - {title}, uiterlijk {due_date}",
+      "notification.opening_approved_title": "Sparingsaanvraag goedgekeurd",
+      "notification.opening_approved_with_changes_title": "Sparing goedgekeurd met wijzigingen",
+      "notification.opening_rejected_title": "Sparingsaanvraag afgewezen",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Er is een issue aan u toegewezen",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Externe reactie op een issue",
+      "notifications.issues.guest_response.body": "{guest} ({company}) heeft gereageerd op „{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2714,7 +2824,15 @@
       "export_not_ready": "De export is nog niet klaar",
       "gps_pair": "Geef breedtegraad en lengtegraad samen op",
       "bad_ai_kinds": "Kies bijschrift, tags, voortgang of gevaar",
-      "file_missing": "Het fotobestand staat niet in de opslag"
+      "file_missing": "Het fotobestand staat niet in de opslag",
+      "walk_not_found": "Rondgang niet gevonden",
+      "walk_point_not_found": "Opnamepunt niet gevonden in deze rondgang",
+      "walk_route_not_found": "Er is geen rondgang met deze route in het project",
+      "walk_too_many_points": "Een rondgang kan maximaal {max} punten hebben",
+      "walk_station_taken": "Station {station} wordt al gebruikt in deze rondgang",
+      "walk_reorder_mismatch": "De nieuwe volgorde moet elk punt van de rondgang precies één keer bevatten",
+      "issue_module_unavailable": "De module voor dit type melding is niet geïnstalleerd",
+      "walk_without_sheet": "Deze rondgang is niet op een tekeningblad geplaatst"
     },
     "validation": {
       "taken_at_missing": "Foto '{name}' heeft geen opnametijd",
@@ -2737,6 +2855,18 @@
       "hazard_open_fix": "Leg een veiligheidsobservatie vast en koppel de foto eraan",
       "file_missing": "Het bestand van foto '{name}' ontbreekt in de opslag",
       "file_missing_fix": "Upload de foto opnieuw of herstel hem vanuit een back-up"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Punt {station} ligt buiten het blad",
+      "point_off_sheet_fix": "Verplaats het punt naar de tekening",
+      "heading_missing": "Punt {station} heeft geen kijkrichting",
+      "heading_missing_fix": "Stel in welke kant het midden van het panorama op wijst",
+      "point_not_captured": "Punt {station} heeft nog geen foto",
+      "point_not_captured_fix": "Maak op dit punt een panorama",
+      "not_panorama": "De foto bij punt {station} is geen 360°-panorama",
+      "not_panorama_fix": "Maak een 360°-foto of markeer de foto als panorama",
+      "panorama_small": "Het panorama bij punt {station} is {width} px breed, minder dan {min} px",
+      "panorama_small_fix": "Gebruik een hogere opnameresolutie"
     }
   },
   "capital_plan": {
@@ -2779,5 +2909,11 @@
   "monitoring.report.findings": "Bevindingen",
   "monitoring.report.no_profile": "Geen profiel, stel er een in",
   "monitoring.report.ack_yes": "Ja",
-  "monitoring.report.ack_no": "Nee"
+  "monitoring.report.ack_no": "Nee",
+  "issues_register": {
+    "overdue": "Punt '{title}' is open en had als deadline {due}",
+    "unassigned": "Punt '{title}' is open en aan niemand toegewezen",
+    "stale": "Punt '{title}' is gemeld op {raised}; de huidige revisie is {current}",
+    "urgent_no_due": "Spoedpunt '{title}' heeft geen deadline"
+  }
 }

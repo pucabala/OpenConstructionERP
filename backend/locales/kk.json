@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "{table} кестесінде жолдар бар.",
+  "document_tables.rules.empty_fail": "{table} кестесі бос.",
+  "document_tables.rules.no_tables": "Кестелер табылмады.",
+  "document_tables.rules.numeric_ok": "{table} кестесінің әрбір сан бағанында сандар бар.",
+  "document_tables.rules.numeric_fail": "{table} кестесі, {column} бағаны: \"{value}\" сан емес.",
+  "document_tables.rules.header_ok": "{table} кестесінде тақырып жолы бар.",
+  "document_tables.rules.header_fail": "{table} кестесінде тақырып жолы жоқ; бағандары нөмірленген.",
   "capital_plan": {
     "export": {
       "sheet": "Капитал жоспары",
@@ -1881,6 +1888,97 @@
           "subcontractor": "Қосалқы мердігерлік шарты"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Ойықтар тізілімі",
+        "col_number": "№",
+        "col_level": "Деңгей",
+        "col_host": "Көтергіш элемент",
+        "col_title": "Сипаттама",
+        "col_system": "Жүйе",
+        "col_size": "Өлшемі (мм)",
+        "col_fire": "Отқа төзімділік",
+        "col_seal": "Тығыздау жүйесі",
+        "col_decided": "Шешім",
+        "col_requesting": "Өтінім берген бөлім",
+        "col_host_stable_id": "Элемент ID",
+        "col_coordinates": "Координаттар (м)",
+        "register_filename": "oiyqtar-tizilimi"
+      },
+      "labels": {
+        "status": {
+          "draft": "Жоба",
+          "submitted": "Жіберілді",
+          "under_review": "Қаралуда",
+          "approved": "Келісілді",
+          "approved_with_changes": "Өзгерістермен келісілді",
+          "rejected": "Қабылданбады",
+          "built": "Орындалды",
+          "verified": "Қабылданды",
+          "withdrawn": "Кері алынды",
+          "resolved": "Шешілді"
+        },
+        "system": {
+          "duct": "Ауа өткізгіш",
+          "pipe": "Құбыр",
+          "cable_tray": "Кабель науасы",
+          "conduit": "Кабель құбыры",
+          "busbar": "Шиналық өткізгіш",
+          "sprinkler": "Спринклер",
+          "drainage": "Кәріз",
+          "gas": "Газ",
+          "other": "Басқа"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Мәселелер тізілімі",
+        "col_reference": "Сілт.",
+        "col_source": "Көз",
+        "col_title": "Мәселе",
+        "col_status": "Мәртебесі",
+        "col_priority": "Басымдық",
+        "col_assignee": "Жауапты",
+        "col_company": "Компания",
+        "col_due": "Мерзімі",
+        "col_location": "Орны",
+        "col_revision": "Көтерілген нұсқа",
+        "empty_register": "Бұл тізілімге сәйкес мәселе жоқ.",
+        "register_filename": "maselder-tizilimi"
+      },
+      "labels": {
+        "source": {
+          "punch": "Ақауды жою тармағы",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Коллизия",
+          "bcf": "BCF тақырыбы",
+          "inspection": "Тексеру",
+          "supervision": "Қадағалау ескертпесі",
+          "task": "Тапсырма",
+          "defect": "Ақау",
+          "commissioning": "Іске қосу-баптау",
+          "neighbour": "Көршінің шағымы",
+          "markup": "Белгілеу",
+          "opening": "Ойық сұрауы",
+          "site_notice": "Нысан хабарламасы"
+        },
+        "status": {
+          "open": "Ашық",
+          "in_progress": "Орындалуда",
+          "resolved": "Шешілді",
+          "closed": "Жабық"
+        },
+        "priority": {
+          "critical": "Сыни",
+          "high": "Жоғары",
+          "medium": "Орташа",
+          "low": "Төмен",
+          "none": "Жоқ"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2174,7 +2272,19 @@
       "notifications.monitoring.alert.title": "Бақылау ескертуі",
       "notifications.monitoring.action.title": "Бақылау әрекет деңгейі",
       "notifications.monitoring.alarm.title": "Бақылау дабылы",
-      "notifications.monitoring.crossed.body": "Нүкте {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Нүкте {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Дашборд снимогі сақталды",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} дашбордының PDF-снимогі жобаның CDE-сінде.",
+      "notification.opening_submitted_title": "Қарауға арналған ойық өтінімі",
+      "notification.opening_submitted_body": "{number} - {title}, мерзімі {due_date}",
+      "notification.opening_approved_title": "Ойық өтінімі келісілді",
+      "notification.opening_approved_with_changes_title": "Ойық өзгерістермен келісілді",
+      "notification.opening_rejected_title": "Ойық өтінімі қабылданбады",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Сізге мәселе тағайындалды",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Мәселеге сыртқы жауап",
+      "notifications.issues.guest_response.body": "{guest} ({company}) «{title}» мәселесіне жауап берді."
     },
     "schedule_headers": {
       "headers": {
@@ -2758,7 +2868,15 @@
       "export_not_ready": "Экспорт әлі дайын емес",
       "gps_pair": "Ендік пен бойлықты бірге көрсетіңіз",
       "bad_ai_kinds": "Жазуды, тегтерді, барысты немесе қауіпті таңдаңыз",
-      "file_missing": "Фото файлы сақтау орнында жоқ"
+      "file_missing": "Фото файлы сақтау орнында жоқ",
+      "walk_not_found": "Нысанды аралау табылмады",
+      "walk_point_not_found": "Бұл аралауда түсіру нүктесі табылмады",
+      "walk_route_not_found": "Жобада бұл бағыттағы аралау жоқ",
+      "walk_too_many_points": "Аралауда ең көбі {max} нүкте болуы мүмкін",
+      "walk_station_taken": "{station} станциясы бұл аралауда бұрыннан қолданылған",
+      "walk_reorder_mismatch": "Жаңа рет аралаудың әр нүктесін дәл бір рет қамтуы керек",
+      "issue_module_unavailable": "Мұндай мәселе түрінің модулі орнатылмаған",
+      "walk_without_sheet": "Бұл аралау сызба парағына орналастырылмаған"
     },
     "validation": {
       "taken_at_missing": "'{name}' фотосында түсірілген уақыт жоқ",
@@ -2781,6 +2899,18 @@
       "hazard_open_fix": "Қауіпсіздік бақылауын тіркеп, фотоны соған байланыстырыңыз",
       "file_missing": "'{name}' фотосының файлы сақтау орнында жоқ",
       "file_missing_fix": "Фотоны қайта жүктеңіз немесе сақтық көшірмеден қалпына келтіріңіз"
+    },
+    "walk_validation": {
+      "point_off_sheet": "{station} нүктесі парақтан тыс орналасқан",
+      "point_off_sheet_fix": "Нүктені сызбаға жылжытыңыз",
+      "heading_missing": "{station} нүктесінің бағыты жоқ",
+      "heading_missing_fix": "Панорама ортасы қай жаққа қарайтынын көрсетіңіз",
+      "point_not_captured": "{station} нүктесінде әлі фото жоқ",
+      "point_not_captured_fix": "Осы нүктеде панорама түсіріңіз",
+      "not_panorama": "{station} нүктесіндегі фото 360° панорама емес",
+      "not_panorama_fix": "360° фото түсіріңіз немесе фотоны панорама деп белгілеңіз",
+      "panorama_small": "{station} нүктесіндегі панорама ені {width} px, {min} px-тен аз",
+      "panorama_small_fix": "Жоғарырақ түсіру ажыратымдылығын қолданыңыз"
     }
   },
   "monitoring.crossed.fail": "{id} нүктесі: орын ауыстыру {d} мм немесе жылдамдық {r} мм/тәу {level} деңгейінен асты",
@@ -2807,5 +2937,11 @@
   "monitoring.report.findings": "Қорытындылар",
   "monitoring.report.no_profile": "Профиль жоқ, біреуін орнатыңыз",
   "monitoring.report.ack_yes": "Иә",
-  "monitoring.report.ack_no": "Жоқ"
+  "monitoring.report.ack_no": "Жоқ",
+  "issues_register": {
+    "overdue": "'{title}' мәселесі ашық, оның мерзімі {due} болды",
+    "unassigned": "'{title}' мәселесі ашық, ешкімге тағайындалмаған",
+    "stale": "'{title}' мәселесі {raised} күні көтерілді; ағымдағы нұсқа {current}",
+    "urgent_no_due": "'{title}' шұғыл мәселесінің мерзімі жоқ"
+  }
 }

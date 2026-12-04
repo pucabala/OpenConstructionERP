@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Die geplanten {pct} % für {period} widersprechen den {other_pct} % für {other}; ein kumulierter Plan fällt nie.",
       "suggestion": "Korrigieren Sie die Planprozente so, dass sie von Periode zu Periode steigen."
+    },
+    "location_hierarchy": {
+      "fail": "Ein {kind} kann nicht unter einem {parent_kind} ({ref}) liegen; die Hierarchie lautet Baustelle > Gebäude > Geschoss > Zone, Raum oder Rasterfeld.",
+      "suggestion": "Wählen Sie ein übergeordnetes Element einer höheren Art oder ändern Sie die Art dieses Standorts."
+    },
+    "location_polygon": {
+      "fail": "Die Kontur von {ref} hat {points} verwendbare Punkte; eine Kontur braucht mindestens 3 Punkte innerhalb des Blatts (0 bis 1).",
+      "suggestion": "Zeichnen Sie die Kontur auf dem Blatt mit mindestens drei Ecken neu."
+    },
+    "location_code_taken": {
+      "fail": "Der Code {code} wird bereits von einem anderen Standort dieses Projekts verwendet.",
+      "suggestion": "Wählen Sie einen Code, der im Projekt eindeutig ist."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} fällt von {previous} % auf {new} %; der Zonenfortschritt steigt normalerweise nur.",
+      "suggestion": "Prüfen Sie die Ablesung oder vermerken Sie, warum Arbeit entfernt oder wiederholt wurde."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "Für {ref} gibt es kein Foto und keine Notiz als Nachweis, und dieses Projekt verlangt Nachweise für den Fortschritt.",
+      "suggestion": "Hängen Sie ein Foto an oder ergänzen Sie eine Notiz, was auf der Baustelle geprüft wurde."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Position {ordinal} übernimmt ihre Menge vom übergeordneten Abschnitt, aber kein Abschnitt darüber ist mehr mit Modellelementen verknüpft",
       "suggestion": "Verknüpfen Sie den Abschnitt erneut mit Modellelementen oder geben Sie der Position eigene Elemente oder eine manuelle Menge"
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} entspricht nicht dem Namensschlüssel (Felder: {fields}). Vorschlag: {suggestion}.",
+      "suggestion": "Benennen Sie die Datei wie vorgeschlagen um oder korrigieren Sie die genannten Felder."
+    },
+    "mask_configured": {
+      "fail": "Das Projekt hat keinen Namensschlüssel für Dokumente, Dateinamen werden nicht geprüft.",
+      "suggestion": "Wählen Sie in den CDE-Einstellungen eine Vorlage und stellen Sie den Modus auf Warnen oder Sperren."
+    },
+    "originator_matches_org": {
+      "fail": "Container {name} hat den Urheberschlüssel {originator}, gehört aber der Organisation {org_code}.",
+      "suggestion": "Setzen Sie den Urheberschlüssel auf den Code der besitzenden Organisation oder ordnen Sie den Container der richtigen Organisation zu."
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Beispiel {value} der Regel {skill} widerspricht der Regel.",
+      "suggestion": "Korrigieren Sie das Beispiel oder die Regel {skill}, damit beide übereinstimmen."
+    },
+    "template_unverified": {
+      "fail": "Regel {skill} stammt aus einer Vorlage, die nicht gegen die aktuelle Ausgabe geprüft wurde.",
+      "suggestion": "Prüfen Sie Regel {skill} gegen die aktuelle Norm und speichern Sie sie zur Bestätigung."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Der Plan {document}, an den dieses Problem geheftet ist, existiert nicht mehr.",
+      "suggestion": "Heften Sie das Problem an einen Plan, der noch im Projekt vorhanden ist, oder entfernen Sie den Pin."
+    },
+    "version_missing": {
+      "fail": "Die Planversion {version}, an die dieses Problem geheftet ist, wurde gelöscht.",
+      "suggestion": "Heften Sie das Problem an die aktuelle Version des Plans."
+    },
+    "model_missing": {
+      "fail": "Das Modell {model}, an das dieses Problem geheftet ist, existiert nicht mehr.",
+      "suggestion": "Heften Sie das Problem an Elemente eines Modells, das noch im Projekt vorhanden ist."
+    },
+    "elements_missing": {
+      "fail": "{count} angeheftete(s) Element(e) sind nicht im Modell, zuerst {first}.",
+      "suggestion": "Wählen Sie die Elemente im aktuellen Modell erneut aus und heften Sie das Problem neu an."
+    },
+    "sheet_superseded": {
+      "fail": "Das Problem ist an eine überholte Planrevision geheftet (Rev. {revision}).",
+      "suggestion": "Prüfen Sie den Pin in der aktuellen Revision; er wird automatisch übernommen."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Der Widget-Typ {widget_type} ist nicht registriert.",
+      "suggestion": "Wählen Sie einen registrierten Widget-Typ oder aktivieren Sie das Modul, das ihn bereitstellt."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Das Widget liest den KPI {kpi_code}, der nicht definiert ist.",
+      "suggestion": "Wählen Sie einen vorhandenen KPI oder definieren Sie ihn als benutzerdefinierten KPI."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Die Öffnung hat keine Größe: eine Öffnung der Form {shape} braucht ihre Maße, bevor sie eingereicht wird.",
+      "suggestion": "Geben Sie Breite und Höhe einer rechteckigen Öffnung oder den Durchmesser einer runden Öffnung ein."
+    },
+    "size_implausible": {
+      "fail": "Ein Öffnungsmaß von {value} {unit} liegt außerhalb des plausiblen Bereichs.",
+      "suggestion": "Prüfen Sie Einheit und Wert; Öffnungen werden in Millimetern erfasst."
+    },
+    "host_thickness_implausible": {
+      "fail": "Eine Bauteildicke von {value} {unit} ist für Wand, Decke oder Träger nicht plausibel.",
+      "suggestion": "Prüfen Sie das Wirtsbauteil und seine Dicke oder geben Sie die Dicke von Hand ein."
+    },
+    "beam_depth_ratio": {
+      "fail": "Eine Öffnung von {size} mm schwächt mehr als {ratio} % eines {depth} mm hohen Trägers.",
+      "suggestion": "Lassen Sie den Träger von der Tragwerksplanung prüfen oder verschieben bzw. verkleinern Sie die Öffnung."
+    },
+    "fire_rating_missing": {
+      "fail": "Das Wirtsbauteil hat eine Feuerwiderstandsklasse ({rating}), die Öffnung nennt aber keine.",
+      "suggestion": "Geben Sie die Feuerwiderstandsklasse an, die die Abschottung einhalten muss."
+    },
+    "firestop_missing": {
+      "fail": "Das Wirtsbauteil hat eine Feuerwiderstandsklasse ({rating}), aber es ist keine Brandschutzabschottung vorgesehen.",
+      "suggestion": "Kennzeichnen Sie die Öffnung als abschottungspflichtig und nennen Sie das Abschottungssystem."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} ist für dieses Projekt als anzuwenden erklärt, gilt aber nicht mehr (ersetzt durch {successor}).",
+      "suggestion": "Wählen Sie in den Normeinstellungen des Projekts die gültige Ausgabe oder halten Sie fest, warum die ältere Ausgabe weiter gilt."
+    },
+    "superseded_reference": {
+      "fail": "Ein Datensatz vom Typ {record} zitiert {citation} aus einer nicht mehr gültigen Norm (ersetzt durch {successor}).",
+      "suggestion": "Prüfen Sie den Abschnitt in der gültigen Ausgabe und aktualisieren Sie den Verweis."
+    },
+    "unverified_reference": {
+      "fail": "{citation} stammt aus Beispieldaten, die noch nicht mit dem veröffentlichten Text abgeglichen sind.",
+      "suggestion": "Prüfen Sie Nummer und Titel anhand der amtlichen Ausgabe, bevor Sie sich darauf stützen."
+    },
+    "effective_dates": {
+      "fail": "{document} endet am {end}, bevor es am {start} beginnt.",
+      "suggestion": "Korrigieren Sie die Geltungsdaten des Dokuments."
     }
   }
 }

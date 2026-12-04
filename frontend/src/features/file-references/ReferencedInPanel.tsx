@@ -45,6 +45,10 @@ const TARGET_PLURAL: Record<TargetType, string> = {
   clash_run: 'clash runs',
   survey_traverse: 'survey traverses',
   survey_point_set: 'survey point sets',
+  document: 'documents',
+  dashboard: 'dashboards',
+  site_notice: 'site notices',
+  opening_request: 'opening requests',
 };
 
 function pluralizeSummary(byType: Map<TargetType, FileReferenceResponse[]>): string {

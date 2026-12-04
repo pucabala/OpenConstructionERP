@@ -42,6 +42,7 @@ import { useConfirm } from '@/shared/hooks/useConfirm';
 import { fetchProjectList } from '@/shared/lib/projectList';
 import { onlyChangedFields } from '@/shared/lib/apiHelpers';
 import { useToastStore } from '@/stores/useToastStore';
+import { IssueNoticeButton } from '@/features/site-notices/IssueNoticeButton';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import {
   fetchVisits,
@@ -69,6 +70,7 @@ import {
 } from './api';
 import { siteSupervisionGuide } from './siteSupervisionGuide';
 import { useSingleFlight } from '@/shared/hooks/useSingleFlight';
+import { IssueHubLink } from '@/features/issues/IssueHubLink';
 
 /* ── Constants ─────────────────────────────────────────────────────────── */
 
@@ -1090,7 +1092,9 @@ export function SiteSupervisionPage() {
         })}
         actions={
           <>
+            <IssueHubLink />
             <ModuleGuideButton content={siteSupervisionGuide} />
+            <IssueNoticeButton projectId={projectId} sourceType="supervision_entry" />
             <Button
               variant="primary"
               size="sm"

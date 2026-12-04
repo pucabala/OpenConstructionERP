@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "テーブル{table}には行があります。",
+  "document_tables.rules.empty_fail": "テーブル{table}は空です。",
+  "document_tables.rules.no_tables": "テーブルが見つかりませんでした。",
+  "document_tables.rules.numeric_ok": "テーブル{table}のすべての数値列に数値が入っています。",
+  "document_tables.rules.numeric_fail": "テーブル{table}、列{column}:「{value}」は数値ではありません。",
+  "document_tables.rules.header_ok": "テーブル{table}にはヘッダー行があります。",
+  "document_tables.rules.header_fail": "テーブル{table}にはヘッダー行がありません。列には番号が付けられます。",
   "costs.catalog_name_unavailable": "この名前は新しいカタログに使用できません。別の名前を選んでください。",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "下請契約"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "開口台帳",
+        "col_number": "番号",
+        "col_level": "階",
+        "col_host": "ホスト部材",
+        "col_title": "内容",
+        "col_system": "設備系統",
+        "col_size": "寸法 (mm)",
+        "col_fire": "耐火性能",
+        "col_seal": "区画処理工法",
+        "col_decided": "決定日",
+        "col_requesting": "申請部門",
+        "col_host_stable_id": "部材 ID",
+        "col_coordinates": "座標 (m)",
+        "register_filename": "kaikou-daichou"
+      },
+      "labels": {
+        "status": {
+          "draft": "下書き",
+          "submitted": "提出済み",
+          "under_review": "確認中",
+          "approved": "承認",
+          "approved_with_changes": "条件付き承認",
+          "rejected": "却下",
+          "built": "施工済み",
+          "verified": "検査済み",
+          "withdrawn": "取り下げ",
+          "resolved": "解消"
+        },
+        "system": {
+          "duct": "ダクト",
+          "pipe": "配管",
+          "cable_tray": "ケーブルラック",
+          "conduit": "電線管",
+          "busbar": "バスダクト",
+          "sprinkler": "スプリンクラー",
+          "drainage": "排水",
+          "gas": "ガス",
+          "other": "その他"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "課題台帳",
+        "col_reference": "参照",
+        "col_source": "発生源",
+        "col_title": "課題",
+        "col_status": "ステータス",
+        "col_priority": "優先度",
+        "col_assignee": "担当者",
+        "col_company": "会社",
+        "col_due": "期限",
+        "col_location": "場所",
+        "col_revision": "提起時リビジョン",
+        "empty_register": "この台帳に一致する課題はありません。",
+        "register_filename": "kadai-daicho"
+      },
+      "labels": {
+        "source": {
+          "punch": "パンチリスト項目",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "干渉",
+          "bcf": "BCFトピック",
+          "inspection": "検査",
+          "supervision": "監理所見",
+          "task": "タスク",
+          "defect": "不具合",
+          "commissioning": "試運転",
+          "neighbour": "近隣苦情",
+          "markup": "マークアップ",
+          "opening": "開口申請",
+          "site_notice": "現場通知"
+        },
+        "status": {
+          "open": "未対応",
+          "in_progress": "進行中",
+          "resolved": "解決済み",
+          "closed": "完了"
+        },
+        "priority": {
+          "critical": "重大",
+          "high": "高",
+          "medium": "中",
+          "low": "低",
+          "none": "なし"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "モニタリング警告",
       "notifications.monitoring.action.title": "モニタリング対応レベル",
       "notifications.monitoring.alarm.title": "モニタリング警報",
-      "notifications.monitoring.crossed.body": "測点 {point}: {displacement} mm、{rate} mm/day。"
+      "notifications.monitoring.crossed.body": "測点 {point}: {displacement} mm、{rate} mm/day。",
+      "notifications.bi.dashboard_snapshot.title": "ダッシュボードのスナップショットを保存しました",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard}のPDFスナップショットがプロジェクトのCDEにあります。",
+      "notification.opening_submitted_title": "確認待ちの開口申請",
+      "notification.opening_submitted_body": "{number} - {title}、期限 {due_date}",
+      "notification.opening_approved_title": "開口申請が承認されました",
+      "notification.opening_approved_with_changes_title": "開口が条件付きで承認されました",
+      "notification.opening_rejected_title": "開口申請が却下されました",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "課題が割り当てられました",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "課題への外部からの返信",
+      "notifications.issues.guest_response.body": "{guest}（{company}）が「{title}」に返信しました。"
     },
     "schedule_headers": {
       "headers": {
@@ -2735,7 +2845,15 @@
       "export_not_ready": "エクスポートはまだ準備できていません",
       "gps_pair": "緯度と経度は両方まとめて指定してください",
       "bad_ai_kinds": "キャプション、タグ、進捗、危険のいずれかを選んでください",
-      "file_missing": "写真ファイルがストレージにありません"
+      "file_missing": "写真ファイルがストレージにありません",
+      "walk_not_found": "現場巡回が見つかりません",
+      "walk_point_not_found": "この巡回に撮影ポイントが見つかりません",
+      "walk_route_not_found": "このルートの巡回はプロジェクトにありません",
+      "walk_too_many_points": "巡回のポイントは最大 {max} 個です",
+      "walk_station_taken": "ステーション {station} はこの巡回で既に使用されています",
+      "walk_reorder_mismatch": "新しい順序には巡回の全ポイントをちょうど1回ずつ含める必要があります",
+      "issue_module_unavailable": "この種類の課題のモジュールがインストールされていません",
+      "walk_without_sheet": "この巡回は図面シートに配置されていません"
     },
     "validation": {
       "taken_at_missing": "写真「{name}」には撮影日時がありません",
@@ -2758,6 +2876,18 @@
       "hazard_open_fix": "安全観察を記録し、写真をリンクしてください",
       "file_missing": "写真「{name}」のファイルがストレージにありません",
       "file_missing_fix": "写真を再アップロードするか、バックアップから復元してください"
+    },
+    "walk_validation": {
+      "point_off_sheet": "ポイント {station} はシートの外にあります",
+      "point_off_sheet_fix": "ポイントを図面上に移動してください",
+      "heading_missing": "ポイント {station} に方位がありません",
+      "heading_missing_fix": "パノラマ中心が向く方向を設定してください",
+      "point_not_captured": "ポイント {station} にはまだ写真がありません",
+      "point_not_captured_fix": "このポイントでパノラマを撮影してください",
+      "not_panorama": "ポイント {station} の写真は360°パノラマではありません",
+      "not_panorama_fix": "360°写真を撮影するか、写真をパノラマとして指定してください",
+      "panorama_small": "ポイント {station} のパノラマは幅 {width} px で、{min} px 未満です",
+      "panorama_small_fix": "より高い撮影解像度を使用してください"
     }
   },
   "capital_plan": {
@@ -2800,5 +2930,11 @@
   "monitoring.report.findings": "所見",
   "monitoring.report.no_profile": "プロファイルがありません。設定してください",
   "monitoring.report.ack_yes": "はい",
-  "monitoring.report.ack_no": "いいえ"
+  "monitoring.report.ack_no": "いいえ",
+  "issues_register": {
+    "overdue": "課題「{title}」は未完了で、期限は {due} でした",
+    "unassigned": "課題「{title}」は未完了で、担当者が割り当てられていません",
+    "stale": "課題「{title}」は {raised} に提起されました。現在のリビジョンは {current} です",
+    "urgent_no_due": "緊急課題「{title}」には期限が設定されていません"
+  }
 }

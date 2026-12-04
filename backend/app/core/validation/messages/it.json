@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Il {pct}% previsto per {period} contrasta con il {other_pct}% previsto per {other}; un piano cumulato non scende mai.",
       "suggestion": "Corregga le percentuali previste in modo che crescano da un periodo al successivo."
+    },
+    "location_hierarchy": {
+      "fail": "Un {kind} non può stare sotto un {parent_kind} ({ref}); la gerarchia è cantiere > edificio > livello > zona, locale o area della griglia.",
+      "suggestion": "Scegli un elemento padre di tipo superiore oppure cambia il tipo di questa ubicazione."
+    },
+    "location_polygon": {
+      "fail": "Il contorno di {ref} ha {points} punti utilizzabili; un contorno richiede almeno 3 punti all'interno del foglio (da 0 a 1).",
+      "suggestion": "Ridisegna il contorno sul foglio con almeno tre angoli."
+    },
+    "location_code_taken": {
+      "fail": "Il codice {code} è già usato da un'altra ubicazione di questo progetto.",
+      "suggestion": "Scegli un codice univoco all'interno del progetto."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} scende da {previous}% a {new}%; l'avanzamento di una zona normalmente non fa che salire.",
+      "suggestion": "Controlla la lettura oppure annota perché dei lavori sono stati rimossi o rifatti."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} non ha foto né note come evidenza, e questo progetto richiede evidenze per l'avanzamento.",
+      "suggestion": "Allega una foto o aggiungi una nota che descriva cosa è stato verificato in cantiere."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "La voce {ordinal} prende la quantità dalla sezione superiore, ma nessuna sezione sopra di essa è più collegata a elementi del modello",
       "suggestion": "Collega di nuovo la sezione a elementi del modello, oppure assegna alla voce elementi propri o una quantità manuale"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "L'esempio {value} della regola {skill} contraddice la regola.",
+      "suggestion": "Correggi l'esempio o la regola {skill} affinché concordino."
+    },
+    "template_unverified": {
+      "fail": "La regola {skill} proviene da un modello non verificato rispetto all'edizione vigente.",
+      "suggestion": "Verifica la regola {skill} rispetto alla norma vigente, poi salvala per confermarla."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "La tavola {document} a cui è agganciata questa segnalazione non esiste più.",
+      "suggestion": "Aggancia la segnalazione a una tavola ancora presente nel progetto oppure rimuovi il pin."
+    },
+    "version_missing": {
+      "fail": "La versione {version} della tavola a cui è agganciata questa segnalazione è stata eliminata.",
+      "suggestion": "Aggancia la segnalazione alla versione corrente della tavola."
+    },
+    "model_missing": {
+      "fail": "Il modello {model} a cui è agganciata questa segnalazione non esiste più.",
+      "suggestion": "Aggancia la segnalazione a elementi di un modello ancora presente nel progetto."
+    },
+    "elements_missing": {
+      "fail": "{count} elemento/i agganciato/i non sono nel modello, il primo {first}.",
+      "suggestion": "Seleziona di nuovo gli elementi nel modello corrente e riaggancia la segnalazione."
+    },
+    "sheet_superseded": {
+      "fail": "La segnalazione è agganciata a una revisione della tavola superata (rev. {revision}).",
+      "suggestion": "Controlla il pin sulla revisione corrente; viene riportato automaticamente."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Il tipo di widget {widget_type} non è registrato.",
+      "suggestion": "Scegli un tipo di widget registrato o abilita il modulo che lo fornisce."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Il widget legge il KPI {kpi_code}, che non è definito.",
+      "suggestion": "Scegli un KPI esistente o definiscilo come KPI personalizzato."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Il foro non ha dimensioni: un foro di forma {shape} deve essere dimensionato prima dell'invio.",
+      "suggestion": "Inserisci larghezza e altezza per un foro rettangolare, o il diametro per uno circolare."
+    },
+    "size_implausible": {
+      "fail": "Una dimensione del foro di {value} {unit} è fuori dall'intervallo plausibile.",
+      "suggestion": "Controlla unità e valore; i fori si inseriscono in millimetri."
+    },
+    "host_thickness_implausible": {
+      "fail": "Uno spessore di {value} {unit} non è plausibile per un muro, un solaio o una trave.",
+      "suggestion": "Controlla l'elemento ospitante e il suo spessore, o inserisci lo spessore a mano."
+    },
+    "beam_depth_ratio": {
+      "fail": "Un foro di {size} mm taglia più del {ratio} % di una trave alta {depth} mm.",
+      "suggestion": "Chiedi allo strutturista di verificare la trave, o sposta o riduci il foro."
+    },
+    "fire_rating_missing": {
+      "fail": "L'elemento ospitante è resistente al fuoco ({rating}) ma il foro non indica alcuna classe.",
+      "suggestion": "Indica la classe di resistenza al fuoco che la sigillatura deve mantenere."
+    },
+    "firestop_missing": {
+      "fail": "L'elemento ospitante è resistente al fuoco ({rating}) ma non è prevista alcuna sigillatura antincendio.",
+      "suggestion": "Indica che il foro richiede una sigillatura antincendio e specifica il sistema."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} è dichiarato applicabile a questo progetto ma non è più in vigore (sostituito da {successor}).",
+      "suggestion": "Selezionate l'edizione in vigore nelle impostazioni norme del progetto o annotate perché vale ancora l'edizione precedente."
+    },
+    "superseded_reference": {
+      "fail": "Un record di tipo {record} cita {citation}, da una norma non più in vigore (sostituita da {successor}).",
+      "suggestion": "Verificate il punto nell'edizione in vigore e aggiornate il riferimento."
+    },
+    "unverified_reference": {
+      "fail": "{citation} proviene da dati di esempio non ancora verificati sul testo pubblicato.",
+      "suggestion": "Verificate numero e titolo sull'edizione ufficiale prima di farvi affidamento."
+    },
+    "effective_dates": {
+      "fail": "{document} cessa di applicarsi il {end}, prima di entrare in vigore il {start}.",
+      "suggestion": "Correggete le date di validità del documento."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} non rispetta la maschera di denominazione (campi: {fields}). Nome suggerito: {suggestion}.",
+      "suggestion": "Rinomina il file con il nome suggerito oppure correggi i campi indicati."
+    },
+    "mask_configured": {
+      "fail": "Il progetto non ha una maschera di denominazione dei documenti, quindi i nomi dei file non vengono verificati.",
+      "suggestion": "Scegli un preset di denominazione nelle impostazioni CDE e imposta la modalità su avviso o blocco."
+    },
+    "originator_matches_org": {
+      "fail": "Il contenitore {name} ha il codice originatore {originator}, ma appartiene all'organizzazione {org_code}.",
+      "suggestion": "Imposta il campo originatore sul codice dell'organizzazione proprietaria oppure sposta il contenitore nell'organizzazione corretta."
     }
   }
 }

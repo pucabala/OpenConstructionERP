@@ -14,7 +14,10 @@ export type TargetKind =
   | 'diary'
   | 'safety_obs'
   | 'location'
-  | 'plan_pin';
+  | 'plan_pin'
+  | 'progress_entry'
+  | 'ncr'
+  | 'rfi';
 
 export type AIKind = 'caption' | 'tags' | 'progress' | 'hazard';
 
@@ -57,6 +60,12 @@ export interface ArchivePhoto {
   links: PhotoLink[];
   /** Albums of the same project this photo is in. */
   album_ids?: string[];
+  /** 360 capture, detected from the image or set by hand. */
+  is_panorama?: boolean;
+  projection?: string | null;
+  panorama_source?: 'xmp' | 'ratio' | 'manual' | string | null;
+  /** Downscaled texture for the 360 viewer; null for flat photos. */
+  preview_url?: string | null;
 }
 
 export interface PhotoPage {
@@ -197,7 +206,13 @@ export const fetchPhoto = (id: string) => apiGet<ArchivePhoto>(`/v1/photos/${id}
 
 export const patchPhoto = (
   id: string,
-  body: { caption?: string | null; category?: string; tags?: string[]; zone?: string | null },
+  body: {
+    caption?: string | null;
+    category?: string;
+    tags?: string[];
+    zone?: string | null;
+    location_id?: string | null;
+  },
 ) =>
   apiPatch<ArchivePhoto>(`/v1/photos/${id}/`, body);
 

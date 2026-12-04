@@ -31,7 +31,11 @@ class PunchItem(Base):
     # Keep punchlist installable without the contracts module; the service
     # validates that an assigned contract belongs to this same project.
     contract_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
-    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # The file version the issue was raised against; NULL = unknown or not raised on a file.
+    file_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), ForeignKey("oe_file_version.id", ondelete="SET NULL"), nullable=True, index=True, default=None
+    )
     page: Mapped[int | None] = mapped_column(Integer, nullable=True)
     location_x: Mapped[float | None] = mapped_column(Float, nullable=True)
     location_y: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -62,6 +66,9 @@ class PunchItem(Base):
     verified_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
     verified_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # Extra anchor detail beyond the sheet pin columns above (file version,
+    # region, model elements, viewpoint): an ``issue_anchors.schemas.LocationAnchor``.
+    location_anchor: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     metadata_: Mapped[dict] = mapped_column(  # type: ignore[assignment]
         "metadata",
         JSON,
@@ -104,6 +111,9 @@ class PunchItem(Base):
 
     # Optimistic-lock counter for offline sync (see app.core.optimistic_lock).
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+
+    # Shared project location (oe_locations_location); the free-text location fields stay as they are.
+    location_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
 
     def __repr__(self) -> str:
         return f"<PunchItem {self.title[:40]} ({self.status}/{self.priority})>"

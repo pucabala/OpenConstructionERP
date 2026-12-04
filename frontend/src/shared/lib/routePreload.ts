@@ -5,6 +5,11 @@
 // Keys must match navCatalog `to:` values exactly. The import() call is
 // idempotent — the bundler caches the module after the first resolve.
 
+import { heavyAllowedNow } from './demoHeavy';
+
+/** 3D/CAD pages: not preloaded until the server said heavy features may run. */
+export const HEAVY_ROUTES: ReadonlySet<string> = new Set(['/bim', '/model-review', '/pointcloud', '/design/editor']);
+
 const preloaders: Record<string, () => void> = {
   // ── Estimation & BOQ ──
   // No '/boq' entry. That route renders BOQListPage, which App.tsx imports
@@ -66,6 +71,7 @@ const preloaders: Record<string, () => void> = {
   '/survey/parcels': () => void import('@/features/land-parcels/LandParcelsPage'),
   '/survey/monitoring': () => void import('@/features/monitoring/MonitoringPage'),
   '/survey/stockpiles': () => void import('@/features/survey/StockpilesPage'),
+  '/openings': () => void import('@/features/openings/OpeningsPage'),
   '/survey/mine': () => void import('@/features/survey/MinePage'),
   '/survey/calc': () => void import('@/features/survey-calc/CalcPage'),
   '/assets': () => void import('@/features/bim/AssetsPage'),
@@ -162,6 +168,7 @@ const preloaders: Record<string, () => void> = {
   '/cost-benchmarks': () => void import('@/features/cost-benchmarks/CostBenchmarksPage'),
   '/crm': () => void import('@/features/crm'),
   '/win-loss': () => void import('@/features/win-loss'),
+  '/norms-registry': () => void import('@/features/norms-registry'),
   '/carbon': () => void import('@/features/carbon'),
   '/accommodation': () => void import('@/features/accommodation'),
   '/leasing': () => void import('@/features/leasing'),
@@ -220,6 +227,7 @@ export function preloadRouteOnHover(path: string): void {
   const base = qIdx === -1 ? path : path.slice(0, qIdx);
   const loader = preloaders[base];
   if (!loader) return;
+  if (HEAVY_ROUTES.has(base) && !heavyAllowedNow()) return;
   if (timers.has(base)) return; // already scheduled
   timers.set(
     base,

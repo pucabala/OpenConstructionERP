@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "表格 {table} 有数据行。",
+  "document_tables.rules.empty_fail": "表格 {table} 为空。",
+  "document_tables.rules.no_tables": "未找到表格。",
+  "document_tables.rules.numeric_ok": "表格 {table} 的每个数字列都是数字。",
+  "document_tables.rules.numeric_fail": "表格 {table}，列 {column}：“{value}”不是数字。",
+  "document_tables.rules.header_ok": "表格 {table} 有表头行。",
+  "document_tables.rules.header_fail": "表格 {table} 没有表头行；各列已编号。",
   "costs.catalog_name_unavailable": "该名称不能用于新目录，请换一个名称。",
   "app": {
     "name": "OpenConstructionERP",
@@ -1848,6 +1855,97 @@
           "subcontractor": "分包合同"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "洞口登记表",
+        "col_number": "编号",
+        "col_level": "楼层",
+        "col_host": "宿主构件",
+        "col_title": "说明",
+        "col_system": "系统",
+        "col_size": "尺寸 (mm)",
+        "col_fire": "耐火等级",
+        "col_seal": "封堵系统",
+        "col_decided": "决定日期",
+        "col_requesting": "申请专业",
+        "col_host_stable_id": "构件 ID",
+        "col_coordinates": "坐标 (m)",
+        "register_filename": "dongkou-dengjibiao"
+      },
+      "labels": {
+        "status": {
+          "draft": "草稿",
+          "submitted": "已提交",
+          "under_review": "审核中",
+          "approved": "已批准",
+          "approved_with_changes": "有条件批准",
+          "rejected": "已驳回",
+          "built": "已施工",
+          "verified": "已验收",
+          "withdrawn": "已撤回",
+          "resolved": "已解决"
+        },
+        "system": {
+          "duct": "风管",
+          "pipe": "管道",
+          "cable_tray": "电缆桥架",
+          "conduit": "线管",
+          "busbar": "母线槽",
+          "sprinkler": "喷淋",
+          "drainage": "排水",
+          "gas": "燃气",
+          "other": "其他"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "问题登记册",
+        "col_reference": "编号",
+        "col_source": "来源",
+        "col_title": "问题",
+        "col_status": "状态",
+        "col_priority": "优先级",
+        "col_assignee": "负责人",
+        "col_company": "公司",
+        "col_due": "截止日期",
+        "col_location": "位置",
+        "col_revision": "提出版本",
+        "empty_register": "没有符合此登记册的问题。",
+        "register_filename": "wenti-dengjice"
+      },
+      "labels": {
+        "source": {
+          "punch": "缺陷整改项",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "碰撞",
+          "bcf": "BCF 主题",
+          "inspection": "检查",
+          "supervision": "监理意见",
+          "task": "任务",
+          "defect": "缺陷",
+          "commissioning": "调试",
+          "neighbour": "邻里投诉",
+          "markup": "批注",
+          "opening": "洞口申请",
+          "site_notice": "现场通知"
+        },
+        "status": {
+          "open": "未处理",
+          "in_progress": "进行中",
+          "resolved": "已解决",
+          "closed": "已关闭"
+        },
+        "priority": {
+          "critical": "严重",
+          "high": "高",
+          "medium": "中",
+          "low": "低",
+          "none": "无"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2141,7 +2239,19 @@
       "notifications.monitoring.alert.title": "监测预警",
       "notifications.monitoring.action.title": "监测行动级别",
       "notifications.monitoring.alarm.title": "监测报警",
-      "notifications.monitoring.crossed.body": "测点 {point}：{displacement} mm，{rate} mm/day。"
+      "notifications.monitoring.crossed.body": "测点 {point}：{displacement} mm，{rate} mm/day。",
+      "notifications.bi.dashboard_snapshot.title": "仪表板快照已归档",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} 的 PDF 快照已存入项目 CDE。",
+      "notification.opening_submitted_title": "待审核的洞口申请",
+      "notification.opening_submitted_body": "{number} - {title}，截止 {due_date}",
+      "notification.opening_approved_title": "洞口申请已批准",
+      "notification.opening_approved_with_changes_title": "洞口已有条件批准",
+      "notification.opening_rejected_title": "洞口申请已驳回",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "一个问题已分配给您",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "外部人员回复了问题",
+      "notifications.issues.guest_response.body": "{guest}（{company}）回复了“{title}”。"
     },
     "schedule_headers": {
       "headers": {
@@ -2717,7 +2827,15 @@
       "export_not_ready": "导出尚未就绪",
       "gps_pair": "请同时设置纬度和经度",
       "bad_ai_kinds": "请选择说明、标签、进度或隐患",
-      "file_missing": "存储中没有该照片文件"
+      "file_missing": "存储中没有该照片文件",
+      "walk_not_found": "未找到现场巡查",
+      "walk_point_not_found": "此巡查中未找到拍摄点",
+      "walk_route_not_found": "项目中没有此路线的巡查",
+      "walk_too_many_points": "一次巡查最多可有 {max} 个点",
+      "walk_station_taken": "站点 {station} 已在此巡查中使用",
+      "walk_reorder_mismatch": "新顺序必须恰好包含巡查的每个点一次",
+      "issue_module_unavailable": "此类问题的模块未安装",
+      "walk_without_sheet": "此巡查未放置在图纸上"
     },
     "validation": {
       "taken_at_missing": "照片“{name}”没有拍摄时间",
@@ -2740,6 +2858,18 @@
       "hazard_open_fix": "请记录一条安全巡查并将照片关联到它",
       "file_missing": "存储中缺少照片“{name}”的文件",
       "file_missing_fix": "请重新上传照片，或从备份中恢复"
+    },
+    "walk_validation": {
+      "point_off_sheet": "点 {station} 位于图纸之外",
+      "point_off_sheet_fix": "请将该点移到图纸上",
+      "heading_missing": "点 {station} 没有朝向",
+      "heading_missing_fix": "请设置全景中心所朝的方向",
+      "point_not_captured": "点 {station} 尚无照片",
+      "point_not_captured_fix": "请在此点拍摄全景",
+      "not_panorama": "点 {station} 的照片不是 360° 全景",
+      "not_panorama_fix": "请拍摄 360° 照片或将照片标记为全景",
+      "panorama_small": "点 {station} 的全景宽 {width} px，低于 {min} px",
+      "panorama_small_fix": "请使用更高的拍摄分辨率"
     }
   },
   "capital_plan": {
@@ -2782,5 +2912,11 @@
   "monitoring.report.findings": "结论",
   "monitoring.report.no_profile": "没有剖面，请设置一个",
   "monitoring.report.ack_yes": "是",
-  "monitoring.report.ack_no": "否"
+  "monitoring.report.ack_no": "否",
+  "issues_register": {
+    "overdue": "问题“{title}”未关闭，截止日期为 {due}",
+    "unassigned": "问题“{title}”未关闭，且未指派负责人",
+    "stale": "问题“{title}”于 {raised} 提出；当前版本为 {current}",
+    "urgent_no_due": "紧急问题“{title}”未设置截止日期"
+  }
 }

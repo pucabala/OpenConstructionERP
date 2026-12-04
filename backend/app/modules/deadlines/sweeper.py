@@ -46,6 +46,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -63,6 +64,19 @@ from app.modules.projects.models import Project
 from app.modules.users.models import User
 
 logger = logging.getLogger(__name__)
+
+#: Date-driven upkeep other modules run on the sweeper's clock: ``(session, now)``.
+TickHook = Callable[[AsyncSession, datetime], Awaitable[None]]
+_SWEEP_HOOKS: dict[str, TickHook] = {}
+
+
+def register_tick_hook(name: str, hook: TickHook) -> None:
+    """Run ``hook`` inside the overdue sweep, in its own savepoint; re-registering a name replaces it.
+
+    Distinct from :func:`register_sweep_hook`, whose hooks get their own session after the sweep commits.
+    """
+    _SWEEP_HOOKS[name] = hook
+
 
 # Deadlines are day-grained, so an hourly cadence is ample and cheaper than the
 # approval SLA's 30-minute tick.
@@ -114,6 +128,7 @@ APPROACHING_NOTIFY: dict[str, int] = {
     "contracts_payment_plan": 7,
     deadlines_service.BUILT_MODULES: 30,
     "correspondence": 3,
+    "site_notices": 3,
 }
 
 # Sources whose reminder names the record itself (register number, project,
@@ -625,6 +640,12 @@ async def sweep_overdue(session: AsyncSession, *, now: datetime | None = None) -
             await deadlines_service.heal_stale_plan_forecasts(session)
     except Exception:
         logger.exception("Payment-plan forecast heal failed")
+    for name, hook in list(_SWEEP_HOOKS.items()):
+        try:
+            async with session.begin_nested():
+                await hook(session, now)
+        except Exception:
+            logger.exception("Sweep hook %s failed", name)
     actioned = 0
     for item in overdue:
         if item.days_overdue > ESCALATE_GRACE_DAYS + NUDGE_HORIZON_DAYS:
@@ -677,11 +698,37 @@ async def sweep_overdue(session: AsyncSession, *, now: datetime | None = None) -
     return actioned
 
 
+SweepHook = Callable[[AsyncSession], Awaitable[object]]
+#: Extra periodic jobs other modules ride on this timer instead of running a
+#: scheduler of their own (scheduled dashboard snapshots, say).
+SWEEP_HOOKS: dict[str, SweepHook] = {}
+
+
+def register_sweep_hook(name: str, hook: SweepHook) -> None:
+    """Run ``hook(session)`` on every sweeper tick, in its own session and commit."""
+    SWEEP_HOOKS[name] = hook
+
+
+async def run_sweep_hooks() -> list[str]:
+    """Run every registered hook; one failing hook never stops the others."""
+    ran: list[str] = []
+    for name, hook in list(SWEEP_HOOKS.items()):
+        try:
+            async with async_session_factory() as session:
+                await hook(session)
+                await session.commit()
+            ran.append(name)
+        except Exception:
+            logger.exception("deadline sweeper hook %s failed", name)
+    return ran
+
+
 async def _run_once() -> int:
     """Open a session, run one overdue sweep, commit. Returns nudges actioned."""
     async with async_session_factory() as session:
         actioned = await sweep_overdue(session)
         await session.commit()
+    await run_sweep_hooks()
     return actioned
 
 

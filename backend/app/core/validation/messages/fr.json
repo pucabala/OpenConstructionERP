@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Les {pct} % prévus pour {period} contredisent les {other_pct} % prévus pour {other} ; un plan cumulé ne diminue jamais.",
       "suggestion": "Corrigez les pourcentages prévus pour qu'ils augmentent d'une période à l'autre."
+    },
+    "location_hierarchy": {
+      "fail": "Un {kind} ne peut pas se trouver sous un {parent_kind} ({ref}) ; la hiérarchie est chantier > bâtiment > niveau > zone, pièce ou zone de grille.",
+      "suggestion": "Choisissez un parent d'un type supérieur ou changez le type de cet emplacement."
+    },
+    "location_polygon": {
+      "fail": "Le contour de {ref} compte {points} points exploitables ; un contour nécessite au moins 3 points à l'intérieur de la feuille (0 à 1).",
+      "suggestion": "Redessinez le contour sur la feuille avec au moins trois angles."
+    },
+    "location_code_taken": {
+      "fail": "Le code {code} est déjà utilisé par un autre emplacement de ce projet.",
+      "suggestion": "Choisissez un code unique dans le projet."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} passe de {previous} % à {new} % ; l'avancement d'une zone ne fait normalement qu'augmenter.",
+      "suggestion": "Vérifiez le relevé ou notez pourquoi des travaux ont été retirés ou refaits."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} n'a ni photo ni note comme preuve, et ce projet exige des preuves pour l'avancement.",
+      "suggestion": "Joignez une photo ou ajoutez une note décrivant ce qui a été vérifié sur le chantier."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "La position {ordinal} reprend sa quantité de la section parente, mais aucune section au-dessus n'est plus liée à des éléments de la maquette",
       "suggestion": "Liez de nouveau la section à des éléments de la maquette, ou donnez à la ligne ses propres éléments ou une quantité manuelle"
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} ne respecte pas la convention de nommage (champs : {fields}). Nom proposé : {suggestion}.",
+      "suggestion": "Renommez le fichier selon la proposition ou corrigez les champs indiqués."
+    },
+    "mask_configured": {
+      "fail": "Le projet n'a pas de convention de nommage des documents, les noms de fichiers ne sont pas contrôlés.",
+      "suggestion": "Choisissez un modèle dans les paramètres du CDE et réglez le mode sur avertir ou bloquer."
+    },
+    "originator_matches_org": {
+      "fail": "Le conteneur {name} porte le code d'émetteur {originator}, mais il appartient à l'organisation {org_code}.",
+      "suggestion": "Indiquez le code de l'organisation propriétaire comme émetteur ou rattachez le conteneur à la bonne organisation."
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "L'exemple {value} de la règle {skill} contredit la règle.",
+      "suggestion": "Corrigez l'exemple ou la règle {skill} pour qu'ils concordent."
+    },
+    "template_unverified": {
+      "fail": "La règle {skill} provient d'un modèle non vérifié par rapport à l'édition en vigueur.",
+      "suggestion": "Vérifiez la règle {skill} par rapport à la norme en vigueur, puis enregistrez-la pour confirmer."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "La feuille {document} à laquelle ce problème est épinglé n'existe plus.",
+      "suggestion": "Épinglez le problème à une feuille encore présente dans le projet, ou supprimez l'épingle."
+    },
+    "version_missing": {
+      "fail": "La version {version} de la feuille à laquelle ce problème est épinglé a été supprimée.",
+      "suggestion": "Épinglez le problème à la version actuelle de la feuille."
+    },
+    "model_missing": {
+      "fail": "La maquette {model} à laquelle ce problème est épinglé n'existe plus.",
+      "suggestion": "Épinglez le problème à des éléments d'une maquette encore présente dans le projet."
+    },
+    "elements_missing": {
+      "fail": "{count} élément(s) épinglé(s) ne sont pas dans la maquette, premier : {first}.",
+      "suggestion": "Sélectionnez à nouveau les éléments dans la maquette actuelle et ré-épinglez le problème."
+    },
+    "sheet_superseded": {
+      "fail": "Le problème est épinglé à une révision de feuille remplacée (indice {revision}).",
+      "suggestion": "Vérifiez l'épingle sur la révision actuelle ; elle est reportée automatiquement."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Le type de widget {widget_type} n'est pas enregistré.",
+      "suggestion": "Choisissez un type de widget enregistré ou activez le module qui le fournit."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Le widget lit le KPI {kpi_code}, qui n'est pas défini.",
+      "suggestion": "Choisissez un KPI existant ou définissez-le comme KPI personnalisé."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "La réservation n'a pas de dimensions : une réservation de forme {shape} doit être dimensionnée avant l'envoi.",
+      "suggestion": "Saisissez la largeur et la hauteur d'une réservation rectangulaire, ou le diamètre d'une réservation ronde."
+    },
+    "size_implausible": {
+      "fail": "Une dimension de réservation de {value} {unit} sort de la plage plausible.",
+      "suggestion": "Vérifiez l'unité et la valeur ; les réservations se saisissent en millimètres."
+    },
+    "host_thickness_implausible": {
+      "fail": "Une épaisseur de {value} {unit} n'est pas plausible pour un mur, une dalle ou une poutre.",
+      "suggestion": "Vérifiez l'élément support et son épaisseur, ou saisissez l'épaisseur à la main."
+    },
+    "beam_depth_ratio": {
+      "fail": "Une réservation de {size} mm entaille plus de {ratio} % d'une poutre de {depth} mm de hauteur.",
+      "suggestion": "Faites vérifier la poutre par l'ingénieur structure, ou déplacez ou réduisez la réservation."
+    },
+    "fire_rating_missing": {
+      "fail": "L'élément support est coupe-feu ({rating}) mais la réservation n'indique aucun degré coupe-feu.",
+      "suggestion": "Indiquez le degré coupe-feu que le calfeutrement doit conserver."
+    },
+    "firestop_missing": {
+      "fail": "L'élément support est coupe-feu ({rating}) mais aucun calfeutrement coupe-feu n'est prévu.",
+      "suggestion": "Indiquez que la réservation doit être calfeutrée et nommez le système de calfeutrement."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} est déclaré applicable à ce projet mais n'est plus en vigueur (remplacé par {successor}).",
+      "suggestion": "Choisissez l'édition en vigueur dans les paramètres de normes du projet, ou indiquez pourquoi l'ancienne édition s'applique encore."
+    },
+    "superseded_reference": {
+      "fail": "Un enregistrement de type {record} cite {citation}, issu d'une norme qui n'est plus en vigueur (remplacée par {successor}).",
+      "suggestion": "Vérifiez l'article dans l'édition en vigueur et mettez la référence à jour."
+    },
+    "unverified_reference": {
+      "fail": "{citation} provient de données d'exemple pas encore vérifiées sur le texte publié.",
+      "suggestion": "Vérifiez le numéro et le titre sur l'édition officielle avant de vous y fier."
+    },
+    "effective_dates": {
+      "fail": "{document} cesse de s'appliquer le {end}, avant son entrée en vigueur le {start}.",
+      "suggestion": "Corrigez les dates d'application du document."
     }
   }
 }

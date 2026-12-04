@@ -89,6 +89,8 @@ def _to_response(item: object) -> NCRResponse:
         location_accuracy_m=item.location_accuracy_m,  # type: ignore[attr-defined]
         linked_inspection_id=item.linked_inspection_id,  # type: ignore[attr-defined]
         change_order_id=item.change_order_id,  # type: ignore[attr-defined]
+        document_id=getattr(item, "document_id", None),
+        file_version_id=getattr(item, "file_version_id", None),
         due_date=item.due_date,  # type: ignore[attr-defined]
         verified_by=item.verified_by,  # type: ignore[attr-defined]
         verified_at=item.verified_at,  # type: ignore[attr-defined]
@@ -110,6 +112,7 @@ async def list_ncrs(
     type_filter: str | None = Query(default=None, alias="type"),
     status_filter: str | None = Query(default=None, alias="status"),
     severity: str | None = Query(default=None),
+    location_id: uuid.UUID | None = Query(default=None),
     service: NCRService = Depends(_get_service),
 ) -> NCRListResponse:
     """List non-conformance reports for a project, with the size of the set.
@@ -126,6 +129,7 @@ async def list_ncrs(
         ncr_type=type_filter,
         status_filter=status_filter,
         severity=severity,
+        location_id=location_id,
     )
     return NCRListResponse(
         items=[_to_response(n) for n in ncrs],

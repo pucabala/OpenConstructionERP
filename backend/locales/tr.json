@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "{table} tablosunda satırlar var.",
+  "document_tables.rules.empty_fail": "{table} tablosu boş.",
+  "document_tables.rules.no_tables": "Hiç tablo bulunamadı.",
+  "document_tables.rules.numeric_ok": "{table} tablosunun her sayı sütunu sayı içeriyor.",
+  "document_tables.rules.numeric_fail": "{table} tablosu, {column} sütunu: \"{value}\" bir sayı değil.",
+  "document_tables.rules.header_ok": "{table} tablosunda başlık satırı var.",
+  "document_tables.rules.header_fail": "{table} tablosunda başlık satırı yok; sütunları numaralandırıldı.",
   "costs.catalog_name_unavailable": "Bu ad yeni bir katalog için kullanılamaz. Başka bir ad seçin.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1844,6 +1851,97 @@
           "subcontractor": "Alt yüklenici sözleşmesi"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Boşluk Listesi",
+        "col_number": "No.",
+        "col_level": "Kat",
+        "col_host": "Taşıyıcı eleman",
+        "col_title": "Açıklama",
+        "col_system": "Sistem",
+        "col_size": "Ölçü (mm)",
+        "col_fire": "Yangın dayanımı",
+        "col_seal": "Yalıtım sistemi",
+        "col_decided": "Karar tarihi",
+        "col_requesting": "Talep eden disiplin",
+        "col_host_stable_id": "Eleman kimliği",
+        "col_coordinates": "Koordinatlar (m)",
+        "register_filename": "bosluk-listesi"
+      },
+      "labels": {
+        "status": {
+          "draft": "Taslak",
+          "submitted": "Gönderildi",
+          "under_review": "İncelemede",
+          "approved": "Onaylandı",
+          "approved_with_changes": "Değişikliklerle onaylandı",
+          "rejected": "Reddedildi",
+          "built": "Yapıldı",
+          "verified": "Doğrulandı",
+          "withdrawn": "Geri çekildi",
+          "resolved": "Çözüldü"
+        },
+        "system": {
+          "duct": "Hava kanalı",
+          "pipe": "Boru",
+          "cable_tray": "Kablo tavası",
+          "conduit": "Koruyucu boru",
+          "busbar": "Busbar",
+          "sprinkler": "Sprinkler",
+          "drainage": "Drenaj",
+          "gas": "Gaz",
+          "other": "Diğer"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Sorun Kaydı",
+        "col_reference": "Ref.",
+        "col_source": "Kaynak",
+        "col_title": "Sorun",
+        "col_status": "Durum",
+        "col_priority": "Öncelik",
+        "col_assignee": "Sorumlu",
+        "col_company": "Firma",
+        "col_due": "Son Tarih",
+        "col_location": "Konum",
+        "col_revision": "Açıldığı rev.",
+        "empty_register": "Bu kayıtla eşleşen sorun yok.",
+        "register_filename": "sorun-kaydi"
+      },
+      "labels": {
+        "source": {
+          "punch": "Eksik/kusur kalemi",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Çakışma",
+          "bcf": "BCF konusu",
+          "inspection": "Denetim",
+          "supervision": "Gözetim notu",
+          "task": "Görev",
+          "defect": "Kusur",
+          "commissioning": "Devreye alma",
+          "neighbour": "Komşu şikâyeti",
+          "markup": "İşaretleme",
+          "opening": "Açıklık talebi",
+          "site_notice": "Şantiye bildirimi"
+        },
+        "status": {
+          "open": "Açık",
+          "in_progress": "Devam ediyor",
+          "resolved": "Çözüldü",
+          "closed": "Kapalı"
+        },
+        "priority": {
+          "critical": "Kritik",
+          "high": "Yüksek",
+          "medium": "Orta",
+          "low": "Düşük",
+          "none": "Yok"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2137,7 +2235,19 @@
       "notifications.monitoring.alert.title": "İzleme uyarısı",
       "notifications.monitoring.action.title": "İzleme eylem seviyesi",
       "notifications.monitoring.alarm.title": "İzleme alarmı",
-      "notifications.monitoring.crossed.body": "Nokta {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Nokta {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Pano anlık görüntüsü kaydedildi",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} panosunun PDF anlık görüntüsü projenin CDE'sinde.",
+      "notification.opening_submitted_title": "İncelenecek boşluk talebi",
+      "notification.opening_submitted_body": "{number} - {title}, son tarih {due_date}",
+      "notification.opening_approved_title": "Boşluk talebi onaylandı",
+      "notification.opening_approved_with_changes_title": "Boşluk değişikliklerle onaylandı",
+      "notification.opening_rejected_title": "Boşluk talebi reddedildi",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Size bir sorun atandı",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Bir soruna dışarıdan yanıt",
+      "notifications.issues.guest_response.body": "{guest} ({company}) \"{title}\" kaydına yanıt verdi."
     },
     "schedule_headers": {
       "headers": {
@@ -2701,7 +2811,15 @@
       "export_not_ready": "Dışa aktarım henüz hazır değil",
       "gps_pair": "Enlem ve boylamı birlikte girin",
       "bad_ai_kinds": "Açıklama, etiket, ilerleme veya tehlike seçin",
-      "file_missing": "Fotoğraf dosyası depolamada yok"
+      "file_missing": "Fotoğraf dosyası depolamada yok",
+      "walk_not_found": "Saha turu bulunamadı",
+      "walk_point_not_found": "Çekim noktası bu turda bulunamadı",
+      "walk_route_not_found": "Projede bu rotaya sahip bir tur yok",
+      "walk_too_many_points": "Bir turda en fazla {max} nokta olabilir",
+      "walk_station_taken": "{station} istasyonu bu turda zaten kullanılıyor",
+      "walk_reorder_mismatch": "Yeni sıra, turun her noktasını tam olarak bir kez içermelidir",
+      "issue_module_unavailable": "Bu sorun türünün modülü kurulu değil",
+      "walk_without_sheet": "Bu tur bir çizim paftasına yerleştirilmemiş"
     },
     "validation": {
       "taken_at_missing": "'{name}' fotoğrafında çekim zamanı yok",
@@ -2724,6 +2842,18 @@
       "hazard_open_fix": "Bir iş güvenliği gözlemi kaydedin ve fotoğrafı ona bağlayın",
       "file_missing": "'{name}' fotoğrafının dosyası depolamada yok",
       "file_missing_fix": "Fotoğrafı yeniden yükleyin veya yedekten geri getirin"
+    },
+    "walk_validation": {
+      "point_off_sheet": "{station} noktası paftanın dışında",
+      "point_off_sheet_fix": "Noktayı çizimin üzerine taşıyın",
+      "heading_missing": "{station} noktasının yönü yok",
+      "heading_missing_fix": "Panorama merkezinin baktığı yönü belirleyin",
+      "point_not_captured": "{station} noktasının henüz fotoğrafı yok",
+      "point_not_captured_fix": "Bu noktada bir panorama çekin",
+      "not_panorama": "{station} noktasındaki fotoğraf 360° panorama değil",
+      "not_panorama_fix": "360° fotoğraf çekin veya fotoğrafı panorama olarak işaretleyin",
+      "panorama_small": "{station} noktasındaki panorama {width} px genişliğinde, {min} px altında",
+      "panorama_small_fix": "Daha yüksek çekim çözünürlüğü kullanın"
     }
   },
   "capital_plan": {
@@ -2766,5 +2896,11 @@
   "monitoring.report.findings": "Bulgular",
   "monitoring.report.no_profile": "Profil yok, bir profil belirleyin",
   "monitoring.report.ack_yes": "Evet",
-  "monitoring.report.ack_no": "Hayır"
+  "monitoring.report.ack_no": "Hayır",
+  "issues_register": {
+    "overdue": "'{title}' sorunu açık ve son tarihi {due} idi",
+    "unassigned": "'{title}' sorunu açık ve kimseye atanmamış",
+    "stale": "'{title}' sorunu {raised} tarihinde açıldı; güncel revizyon {current}",
+    "urgent_no_due": "Acil '{title}' sorununun son tarihi yok"
+  }
 }

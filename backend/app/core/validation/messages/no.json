@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "De planlagte {pct} % for {period} strider mot {other_pct} % planlagt for {other}; en kumulativ plan synker aldri.",
       "suggestion": "Rett de planlagte prosentene slik at de stiger fra periode til periode."
+    },
+    "location_hierarchy": {
+      "fail": "En {kind} kan ikke ligge under en {parent_kind} ({ref}); hierarkiet er byggeplass > bygning > etasje > sone, rom eller rutenettområde.",
+      "suggestion": "Velg en overordnet av høyere type, eller endre typen på denne lokasjonen."
+    },
+    "location_polygon": {
+      "fail": "Omrisset til {ref} har {points} brukbare punkter; et omriss trenger minst 3 punkter innenfor arket (0 til 1).",
+      "suggestion": "Tegn omrisset på nytt på arket med minst tre hjørner."
+    },
+    "location_code_taken": {
+      "fail": "Koden {code} brukes allerede av en annen lokasjon i dette prosjektet.",
+      "suggestion": "Velg en kode som er unik i prosjektet."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} faller fra {previous} % til {new} %; fremdriften i en sone stiger normalt bare.",
+      "suggestion": "Kontroller avlesningen, eller noter hvorfor arbeid er fjernet eller gjort om."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} har verken bilde eller notat som dokumentasjon, og dette prosjektet krever dokumentasjon for fremdrift.",
+      "suggestion": "Legg ved et bilde eller et notat om hva som ble kontrollert på byggeplassen."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Post {ordinal} henter mengden fra den overordnede seksjonen, men ingen seksjon over den er lenger knyttet til modellelementer",
       "suggestion": "Knytt seksjonen til modellelementer igjen, eller gi posten egne elementer eller en manuell mengde"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Eksempelet {value} for regel {skill} er i strid med regelen.",
+      "suggestion": "Rett eksempelet eller regel {skill} slik at de stemmer overens."
+    },
+    "template_unverified": {
+      "fail": "Regel {skill} kommer fra en mal som ikke er kontrollert mot gjeldende utgave.",
+      "suggestion": "Kontroller regel {skill} mot gjeldende standard, og lagre den for å bekrefte."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Tegningen {document} som dette problemet er festet til, finnes ikke lenger.",
+      "suggestion": "Fest problemet til en tegning som fortsatt er i prosjektet, eller fjern nålen."
+    },
+    "version_missing": {
+      "fail": "Tegningsversjonen {version} som dette problemet er festet til, er slettet.",
+      "suggestion": "Fest problemet til gjeldende versjon av tegningen."
+    },
+    "model_missing": {
+      "fail": "Modellen {model} som dette problemet er festet til, finnes ikke lenger.",
+      "suggestion": "Fest problemet til elementer i en modell som fortsatt er i prosjektet."
+    },
+    "elements_missing": {
+      "fail": "{count} festede element(er) er ikke i modellen, første {first}.",
+      "suggestion": "Velg elementene på nytt i gjeldende modell og fest problemet på nytt."
+    },
+    "sheet_superseded": {
+      "fail": "Problemet er festet til en erstattet tegningsrevisjon (rev. {revision}).",
+      "suggestion": "Kontroller nålen på gjeldende revisjon; den overføres automatisk."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Widget-typen {widget_type} er ikke registrert.",
+      "suggestion": "Velg en registrert widget-type, eller aktiver modulen som leverer den."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Widgeten leser KPI-en {kpi_code}, som ikke er definert.",
+      "suggestion": "Velg en eksisterende KPI, eller definer den som en egendefinert KPI."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Utsparingen har ingen mål: en utsparing med formen {shape} trenger mål før den sendes inn.",
+      "suggestion": "Angi bredde og høyde for en rektangulær utsparing, eller diameteren for en rund."
+    },
+    "size_implausible": {
+      "fail": "Et utsparingsmål på {value} {unit} ligger utenfor det sannsynlige området.",
+      "suggestion": "Kontroller enhet og verdi; utsparinger angis i millimeter."
+    },
+    "host_thickness_implausible": {
+      "fail": "En tykkelse på {value} {unit} er ikke sannsynlig for en vegg, et dekke eller en bjelke.",
+      "suggestion": "Kontroller den bærende bygningsdelen og tykkelsen, eller angi tykkelsen manuelt."
+    },
+    "beam_depth_ratio": {
+      "fail": "En utsparing på {size} mm svekker mer enn {ratio} % av en {depth} mm høy bjelke.",
+      "suggestion": "Be den rådgivende ingeniøren byggteknikk kontrollere bjelken, eller flytt eller reduser utsparingen."
+    },
+    "fire_rating_missing": {
+      "fail": "Bygningsdelen har brannklasse ({rating}), men utsparingen angir ingen.",
+      "suggestion": "Angi brannklassen som gjennomføringstettingen må opprettholde."
+    },
+    "firestop_missing": {
+      "fail": "Bygningsdelen har brannklasse ({rating}), men ingen branntetting er foreskrevet.",
+      "suggestion": "Merk at utsparingen krever branntetting, og angi systemet."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} er oppgitt som gjeldende for prosjektet, men gjelder ikke lenger (erstattet av {successor}).",
+      "suggestion": "Velg gjeldende utgave i prosjektets norminnstillinger, eller noter hvorfor den eldre utgaven fortsatt gjelder."
+    },
+    "superseded_reference": {
+      "fail": "En post av typen {record} viser til {citation} fra en norm som ikke lenger gjelder (erstattet av {successor}).",
+      "suggestion": "Kontroller punktet i gjeldende utgave og oppdater henvisningen."
+    },
+    "unverified_reference": {
+      "fail": "{citation} kommer fra eksempeldata som ennå ikke er kontrollert mot den publiserte teksten.",
+      "suggestion": "Kontroller nummer og tittel mot den offisielle utgaven før du stoler på dem."
+    },
+    "effective_dates": {
+      "fail": "{document} slutter å gjelde {end}, før den trer i kraft {start}.",
+      "suggestion": "Rett dokumentets gyldighetsdatoer."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} følger ikke navnemasken (felt: {fields}). Foreslått navn: {suggestion}.",
+      "suggestion": "Gi filen det foreslåtte navnet, eller korriger de oppførte feltene."
+    },
+    "mask_configured": {
+      "fail": "Prosjektet har ingen navnemaske for dokumenter, så filnavn kontrolleres ikke.",
+      "suggestion": "Velg en navneforhåndsinnstilling i CDE-innstillingene og sett modus til advarsel eller blokkering."
+    },
+    "originator_matches_org": {
+      "fail": "Containeren {name} har originatorkode {originator}, men tilhører organisasjonen {org_code}.",
+      "suggestion": "Sett originatorfeltet til eierorganisasjonens kode, eller flytt containeren til riktig organisasjon."
     }
   }
 }

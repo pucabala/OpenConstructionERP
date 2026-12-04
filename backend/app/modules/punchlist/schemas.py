@@ -54,6 +54,7 @@ class PunchItemCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     description: str = Field(default="", max_length=5000)
     document_id: str | None = Field(default=None, max_length=36)
+    file_version_id: UUID | None = None
     page: int | None = Field(default=None, ge=1)
     location_x: float | None = Field(default=None, ge=0.0, le=1.0)
     location_y: float | None = Field(default=None, ge=0.0, le=1.0)
@@ -80,6 +81,7 @@ class PunchItemCreate(BaseModel):
     rework_cost: str | None = Field(default=None, max_length=40)
     rework_cost_currency: str = Field(default="USD", max_length=3)
     metadata: dict[str, Any] = Field(default_factory=dict)
+    location_id: UUID | None = None
 
     @field_validator("rework_cost")
     @classmethod
@@ -120,6 +122,7 @@ class PunchItemUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = Field(default=None, max_length=5000)
     document_id: str | None = Field(default=None, max_length=36)
+    file_version_id: UUID | None = None
     page: int | None = Field(default=None, ge=1)
     location_x: float | None = Field(default=None, ge=0.0, le=1.0)
     location_y: float | None = Field(default=None, ge=0.0, le=1.0)
@@ -144,6 +147,7 @@ class PunchItemUpdate(BaseModel):
     rework_cost: str | None = Field(default=None, max_length=40)
     rework_cost_currency: str | None = Field(default=None, max_length=3)
     metadata: dict[str, Any] | None = None
+    location_id: UUID | None = None
 
     @field_validator("rework_cost")
     @classmethod
@@ -180,6 +184,7 @@ class PunchItemResponse(BaseModel):
     title: str
     description: str = ""
     document_id: str | None = None
+    file_version_id: UUID | None = None
     page: int | None = None
     location_x: float | None = None
     location_y: float | None = None
@@ -213,10 +218,13 @@ class PunchItemResponse(BaseModel):
     #: Who ``verified_by`` names - same rule as ``assigned_to_name``.
     verified_by_name: str | None = None
     created_by: str | None = None
+    # Sheet / model pin (issue_anchors.schemas.LocationAnchor), NULL when not pinned.
+    location_anchor: dict[str, Any] | None = None
     metadata: dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_")
     reopen_history: list[dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+    location_id: UUID | None = None
 
 
 class PunchItemListResponse(BaseModel):

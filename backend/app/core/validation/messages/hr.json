@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Planiranih {pct} % za {period} proturječi s {other_pct} % planiranih za {other}; kumulativni plan nikada ne pada.",
       "suggestion": "Ispravite planirane postotke tako da rastu od razdoblja do razdoblja."
+    },
+    "location_hierarchy": {
+      "fail": "{kind} ne može biti ispod elementa {parent_kind} ({ref}); hijerarhija je gradilište > zgrada > etaža > zona, prostorija ili područje mreže.",
+      "suggestion": "Odaberite nadređeni element višeg tipa ili promijenite tip ove lokacije."
+    },
+    "location_polygon": {
+      "fail": "Obris {ref} ima {points} upotrebljivih točaka; obris treba najmanje 3 točke unutar lista (0 do 1).",
+      "suggestion": "Ponovno nacrtajte obris na listu s najmanje tri kuta."
+    },
+    "location_code_taken": {
+      "fail": "Šifru {code} već koristi druga lokacija ovog projekta.",
+      "suggestion": "Odaberite šifru koja je jedinstvena unutar projekta."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} pada s {previous} % na {new} %; napredak zone obično samo raste.",
+      "suggestion": "Provjerite očitanje ili zabilježite zašto je rad uklonjen ili ponovljen."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} nema fotografiju ni bilješku kao dokaz, a ovaj projekt traži dokaze o napretku.",
+      "suggestion": "Priložite fotografiju ili dodajte bilješku o tome što je provjereno na gradilištu."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Stavka {ordinal} preuzima količinu iz nadređenog odjeljka, ali nijedan odjeljak iznad nje više nije povezan s elementima modela",
       "suggestion": "Ponovno povežite odjeljak s elementima modela ili stavci dodijelite vlastite elemente ili ručnu količinu"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Primjer {value} pravila {skill} proturječi pravilu.",
+      "suggestion": "Ispravite primjer ili pravilo {skill} kako bi se slagali."
+    },
+    "template_unverified": {
+      "fail": "Pravilo {skill} potječe iz predloška koji nije provjeren prema važećem izdanju.",
+      "suggestion": "Provjerite pravilo {skill} prema važećoj normi, zatim ga spremite za potvrdu."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "List {document} za koji je ovaj problem prikvačen više ne postoji.",
+      "suggestion": "Prikvačite problem za list koji je još u projektu ili uklonite pin."
+    },
+    "version_missing": {
+      "fail": "Verzija lista {version} za koju je ovaj problem prikvačen je izbrisana.",
+      "suggestion": "Prikvačite problem za trenutnu verziju lista."
+    },
+    "model_missing": {
+      "fail": "Model {model} za koji je ovaj problem prikvačen više ne postoji.",
+      "suggestion": "Prikvačite problem za elemente modela koji je još u projektu."
+    },
+    "elements_missing": {
+      "fail": "Prikvačeni elementi ({count}) nisu u modelu, prvi: {first}.",
+      "suggestion": "Ponovno odaberite elemente u trenutnom modelu i ponovno prikvačite problem."
+    },
+    "sheet_superseded": {
+      "fail": "Problem je prikvačen za zamijenjenu reviziju lista (rev. {revision}).",
+      "suggestion": "Provjerite pin na trenutnoj reviziji; prenosi se automatski."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Vrsta widgeta {widget_type} nije registrirana.",
+      "suggestion": "Odaberite registriranu vrstu widgeta ili omogućite modul koji je pruža."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Widget čita KPI {kpi_code}, koji nije definiran.",
+      "suggestion": "Odaberite postojeći KPI ili ga definirajte kao prilagođeni KPI."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Otvor nema dimenzije: otvor oblika {shape} treba dimenzije prije slanja.",
+      "suggestion": "Unesite širinu i visinu pravokutnog otvora ili promjer okruglog."
+    },
+    "size_implausible": {
+      "fail": "Dimenzija otvora od {value} {unit} izvan je vjerodostojnog raspona.",
+      "suggestion": "Provjerite jedinicu i vrijednost; otvori se unose u milimetrima."
+    },
+    "host_thickness_implausible": {
+      "fail": "Debljina od {value} {unit} nije vjerodostojna za zid, ploču ili gredu.",
+      "suggestion": "Provjerite nosivi element i njegovu debljinu ili debljinu unesite ručno."
+    },
+    "beam_depth_ratio": {
+      "fail": "Otvor od {size} mm slabi više od {ratio} % grede visine {depth} mm.",
+      "suggestion": "Zatražite od statičara provjeru grede ili pomaknite ili smanjite otvor."
+    },
+    "fire_rating_missing": {
+      "fail": "Nosivi element ima otpornost na požar ({rating}), a otvor je ne navodi.",
+      "suggestion": "Unesite otpornost na požar koju brtvljenje prodora mora zadržati."
+    },
+    "firestop_missing": {
+      "fail": "Nosivi element ima otpornost na požar ({rating}), ali nije predviđeno protupožarno brtvljenje.",
+      "suggestion": "Označite da otvor treba protupožarno brtvljenje i navedite sustav."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} je naveden kao primjenjiv na ovaj projekt, ali više nije važeći (zamijenjen s {successor}).",
+      "suggestion": "Odaberite važeće izdanje u postavkama normi projekta ili zabilježite zašto se starije izdanje i dalje primjenjuje."
+    },
+    "superseded_reference": {
+      "fail": "Zapis vrste {record} poziva se na {citation} iz norme koja više nije važeća (zamijenjena s {successor}).",
+      "suggestion": "Provjerite točku u važećem izdanju i ažurirajte poziv."
+    },
+    "unverified_reference": {
+      "fail": "{citation} potječe iz primjernih podataka koji još nisu provjereni prema objavljenom tekstu.",
+      "suggestion": "Provjerite broj i naslov prema službenom izdanju prije nego što se na njih oslonite."
+    },
+    "effective_dates": {
+      "fail": "{document} prestaje važiti {end}, prije početka važenja {start}.",
+      "suggestion": "Ispravite datume važenja dokumenta."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} ne odgovara masci za imenovanje (polja: {fields}). Predloženi naziv: {suggestion}.",
+      "suggestion": "Preimenujte datoteku u predloženi naziv ili ispravite navedena polja."
+    },
+    "mask_configured": {
+      "fail": "Projekt nema masku za imenovanje dokumenata, pa se nazivi datoteka ne provjeravaju.",
+      "suggestion": "Odaberite predložak imenovanja u postavkama CDE-a i postavite način rada na upozorenje ili blokiranje."
+    },
+    "originator_matches_org": {
+      "fail": "Spremnik {name} ima kod izvora {originator}, ali pripada organizaciji {org_code}.",
+      "suggestion": "Postavite polje izvora na kod organizacije vlasnice ili premjestite spremnik u ispravnu organizaciju."
     }
   }
 }

@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "A(z) {table} táblázat sorokat tartalmaz.",
+  "document_tables.rules.empty_fail": "A(z) {table} táblázat üres.",
+  "document_tables.rules.no_tables": "Nem található táblázat.",
+  "document_tables.rules.numeric_ok": "A(z) {table} táblázat minden szám oszlopa számokat tartalmaz.",
+  "document_tables.rules.numeric_fail": "{table} táblázat, {column} oszlop: a(z) „{value}” nem szám.",
+  "document_tables.rules.header_ok": "A(z) {table} táblázatnak van fejlécsora.",
+  "document_tables.rules.header_fail": "A(z) {table} táblázatnak nincs fejlécsora; az oszlopai számozottak.",
   "costs.catalog_name_unavailable": "Ez a név nem használható az új katalógushoz. Válasszon másik nevet.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Alvállalkozói szerződés"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Áttörések jegyzéke",
+        "col_number": "Sz.",
+        "col_level": "Szint",
+        "col_host": "Befogadó szerkezet",
+        "col_title": "Leírás",
+        "col_system": "Rendszer",
+        "col_size": "Méret (mm)",
+        "col_fire": "Tűzállóság",
+        "col_seal": "Tömítési rendszer",
+        "col_decided": "Döntés",
+        "col_requesting": "Kérelmező szakág",
+        "col_host_stable_id": "Elemazonosító",
+        "col_coordinates": "Koordináták (m)",
+        "register_filename": "attoresek-jegyzeke"
+      },
+      "labels": {
+        "status": {
+          "draft": "Piszkozat",
+          "submitted": "Beküldve",
+          "under_review": "Elbírálás alatt",
+          "approved": "Jóváhagyva",
+          "approved_with_changes": "Módosításokkal jóváhagyva",
+          "rejected": "Elutasítva",
+          "built": "Elkészült",
+          "verified": "Ellenőrizve",
+          "withdrawn": "Visszavonva",
+          "resolved": "Megoldva"
+        },
+        "system": {
+          "duct": "Légcsatorna",
+          "pipe": "Cső",
+          "cable_tray": "Kábeltálca",
+          "conduit": "Védőcső",
+          "busbar": "Sínrendszer",
+          "sprinkler": "Sprinkler",
+          "drainage": "Csatorna",
+          "gas": "Gáz",
+          "other": "Egyéb"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Problémanyilvántartás",
+        "col_reference": "Hiv.",
+        "col_source": "Forrás",
+        "col_title": "Probléma",
+        "col_status": "Állapot",
+        "col_priority": "Prioritás",
+        "col_assignee": "Felelős",
+        "col_company": "Cég",
+        "col_due": "Határidő",
+        "col_location": "Helyszín",
+        "col_revision": "Jelezve ezen rev.-ben",
+        "empty_register": "Egy probléma sem felel meg ennek a nyilvántartásnak.",
+        "register_filename": "problemanyilvantartas"
+      },
+      "labels": {
+        "source": {
+          "punch": "Hibajegyzék-tétel",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Ütközés",
+          "bcf": "BCF-téma",
+          "inspection": "Ellenőrzés",
+          "supervision": "Felügyeleti észrevétel",
+          "task": "Feladat",
+          "defect": "Hiba",
+          "commissioning": "Üzembe helyezés",
+          "neighbour": "Szomszédi panasz",
+          "markup": "Jelölés",
+          "opening": "Áttörési kérelem",
+          "site_notice": "Építési napló értesítés"
+        },
+        "status": {
+          "open": "Nyitott",
+          "in_progress": "Folyamatban",
+          "resolved": "Megoldva",
+          "closed": "Lezárt"
+        },
+        "priority": {
+          "critical": "Kritikus",
+          "high": "Magas",
+          "medium": "Közepes",
+          "low": "Alacsony",
+          "none": "Nincs"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Monitoring riasztás",
       "notifications.monitoring.action.title": "Monitoring beavatkozási szint",
       "notifications.monitoring.alarm.title": "Monitoring riadó",
-      "notifications.monitoring.crossed.body": "{point} pont: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "{point} pont: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Irányítópult-pillanatkép iktatva",
+      "notifications.bi.dashboard_snapshot.body": "A(z) {dashboard} PDF-pillanatképe a projekt CDE-jében van.",
+      "notification.opening_submitted_title": "Áttörési kérelem jóváhagyásra",
+      "notification.opening_submitted_body": "{number} - {title}, határidő {due_date}",
+      "notification.opening_approved_title": "Áttörési kérelem jóváhagyva",
+      "notification.opening_approved_with_changes_title": "Áttörés módosításokkal jóváhagyva",
+      "notification.opening_rejected_title": "Áttörési kérelem elutasítva",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Egy problémát hozzád rendeltek",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Külső válasz egy problémára",
+      "notifications.issues.guest_response.body": "{guest} ({company}) választ írt ide: „{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2739,7 +2849,15 @@
       "export_not_ready": "Az exportálás még nem készült el",
       "gps_pair": "A szélességet és a hosszúságot együtt adja meg",
       "bad_ai_kinds": "Válasszon: felirat, címkék, haladás vagy veszély",
-      "file_missing": "A fotó fájlja nincs a tárhelyen"
+      "file_missing": "A fotó fájlja nincs a tárhelyen",
+      "walk_not_found": "A bejárás nem található",
+      "walk_point_not_found": "A felvételi pont nem található ebben a bejárásban",
+      "walk_route_not_found": "A projektben nincs ilyen útvonalú bejárás",
+      "walk_too_many_points": "Egy bejárásnak legfeljebb {max} pontja lehet",
+      "walk_station_taken": "A(z) {station} állomás már használatban van ebben a bejárásban",
+      "walk_reorder_mismatch": "Az új sorrendnek a bejárás minden pontját pontosan egyszer kell tartalmaznia",
+      "issue_module_unavailable": "Ennek a hibatípusnak a modulja nincs telepítve",
+      "walk_without_sheet": "Ez a bejárás nincs rajzlapra helyezve"
     },
     "validation": {
       "taken_at_missing": "A(z) '{name}' fotónak nincs készítési ideje",
@@ -2762,6 +2880,18 @@
       "hazard_open_fix": "Rögzítsen biztonsági megfigyelést, és csatolja hozzá a fotót",
       "file_missing": "A(z) '{name}' fotó fájlja hiányzik a tárhelyről",
       "file_missing_fix": "Töltse fel újra a fotót, vagy állítsa vissza biztonsági mentésből"
+    },
+    "walk_validation": {
+      "point_off_sheet": "A(z) {station} pont a lapon kívül esik",
+      "point_off_sheet_fix": "Helyezze a pontot a rajzra",
+      "heading_missing": "A(z) {station} pontnak nincs iránya",
+      "heading_missing_fix": "Adja meg, merre néz a panoráma közepe",
+      "point_not_captured": "A(z) {station} pontnak még nincs fotója",
+      "point_not_captured_fix": "Készítsen panorámát ezen a ponton",
+      "not_panorama": "A(z) {station} pont fotója nem 360°-os panoráma",
+      "not_panorama_fix": "Készítsen 360°-os fotót, vagy jelölje panorámának",
+      "panorama_small": "A(z) {station} pont panorámája {width} px széles, kevesebb mint {min} px",
+      "panorama_small_fix": "Használjon nagyobb felvételi felbontást"
     }
   },
   "capital_plan": {
@@ -2804,5 +2934,11 @@
   "monitoring.report.findings": "Megállapítások",
   "monitoring.report.no_profile": "Nincs profil, állítson be egyet",
   "monitoring.report.ack_yes": "Igen",
-  "monitoring.report.ack_no": "Nem"
+  "monitoring.report.ack_no": "Nem",
+  "issues_register": {
+    "overdue": "A(z) '{title}' probléma nyitott, határideje {due} volt",
+    "unassigned": "A(z) '{title}' probléma nyitott, és senkihez nincs rendelve",
+    "stale": "A(z) '{title}' problémát {raised} napon jelezték; az aktuális revízió: {current}",
+    "urgent_no_due": "A(z) '{title}' sürgős problémának nincs határideje"
+  }
 }

@@ -112,6 +112,9 @@ class ContainerResponse(BaseModel):
     description: str | None = None
     security_classification: str | None = None
     created_by: str | None = None
+    owner_org_id: UUID | None = None
+    owner_org_code: str | None = None
+    owner_org_name: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_")
     created_at: datetime
     updated_at: datetime
@@ -478,3 +481,109 @@ class ContainerTransmittalLink(BaseModel):
     issued_date: str | None = None
     revision_id: UUID | None = None
     revision_code: str | None = None
+
+
+# ── Document naming mask ─────────────────────────────────────────────────
+
+
+class NamingRulesUpdate(BaseModel):
+    """The project's naming mask: a preset copied as is, or an edited mask (``scheme``)."""
+
+    mode: str = Field(..., pattern=r"^(off|warn|block)$")
+    preset_id: str | None = Field(default=None, max_length=40)
+    scheme: dict[str, Any] | None = None
+
+
+class FolderNamingUpdate(BaseModel):
+    """A folder's override; ``None`` keeps what the folder inherits."""
+
+    mode: str | None = Field(default=None, pattern=r"^(off|warn|block)$")
+    preset_id: str | None = Field(default=None, max_length=40)
+    scheme: dict[str, Any] | None = None
+
+
+class NamingTestRequest(BaseModel):
+    """A name to check live, against the mask in force or a draft mask."""
+
+    name: str = Field(..., min_length=1, max_length=500)
+    folder_id: UUID | None = None
+    scheme: dict[str, Any] | None = None
+    file_kind: str = Field(default="document", pattern=r"^(document|sheet|photo|container)$")
+
+
+# ── Project organisations (ISO 19650 parties) ────────────────────────────────
+
+_ORG_ROLE_PATTERN = "^(appointing_party|lead_appointed_party|appointed_party)$"
+
+
+class OrganisationInvite(BaseModel):
+    """Invite an organisation onto a project."""
+
+    project_id: UUID
+    name: str = Field(..., min_length=1, max_length=255)
+    code: str = Field(..., min_length=1, max_length=20)
+    role: str = Field(default="appointed_party", pattern=_ORG_ROLE_PATTERN)
+    contact_id: UUID | None = None
+    lead_user_id: UUID | None = None
+
+
+class OrganisationUpdate(BaseModel):
+    """Partial update of a project organisation."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    code: str | None = Field(default=None, min_length=1, max_length=20)
+    role: str | None = Field(default=None, pattern=_ORG_ROLE_PATTERN)
+    contact_id: UUID | None = None
+    lead_user_id: UUID | None = None
+
+
+class OrganisationMemberAdd(BaseModel):
+    """Assign a user to an organisation's task team."""
+
+    user_id: UUID
+    role: str = Field(default="member", pattern="^(lead|member)$")
+
+
+class OrganisationMemberResponse(BaseModel):
+    user_id: UUID
+    email: str = ""
+    full_name: str = ""
+    role: str
+
+
+class OrganisationResponse(BaseModel):
+    id: UUID
+    project_id: UUID
+    name: str
+    code: str
+    role: str
+    status: str
+    contact_id: UUID | None = None
+    team_id: UUID | None = None
+    lead_user_id: UUID | None = None
+    invited_by: str | None = None
+    members: list[OrganisationMemberResponse] = Field(default_factory=list)
+    container_count: int = 0
+    warnings: list[str] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+
+
+class OrganisationRoleEntry(BaseModel):
+    key: str
+    can_manage_organisations: bool
+    states: dict[str, str]
+    gates: list[str]
+
+
+class MyOrganisationResponse(BaseModel):
+    organisation: OrganisationResponse | None = None
+    bypass: bool = False
+    can_manage: bool = False
+
+
+class OrganisationListResponse(BaseModel):
+    items: list[OrganisationResponse]
+    total: int
+    offset: int = 0
+    limit: int = 500

@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "A(z) {period} időszakra tervezett {pct}% ellentmond a(z) {other} időszakra tervezett {other_pct}%-nak; a halmozott terv sosem csökken.",
       "suggestion": "Javítsa a tervezett százalékokat úgy, hogy időszakról időszakra növekedjenek."
+    },
+    "location_hierarchy": {
+      "fail": "A(z) {kind} nem lehet a(z) {parent_kind} ({ref}) alatt; a hierarchia: építési terület > épület > szint > zóna, helyiség vagy rácsterület.",
+      "suggestion": "Válasszon magasabb típusú szülőt, vagy módosítsa ennek a helynek a típusát."
+    },
+    "location_polygon": {
+      "fail": "A(z) {ref} körvonalának {points} használható pontja van; a körvonalhoz legalább 3 pont kell a lapon belül (0–1).",
+      "suggestion": "Rajzolja újra a körvonalat a lapon legalább három sarokkal."
+    },
+    "location_code_taken": {
+      "fail": "A(z) {code} kódot a projekt egy másik helye már használja.",
+      "suggestion": "Válasszon a projekten belül egyedi kódot."
+    },
+    "zone_progress_regression": {
+      "fail": "A(z) {ref} {previous}%-ról {new}%-ra csökken; a zóna készültsége általában csak nő.",
+      "suggestion": "Ellenőrizze a leolvasást, vagy jegyezze fel, miért távolítottak el vagy csináltak újra munkát."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "A(z) {ref} esetén nincs fotó vagy jegyzet bizonyítékként, és ez a projekt bizonyítékot követel a készültséghez.",
+      "suggestion": "Csatoljon fotót, vagy adjon hozzá jegyzetet arról, mit ellenőriztek a helyszínen."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "A(z) {ordinal}. tétel a felette lévő szakaszból veszi a mennyiségét, de felette már egyetlen szakasz sincs modellelemekhez kapcsolva",
       "suggestion": "Kapcsolja újra a szakaszt modellelemekhez, vagy adjon a tételnek saját elemeket vagy kézi mennyiséget"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "A(z) {skill} szabály {value} példája ellentmond a szabálynak.",
+      "suggestion": "Javítsa a példát vagy a(z) {skill} szabályt, hogy egyezzenek."
+    },
+    "template_unverified": {
+      "fail": "A(z) {skill} szabály olyan sablonból származik, amelyet nem ellenőriztek a hatályos kiadással.",
+      "suggestion": "Ellenőrizze a(z) {skill} szabályt a hatályos szabvány szerint, majd mentse a megerősítéshez."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "A(z) {document} rajzlap, amelyhez ez a probléma rögzítve van, már nem létezik.",
+      "suggestion": "Rögzítse a problémát egy olyan rajzlaphoz, amely még a projektben van, vagy távolítsa el a jelölőt."
+    },
+    "version_missing": {
+      "fail": "A(z) {version} rajzlapverzió, amelyhez ez a probléma rögzítve van, törölve lett.",
+      "suggestion": "Rögzítse a problémát a rajzlap aktuális verziójához."
+    },
+    "model_missing": {
+      "fail": "A(z) {model} modell, amelyhez ez a probléma rögzítve van, már nem létezik.",
+      "suggestion": "Rögzítse a problémát egy olyan modell elemeihez, amely még a projektben van."
+    },
+    "elements_missing": {
+      "fail": "{count} rögzített elem nincs a modellben, az első: {first}.",
+      "suggestion": "Jelölje ki újra az elemeket az aktuális modellben, és rögzítse újra a problémát."
+    },
+    "sheet_superseded": {
+      "fail": "A probléma egy felváltott rajzlap-revízióhoz van rögzítve ({revision} rev.).",
+      "suggestion": "Ellenőrizze a jelölőt az aktuális revízión; automatikusan átkerül."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "A(z) {widget_type} widgettípus nincs regisztrálva.",
+      "suggestion": "Válasszon regisztrált widgettípust, vagy kapcsolja be az azt biztosító modult."
+    },
+    "widget_kpi_unknown": {
+      "fail": "A widget a(z) {kpi_code} KPI-t olvassa, amely nincs definiálva.",
+      "suggestion": "Válasszon létező KPI-t, vagy definiálja egyéni KPI-ként."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Az áttörésnek nincs mérete: egy {shape} alakú áttörésnek beküldés előtt méretek kellenek.",
+      "suggestion": "Adja meg a téglalap alakú áttörés szélességét és magasságát, vagy a kör alakú átmérőjét."
+    },
+    "size_implausible": {
+      "fail": "Egy {value} {unit} áttörési méret kívül esik a hihető tartományon.",
+      "suggestion": "Ellenőrizze a mértékegységet és az értéket; az áttöréseket milliméterben kell megadni."
+    },
+    "host_thickness_implausible": {
+      "fail": "Egy {value} {unit} vastagság nem hihető falnál, födémnél vagy gerendánál.",
+      "suggestion": "Ellenőrizze a befogadó szerkezetet és vastagságát, vagy adja meg kézzel a vastagságot."
+    },
+    "beam_depth_ratio": {
+      "fail": "Egy {size} mm-es áttörés egy {depth} mm magas gerenda több mint {ratio} %-át gyengíti.",
+      "suggestion": "Kérje a statikust a gerenda ellenőrzésére, vagy helyezze át, illetve csökkentse az áttörést."
+    },
+    "fire_rating_missing": {
+      "fail": "A befogadó szerkezet tűzálló ({rating}), de az áttörés nem ad meg tűzállósági osztályt.",
+      "suggestion": "Adja meg a tűzállóságot, amelyet az átvezetés tömítésének meg kell tartania."
+    },
+    "firestop_missing": {
+      "fail": "A befogadó szerkezet tűzálló ({rating}), de nincs előírva tűzgátló tömítés.",
+      "suggestion": "Jelölje, hogy az áttöréshez tűzgátló tömítés kell, és nevezze meg a rendszert."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} a projektre alkalmazandóként szerepel, de már nem hatályos (helyette: {successor}).",
+      "suggestion": "Válassza ki a hatályos kiadást a projekt szabványbeállításaiban, vagy rögzítse, miért érvényes még a régebbi kiadás."
+    },
+    "superseded_reference": {
+      "fail": "Egy {record} típusú rekord a(z) {citation} pontra hivatkozik egy már nem hatályos szabványból (helyette: {successor}).",
+      "suggestion": "Ellenőrizze a pontot a hatályos kiadásban, és frissítse a hivatkozást."
+    },
+    "unverified_reference": {
+      "fail": "A(z) {citation} olyan mintaadatból származik, amelyet még nem vetettek össze a közzétett szöveggel.",
+      "suggestion": "Mielőtt támaszkodna rá, ellenőrizze a számot és a címet a hivatalos kiadásban."
+    },
+    "effective_dates": {
+      "fail": "{document} hatálya {end} napján megszűnik, még a {start} kezdőnap előtt.",
+      "suggestion": "Javítsa a dokumentum hatályossági dátumait."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} nem felel meg az elnevezési maszknak (mezők: {fields}). Javasolt név: {suggestion}.",
+      "suggestion": "Nevezze át a fájlt a javasolt névre, vagy javítsa a felsorolt mezőket."
+    },
+    "mask_configured": {
+      "fail": "A projektben nincs dokumentum-elnevezési maszk, ezért a fájlnevek nincsenek ellenőrizve.",
+      "suggestion": "Válasszon elnevezési előbeállítást a CDE-beállításokban, és állítsa a módot figyelmeztetésre vagy blokkolásra."
+    },
+    "originator_matches_org": {
+      "fail": "A(z) {name} tároló eredetkódja {originator}, de a(z) {org_code} szervezethez tartozik.",
+      "suggestion": "Állítsa az eredet mezőt a tulajdonos szervezet kódjára, vagy helyezze át a tárolót a megfelelő szervezethez."
     }
   }
 }

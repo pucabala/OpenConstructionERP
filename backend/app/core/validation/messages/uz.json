@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "{period} uchun rejalashtirilgan {pct} % {other} uchun rejalashtirilgan {other_pct} % bilan zid; jamlanma reja hech qachon kamaymaydi.",
       "suggestion": "Rejadagi foizlarni davrdan davrga oshib borishi uchun tuzating."
+    },
+    "location_hierarchy": {
+      "fail": "{kind} {parent_kind} ({ref}) ostida boʻla olmaydi; ierarxiya: obyekt > bino > qavat > zona, xona yoki setka maydoni.",
+      "suggestion": "Yuqoriroq turdagi ota elementni tanlang yoki bu joylashuvning turini oʻzgartiring."
+    },
+    "location_polygon": {
+      "fail": "{ref} konturida {points} ta yaroqli nuqta bor; kontur uchun varaq ichida (0 dan 1 gacha) kamida 3 ta nuqta kerak.",
+      "suggestion": "Konturni varaqda kamida uchta burchak bilan qayta chizing."
+    },
+    "location_code_taken": {
+      "fail": "{code} kodi ushbu loyihaning boshqa joylashuvida allaqachon ishlatilgan.",
+      "suggestion": "Loyiha ichida noyob kodni tanlang."
+    },
+    "zone_progress_regression": {
+      "fail": "{ref} {previous}% dan {new}% ga tushdi; zona bajarilishi odatda faqat oshadi.",
+      "suggestion": "Koʻrsatkichni tekshiring yoki ish nega olib tashlangani yoki qayta bajarilganini yozing."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "{ref} uchun dalil sifatida surat yoki izoh yoʻq, bu loyiha esa bajarilishga dalil talab qiladi.",
+      "suggestion": "Surat biriktiring yoki obyektda nima tekshirilganini tavsiflovchi izoh qoʻshing."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "{ordinal}-pozitsiya miqdorini yuqori bo'limdan oladi, lekin uning ustidagi hech bir bo'lim endi model elementlariga bog'lanmagan",
       "suggestion": "Bo'limni model elementlariga qayta bog'lang yoki pozitsiyaga o'z elementlarini yoki qo'lda kiritilgan miqdorni bering"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "{skill} qoidasining {value} misoli qoidaga zid.",
+      "suggestion": "Misolni yoki {skill} qoidasini ular mos kelishi uchun tuzating."
+    },
+    "template_unverified": {
+      "fail": "{skill} qoidasi amaldagi nashr bilan tekshirilmagan shablondan olingan.",
+      "suggestion": "{skill} qoidasini amaldagi standart bilan tekshiring va tasdiqlash uchun saqlang."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Ushbu muammo biriktirilgan {document} varag'i endi mavjud emas.",
+      "suggestion": "Muammoni loyihada hali mavjud bo'lgan varaqqa biriktiring yoki pinni olib tashlang."
+    },
+    "version_missing": {
+      "fail": "Ushbu muammo biriktirilgan varaqning {version} versiyasi o'chirib tashlangan.",
+      "suggestion": "Muammoni varaqning joriy versiyasiga biriktiring."
+    },
+    "model_missing": {
+      "fail": "Ushbu muammo biriktirilgan {model} modeli endi mavjud emas.",
+      "suggestion": "Muammoni loyihada hali mavjud bo'lgan model elementlariga biriktiring."
+    },
+    "elements_missing": {
+      "fail": "Biriktirilgan {count} ta element modelda yo'q, birinchisi {first}.",
+      "suggestion": "Joriy modelda elementlarni qayta tanlang va muammoni qayta biriktiring."
+    },
+    "sheet_superseded": {
+      "fail": "Muammo almashtirilgan varaq tahririga biriktirilgan ({revision}-tahrir).",
+      "suggestion": "Pinni joriy tahrirda tekshiring; u avtomatik ko'chiriladi."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "{widget_type} vidjet turi ro'yxatdan o'tmagan.",
+      "suggestion": "Ro'yxatdan o'tgan vidjet turini tanlang yoki uni taqdim etuvchi modulni yoqing."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Vidjet aniqlanmagan {kpi_code} KPI'ni o'qiydi.",
+      "suggestion": "Mavjud KPI'ni tanlang yoki uni maxsus KPI sifatida aniqlang."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Teshikning o'lchami yo'q: {shape} shaklidagi teshikka yuborishdan oldin o'lchamlar kerak.",
+      "suggestion": "To'g'ri burchakli teshik uchun eni va balandligini, dumaloq teshik uchun diametrini kiriting."
+    },
+    "size_implausible": {
+      "fail": "{value} {unit} teshik o'lchami ishonchli oraliqdan tashqarida.",
+      "suggestion": "Birlik va qiymatni tekshiring; teshiklar millimetrda kiritiladi."
+    },
+    "host_thickness_implausible": {
+      "fail": "{value} {unit} qalinlik devor, plita yoki to'sin uchun ishonchli emas.",
+      "suggestion": "Asosiy elementni va uning qalinligini tekshiring yoki qalinlikni qo'lda kiriting."
+    },
+    "beam_depth_ratio": {
+      "fail": "{size} mm teshik balandligi {depth} mm bo'lgan to'sinning {ratio} % dan ortig'ini zaiflashtiradi.",
+      "suggestion": "To'sinni konstruktorga tekshirtiring yoki teshikni siljiting yoki kichraytiring."
+    },
+    "fire_rating_missing": {
+      "fail": "Asosiy elementning olovbardoshlik chegarasi ({rating}) bor, lekin teshik uchun u ko'rsatilmagan.",
+      "suggestion": "O'tish joyi germetigi saqlashi kerak bo'lgan olovbardoshlikni kiriting."
+    },
+    "firestop_missing": {
+      "fail": "Asosiy elementning olovbardoshlik chegarasi ({rating}) bor, lekin yong'inga qarshi germetiklash ko'zda tutilmagan.",
+      "suggestion": "Teshikka yong'inga qarshi germetiklash kerakligini belgilang va tizimini ko'rsating."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "{document} loyiha uchun qo'llaniladigan deb belgilangan, lekin endi amalda emas ({successor} bilan almashtirilgan).",
+      "suggestion": "Loyihaning me'yorlar sozlamalarida amaldagi nashrni tanlang yoki eski nashr nima uchun qo'llanilishini qayd eting."
+    },
+    "superseded_reference": {
+      "fail": "{record} turidagi yozuv amalda bo'lmagan me'yordagi {citation} bandiga havola qiladi ({successor} bilan almashtirilgan).",
+      "suggestion": "Bandni amaldagi nashrda tekshirib, havolani yangilang."
+    },
+    "unverified_reference": {
+      "fail": "{citation} nashr etilgan matn bilan hali solishtirilmagan namunaviy ma'lumotlardan olingan.",
+      "suggestion": "Tayanishdan oldin raqam va nomini rasmiy nashr bilan solishtiring."
+    },
+    "effective_dates": {
+      "fail": "{document} {end} sanasida tugaydi, bu boshlanish sanasidan ({start}) oldin.",
+      "suggestion": "Hujjatning amal qilish sanalarini tuzating."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "{name} nomlash niqobiga mos kelmaydi (maydonlar: {fields}). Taklif etilgan nom: {suggestion}.",
+      "suggestion": "Faylni taklif etilgan nomga qayta nomlang yoki koʻrsatilgan maydonlarni tuzating."
+    },
+    "mask_configured": {
+      "fail": "Loyihada hujjatlarni nomlash niqobi yoʻq, shuning uchun fayl nomlari tekshirilmaydi.",
+      "suggestion": "CDE sozlamalarida nomlash presetini tanlang va rejimni ogohlantirish yoki bloklash holatiga oʻrnating."
+    },
+    "originator_matches_org": {
+      "fail": "{name} konteynerining muallif kodi {originator}, lekin u {org_code} tashkilotiga tegishli.",
+      "suggestion": "Originator maydonini egalik qiluvchi tashkilot kodiga oʻrnating yoki konteynerni toʻgʻri tashkilotga oʻtkazing."
     }
   }
 }

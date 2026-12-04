@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **Tip:** This file is long. Use your browser's **Find** (Ctrl+F) to jump to a version number, or see the [Releases page](https://github.com/datadrivenconstruction/OpenConstructionERP/releases) for a per-release view with download links.
 
+## [20.7.1] - 2026-12-03
+
+Element groups now turn into a resource-based estimate in one step, all cost regions can share one vector collection, and the hosted demo no longer stalls on 3D.
+
+### Added
+
+- Build an estimate automatically from the match wizard: groups are matched in batches, confident matches become bill positions with labour, material and machine rows per unit, and the rest wait for review. Each position records where it came from, the group, the matched work item, the confidence and who confirmed it.
+- One vector collection for all cost regions: installing a region adds it beside the others, and search can run across every installed region.
+- A bill section can get its first model elements from its right-click menu (#597).
+
+### Fixed
+
+- Matched positions take the quantity in the unit of the work item, and a group that cannot measure that unit goes to review instead of being priced at zero.
+- The inherit-quantity panel fits on short windows (#597).
+- Pay application statements format amounts in the interface language.
+
+### Changed
+
+- The hosted demo shows an install notice instead of loading 3D, model, point cloud and CAD conversion features, and refuses those jobs on the server. Local installs are unchanged.
+
+## [20.7.0] - 2026-12-02
+
+A full ISO 19650 common data environment and site-control workflow: organisations with private work in progress, naming masks, an issues register across every source, building codes you can cite, site notices, zones and progress, openings, federation, and signed links.
+
+### Added
+
+- Project organisations with task-team work in progress: a container stays private to its organisation until it is shared, in lists, search, dashboards and the issues register.
+- Structured document naming masks per project and folder, with suggestions when an upload is refused and a naming compliance figure.
+- A server-side issues register that gathers punch items, NCRs, RFIs, inspections, clashes, BCF topics, opening requests and site notices, with saved views, export and guest links.
+- Issue anchors: pin a record onto a drawing sheet or a model and open it from either side.
+- A clause-level registry of building codes and standards with search, and citations from NCR, inspection and punch item details.
+- Site instructions and notices built from country presets, drafted from site photos with cited clauses, issued as PDF or Word and filed in the CDE.
+- A project location tree shared by records, zones drawn over plan sheets, the location at a point on a sheet filled into pinned punch items, and progress by zone in plan, 3D and table views.
+- An opening and penetration request register with clash hand-off.
+- Expected sheet sets per design package with a completeness check and late-sheet refresh.
+- 360 panorama detection, dated site walks on plans and comparison across dates.
+- A versioned federation workspace for model coordination with update notices, validation rules and coordination figures.
+- Document tables: extract tables to Excel, upload them back as a new version, and push rows into a draft material requisition.
+- Project rules read by every assistant, with a document controller in the catalogue.
+- Issued meeting minutes are filed as a CDE document revision.
+- Grouped event digests to mail and chat messengers, in every language.
+- Signed, expiring file links for local and S3 storage, and folder share links.
+- Optional SAML 2.0 sign-in.
+- Dashboard widget registry, project dashboard templates, scheduled PDF snapshots and site-control and CDE figures.
+- Word output beside PDF for document templates.
+
+### Changed
+
+- New list endpoints return pages with a total, and share-link downloads go through a signed link instead of carrying the password.
+- Overdue sweeps now cover NCR, clash, BCF and issue tasks.
+
+### Fixed
+
+- The project location now saves the typed address and accepts coordinates or a maps link pasted from a maps app; the pin can be set by clicking or dragging on the map, and an address that cannot be found is reported instead of showing "No location set".
+- Folder share links follow the creator's folder rights, and document summaries, similar documents and dashboard figures no longer count another organisation's work in progress.
+- Shared building code presets can only be changed by an administrator, spreadsheet exports neutralise formula cells, and SAML metadata is fetched only from public addresses.
+- Scheduled dashboard snapshots go only to project members, and a file link can be revoked only by someone with access to its project.
+
 ## [20.6.2] - 2026-11-30
 
 The schedule end date is right again, and every "show in model" link opens the model on the linked elements.

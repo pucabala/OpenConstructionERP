@@ -24,6 +24,7 @@ import { syncCustomUnitsFromServer } from '@/features/boq/boqHelpers';
 import { rulesTabFromParams } from '@/features/bim/quantityRuleLinks';
 import { NlRuleBuilderPanel } from '@/features/compliance';
 import { useModuleRouteElements } from '@/modules/ModuleRoutes';
+import { heavyLazy } from '@/shared/ui/DemoHeavyGate';
 import { DatabaseSetupPage } from '@/features/setup';
 import { ModuleVideosSlot } from '@/features/videos/ModuleVideosSlot';
 import { BrandLockup, SkeletonTable, ShortcutsDialog, CommandPalette, ToastContainer, GlobalTitleTooltip, DemoReadOnlyDialog, BackgroundInstallBanner, ErrorBoundary, NotFoundPage, ProductTour, OfflineBanner, DesktopPortBanner, PWAInstallPrompt } from '@/shared/ui';
@@ -72,7 +73,7 @@ const TakeoffPage = lazy(() =>
 const CadDataExplorerPage = lazy(() =>
   import('@/features/cad-explorer/CadDataExplorerPage').then((m) => ({ default: m.CadDataExplorerPage }))
 );
-const PointCloudPage = lazy(() =>
+const PointCloudPage = heavyLazy(() =>
   import('@/features/pointcloud/PointCloudPage').then((m) => ({ default: m.PointCloudPage }))
 );
 const PipelinesPage = lazy(() =>
@@ -154,6 +155,7 @@ const PhotosPage = lazy(() => import('@/features/photos/PhotosPage').then((m) =>
 const PhotoComparePage = lazy(() =>
   import('@/features/photos/ComparePage').then((m) => ({ default: m.PhotoComparePage }))
 );
+const SiteWalkPage = lazy(() => import('@/features/photos/SiteWalkPage').then((m) => ({ default: m.SiteWalkPage })));
 // RequirementsPage merged into /bim/rules — route removed, redirect added
 // const RequirementsPage = lazy(() =>
 //   import('@/features/requirements/RequirementsPage').then((m) => ({ default: m.RequirementsPage }))
@@ -180,7 +182,7 @@ const DeadlinesPage = lazy(() =>
   import('@/features/deadlines/DeadlinesPage').then((m) => ({ default: m.DeadlinesPage }))
 );
 const BcfPage = lazy(() => import('@/features/bcf/BcfPage').then((m) => ({ default: m.BcfPage })));
-const ModelReviewPage = lazy(() =>
+const ModelReviewPage = heavyLazy(() =>
   import('@/features/bim/ModelReviewPage').then((m) => ({ default: m.ModelReviewPage }))
 );
 const DrawingComparePage = lazy(() =>
@@ -191,6 +193,9 @@ const PlanRoomPage = lazy(() =>
 );
 const ProgressPage = lazy(() =>
   import('@/features/progress/ProgressPage').then((m) => ({ default: m.ProgressPage }))
+);
+const LocationsPage = lazy(() =>
+  import('@/features/locations/LocationsPage').then((m) => ({ default: m.LocationsPage }))
 );
 const CloseoutPage = lazy(() => import('@/features/closeout/CloseoutPage'));
 const InboxPage = lazy(() =>
@@ -273,6 +278,9 @@ const SourceDataPage = lazy(() =>
 );
 const ProjectRoutePage = lazy(() =>
   import('@/features/project-route/ProjectRoutePage').then((m) => ({ default: m.ProjectRoutePage }))
+);
+const SiteNoticesPage = lazy(() =>
+  import('@/features/site-notices/SiteNoticesPage').then((m) => ({ default: m.SiteNoticesPage }))
 );
 const SiteSupervisionPage = lazy(() =>
   import('@/features/site-supervision/SiteSupervisionPage').then((m) => ({ default: m.SiteSupervisionPage }))
@@ -404,7 +412,7 @@ const DwgTakeoffPage = lazy(() =>
 const AssetsPage = lazy(() =>
   import('@/features/bim/AssetsPage').then((m) => ({ default: m.AssetsPage }))
 );
-const BIMPage = lazy(() =>
+const BIMPage = heavyLazy(() =>
   import('@/features/bim/BIMPage').then((m) => ({ default: m.BIMPage }))
 );
 const BIMQuantityRulesPage = lazy(() =>
@@ -467,6 +475,9 @@ const TransmittalLogPage = lazy(() =>
 );
 const FileApprovalsRegisterPage = lazy(() =>
   import('@/features/file-approvals/FileApprovalsRegisterPage').then((m) => ({ default: m.FileApprovalsRegisterPage }))
+);
+const GuestIssuesPage = lazy(() =>
+  import('@/features/issues/GuestIssuesPage').then((m) => ({ default: m.GuestIssuesPage }))
 );
 const SharePage = lazy(() =>
   import('@/features/file-manager/SharePage').then((m) => ({ default: m.SharePage }))
@@ -691,6 +702,7 @@ const EstimateArchivePage = lazy(() =>
 );
 const SealPage = lazy(() => import('@/features/estimate-archive').then((m) => ({ default: m.SealPage })));
 const WinLossPage = lazy(() => import('@/features/win-loss').then((m) => ({ default: m.WinLossPage })));
+const NormsRegistryPage = lazy(() => import('@/features/norms-registry').then((m) => ({ default: m.NormsRegistryPage })));
 const VariationsPage = lazy(() =>
   import('@/features/variations').then((m) => ({ default: m.VariationsPage }))
 );
@@ -743,6 +755,9 @@ const RetrievalPage = lazy(() => import('@/features/retrieval').then((m) => ({ d
 // (Assembly Library was already eagerly imported by the assemblies feature
 // index in its Slice-1 PR). Pages are net-new so they pile on the end of
 // the lazy-import block to keep diffs surgical.
+const FederationWorkspacePage = heavyLazy(() =>
+  import('@/features/bim/FederationWorkspacePage').then((m) => ({ default: m.FederationWorkspacePage }))
+);
 const FederationsPage = lazy(() =>
   import('@/features/bim/FederationsPage').then((m) => ({ default: m.FederationsPage }))
 );
@@ -762,6 +777,9 @@ const ProjectAgentsPage = lazy(() =>
 );
 const DocAssistantPage = lazy(() =>
   import('@/features/doc-assistant/DocAssistantPage').then((m) => ({ default: m.DocAssistantPage }))
+);
+const ProjectSkillsPage = lazy(() =>
+  import('@/features/project-skills/ProjectSkillsPage').then((m) => ({ default: m.ProjectSkillsPage }))
 );
 
 // Admin/settings/assemblies — code-split out of the boot bundle.
@@ -811,6 +829,9 @@ const OnboardingWizard = lazy(() =>
 );
 const LoginPageNext = lazy(() =>
   import('@/features/auth/LoginPageNext').then((m) => ({ default: m.LoginPageNext }))
+);
+const SamlCallbackPage = lazy(() =>
+  import('@/features/auth/SamlCallback').then((m) => ({ default: m.SamlCallback }))
 );
 const OidcCallbackPage = lazy(() =>
   import('@/features/auth/OidcCallback').then((m) => ({ default: m.OidcCallback }))
@@ -1377,6 +1398,7 @@ export default function App() {
       <Routes>
         {/* Public share-link landing page — no auth required, no app shell */}
         <Route path="/share/:token" element={<SharePage />} />
+        <Route path="/share/issues/:token" element={<GuestIssuesPage />} />
 
         {/* Public buyer-portal landing page — magic-link auth only, no app shell */}
         <Route path="/buyer-portal/:token" element={<BuyerPortalPage />} />
@@ -1434,6 +1456,7 @@ export default function App() {
         <Route path="/login-next" element={isAuthenticated ? <AuthedHome /> : <Suspense fallback={<LoadingScreen />}><LoginPageNext /></Suspense>} />
         <Route path="/register" element={isAuthenticated ? <AuthedHome /> : <RegisterPage />} />
         <Route path="/auth/oidc/callback" element={<Suspense fallback={<LoadingScreen />}><OidcCallbackPage /></Suspense>} />
+        <Route path="/auth/saml/callback" element={<Suspense fallback={<LoadingScreen />}><SamlCallbackPage /></Suspense>} />
         <Route path="/forgot-password" element={isAuthenticated ? <AuthedHome /> : <ForgotPasswordPage />} />
         {/* The password-reset email links here (backend users/service.py).
             Rendered signed in or not: AuthedHome would forward to the
@@ -1472,6 +1495,7 @@ export default function App() {
         <Route path="/ai-agents" element={<P title="AI Agents"><AgentsPage /></P>} />
         <Route path="/ai-agents/catalogue" element={<P title="Project Agents"><ProjectAgentsPage /></P>} />
         <Route path="/document-assistant" element={<P title="Document Assistant"><DocAssistantPage /></P>} />
+        <Route path="/project-skills" element={<P title="Project Skills"><ProjectSkillsPage /></P>} />
         <Route path="/advisor" element={<P title="AI Cost Advisor"><AdvisorPage /></P>} />
         <Route path="/chat" element={<P title="AI Chat"><ERPChatPage /></P>} />
         <Route path="/chat/admin" element={<P title="Chat Observability"><ERPChatAdminStatsPage /></P>} />
@@ -1493,6 +1517,7 @@ export default function App() {
         <Route path="/pipelines" element={<P title="Pipelines"><PipelinesPage /></P>} />
         <Route path="/bim" element={<P title="BIM Viewer"><BIMPage /></P>} />
         <Route path="/bim/federations" element={<P title="BIM Federations"><FederationsPage /></P>} />
+        <Route path="/bim/federations/:federationId" element={<P title="Federation workspace"><FederationWorkspacePage /></P>} />
         <Route path="/bim/rules" element={<BimRulesRoute />} />
         {/* Legacy alias — must come BEFORE /bim/:modelId so the literal
             "quantity-rules" segment isn't swallowed as a UUID model id. */}
@@ -1506,6 +1531,7 @@ export default function App() {
         <Route path="/plan-room" element={<P title="Plan Room"><PlanRoomPage /></P>} />
         <Route path="/drawing-compare" element={<P title="Revision Compare"><DrawingComparePage /></P>} />
         <Route path="/progress" element={<P title="Progress"><ProgressPage /></P>} />
+        <Route path="/progress/zones" element={<P title="Progress by zone"><LocationsPage /></P>} />
         <Route path="/assets" element={<P title="Asset Register"><AssetsPage /></P>} />
         <Route path="/bim/:modelId" element={<P title="BIM Viewer"><BIMPage /></P>} />
         <Route path="/projects/:projectId/bim" element={<P title="BIM Viewer"><BIMPage /></P>} />
@@ -1617,6 +1643,7 @@ export default function App() {
         <Route path="/documents" element={<Navigate to="/files" replace />} />
         <Route path="/photos" element={<P title="Project Photos"><PhotosPage /></P>} />
         <Route path="/photos/compare/:compareId" element={<P title="Before and after"><PhotoComparePage /></P>} />
+        <Route path="/photos/walks/:walkId" element={<P title="Site walk"><SiteWalkPage /></P>} />
         <Route path="/files/trash" element={<P title="Recycle Bin"><TrashPage /></P>} />
         <Route path="/files/search" element={<P title="Search across projects"><GlobalSearchPage /></P>} />
         <Route path="/files/transmittals" element={<P title="Transmittals"><TransmittalLogPage /></P>} />
@@ -1701,6 +1728,8 @@ export default function App() {
         <Route path="/project-route" element={<P title="Route Classifier"><ProjectRoutePage /></P>} />
         <Route path="/projects/:projectId/site-supervision" element={<P title="Site Supervision"><SiteSupervisionPage /></P>} />
         <Route path="/site-supervision" element={<P title="Site Supervision"><SiteSupervisionPage /></P>} />
+        <Route path="/site-notices" element={<P title="Site Notices"><SiteNoticesPage /></P>} />
+        <Route path="/site-notices/:noticeId" element={<P title="Site Notices"><SiteNoticesPage /></P>} />
         <Route path="/projects/:projectId/commitments" element={<P title="Commitments and releases"><CommitmentReleasePage /></P>} />
         <Route path="/projects/:projectId/economics" element={<P title="Economics"><EconomicsPage /></P>} />
         <Route path="/projects/:projectId/delivery" element={<P title="Delivery model"><DeliveryModelPage /></P>} />
@@ -1917,6 +1946,7 @@ export default function App() {
         <Route path="/projects/:projectId/bid-management" element={<P title="Bid Management"><BidManagementPage /></P>} />
         <Route path="/crm" element={<P title="CRM"><CRMPage /></P>} />
         <Route path="/win-loss" element={<P title="Bid outcomes"><WinLossPage /></P>} />
+        <Route path="/norms-registry" element={<P title="Codes & Norms"><NormsRegistryPage /></P>} />
         <Route path="/property-dev" element={<P title="Property Development"><PropertyDevPage /></P>} />
         <Route path="/property-dev/developments/:devId/geo" element={<P title="Development map"><DevelopmentGeoPage /></P>} />
         <Route path="/property-dev/developments/:devId/pricing" element={<P title="Pricing Engine"><PropertyDevPricingEnginePage /></P>} />

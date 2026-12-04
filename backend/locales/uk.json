@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "У таблиці {table} є рядки.",
+  "document_tables.rules.empty_fail": "Таблиця {table} порожня.",
+  "document_tables.rules.no_tables": "Таблиці не знайдено.",
+  "document_tables.rules.numeric_ok": "Кожен числовий стовпець таблиці {table} містить числа.",
+  "document_tables.rules.numeric_fail": "Таблиця {table}, стовпець {column}: «{value}» не є числом.",
+  "document_tables.rules.header_ok": "У таблиці {table} є рядок заголовка.",
+  "document_tables.rules.header_fail": "У таблиці {table} немає рядка заголовка; стовпці пронумеровано.",
   "costs.catalog_name_unavailable": "Цю назву не можна використати для нового каталогу. Виберіть іншу назву.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Договір субпідряду"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Реєстр отворів",
+        "col_number": "№",
+        "col_level": "Рівень",
+        "col_host": "Несучий елемент",
+        "col_title": "Опис",
+        "col_system": "Система",
+        "col_size": "Розмір (мм)",
+        "col_fire": "Вогнестійкість",
+        "col_seal": "Система закладення",
+        "col_decided": "Рішення",
+        "col_requesting": "Розділ-ініціатор",
+        "col_host_stable_id": "ID елемента",
+        "col_coordinates": "Координати (м)",
+        "register_filename": "reiestr-otvoriv"
+      },
+      "labels": {
+        "status": {
+          "draft": "Чернетка",
+          "submitted": "Надіслано",
+          "under_review": "На розгляді",
+          "approved": "Погоджено",
+          "approved_with_changes": "Погоджено зі змінами",
+          "rejected": "Відхилено",
+          "built": "Виконано",
+          "verified": "Прийнято",
+          "withdrawn": "Відкликано",
+          "resolved": "Знято"
+        },
+        "system": {
+          "duct": "Повітропровід",
+          "pipe": "Труба",
+          "cable_tray": "Кабельний лоток",
+          "conduit": "Кабелепровід",
+          "busbar": "Шинопровід",
+          "sprinkler": "Спринклер",
+          "drainage": "Каналізація",
+          "gas": "Газ",
+          "other": "Інше"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Реєстр зауважень",
+        "col_reference": "Посил.",
+        "col_source": "Джерело",
+        "col_title": "Зауваження",
+        "col_status": "Статус",
+        "col_priority": "Пріоритет",
+        "col_assignee": "Виконавець",
+        "col_company": "Компанія",
+        "col_due": "Термін",
+        "col_location": "Місце",
+        "col_revision": "Створено в рев.",
+        "empty_register": "Жодне зауваження не відповідає цьому реєстру.",
+        "register_filename": "reiestr-zauvazhen"
+      },
+      "labels": {
+        "source": {
+          "punch": "Пункт переліку недоробок",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Колізія",
+          "bcf": "Тема BCF",
+          "inspection": "Інспекція",
+          "supervision": "Зауваження нагляду",
+          "task": "Завдання",
+          "defect": "Дефект",
+          "commissioning": "Пусконалагодження",
+          "neighbour": "Скарга сусідів",
+          "markup": "Позначка",
+          "opening": "Заявка на отвір",
+          "site_notice": "Повідомлення по об'єкту"
+        },
+        "status": {
+          "open": "Відкрито",
+          "in_progress": "У роботі",
+          "resolved": "Вирішено",
+          "closed": "Закрито"
+        },
+        "priority": {
+          "critical": "Критичний",
+          "high": "Високий",
+          "medium": "Середній",
+          "low": "Низький",
+          "none": "Немає"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Сповіщення моніторингу",
       "notifications.monitoring.action.title": "Рівень дій моніторингу",
       "notifications.monitoring.alarm.title": "Тривога моніторингу",
-      "notifications.monitoring.crossed.body": "Точка {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Точка {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Знімок дашборда збережено",
+      "notifications.bi.dashboard_snapshot.body": "PDF-знімок {dashboard} є в CDE проєкту.",
+      "notification.opening_submitted_title": "Заявка на отвір на розгляд",
+      "notification.opening_submitted_body": "{number} - {title}, строк {due_date}",
+      "notification.opening_approved_title": "Заявку на отвір погоджено",
+      "notification.opening_approved_with_changes_title": "Отвір погоджено зі змінами",
+      "notification.opening_rejected_title": "Заявку на отвір відхилено",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Вам призначено задачу",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Зовнішня відповідь щодо задачі",
+      "notifications.issues.guest_response.body": "{guest} ({company}) відповів(ла) у «{title}»."
     },
     "schedule_headers": {
       "headers": {
@@ -2739,7 +2849,15 @@
       "export_not_ready": "Експорт ще не готовий",
       "gps_pair": "Вкажіть широту й довготу разом",
       "bad_ai_kinds": "Виберіть підпис, теги, хід робіт або небезпеку",
-      "file_missing": "Файлу фото немає в сховищі"
+      "file_missing": "Файлу фото немає в сховищі",
+      "walk_not_found": "Обхід не знайдено",
+      "walk_point_not_found": "Точку зйомки не знайдено в цьому обході",
+      "walk_route_not_found": "У проєкті немає обходу з цим маршрутом",
+      "walk_too_many_points": "Обхід може мати не більше {max} точок",
+      "walk_station_taken": "Станція {station} уже використовується в цьому обході",
+      "walk_reorder_mismatch": "Новий порядок має містити кожну точку обходу рівно один раз",
+      "issue_module_unavailable": "Модуль для цього типу зауважень не встановлено",
+      "walk_without_sheet": "Цей обхід не прив'язаний до аркуша креслення"
     },
     "validation": {
       "taken_at_missing": "Фото '{name}' не має часу зйомки",
@@ -2762,6 +2880,18 @@
       "hazard_open_fix": "Внесіть зауваження з охорони праці та прив'яжіть до нього фото",
       "file_missing": "Файлу фото '{name}' немає в сховищі",
       "file_missing_fix": "Завантажте фото знову або відновіть із резервної копії"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Точка {station} знаходиться за межами аркуша",
+      "point_off_sheet_fix": "Перемістіть точку на креслення",
+      "heading_missing": "Точка {station} не має напрямку",
+      "heading_missing_fix": "Вкажіть, куди дивиться центр панорами",
+      "point_not_captured": "Точка {station} ще не має фото",
+      "point_not_captured_fix": "Зніміть панораму в цій точці",
+      "not_panorama": "Фото в точці {station} не є панорамою 360°",
+      "not_panorama_fix": "Зніміть фото 360° або позначте фото як панораму",
+      "panorama_small": "Панорама в точці {station} має ширину {width} px, менше {min} px",
+      "panorama_small_fix": "Використовуйте вищу роздільну здатність зйомки"
     }
   },
   "capital_plan": {
@@ -2804,5 +2934,11 @@
   "monitoring.report.findings": "Висновки",
   "monitoring.report.no_profile": "Профілю немає, задайте його",
   "monitoring.report.ack_yes": "Так",
-  "monitoring.report.ack_no": "Ні"
+  "monitoring.report.ack_no": "Ні",
+  "issues_register": {
+    "overdue": "Зауваження '{title}' відкрите, термін був {due}",
+    "unassigned": "Зауваження '{title}' відкрите, виконавця не призначено",
+    "stale": "Зауваження '{title}' створено {raised}; поточна ревізія — {current}",
+    "urgent_no_due": "Термінове зауваження '{title}' не має терміну"
+  }
 }

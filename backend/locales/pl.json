@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabela {table} zawiera wiersze.",
+  "document_tables.rules.empty_fail": "Tabela {table} jest pusta.",
+  "document_tables.rules.no_tables": "Nie znaleziono żadnych tabel.",
+  "document_tables.rules.numeric_ok": "Każda kolumna liczbowa tabeli {table} zawiera liczby.",
+  "document_tables.rules.numeric_fail": "Tabela {table}, kolumna {column}: „{value}” nie jest liczbą.",
+  "document_tables.rules.header_ok": "Tabela {table} ma wiersz nagłówka.",
+  "document_tables.rules.header_fail": "Tabela {table} nie ma wiersza nagłówka; jej kolumny są ponumerowane.",
   "costs.catalog_name_unavailable": "Tej nazwy nie można użyć dla nowego katalogu. Wybierz inną nazwę.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Umowa podwykonawcza"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Rejestr otworów",
+        "col_number": "Nr",
+        "col_level": "Kondygnacja",
+        "col_host": "Element nośny",
+        "col_title": "Opis",
+        "col_system": "Instalacja",
+        "col_size": "Wymiar (mm)",
+        "col_fire": "Odporność ogniowa",
+        "col_seal": "System uszczelnienia",
+        "col_decided": "Decyzja",
+        "col_requesting": "Branża wnioskująca",
+        "col_host_stable_id": "ID elementu",
+        "col_coordinates": "Współrzędne (m)",
+        "register_filename": "rejestr-otworow"
+      },
+      "labels": {
+        "status": {
+          "draft": "Szkic",
+          "submitted": "Wysłany",
+          "under_review": "W ocenie",
+          "approved": "Zatwierdzony",
+          "approved_with_changes": "Zatwierdzony ze zmianami",
+          "rejected": "Odrzucony",
+          "built": "Wykonany",
+          "verified": "Odebrany",
+          "withdrawn": "Wycofany",
+          "resolved": "Rozwiązany"
+        },
+        "system": {
+          "duct": "Kanał wentylacyjny",
+          "pipe": "Rura",
+          "cable_tray": "Korytko kablowe",
+          "conduit": "Rura osłonowa",
+          "busbar": "Szynoprzewód",
+          "sprinkler": "Tryskacz",
+          "drainage": "Kanalizacja",
+          "gas": "Gaz",
+          "other": "Inne"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Rejestr zgłoszeń",
+        "col_reference": "Ref.",
+        "col_source": "Źródło",
+        "col_title": "Zgłoszenie",
+        "col_status": "Stan",
+        "col_priority": "Priorytet",
+        "col_assignee": "Osoba odpowiedzialna",
+        "col_company": "Firma",
+        "col_due": "Termin",
+        "col_location": "Lokalizacja",
+        "col_revision": "Zgłoszono w rew.",
+        "empty_register": "Żadne zgłoszenie nie pasuje do tego rejestru.",
+        "register_filename": "rejestr-zgloszen"
+      },
+      "labels": {
+        "source": {
+          "punch": "Usterka do usunięcia",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kolizja",
+          "bcf": "Temat BCF",
+          "inspection": "Inspekcja",
+          "supervision": "Uwaga nadzoru",
+          "task": "Zadanie",
+          "defect": "Wada",
+          "commissioning": "Rozruch",
+          "neighbour": "Skarga sąsiadów",
+          "markup": "Adnotacja",
+          "opening": "Wniosek o przejście",
+          "site_notice": "Zawiadomienie z budowy"
+        },
+        "status": {
+          "open": "Otwarte",
+          "in_progress": "W toku",
+          "resolved": "Rozwiązane",
+          "closed": "Zamknięte"
+        },
+        "priority": {
+          "critical": "Krytyczny",
+          "high": "Wysoki",
+          "medium": "Średni",
+          "low": "Niski",
+          "none": "Brak"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Ostrzeżenie monitoringu",
       "notifications.monitoring.action.title": "Poziom działania monitoringu",
       "notifications.monitoring.alarm.title": "Alarm monitoringu",
-      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punkt {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Migawka pulpitu zapisana",
+      "notifications.bi.dashboard_snapshot.body": "Migawka PDF pulpitu {dashboard} jest w CDE projektu.",
+      "notification.opening_submitted_title": "Wniosek o otwór do rozpatrzenia",
+      "notification.opening_submitted_body": "{number} - {title}, termin {due_date}",
+      "notification.opening_approved_title": "Wniosek o otwór zatwierdzony",
+      "notification.opening_approved_with_changes_title": "Otwór zatwierdzony ze zmianami",
+      "notification.opening_rejected_title": "Wniosek o otwór odrzucony",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Przypisano Ci problem",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Zewnętrzna odpowiedź w zgłoszeniu",
+      "notifications.issues.guest_response.body": "{guest} ({company}) odpowiedział(a) w „{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2717,7 +2827,15 @@
       "export_not_ready": "Eksport nie jest jeszcze gotowy",
       "gps_pair": "Podaj szerokość i długość geograficzną razem",
       "bad_ai_kinds": "Wybierz opis, tagi, postęp lub zagrożenie",
-      "file_missing": "Pliku zdjęcia nie ma w magazynie"
+      "file_missing": "Pliku zdjęcia nie ma w magazynie",
+      "walk_not_found": "Nie znaleziono obchodu",
+      "walk_point_not_found": "Nie znaleziono punktu zdjęciowego w tym obchodzie",
+      "walk_route_not_found": "W projekcie nie ma obchodu z tą trasą",
+      "walk_too_many_points": "Obchód może mieć najwyżej {max} punktów",
+      "walk_station_taken": "Stanowisko {station} jest już użyte w tym obchodzie",
+      "walk_reorder_mismatch": "Nowa kolejność musi zawierać każdy punkt obchodu dokładnie raz",
+      "issue_module_unavailable": "Moduł dla tego typu zgłoszenia nie jest zainstalowany",
+      "walk_without_sheet": "Ten obchód nie jest umieszczony na arkuszu rysunku"
     },
     "validation": {
       "taken_at_missing": "Zdjęcie '{name}' nie ma czasu wykonania",
@@ -2740,6 +2858,18 @@
       "hazard_open_fix": "Zapisz obserwację BHP i powiąż z nią zdjęcie",
       "file_missing": "Pliku zdjęcia '{name}' brakuje w magazynie",
       "file_missing_fix": "Prześlij zdjęcie ponownie lub przywróć je z kopii zapasowej"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Punkt {station} leży poza arkuszem",
+      "point_off_sheet_fix": "Przesuń punkt na rysunek",
+      "heading_missing": "Punkt {station} nie ma kierunku",
+      "heading_missing_fix": "Ustaw, w którą stronę patrzy środek panoramy",
+      "point_not_captured": "Punkt {station} nie ma jeszcze zdjęcia",
+      "point_not_captured_fix": "Wykonaj panoramę w tym punkcie",
+      "not_panorama": "Zdjęcie w punkcie {station} nie jest panoramą 360°",
+      "not_panorama_fix": "Wykonaj zdjęcie 360° lub oznacz zdjęcie jako panoramę",
+      "panorama_small": "Panorama w punkcie {station} ma {width} px szerokości, mniej niż {min} px",
+      "panorama_small_fix": "Użyj wyższej rozdzielczości zdjęć"
     }
   },
   "capital_plan": {
@@ -2782,5 +2912,11 @@
   "monitoring.report.findings": "Ustalenia",
   "monitoring.report.no_profile": "Brak profilu, ustaw go",
   "monitoring.report.ack_yes": "Tak",
-  "monitoring.report.ack_no": "Nie"
+  "monitoring.report.ack_no": "Nie",
+  "issues_register": {
+    "overdue": "Zgłoszenie '{title}' jest otwarte, a termin upłynął {due}",
+    "unassigned": "Zgłoszenie '{title}' jest otwarte i nikomu nieprzypisane",
+    "stale": "Zgłoszenie '{title}' utworzono {raised}; bieżąca rewizja to {current}",
+    "urgent_no_due": "Pilne zgłoszenie '{title}' nie ma terminu"
+  }
 }

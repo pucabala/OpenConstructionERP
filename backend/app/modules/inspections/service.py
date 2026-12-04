@@ -165,8 +165,13 @@ class InspectionService:
             project_id=data.project_id,
             operation="create",
         )
+        if data.location_id is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, data.project_id, data.location_id)
         inspection = QualityInspection(
             project_id=data.project_id,
+            location_id=data.location_id,
             inspection_type=data.inspection_type,
             title=data.title,
             description=data.description,
@@ -237,6 +242,7 @@ class InspectionService:
         limit: int = 50,
         inspection_type: str | None = None,
         status_filter: str | None = None,
+        location_id: uuid.UUID | None = None,
     ) -> tuple[list[QualityInspection], int]:
         """List inspections for a project."""
         return await self.repo.list_for_project(
@@ -245,6 +251,7 @@ class InspectionService:
             limit=limit,
             inspection_type=inspection_type,
             status=status_filter,
+            **({"location_id": location_id} if location_id is not None else {}),
         )
 
     async def update_inspection(
@@ -274,6 +281,10 @@ class InspectionService:
             )
 
         fields: dict[str, Any] = data.model_dump(exclude_unset=True)
+        if fields.get("location_id") is not None:
+            from app.modules.locations.service import ensure_location_in_project  # noqa: PLC0415
+
+            await ensure_location_in_project(self.session, inspection.project_id, fields["location_id"])
         # Merge a partial metadata patch into the existing column instead of
         # replacing it wholesale, so a PATCH touching one key keeps the rest.
         if "metadata" in fields:

@@ -72,6 +72,7 @@ _PER_SOURCE_CAP = 500
 _CORRESPONDENCE_TERMINAL = {"responded", "closed"}
 _NCR_ACTION_TERMINAL = {"done", "cancelled"}
 _PUNCH_TERMINAL = {"closed", "verified"}
+_OPENING_TERMINAL = {"approved", "approved_with_changes", "rejected", "built", "verified", "withdrawn", "resolved"}
 
 # rfi/schemas.py status pattern: draft|open|answered|closed|void. A draft RFI has
 # not been asked yet but still carries the date the answer is needed by, so it
@@ -330,6 +331,100 @@ async def _collect_punch_items(
                 days_overdue=days,
                 severity=sev,
                 action_url=f"/punchlist?highlight={r.id}",
+            ),
+        )
+    return items
+
+
+async def _collect_openings(
+    session: AsyncSession,
+    project_ids: list[uuid.UUID] | None,
+    now_date: date,
+    approaching_days: int,
+) -> list[DeadlineItem]:
+    """Opening requests still waiting for the host discipline's decision."""
+    from app.modules.openings.models import OpeningRequest  # noqa: PLC0415
+
+    stmt = select(OpeningRequest).where(
+        OpeningRequest.status.in_(("submitted", "under_review")),
+        OpeningRequest.due_date.is_not(None),
+    )
+    if project_ids is not None:
+        stmt = stmt.where(OpeningRequest.project_id.in_(project_ids))
+    stmt = stmt.order_by(OpeningRequest.due_date.asc()).limit(_PER_SOURCE_CAP)
+    rows = (await session.execute(stmt)).scalars().all()
+
+    items: list[DeadlineItem] = []
+    for r in rows:
+        due = parse_due(r.due_date)
+        cls, days, sev = classify(due, r.status, now_date, _OPENING_TERMINAL, approaching_days)
+        if cls == ON_TIME:
+            continue
+        items.append(
+            DeadlineItem(
+                id=f"openings:{r.id}",
+                module="openings",
+                entity_type="opening_request",
+                entity_id=str(r.id),
+                project_id=str(r.project_id),
+                title=f"{r.number} {r.title}",
+                due_date=_iso_date(due),
+                owner_user_id=r.reviewer_id,
+                status=r.status,
+                classification=cls,
+                days_overdue=days,
+                severity=sev,
+                action_url=f"/openings/{r.id}",
+            ),
+        )
+    return items
+
+
+_NOTICE_REMARK_TERMINAL = frozenset({"responded", "verified"})
+
+
+async def _collect_site_notice_remarks(
+    session: AsyncSession,
+    project_ids: list[uuid.UUID] | None,
+    now_date: date,
+    approaching_days: int,
+) -> list[DeadlineItem]:
+    """Unanswered remarks of issued site notices past / approaching their due date."""
+    from app.modules.site_notices.models import SiteNotice, SiteNoticeRemark  # noqa: PLC0415
+
+    stmt = (
+        select(SiteNoticeRemark, SiteNotice)
+        .join(SiteNotice, SiteNotice.id == SiteNoticeRemark.notice_id)
+        .where(
+            SiteNotice.status.in_(("issued", "responded", "escalated")),
+            SiteNoticeRemark.status == "open",
+            SiteNoticeRemark.due_date.is_not(None),
+        )
+    )
+    if project_ids is not None:
+        stmt = stmt.where(SiteNotice.project_id.in_(project_ids))
+    stmt = stmt.order_by(SiteNoticeRemark.due_date.asc()).limit(_PER_SOURCE_CAP)
+    items: list[DeadlineItem] = []
+    for r, n in (await session.execute(stmt)).all():
+        due = parse_due(r.due_date)
+        cls, days, sev = classify(due, r.status, now_date, _NOTICE_REMARK_TERMINAL, approaching_days)
+        if cls == ON_TIME:
+            continue
+        items.append(
+            DeadlineItem(
+                id=f"site_notices:{r.id}",
+                module="site_notices",
+                entity_type="site_notice_remark",
+                entity_id=str(r.id),
+                project_id=str(n.project_id),
+                title=f"{n.notice_number} #{r.ordinal}: {(r.description or '')[:120]}",
+                due_date=_iso_date(due),
+                owner_user_id=n.issued_by,
+                status=r.status,
+                classification=cls,
+                days_overdue=days,
+                severity=sev,
+                action_url=f"/site-notices?highlight={n.id}",
             ),
         )
     return items
@@ -1065,6 +1160,38 @@ async def _collect_built_modules(
     return items
 
 
+async def _collect_issue_ncrs(
+    session: AsyncSession, project_ids: list[uuid.UUID] | None, now_date: date, approaching_days: int
+) -> list[DeadlineItem]:
+    from app.modules.issues.deadlines import collect_ncrs  # noqa: PLC0415
+
+    return await collect_ncrs(session, project_ids, now_date, approaching_days)
+
+
+async def _collect_issue_clashes(
+    session: AsyncSession, project_ids: list[uuid.UUID] | None, now_date: date, approaching_days: int
+) -> list[DeadlineItem]:
+    from app.modules.issues.deadlines import collect_clash_issues  # noqa: PLC0415
+
+    return await collect_clash_issues(session, project_ids, now_date, approaching_days)
+
+
+async def _collect_issue_bcf_topics(
+    session: AsyncSession, project_ids: list[uuid.UUID] | None, now_date: date, approaching_days: int
+) -> list[DeadlineItem]:
+    from app.modules.issues.deadlines import collect_bcf_topics  # noqa: PLC0415
+
+    return await collect_bcf_topics(session, project_ids, now_date, approaching_days)
+
+
+async def _collect_issue_tasks(
+    session: AsyncSession, project_ids: list[uuid.UUID] | None, now_date: date, approaching_days: int
+) -> list[DeadlineItem]:
+    from app.modules.issues.deadlines import collect_issue_tasks  # noqa: PLC0415
+
+    return await collect_issue_tasks(session, project_ids, now_date, approaching_days)
+
+
 def _due_bounds(now_date: date, approaching_days: int, *, as_datetime: bool) -> tuple[date | datetime, date | datetime]:
     """The start of today and the end of the approaching window, as the due column compares them.
 
@@ -1136,6 +1263,7 @@ _COLLECTORS: list[tuple[str, _Collector, bool]] = [
     ("correspondence", _collect_correspondence, False),
     ("qms_ncr_action", _collect_ncr_actions, False),
     ("punchlist", _collect_punch_items, False),
+    ("openings", _collect_openings, False),
     ("rfi", _collect_rfis, False),
     ("submittals", _collect_submittals, False),
     ("variations", _collect_variation_requests, False),
@@ -1143,6 +1271,11 @@ _COLLECTORS: list[tuple[str, _Collector, bool]] = [
     ("temporary_works_permit", _collect_temp_works_permits, False),
     ("defects_liability", _collect_dlp_defects, False),
     ("inspections", _collect_inspections, False),
+    # Issue sources the unified issues register adds (app/modules/issues/deadlines.py).
+    ("ncr", _collect_issue_ncrs, False),
+    ("clash", _collect_issue_clashes, False),
+    ("bcf", _collect_issue_bcf_topics, False),
+    ("issue_tasks", _collect_issue_tasks, False),
     ("compliance_docs", _collect_compliance_docs, False),
     ("bid_management", _collect_bid_packages, False),
     ("signing", _collect_signing_sessions, False),
@@ -1151,6 +1284,7 @@ _COLLECTORS: list[tuple[str, _Collector, bool]] = [
     # forecasts), so neither source owns a sweep of its own.
     ("contracts_payment_plan_claim", _collect_plan_claims, False),
     ("contracts_payment_plan", _collect_plan_instalments, False),
+    ("site_notices", _collect_site_notice_remarks, False),
     # A generated module has no sweep of its own; the builder renders none.
     (BUILT_MODULES, _collect_built_modules, False),
 ]

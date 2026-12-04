@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Taulukossa {table} on rivejä.",
+  "document_tables.rules.empty_fail": "Taulukko {table} on tyhjä.",
+  "document_tables.rules.no_tables": "Taulukoita ei löytynyt.",
+  "document_tables.rules.numeric_ok": "Taulukon {table} jokainen lukusarake sisältää lukuja.",
+  "document_tables.rules.numeric_fail": "Taulukko {table}, sarake {column}: \"{value}\" ei ole luku.",
+  "document_tables.rules.header_ok": "Taulukossa {table} on otsikkorivi.",
+  "document_tables.rules.header_fail": "Taulukossa {table} ei ole otsikkoriviä; sen sarakkeet on numeroitu.",
   "costs.catalog_name_unavailable": "Tätä nimeä ei voi käyttää uudelle luettelolle. Valitse toinen nimi.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Alihankintasopimus"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Reikäluettelo",
+        "col_number": "Nro",
+        "col_level": "Kerros",
+        "col_host": "Isäntärakenne",
+        "col_title": "Kuvaus",
+        "col_system": "Järjestelmä",
+        "col_size": "Koko (mm)",
+        "col_fire": "Palonkestävyys",
+        "col_seal": "Tiivistysjärjestelmä",
+        "col_decided": "Päätetty",
+        "col_requesting": "Pyytävä suunnitteluala",
+        "col_host_stable_id": "Rakenneosan tunnus",
+        "col_coordinates": "Koordinaatit (m)",
+        "register_filename": "reikaluettelo"
+      },
+      "labels": {
+        "status": {
+          "draft": "Luonnos",
+          "submitted": "Lähetetty",
+          "under_review": "Tarkastettavana",
+          "approved": "Hyväksytty",
+          "approved_with_changes": "Hyväksytty muutoksin",
+          "rejected": "Hylätty",
+          "built": "Toteutettu",
+          "verified": "Tarkastettu",
+          "withdrawn": "Peruttu",
+          "resolved": "Ratkaistu"
+        },
+        "system": {
+          "duct": "Ilmakanava",
+          "pipe": "Putki",
+          "cable_tray": "Kaapelihylly",
+          "conduit": "Suojaputki",
+          "busbar": "Kiskojärjestelmä",
+          "sprinkler": "Sprinkleri",
+          "drainage": "Viemäri",
+          "gas": "Kaasu",
+          "other": "Muu"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Ongelmarekisteri",
+        "col_reference": "Viite",
+        "col_source": "Lähde",
+        "col_title": "Ongelma",
+        "col_status": "Tila",
+        "col_priority": "Prioriteetti",
+        "col_assignee": "Vastuuhenkilö",
+        "col_company": "Yritys",
+        "col_due": "Määräaika",
+        "col_location": "Sijainti",
+        "col_revision": "Nostettu versiossa",
+        "empty_register": "Mikään ongelma ei vastaa tätä rekisteriä.",
+        "register_filename": "ongelmarekisteri"
+      },
+      "labels": {
+        "source": {
+          "punch": "Viimeistelypuute",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Törmäys",
+          "bcf": "BCF-aihe",
+          "inspection": "Tarkastus",
+          "supervision": "Valvojan huomautus",
+          "task": "Tehtävä",
+          "defect": "Virhe",
+          "commissioning": "Käyttöönotto",
+          "neighbour": "Naapurin valitus",
+          "markup": "Merkintä",
+          "opening": "Aukkopyyntö",
+          "site_notice": "Työmaa-ilmoitus"
+        },
+        "status": {
+          "open": "Avoin",
+          "in_progress": "Käsittelyssä",
+          "resolved": "Ratkaistu",
+          "closed": "Suljettu"
+        },
+        "priority": {
+          "critical": "Kriittinen",
+          "high": "Korkea",
+          "medium": "Keskitaso",
+          "low": "Matala",
+          "none": "Ei mitään"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Seurantahälytys",
       "notifications.monitoring.action.title": "Seurannan toimintataso",
       "notifications.monitoring.alarm.title": "Seurannan hälytys",
-      "notifications.monitoring.crossed.body": "Piste {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Piste {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Koontinäytön tilannekuva tallennettu",
+      "notifications.bi.dashboard_snapshot.body": "Koontinäytön {dashboard} PDF-tilannekuva on projektin CDE:ssä.",
+      "notification.opening_submitted_title": "Reikäpyyntö tarkastettavaksi",
+      "notification.opening_submitted_body": "{number} - {title}, määräpäivä {due_date}",
+      "notification.opening_approved_title": "Reikäpyyntö hyväksytty",
+      "notification.opening_approved_with_changes_title": "Reikä hyväksytty muutoksin",
+      "notification.opening_rejected_title": "Reikäpyyntö hylätty",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Sinulle on osoitettu tehtävä",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Ulkopuolinen vastaus tehtävään",
+      "notifications.issues.guest_response.body": "{guest} ({company}) vastasi kohteeseen „{title}“."
     },
     "schedule_headers": {
       "headers": {
@@ -2743,7 +2853,15 @@
       "export_not_ready": "Vienti ei ole vielä valmis",
       "gps_pair": "Anna leveys- ja pituusaste yhdessä",
       "bad_ai_kinds": "Valitse kuvaus, tunnisteet, edistyminen tai vaara",
-      "file_missing": "Kuvatiedosto puuttuu tallennustilasta"
+      "file_missing": "Kuvatiedosto puuttuu tallennustilasta",
+      "walk_not_found": "Työmaakierrosta ei löytynyt",
+      "walk_point_not_found": "Kuvauspistettä ei löytynyt tältä kierrokselta",
+      "walk_route_not_found": "Projektissa ei ole kierrosta tällä reitillä",
+      "walk_too_many_points": "Kierroksella voi olla enintään {max} pistettä",
+      "walk_station_taken": "Asema {station} on jo käytössä tällä kierroksella",
+      "walk_reorder_mismatch": "Uuden järjestyksen on sisällettävä jokainen kierroksen piste täsmälleen kerran",
+      "issue_module_unavailable": "Tämän poikkeamatyypin moduulia ei ole asennettu",
+      "walk_without_sheet": "Tätä kierrosta ei ole sijoitettu piirustusarkille"
     },
     "validation": {
       "taken_at_missing": "Kuvalla '{name}' ei ole ottoaikaa",
@@ -2766,6 +2884,18 @@
       "hazard_open_fix": "Kirjaa turvallisuushavainto ja linkitä kuva siihen",
       "file_missing": "Kuvan '{name}' tiedosto puuttuu tallennustilasta",
       "file_missing_fix": "Lataa kuva uudelleen tai palauta se varmuuskopiosta"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Piste {station} on arkin ulkopuolella",
+      "point_off_sheet_fix": "Siirrä piste piirustukseen",
+      "heading_missing": "Pisteellä {station} ei ole suuntaa",
+      "heading_missing_fix": "Määritä, mihin panoraaman keskikohta osoittaa",
+      "point_not_captured": "Pisteellä {station} ei ole vielä kuvaa",
+      "point_not_captured_fix": "Ota panoraama tässä pisteessä",
+      "not_panorama": "Pisteen {station} kuva ei ole 360°-panoraama",
+      "not_panorama_fix": "Ota 360°-kuva tai merkitse kuva panoraamaksi",
+      "panorama_small": "Pisteen {station} panoraama on {width} px leveä, alle {min} px",
+      "panorama_small_fix": "Käytä suurempaa kuvausresoluutiota"
     }
   },
   "capital_plan": {
@@ -2808,5 +2938,11 @@
   "monitoring.report.findings": "Havainnot",
   "monitoring.report.no_profile": "Ei profiilia, aseta profiili",
   "monitoring.report.ack_yes": "Kyllä",
-  "monitoring.report.ack_no": "Ei"
+  "monitoring.report.ack_no": "Ei",
+  "issues_register": {
+    "overdue": "Ongelma '{title}' on avoin ja sen määräaika oli {due}",
+    "unassigned": "Ongelma '{title}' on avoin eikä sillä ole vastuuhenkilöä",
+    "stale": "Ongelma '{title}' nostettiin {raised}; nykyinen versio on {current}",
+    "urgent_no_due": "Kiireellisellä ongelmalla '{title}' ei ole määräaikaa"
+  }
 }

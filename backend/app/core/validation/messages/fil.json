@@ -1961,6 +1961,26 @@
     "plan_order": {
       "fail": "Ang planong {pct}% para sa {period} ay salungat sa {other_pct}% na plano para sa {other}; hindi kailanman bumababa ang pinagsama-samang plano.",
       "suggestion": "Itama ang mga planong porsyento para tumaas ito mula sa isang panahon hanggang sa susunod."
+    },
+    "location_hierarchy": {
+      "fail": "Ang isang {kind} ay hindi maaaring nasa ilalim ng {parent_kind} ({ref}); ang hierarchy ay lugar ng konstruksyon > gusali > palapag > zone, silid o lugar ng grid.",
+      "suggestion": "Pumili ng parent na mas mataas ang uri, o palitan ang uri ng lokasyong ito."
+    },
+    "location_polygon": {
+      "fail": "Ang balangkas ng {ref} ay may {points} magagamit na punto; kailangan ng balangkas ng hindi bababa sa 3 punto sa loob ng sheet (0 hanggang 1).",
+      "suggestion": "Iguhit muli ang balangkas sa sheet na may hindi bababa sa tatlong sulok."
+    },
+    "location_code_taken": {
+      "fail": "Ang code na {code} ay gamit na ng ibang lokasyon sa proyektong ito.",
+      "suggestion": "Pumili ng code na natatangi sa loob ng proyekto."
+    },
+    "zone_progress_regression": {
+      "fail": "Bumaba ang {ref} mula {previous}% patungong {new}%; karaniwang tumataas lang ang progreso ng zone.",
+      "suggestion": "Suriin ang nabasa, o itala kung bakit inalis o inulit ang trabaho."
+    },
+    "zone_progress_unevidenced": {
+      "fail": "Walang litrato o tala bilang ebidensya ang {ref}, at kinakailangan ng proyektong ito ang ebidensya para sa progreso.",
+      "suggestion": "Magdikit ng litrato o magdagdag ng tala kung ano ang sinuri sa lugar ng konstruksyon."
     }
   },
   "transmittals": {
@@ -3035,6 +3055,106 @@
     "inherit_ancestor_without_elements": {
       "fail": "Kinukuha ng item {ordinal} ang dami nito mula sa seksyon sa itaas, pero wala nang seksyon sa itaas nito na naka-link sa mga elemento ng model",
       "suggestion": "I-link muli ang seksyon sa mga elemento ng model, o bigyan ang item ng sarili nitong mga elemento o manu-manong dami"
+    }
+  },
+  "project_skills": {
+    "examples_agree": {
+      "fail": "Ang halimbawang {value} ng panuntunang {skill} ay salungat sa panuntunan.",
+      "suggestion": "Itama ang halimbawa o ang panuntunang {skill} para magtugma sila."
+    },
+    "template_unverified": {
+      "fail": "Ang panuntunang {skill} ay galing sa template na hindi pa nasusuri laban sa kasalukuyang edisyon.",
+      "suggestion": "Suriin ang panuntunang {skill} laban sa kasalukuyang pamantayan, saka i-save para kumpirmahin."
+    }
+  },
+  "issue_anchors": {
+    "sheet_missing": {
+      "fail": "Wala na ang sheet na {document} kung saan naka-pin ang isyung ito.",
+      "suggestion": "I-pin ang isyu sa sheet na nasa proyekto pa, o alisin ang pin."
+    },
+    "version_missing": {
+      "fail": "Natanggal na ang bersyon {version} ng sheet kung saan naka-pin ang isyung ito.",
+      "suggestion": "I-pin ang isyu sa kasalukuyang bersyon ng sheet."
+    },
+    "model_missing": {
+      "fail": "Wala na ang modelong {model} kung saan naka-pin ang isyung ito.",
+      "suggestion": "I-pin ang isyu sa mga elemento ng modelong nasa proyekto pa."
+    },
+    "elements_missing": {
+      "fail": "{count} naka-pin na elemento ay wala sa modelo, una ang {first}.",
+      "suggestion": "Piliin muli ang mga elemento sa kasalukuyang modelo at i-pin muli ang isyu."
+    },
+    "sheet_superseded": {
+      "fail": "Naka-pin ang isyu sa napalitang rebisyon ng sheet (rev. {revision}).",
+      "suggestion": "Suriin ang pin sa kasalukuyang rebisyon; awtomatiko itong inililipat."
+    }
+  },
+  "bi_dashboards": {
+    "widget_type_unknown": {
+      "fail": "Hindi nakarehistro ang uri ng widget na {widget_type}.",
+      "suggestion": "Pumili ng nakarehistrong uri ng widget, o paganahin ang module na nagbibigay nito."
+    },
+    "widget_kpi_unknown": {
+      "fail": "Binabasa ng widget ang KPI na {kpi_code}, na hindi tinukoy.",
+      "suggestion": "Pumili ng umiiral na KPI, o tukuyin ito bilang custom na KPI."
+    }
+  },
+  "openings": {
+    "size_missing": {
+      "fail": "Walang sukat ang butas: ang butas na hugis {shape} ay kailangan ng sukat bago isumite.",
+      "suggestion": "Ilagay ang lapad at taas para sa parihabang butas, o ang diyametro para sa bilog."
+    },
+    "size_implausible": {
+      "fail": "Ang sukat ng butas na {value} {unit} ay labas sa makatwirang saklaw.",
+      "suggestion": "Suriin ang yunit at halaga; inilalagay ang mga butas sa milimetro."
+    },
+    "host_thickness_implausible": {
+      "fail": "Ang kapal na {value} {unit} ay hindi makatwiran para sa pader, slab o biga.",
+      "suggestion": "Suriin ang host na elemento at ang kapal nito, o ilagay ang kapal nang mano-mano."
+    },
+    "beam_depth_ratio": {
+      "fail": "Ang butas na {size} mm ay pumuputol ng higit sa {ratio} % ng bigang {depth} mm ang lalim.",
+      "suggestion": "Ipasuri sa structural engineer ang biga, o ilipat o paliitin ang butas."
+    },
+    "fire_rating_missing": {
+      "fail": "May fire rating ({rating}) ang host na elemento pero walang fire rating ang butas.",
+      "suggestion": "Ilagay ang fire rating na dapat panatilihin ng seal ng penetration."
+    },
+    "firestop_missing": {
+      "fail": "May fire rating ({rating}) ang host na elemento pero walang hinihinging firestop.",
+      "suggestion": "Markahan na kailangan ng firestop ang butas at pangalanan ang sistema."
+    }
+  },
+  "norms_registry": {
+    "superseded_selected": {
+      "fail": "Ang {document} ay idineklarang naaangkop sa proyektong ito ngunit hindi na umiiral (pinalitan ng {successor}).",
+      "suggestion": "Piliin ang umiiral na edisyon sa mga setting ng pamantayan ng proyekto, o itala kung bakit umiiral pa ang lumang edisyon."
+    },
+    "superseded_reference": {
+      "fail": "Isang rekord na uri {record} ang bumabanggit sa {citation} mula sa pamantayang hindi na umiiral (pinalitan ng {successor}).",
+      "suggestion": "Suriin ang probisyon sa umiiral na edisyon at i-update ang sanggunian."
+    },
+    "unverified_reference": {
+      "fail": "Ang {citation} ay mula sa halimbawang datos na hindi pa naitutugma sa nailathalang teksto.",
+      "suggestion": "Itugma ang numero at pamagat sa opisyal na edisyon bago umasa rito."
+    },
+    "effective_dates": {
+      "fail": "Ang {document} ay titigil sa {end}, bago ito magsimula sa {start}.",
+      "suggestion": "Itama ang mga petsa ng bisa ng dokumento."
+    }
+  },
+  "cde_naming": {
+    "name_matches_mask": {
+      "fail": "Hindi sumusunod ang {name} sa naming mask (mga field: {fields}). Iminumungkahing pangalan: {suggestion}.",
+      "suggestion": "Palitan ang pangalan ng file sa iminumungkahing pangalan o itama ang mga nakalistang field."
+    },
+    "mask_configured": {
+      "fail": "Walang naming mask ng dokumento ang proyekto kaya hindi sinusuri ang mga pangalan ng file.",
+      "suggestion": "Pumili ng naming preset sa mga setting ng CDE at itakda ang mode sa babala o harang."
+    },
+    "originator_matches_org": {
+      "fail": "May originator code na {originator} ang container na {name}, pero pag-aari ito ng organisasyong {org_code}.",
+      "suggestion": "Itakda ang field ng originator sa code ng organisasyong may-ari, o ilipat ang container sa tamang organisasyon."
     }
   }
 }

@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Tabelul {table} are rânduri.",
+  "document_tables.rules.empty_fail": "Tabelul {table} este gol.",
+  "document_tables.rules.no_tables": "Nu au fost găsite tabele.",
+  "document_tables.rules.numeric_ok": "Fiecare coloană numerică a tabelului {table} conține numere.",
+  "document_tables.rules.numeric_fail": "Tabelul {table}, coloana {column}: „{value}” nu este un număr.",
+  "document_tables.rules.header_ok": "Tabelul {table} are rând de antet.",
+  "document_tables.rules.header_fail": "Tabelul {table} nu are rând de antet; coloanele sale sunt numerotate.",
   "costs.catalog_name_unavailable": "Acest nume nu poate fi folosit pentru un catalog nou. Alegeți alt nume.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1865,6 +1872,97 @@
           "subcontractor": "Subcontract"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Registrul golurilor",
+        "col_number": "Nr.",
+        "col_level": "Nivel",
+        "col_host": "Element gazdă",
+        "col_title": "Descriere",
+        "col_system": "Sistem",
+        "col_size": "Dimensiune (mm)",
+        "col_fire": "Rezistență la foc",
+        "col_seal": "Sistem de etanșare",
+        "col_decided": "Decis",
+        "col_requesting": "Specialitate solicitantă",
+        "col_host_stable_id": "ID element",
+        "col_coordinates": "Coordonate (m)",
+        "register_filename": "registrul-golurilor"
+      },
+      "labels": {
+        "status": {
+          "draft": "Ciornă",
+          "submitted": "Trimisă",
+          "under_review": "În analiză",
+          "approved": "Aprobată",
+          "approved_with_changes": "Aprobată cu modificări",
+          "rejected": "Respinsă",
+          "built": "Executat",
+          "verified": "Verificat",
+          "withdrawn": "Retrasă",
+          "resolved": "Rezolvată"
+        },
+        "system": {
+          "duct": "Tubulatură",
+          "pipe": "Țeavă",
+          "cable_tray": "Jgheab de cabluri",
+          "conduit": "Tub de protecție",
+          "busbar": "Bară capsulată",
+          "sprinkler": "Sprinkler",
+          "drainage": "Canalizare",
+          "gas": "Gaz",
+          "other": "Altele"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Registrul problemelor",
+        "col_reference": "Ref.",
+        "col_source": "Sursă",
+        "col_title": "Problemă",
+        "col_status": "Stare",
+        "col_priority": "Prioritate",
+        "col_assignee": "Responsabil",
+        "col_company": "Companie",
+        "col_due": "Termen",
+        "col_location": "Locație",
+        "col_revision": "Ridicată în rev.",
+        "empty_register": "Nicio problemă nu corespunde acestui registru.",
+        "register_filename": "registrul-problemelor"
+      },
+      "labels": {
+        "source": {
+          "punch": "Punct de remediat",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Coliziune",
+          "bcf": "Subiect BCF",
+          "inspection": "Inspecție",
+          "supervision": "Observație de supraveghere",
+          "task": "Sarcină",
+          "defect": "Defecțiune",
+          "commissioning": "Punere în funcțiune",
+          "neighbour": "Reclamație de la vecini",
+          "markup": "Marcaj",
+          "opening": "Cerere de goluri",
+          "site_notice": "Notificare de șantier"
+        },
+        "status": {
+          "open": "Deschisă",
+          "in_progress": "În curs",
+          "resolved": "Rezolvată",
+          "closed": "Închisă"
+        },
+        "priority": {
+          "critical": "Critică",
+          "high": "Ridicată",
+          "medium": "Medie",
+          "low": "Scăzută",
+          "none": "Niciuna"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Alertă de monitorizare",
       "notifications.monitoring.action.title": "Nivel de acțiune al monitorizării",
       "notifications.monitoring.alarm.title": "Alarmă de monitorizare",
-      "notifications.monitoring.crossed.body": "Punctul {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Punctul {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Captura tabloului de bord a fost arhivată",
+      "notifications.bi.dashboard_snapshot.body": "O captură PDF a {dashboard} este în CDE-ul proiectului.",
+      "notification.opening_submitted_title": "Cerere de gol de analizat",
+      "notification.opening_submitted_body": "{number} - {title}, termen {due_date}",
+      "notification.opening_approved_title": "Cerere de gol aprobată",
+      "notification.opening_approved_with_changes_title": "Gol aprobat cu modificări",
+      "notification.opening_rejected_title": "Cerere de gol respinsă",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Vi s-a atribuit o problemă",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Răspuns extern la o problemă",
+      "notifications.issues.guest_response.body": "{guest} ({company}) a răspuns la „{title}”."
     },
     "schedule_headers": {
       "headers": {
@@ -2740,7 +2850,15 @@
       "export_not_ready": "Exportul nu este încă gata",
       "gps_pair": "Indicați împreună latitudinea și longitudinea",
       "bad_ai_kinds": "Alegeți descriere, etichete, progres sau pericol",
-      "file_missing": "Fișierul fotografiei lipsește din stocare"
+      "file_missing": "Fișierul fotografiei lipsește din stocare",
+      "walk_not_found": "Inspecția de șantier nu a fost găsită",
+      "walk_point_not_found": "Punctul de captură nu a fost găsit în această inspecție",
+      "walk_route_not_found": "Nu există nicio inspecție cu acest traseu în proiect",
+      "walk_too_many_points": "O inspecție poate avea cel mult {max} puncte",
+      "walk_station_taken": "Stația {station} este deja folosită în această inspecție",
+      "walk_reorder_mismatch": "Noua ordine trebuie să conțină fiecare punct al inspecției exact o dată",
+      "issue_module_unavailable": "Modulul pentru acest tip de problemă nu este instalat",
+      "walk_without_sheet": "Această inspecție nu este plasată pe o planșă"
     },
     "validation": {
       "taken_at_missing": "Fotografia '{name}' nu are ora capturii",
@@ -2763,6 +2881,18 @@
       "hazard_open_fix": "Înregistrați o observație de securitate și asociați fotografia cu ea",
       "file_missing": "Fișierul fotografiei '{name}' lipsește din stocare",
       "file_missing_fix": "Încărcați din nou fotografia sau restaurați-o dintr-o copie de rezervă"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Punctul {station} se află în afara planșei",
+      "point_off_sheet_fix": "Mutați punctul pe desen",
+      "heading_missing": "Punctul {station} nu are orientare",
+      "heading_missing_fix": "Setați direcția centrului panoramei",
+      "point_not_captured": "Punctul {station} nu are încă fotografie",
+      "point_not_captured_fix": "Realizați o panoramă în acest punct",
+      "not_panorama": "Fotografia din punctul {station} nu este o panoramă 360°",
+      "not_panorama_fix": "Realizați o fotografie 360° sau marcați-o ca panoramă",
+      "panorama_small": "Panorama din punctul {station} are {width} px lățime, sub {min} px",
+      "panorama_small_fix": "Folosiți o rezoluție de captură mai mare"
     }
   },
   "capital_plan": {
@@ -2805,5 +2935,11 @@
   "monitoring.report.findings": "Constatări",
   "monitoring.report.no_profile": "Niciun profil, setați unul",
   "monitoring.report.ack_yes": "Da",
-  "monitoring.report.ack_no": "Nu"
+  "monitoring.report.ack_no": "Nu",
+  "issues_register": {
+    "overdue": "Problema '{title}' este deschisă și termenul era {due}",
+    "unassigned": "Problema '{title}' este deschisă fără persoană alocată",
+    "stale": "Problema '{title}' a fost ridicată la {raised}; revizia curentă este {current}",
+    "urgent_no_due": "Problema urgentă '{title}' nu are termen"
+  }
 }

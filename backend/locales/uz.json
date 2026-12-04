@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "{table} jadvalida qatorlar bor.",
+  "document_tables.rules.empty_fail": "{table} jadvali bo'sh.",
+  "document_tables.rules.no_tables": "Jadvallar topilmadi.",
+  "document_tables.rules.numeric_ok": "{table} jadvalining har bir son ustunida sonlar bor.",
+  "document_tables.rules.numeric_fail": "{table} jadvali, {column} ustuni: \"{value}\" son emas.",
+  "document_tables.rules.header_ok": "{table} jadvalida sarlavha qatori bor.",
+  "document_tables.rules.header_fail": "{table} jadvalida sarlavha qatori yo'q; ustunlari raqamlangan.",
   "capital_plan": {
     "export": {
       "sheet": "Kapital reja",
@@ -1881,6 +1888,97 @@
           "subcontractor": "Subpudrat shartnomasi"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Teshiklar reyestri",
+        "col_number": "№",
+        "col_level": "Qavat",
+        "col_host": "Asosiy element",
+        "col_title": "Tavsif",
+        "col_system": "Tizim",
+        "col_size": "O'lcham (mm)",
+        "col_fire": "Olovbardoshlik",
+        "col_seal": "Germetiklash tizimi",
+        "col_decided": "Qaror sanasi",
+        "col_requesting": "So'rovchi bo'lim",
+        "col_host_stable_id": "Element ID",
+        "col_coordinates": "Koordinatalar (m)",
+        "register_filename": "teshiklar-reyestri"
+      },
+      "labels": {
+        "status": {
+          "draft": "Qoralama",
+          "submitted": "Yuborildi",
+          "under_review": "Ko'rib chiqilmoqda",
+          "approved": "Tasdiqlandi",
+          "approved_with_changes": "O'zgartirishlar bilan tasdiqlandi",
+          "rejected": "Rad etildi",
+          "built": "Bajarildi",
+          "verified": "Tekshirildi",
+          "withdrawn": "Qaytarib olindi",
+          "resolved": "Hal qilindi"
+        },
+        "system": {
+          "duct": "Havo quvuri",
+          "pipe": "Quvur",
+          "cable_tray": "Kabel lotogi",
+          "conduit": "Himoya quvuri",
+          "busbar": "Shina o'tkazgich",
+          "sprinkler": "Sprinkler",
+          "drainage": "Kanalizatsiya",
+          "gas": "Gaz",
+          "other": "Boshqa"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Muammolar reyestri",
+        "col_reference": "Ist.",
+        "col_source": "Manba",
+        "col_title": "Muammo",
+        "col_status": "Holati",
+        "col_priority": "Ustuvorlik",
+        "col_assignee": "Mas'ul",
+        "col_company": "Kompaniya",
+        "col_due": "Muddati",
+        "col_location": "Joylashuv",
+        "col_revision": "Ko'tarilgan tahrir",
+        "empty_register": "Bu reyestrga mos muammo yo'q.",
+        "register_filename": "muammolar-reyestri"
+      },
+      "labels": {
+        "source": {
+          "punch": "Kamchilikni bartaraf etish bandi",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Kolliziya",
+          "bcf": "BCF mavzusi",
+          "inspection": "Tekshiruv",
+          "supervision": "Nazorat izohi",
+          "task": "Vazifa",
+          "defect": "Nuqson",
+          "commissioning": "Ishga tushirish-sozlash",
+          "neighbour": "Qo'shni shikoyati",
+          "markup": "Belgilash",
+          "opening": "Teshik so'rovi",
+          "site_notice": "Obyekt xabarnomasi"
+        },
+        "status": {
+          "open": "Ochiq",
+          "in_progress": "Jarayonda",
+          "resolved": "Hal qilingan",
+          "closed": "Yopilgan"
+        },
+        "priority": {
+          "critical": "Kritik",
+          "high": "Yuqori",
+          "medium": "O'rta",
+          "low": "Past",
+          "none": "Yo'q"
+        }
+      }
     }
   },
   "pdf_footer": {
@@ -2174,7 +2272,19 @@
       "notifications.monitoring.alert.title": "Kuzatuv ogohlantirishi",
       "notifications.monitoring.action.title": "Kuzatuv harakat darajasi",
       "notifications.monitoring.alarm.title": "Kuzatuv signali",
-      "notifications.monitoring.crossed.body": "Nuqta {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Nuqta {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Dashbord snapshoti saqlandi",
+      "notifications.bi.dashboard_snapshot.body": "{dashboard} ning PDF snapshoti loyiha CDE'sida.",
+      "notification.opening_submitted_title": "Ko'rib chiqish uchun teshik so'rovi",
+      "notification.opening_submitted_body": "{number} - {title}, muddat {due_date}",
+      "notification.opening_approved_title": "Teshik so'rovi tasdiqlandi",
+      "notification.opening_approved_with_changes_title": "Teshik o'zgartirishlar bilan tasdiqlandi",
+      "notification.opening_rejected_title": "Teshik so'rovi rad etildi",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "Sizga muammo biriktirildi",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "Muammoga tashqi javob",
+      "notifications.issues.guest_response.body": "{guest} ({company}) «{title}» bo‘yicha javob berdi."
     },
     "schedule_headers": {
       "headers": {
@@ -2755,7 +2865,15 @@
       "export_not_ready": "Eksport hali tayyor emas",
       "gps_pair": "Kenglik va uzunlikni birga kiriting",
       "bad_ai_kinds": "Izoh, teglar, jarayon yoki xavfni tanlang",
-      "file_missing": "Rasm fayli saqlash joyida yo'q"
+      "file_missing": "Rasm fayli saqlash joyida yo'q",
+      "walk_not_found": "Obyekt aylanishi topilmadi",
+      "walk_point_not_found": "Bu aylanishda suratga olish nuqtasi topilmadi",
+      "walk_route_not_found": "Loyihada bu marshrutli aylanish yo‘q",
+      "walk_too_many_points": "Aylanishda ko‘pi bilan {max} ta nuqta bo‘lishi mumkin",
+      "walk_station_taken": "{station} stansiyasi bu aylanishda allaqachon ishlatilgan",
+      "walk_reorder_mismatch": "Yangi tartib aylanishning har bir nuqtasini aynan bir marta o‘z ichiga olishi kerak",
+      "issue_module_unavailable": "Bu turdagi muammo moduli o‘rnatilmagan",
+      "walk_without_sheet": "Bu aylanish chizma varag‘iga joylashtirilmagan"
     },
     "validation": {
       "taken_at_missing": "'{name}' rasmida olingan vaqt yo'q",
@@ -2778,6 +2896,18 @@
       "hazard_open_fix": "Xavfsizlik kuzatuvini yozing va rasmni unga bog'lang",
       "file_missing": "'{name}' rasmining fayli saqlash joyida yo'q",
       "file_missing_fix": "Rasmni qayta yuklang yoki zaxira nusxadan tiklang"
+    },
+    "walk_validation": {
+      "point_off_sheet": "{station} nuqtasi varaqdan tashqarida",
+      "point_off_sheet_fix": "Nuqtani chizmaga ko‘chiring",
+      "heading_missing": "{station} nuqtasining yo‘nalishi yo‘q",
+      "heading_missing_fix": "Panorama markazi qaysi tomonga qarashini belgilang",
+      "point_not_captured": "{station} nuqtasida hali surat yo‘q",
+      "point_not_captured_fix": "Bu nuqtada panorama oling",
+      "not_panorama": "{station} nuqtasidagi surat 360° panorama emas",
+      "not_panorama_fix": "360° surat oling yoki suratni panorama deb belgilang",
+      "panorama_small": "{station} nuqtasidagi panorama kengligi {width} px, {min} px dan kam",
+      "panorama_small_fix": "Yuqoriroq suratga olish o‘lchamidan foydalaning"
     }
   },
   "monitoring.crossed.fail": "Nuqta {id}: siljish {d} mm yoki tezlik {r} mm/kun {level} darajasidan oshdi",
@@ -2804,5 +2934,11 @@
   "monitoring.report.findings": "Xulosalar",
   "monitoring.report.no_profile": "Profil yoʻq, bittasini belgilang",
   "monitoring.report.ack_yes": "Ha",
-  "monitoring.report.ack_no": "Yoʻq"
+  "monitoring.report.ack_no": "Yoʻq",
+  "issues_register": {
+    "overdue": "'{title}' muammosi ochiq, muddati {due} edi",
+    "unassigned": "'{title}' muammosi ochiq, hech kimga biriktirilmagan",
+    "stale": "'{title}' muammosi {raised} sanasida ko'tarilgan; joriy tahrir {current}",
+    "urgent_no_due": "'{title}' shoshilinch muammosining muddati yo'q"
+  }
 }

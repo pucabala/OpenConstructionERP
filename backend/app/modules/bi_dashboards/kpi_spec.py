@@ -1193,14 +1193,21 @@ _BINDERS: dict[str, Callable[[], BoundEntity]] = {
 }
 
 
-def bind_entity(name: str) -> BoundEntity:
+def bind_entity(name: str, *, viewer: Any = None) -> BoundEntity:
     """Resolve one catalog entity to ORM expressions.
+
+    ``viewer`` (a user id) widens viewer-scoped entities to what that user may see;
+    ``None`` keeps their conservative scope.
 
     Raises:
         ImportError: The source module is not installed. Callers in the
             compute path turn this into a zero reading, the same way every
             built-in formula does.
     """
+    from app.modules.bi_dashboards.kpi_spec_site import VIEWER_SCOPED
+
+    if viewer is not None and name in VIEWER_SCOPED:
+        return _BINDERS[name](viewer)
     return _BINDERS[name]()
 
 
@@ -2243,8 +2250,9 @@ async def evaluate_spec(
     period_end: _date | None = None,
     allowed_project_ids: set[uuid.UUID] | None = None,
     boq_id: uuid.UUID | None = None,
+    viewer: Any = None,
 ) -> SpecResult:
-    """Run a validated spec.
+    """Run a validated spec (``viewer``: see :func:`bind_entity`).
 
     The spec is trusted here because :func:`validate_spec` ran before it
     was stored - every name below is a dictionary key into the binding,
@@ -2274,7 +2282,7 @@ async def evaluate_spec(
         KPISpecError: An estimate was asked for on an entity whose rows do
             not belong to one.
     """
-    bound = bind_entity(spec["entity"])
+    bound = bind_entity(spec["entity"], viewer=viewer)
     aggregation = spec["aggregation"]
     if aggregation == "ratio":
         return await _evaluate_ratio(
@@ -2427,3 +2435,15 @@ __all__ = [
     "validate_spec",
     "validate_split_field",
 ]
+
+
+def _register_site_entities() -> None:
+    # Imported here rather than at the top: the site module builds on the
+    # classes above, so it can only load once they exist.
+    from app.modules.bi_dashboards.kpi_spec_site import SITE_BINDERS, SITE_CATALOG
+
+    ENTITY_CATALOG.update(SITE_CATALOG)
+    _BINDERS.update(SITE_BINDERS)
+
+
+_register_site_entities()

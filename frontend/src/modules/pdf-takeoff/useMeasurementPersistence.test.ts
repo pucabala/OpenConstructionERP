@@ -1702,4 +1702,67 @@ describe('useMeasurementPersistence', () => {
       expect(takeoffApi.saveDocumentScales).not.toHaveBeenCalled();
     });
   });
+
+  /**
+   * The server answered with no rows: every synced row was deleted there,
+   * for example by a colleague. The local copy must not bring them back;
+   * only a drawing that never reached the server stays.
+   */
+  it('does not bring back rows the server deleted when it answers with none', async () => {
+    const row = (id: string, serverId?: string) => ({
+      id, ...(serverId ? { serverId } : {}), type: 'distance',
+      points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], value: 1, unit: 'm',
+      label: '', annotation: '', page: 1, group: 'General',
+    });
+    localStorage.setItem(
+      compositeKey,
+      JSON.stringify({
+        measurements: [row('m-synced', 'srv-gone'), row('m-local')],
+        pageScales: basePageScales,
+        scale: defaultScale,
+        savedAt: Date.now(),
+      }),
+    );
+
+    const { result } = renderHook(() => {
+      const [rows, setRows] = useState<HookMeasurement[]>([]);
+      useMeasurementPersistence({
+        fileName: 'deleted-elsewhere.pdf', documentId: DOC, measurements: rows,
+        setMeasurements: setRows, pageScales: basePageScales, setPageScales: vi.fn(),
+        scale: defaultScale, projectId: PROJECT,
+      });
+      return rows;
+    });
+
+    await waitFor(() => expect(result.current.length).toBeGreaterThan(0));
+    expect(result.current.map((m) => m.id)).toEqual(['m-local']);
+  });
+
+  /**
+   * A save that fails must not leave the badge on Synced from the load: the
+   * edit only lives in this browser until a later pass reaches the server.
+   */
+  it('stops reporting Synced when a save to the server fails', async () => {
+    const { takeoffApi } = await import('@/features/takeoff/api');
+    (takeoffApi.list as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(legacyServerRows(1));
+    (takeoffApi.update as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('422'));
+
+    const { result } = renderHook(() => {
+      const [rows, setRows] = useState<HookMeasurement[]>([]);
+      const persistence = useMeasurementPersistence({
+        fileName: 'failed-save.pdf', documentId: DOC, measurements: rows,
+        setMeasurements: setRows, pageScales: basePageScales, setPageScales: vi.fn(),
+        scale: defaultScale, projectId: PROJECT,
+      });
+      return { rows, setRows, synced: persistence.syncedToServer };
+    });
+
+    await waitFor(() => expect(result.current.synced).toBe(true));
+    act(() => {
+      result.current.setRows((prev) => prev.map((m) => ({ ...m, group: 'Walls' })));
+    });
+
+    await waitFor(() => expect(takeoffApi.update).toHaveBeenCalled(), { timeout: 8000 });
+    await waitFor(() => expect(result.current.synced).toBe(false));
+  }, 15000);
 });

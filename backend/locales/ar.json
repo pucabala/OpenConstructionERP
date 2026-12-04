@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "الجدول {table} يحتوي على صفوف.",
+  "document_tables.rules.empty_fail": "الجدول {table} فارغ.",
+  "document_tables.rules.no_tables": "لم يتم العثور على جداول.",
+  "document_tables.rules.numeric_ok": "كل عمود أرقام في الجدول {table} يحتوي على أرقام.",
+  "document_tables.rules.numeric_fail": "الجدول {table}، العمود {column}: \"{value}\" ليس رقمًا.",
+  "document_tables.rules.header_ok": "الجدول {table} له صف رأس.",
+  "document_tables.rules.header_fail": "الجدول {table} بلا صف رأس؛ أعمدته مرقّمة.",
   "costs.catalog_name_unavailable": "لا يمكن استخدام هذا الاسم لكتالوج جديد. اختر اسمًا آخر.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1725,6 +1732,97 @@
           "subcontractor": "عقد من الباطن"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "سجل الفتحات",
+        "col_number": "رقم",
+        "col_level": "المستوى",
+        "col_host": "العنصر الحامل",
+        "col_title": "الوصف",
+        "col_system": "النظام",
+        "col_size": "المقاس (مم)",
+        "col_fire": "مقاومة الحريق",
+        "col_seal": "نظام السدّ",
+        "col_decided": "تاريخ القرار",
+        "col_requesting": "التخصص الطالب",
+        "col_host_stable_id": "معرّف العنصر",
+        "col_coordinates": "الإحداثيات (م)",
+        "register_filename": "sijil-alfathat"
+      },
+      "labels": {
+        "status": {
+          "draft": "مسودة",
+          "submitted": "مُرسَل",
+          "under_review": "قيد المراجعة",
+          "approved": "موافق عليه",
+          "approved_with_changes": "موافق عليه مع تعديلات",
+          "rejected": "مرفوض",
+          "built": "منفّذ",
+          "verified": "تم التحقق",
+          "withdrawn": "مسحوب",
+          "resolved": "محلول"
+        },
+        "system": {
+          "duct": "مجرى هواء",
+          "pipe": "أنبوب",
+          "cable_tray": "حامل كابلات",
+          "conduit": "أنبوب حماية",
+          "busbar": "مجرى قضبان توزيع",
+          "sprinkler": "مرشّة",
+          "drainage": "صرف",
+          "gas": "غاز",
+          "other": "أخرى"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "سجل المشكلات",
+        "col_reference": "المرجع",
+        "col_source": "المصدر",
+        "col_title": "المشكلة",
+        "col_status": "الحالة",
+        "col_priority": "الأولوية",
+        "col_assignee": "المسؤول",
+        "col_company": "الشركة",
+        "col_due": "الاستحقاق",
+        "col_location": "الموقع",
+        "col_revision": "رُفعت في المراجعة",
+        "empty_register": "لا توجد مشكلات مطابقة لهذا السجل.",
+        "register_filename": "sijil-almushkilat"
+      },
+      "labels": {
+        "source": {
+          "punch": "بند قائمة العيوب",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "تعارض",
+          "bcf": "موضوع BCF",
+          "inspection": "فحص",
+          "supervision": "ملاحظة إشراف",
+          "task": "مهمة",
+          "defect": "عيب",
+          "commissioning": "التشغيل التجريبي",
+          "neighbour": "شكوى الجيران",
+          "markup": "تعليق توضيحي",
+          "opening": "طلب فتحة",
+          "site_notice": "إشعار الموقع"
+        },
+        "status": {
+          "open": "مفتوح",
+          "in_progress": "قيد التنفيذ",
+          "resolved": "تم الحل",
+          "closed": "مغلق"
+        },
+        "priority": {
+          "critical": "حرج",
+          "high": "عالية",
+          "medium": "متوسطة",
+          "low": "منخفضة",
+          "none": "بلا"
+        }
+      }
     }
   },
   "cost_control": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "تنبيه المراقبة",
       "notifications.monitoring.action.title": "مستوى إجراء المراقبة",
       "notifications.monitoring.alarm.title": "إنذار المراقبة",
-      "notifications.monitoring.crossed.body": "النقطة {point}: {displacement} mm، {rate} mm/day."
+      "notifications.monitoring.crossed.body": "النقطة {point}: {displacement} mm، {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "تم حفظ لقطة اللوحة",
+      "notifications.bi.dashboard_snapshot.body": "لقطة PDF للوحة {dashboard} موجودة في CDE الخاص بالمشروع.",
+      "notification.opening_submitted_title": "طلب فتحة للمراجعة",
+      "notification.opening_submitted_body": "{number} - {title}، الموعد {due_date}",
+      "notification.opening_approved_title": "تمت الموافقة على طلب الفتحة",
+      "notification.opening_approved_with_changes_title": "تمت الموافقة على الفتحة مع تعديلات",
+      "notification.opening_rejected_title": "تم رفض طلب الفتحة",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "تم إسناد مشكلة إليك",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "رد خارجي على مشكلة",
+      "notifications.issues.guest_response.body": "قام {guest} ({company}) بالرد على «{title}»."
     },
     "schedule_headers": {
       "headers": {
@@ -2743,7 +2853,15 @@
       "export_not_ready": "التصدير غير جاهز بعد",
       "gps_pair": "حدد خط العرض وخط الطول معاً",
       "bad_ai_kinds": "اختر: تعليق أو وسوم أو تقدم أو خطر",
-      "file_missing": "ملف الصورة غير موجود في التخزين"
+      "file_missing": "ملف الصورة غير موجود في التخزين",
+      "walk_not_found": "لم يتم العثور على الجولة الميدانية",
+      "walk_point_not_found": "لم يتم العثور على نقطة التصوير في هذه الجولة",
+      "walk_route_not_found": "لا توجد جولة بهذا المسار في المشروع",
+      "walk_too_many_points": "يمكن أن تحتوي الجولة على {max} نقطة كحد أقصى",
+      "walk_station_taken": "المحطة {station} مستخدمة بالفعل في هذه الجولة",
+      "walk_reorder_mismatch": "يجب أن يتضمن الترتيب الجديد كل نقطة في الجولة مرة واحدة فقط",
+      "issue_module_unavailable": "وحدة هذا النوع من المشكلات غير مثبتة",
+      "walk_without_sheet": "هذه الجولة غير موضوعة على لوحة رسم"
     },
     "validation": {
       "taken_at_missing": "الصورة '{name}' بلا وقت التقاط",
@@ -2766,6 +2884,18 @@
       "hazard_open_fix": "سجّل ملاحظة سلامة واربط الصورة بها",
       "file_missing": "ملف الصورة '{name}' مفقود من التخزين",
       "file_missing_fix": "ارفع الصورة مجدداً أو استعدها من نسخة احتياطية"
+    },
+    "walk_validation": {
+      "point_off_sheet": "النقطة {station} تقع خارج اللوحة",
+      "point_off_sheet_fix": "انقل النقطة إلى الرسم",
+      "heading_missing": "النقطة {station} بلا اتجاه",
+      "heading_missing_fix": "حدد الاتجاه الذي يواجهه مركز البانوراما",
+      "point_not_captured": "النقطة {station} ليس لها صورة بعد",
+      "point_not_captured_fix": "التقط بانوراما عند هذه النقطة",
+      "not_panorama": "الصورة عند النقطة {station} ليست بانوراما 360°",
+      "not_panorama_fix": "التقط صورة 360° أو ضع علامة عليها كبانوراما",
+      "panorama_small": "عرض البانوراما عند النقطة {station} هو {width} بكسل، أقل من {min} بكسل",
+      "panorama_small_fix": "استخدم دقة تصوير أعلى"
     }
   },
   "capital_plan": {
@@ -2808,5 +2938,11 @@
   "monitoring.report.findings": "النتائج",
   "monitoring.report.no_profile": "لا يوجد ملف، حدد واحداً",
   "monitoring.report.ack_yes": "نعم",
-  "monitoring.report.ack_no": "لا"
+  "monitoring.report.ack_no": "لا",
+  "issues_register": {
+    "overdue": "المشكلة '{title}' مفتوحة وكان موعد استحقاقها {due}",
+    "unassigned": "المشكلة '{title}' مفتوحة ولم يتم إسنادها إلى أحد",
+    "stale": "تم رفع المشكلة '{title}' بتاريخ {raised}؛ والمراجعة الحالية هي {current}",
+    "urgent_no_due": "المشكلة العاجلة '{title}' بدون تاريخ استحقاق"
+  }
 }

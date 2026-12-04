@@ -1,4 +1,11 @@
 {
+  "document_tables.rules.empty_ok": "Table {table} has rows.",
+  "document_tables.rules.empty_fail": "Table {table} is empty.",
+  "document_tables.rules.no_tables": "No tables were found.",
+  "document_tables.rules.numeric_ok": "Every number column of table {table} holds numbers.",
+  "document_tables.rules.numeric_fail": "Table {table}, column {column}: \"{value}\" is not a number.",
+  "document_tables.rules.header_ok": "Table {table} has a header row.",
+  "document_tables.rules.header_fail": "Table {table} has no header row; its columns are numbered.",
   "costs.catalog_name_unavailable": "This name cannot be used for a new catalogue. Choose another name.",
   "app": {
     "name": "OpenConstructionERP",
@@ -1725,6 +1732,97 @@
           "subcontractor": "Subcontract"
         }
       }
+    },
+    "opening_register": {
+      "strings": {
+        "register_title": "Opening Register",
+        "col_number": "No.",
+        "col_level": "Level",
+        "col_host": "Host element",
+        "col_title": "Description",
+        "col_system": "System",
+        "col_size": "Size (mm)",
+        "col_fire": "Fire rating",
+        "col_seal": "Seal system",
+        "col_decided": "Decided",
+        "col_requesting": "Requesting discipline",
+        "col_host_stable_id": "Host element ID",
+        "col_coordinates": "Coordinates (m)",
+        "register_filename": "opening_register"
+      },
+      "labels": {
+        "status": {
+          "draft": "Draft",
+          "submitted": "Submitted",
+          "under_review": "Under review",
+          "approved": "Approved",
+          "approved_with_changes": "Approved with changes",
+          "rejected": "Rejected",
+          "built": "Built",
+          "verified": "Verified",
+          "withdrawn": "Withdrawn",
+          "resolved": "Resolved"
+        },
+        "system": {
+          "duct": "Duct",
+          "pipe": "Pipe",
+          "cable_tray": "Cable tray",
+          "conduit": "Conduit",
+          "busbar": "Busbar",
+          "sprinkler": "Sprinkler",
+          "drainage": "Drainage",
+          "gas": "Gas",
+          "other": "Other"
+        }
+      }
+    },
+    "issues_register": {
+      "strings": {
+        "register_title": "Issues Register",
+        "col_reference": "Ref.",
+        "col_source": "Source",
+        "col_title": "Issue",
+        "col_status": "Status",
+        "col_priority": "Priority",
+        "col_assignee": "Assignee",
+        "col_company": "Company",
+        "col_due": "Due",
+        "col_location": "Location",
+        "col_revision": "Raised on rev.",
+        "empty_register": "No issues match this register.",
+        "register_filename": "issues-register"
+      },
+      "labels": {
+        "source": {
+          "punch": "Punch item",
+          "ncr": "NCR",
+          "rfi": "RFI",
+          "clash": "Clash",
+          "bcf": "BCF topic",
+          "inspection": "Inspection",
+          "supervision": "Supervision remark",
+          "task": "Task",
+          "defect": "Defect",
+          "commissioning": "Commissioning",
+          "neighbour": "Neighbour complaint",
+          "markup": "Markup",
+          "opening": "Opening request",
+          "site_notice": "Site notice"
+        },
+        "status": {
+          "open": "Open",
+          "in_progress": "In progress",
+          "resolved": "Resolved",
+          "closed": "Closed"
+        },
+        "priority": {
+          "critical": "Critical",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low",
+          "none": "None"
+        }
+      }
     }
   },
   "cost_control": {
@@ -2158,7 +2256,19 @@
       "notifications.monitoring.alert.title": "Monitoring alert",
       "notifications.monitoring.action.title": "Monitoring action level",
       "notifications.monitoring.alarm.title": "Monitoring alarm",
-      "notifications.monitoring.crossed.body": "Point {point}: {displacement} mm, {rate} mm/day."
+      "notifications.monitoring.crossed.body": "Point {point}: {displacement} mm, {rate} mm/day.",
+      "notifications.bi.dashboard_snapshot.title": "Dashboard snapshot filed",
+      "notifications.bi.dashboard_snapshot.body": "A PDF snapshot of {dashboard} is in the project CDE.",
+      "notification.opening_submitted_title": "Opening request to review",
+      "notification.opening_submitted_body": "{number} - {title}, due {due_date}",
+      "notification.opening_approved_title": "Opening request approved",
+      "notification.opening_approved_with_changes_title": "Opening approved with changes",
+      "notification.opening_rejected_title": "Opening request rejected",
+      "notification.opening_decided_body": "{number} - {title}",
+      "notifications.issues.assigned.title": "An issue was assigned to you",
+      "notifications.issues.assigned.body": "{source}: {title}",
+      "notifications.issues.guest_response.title": "External reply on an issue",
+      "notifications.issues.guest_response.body": "{guest} ({company}) replied on \"{title}\"."
     },
     "schedule_headers": {
       "headers": {
@@ -2758,7 +2868,15 @@
       "export_not_ready": "The export is not ready yet",
       "gps_pair": "Set latitude and longitude together",
       "bad_ai_kinds": "Choose caption, tags, progress or hazard",
-      "file_missing": "The photo file is not in storage"
+      "file_missing": "The photo file is not in storage",
+      "walk_not_found": "Site walk not found",
+      "walk_point_not_found": "Capture point not found on this walk",
+      "walk_route_not_found": "No walk with this route exists in the project",
+      "walk_too_many_points": "A walk can have at most {max} points",
+      "walk_station_taken": "Station {station} is already used on this walk",
+      "walk_reorder_mismatch": "The new order must list every point of the walk exactly once",
+      "issue_module_unavailable": "The module for this issue type is not installed",
+      "walk_without_sheet": "This walk is not placed on a drawing sheet"
     },
     "validation": {
       "taken_at_missing": "Photo '{name}' has no capture time",
@@ -2781,6 +2899,18 @@
       "hazard_open_fix": "Record a safety observation and link the photo to it",
       "file_missing": "File of photo '{name}' is missing from storage",
       "file_missing_fix": "Upload the photo again or restore it from a backup"
+    },
+    "walk_validation": {
+      "point_off_sheet": "Point {station} lies outside the sheet",
+      "point_off_sheet_fix": "Move the point onto the drawing",
+      "heading_missing": "Point {station} has no heading",
+      "heading_missing_fix": "Set the direction the panorama centre faces",
+      "point_not_captured": "Point {station} has no photo yet",
+      "point_not_captured_fix": "Capture a panorama at this point",
+      "not_panorama": "The photo at point {station} is not a 360 panorama",
+      "not_panorama_fix": "Capture a 360 photo or mark the photo as a panorama",
+      "panorama_small": "The panorama at point {station} is {width} px wide, below {min} px",
+      "panorama_small_fix": "Use a higher capture resolution"
     }
   },
   "capital_plan": {
@@ -2823,5 +2953,11 @@
   "monitoring.report.findings": "Findings",
   "monitoring.report.no_profile": "No profile, set one",
   "monitoring.report.ack_yes": "Yes",
-  "monitoring.report.ack_no": "No"
+  "monitoring.report.ack_no": "No",
+  "issues_register": {
+    "overdue": "Issue '{title}' is open and was due on {due}",
+    "unassigned": "Issue '{title}' is open with nobody assigned",
+    "stale": "Issue '{title}' was raised on {raised}; the current revision is {current}",
+    "urgent_no_due": "Urgent issue '{title}' has no due date"
+  }
 }
