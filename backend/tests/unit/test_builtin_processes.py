@@ -205,3 +205,65 @@ def test_openapi_prime_follows_its_env_decision() -> None:
     assert reg.is_enabled("openapi_prime") is False
     builtin.register_builtin_processes(reg, openapi_prime=prime, openapi_env=lambda: True)
     assert reg.is_enabled("openapi_prime") is True
+
+
+class _FakeResult:
+    def __init__(self, rows: list[tuple]) -> None:
+        self._rows = rows
+
+    def all(self) -> list[tuple]:
+        return self._rows
+
+
+class _FakeSession:
+    """Answers the three aggregate reads and records whose rows they would see."""
+
+    def __init__(self, seen_callers: list[object]) -> None:
+        self._seen = seen_callers
+
+    async def __aenter__(self) -> _FakeSession:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
+
+    async def execute(self, _stmt: object) -> _FakeResult:
+        from app.core import cost_scope
+
+        self._seen.append(cost_scope._caller.get())
+        return _FakeResult([("DE_BERLIN", 3)])
+
+
+async def test_the_real_cost_prewarm_runs_and_reads_shared_rows_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``prewarm_cost_caches`` used to raise on its first line.
+
+    It wrote ``async with session_factory() as s, cost_scope.shared_scope()``, but
+    ``shared_scope`` is a synchronous context manager, so every run died with
+    ``TypeError: '_GeneratorContextManager' object does not support the
+    asynchronous context manager protocol`` before touching the database. The
+    neighbouring tests replace the whole function with a stub, which is why none
+    of them could see it. This one runs the real body against a fake session.
+    """
+    from app.core import cost_scope
+    from app.modules.costs import router as costs_router
+    from app.modules.costs.service import CostItemService
+
+    seen: list[object] = []
+    monkeypatch.setattr("app.database.async_session_factory", lambda: _FakeSession(seen))
+
+    async def fake_tree(self: CostItemService, *, region: str, depth: int) -> list[dict]:
+        return []
+
+    monkeypatch.setattr(CostItemService, "category_tree", fake_tree)
+    monkeypatch.setattr(costs_router, "_region_cache", {})
+    monkeypatch.setattr(costs_router, "_category_tree_cache", {})
+
+    await builtin.prewarm_cost_caches()
+
+    assert seen, "the aggregate queries never ran"
+    assert all(caller is None for caller in seen), "the shared caches must be built from shared rows only"
+    assert costs_router._region_cache["regions"] == ["DE_BERLIN"]
+    assert costs_router._region_cache["stats"] == [{"region": "DE_BERLIN", "count": 3}]
+    assert "tree::DE_BERLIN::d=4::p=" in costs_router._category_tree_cache
+    # The scope was released: later reads are system work again.
+    assert cost_scope._caller.get() is cost_scope._SYSTEM
