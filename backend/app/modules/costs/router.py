@@ -2287,8 +2287,7 @@ async def embedder_status() -> dict[str, Any]:
     Returns
     -------
     {
-        "installed": bool,            # FlagEmbedding importable, or a remote encoder is configured?
-        "encoder_provider": str,      # "local" | "remote"
+        "installed": bool,            # FlagEmbedding importable?
         "model_loaded": bool,         # encoder initialised in this process?
         "model_name": str,            # configured HF id, e.g. "BAAI/bge-m3"
         "model_id_runtime": str,      # actual HF id used at runtime
@@ -2320,10 +2319,8 @@ async def embedder_status() -> dict[str, Any]:
     """
     from app.config import get_settings  # noqa: PLC0415
     from app.core.self_upgrade import DESKTOP_NO_EXTRA, repair_hint  # noqa: PLC0415
-    from app.modules.costs.remote_encoder import remote_encoder_configured  # noqa: PLC0415
 
     s = get_settings()
-    remote = remote_encoder_configured(s)
     model_name = getattr(s, "cwicr_embedding_model", "BAAI/bge-m3")
     int8_mode = bool(getattr(s, "cwicr_embedding_int8", True))
     runtime_id = "gpahal/bge-m3-onnx-int8" if int8_mode else model_name
@@ -2341,11 +2338,6 @@ async def embedder_status() -> dict[str, Any]:
     except ImportError:
         missing.append("qdrant-client")
 
-    if remote:
-        # Served by an embeddings API: FlagEmbedding is not needed on this host.
-        installed = True
-        missing = [name for name in missing if name != "FlagEmbedding"]
-
     # Probe whether the encoder has been initialised in this worker
     # without forcing a load - qdrant_adapter._encoder is a module-level
     # singleton that is None until the first /qdrant-search hits.
@@ -2359,9 +2351,6 @@ async def embedder_status() -> dict[str, Any]:
 
     return {
         "installed": installed and not missing,
-        # "local" (FlagEmbedding in this process) or "remote" (embeddings API,
-        # CWICR_EMBEDDING_API_URL). The key and the endpoint are never returned.
-        "encoder_provider": "remote" if remote else "local",
         "model_loaded": model_loaded,
         "model_name": model_name,
         "model_id_runtime": runtime_id,

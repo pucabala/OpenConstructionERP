@@ -614,10 +614,7 @@ def _run_unified(
         points = [
             {
                 "id": row.id,
-                "vector": {
-                    "dense": enc["dense"][i],
-                    **({"sparse": enc["sparse"][i]} if enc["sparse"][i]["indices"] else {}),
-                },
+                "vector": {"dense": enc["dense"][i], "sparse": enc["sparse"][i]},
                 "payload": _unified_payload(adapter, row),
             }
             for i, row in enumerate(chunk)

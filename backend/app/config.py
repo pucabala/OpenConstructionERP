@@ -17,7 +17,7 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, computed_field, field_validator, model_validator
+from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     EnvSettingsSource,
@@ -663,19 +663,6 @@ class Settings(BaseSettings):
     # instead of FP32 (~2.3 GB). VPS-friendly default; flip off on
     # workstations if you want maximum recall fidelity.
     cwicr_embedding_int8: bool = True
-    # Optional remote encoder: when ``cwicr_embedding_api_url`` is set, the CWICR
-    # ranker embeds its queries through an OpenAI-compatible ``/embeddings``
-    # endpoint serving BAAI/bge-m3 instead of loading FlagEmbedding locally, so
-    # a lean install needs neither torch nor the model download. Empty (the
-    # default) keeps the local encoder. An API returns dense vectors only, so
-    # the sparse half of the hybrid search is skipped while it is in use.
-    # Example: CWICR_EMBEDDING_API_URL=https://openrouter.ai/api/v1 with
-    # CWICR_EMBEDDING_API_MODEL=baai/bge-m3 (1024-dim, the dimension the CWICR
-    # collections hold; any other dimension is refused).
-    cwicr_embedding_api_url: str = ""
-    cwicr_embedding_api_key: SecretStr | None = None
-    cwicr_embedding_api_model: str = "baai/bge-m3"
-    cwicr_embedding_api_timeout_seconds: float = 20.0
     # CWICR Qdrant collection schema version suffix. Per MAPPING_PROCESS.md
     # v3 (2026-05-09) the production collections are named
     # ``cwicr_{LANG}_v3`` so the schema can evolve without overwriting the

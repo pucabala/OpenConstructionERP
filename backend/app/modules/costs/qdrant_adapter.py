@@ -836,10 +836,6 @@ def _get_encoder() -> Any:
     full multi-second download/retry on every match request. Mirrors
     the pattern :mod:`reranker_bge` uses. The caller raises so /match
     can surface ``catalog_not_vectorized`` instead of hanging.
-
-    With ``cwicr_embedding_api_url`` set the encoder is a
-    :class:`~app.modules.costs.remote_encoder.RemoteBgeM3Encoder` instead: the
-    same ``encode()`` contract, dense vectors only (its sparse output is empty).
     """
 
     global _encoder
@@ -870,14 +866,6 @@ def _get_encoder() -> Any:
         if _encoder is False:
             raise RuntimeError(_encoder_missing_message())
         if _encoder is not None:
-            return _encoder
-
-        from app.modules.costs.remote_encoder import RemoteBgeM3Encoder, remote_encoder_configured
-
-        if remote_encoder_configured(get_settings()):
-            # An embeddings API serves the encoder: no FlagEmbedding, no model download.
-            _encoder = RemoteBgeM3Encoder.from_settings(get_settings())
-            logger.info("CWICR encoder: remote %s via %s", _encoder.model, _encoder.host)
             return _encoder
 
         try:
@@ -1336,18 +1324,13 @@ async def search(
             filter=qdrant_filter,
             limit=prefetch_limit,
         ),
+        Prefetch(
+            query=core_sparse,
+            using="sparse",
+            filter=qdrant_filter,
+            limit=prefetch_limit,
+        ),
     ]
-    # A remote encoder has no sparse output; an empty sparse query would match
-    # nothing, so the dense prefetches carry the search on their own.
-    if core_sparse.indices:
-        prefetch.append(
-            Prefetch(
-                query=core_sparse,
-                using="sparse",
-                filter=qdrant_filter,
-                limit=prefetch_limit,
-            )
-        )
     if res_dense is not None:
         prefetch.append(
             Prefetch(
