@@ -91,6 +91,11 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     volumes:
       - app_data:/data
+      # Model cache (HF_HOME=/data/hf, ~7 GB) lives on the host's extra volume to spare the
+      # system disk. The mount must exist on the host (it is in /etc/fstab, nofail); if it
+      # were missing Docker would create this path on the system disk and the models
+      # would be downloaded again.
+      - /mnt/HC_Volume_107704895/openconstruction-hf:/data/hf
     expose:
       - "8000"
     healthcheck:
