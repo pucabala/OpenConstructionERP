@@ -195,7 +195,15 @@ ENV PYTHONUNBUFFERED=1 \
 FROM backend-base AS api
 
 ARG OE_EXTRAS
-RUN pip install --no-cache-dir "./backend[${OE_EXTRAS}]"
+# [semantic] resolves torch, and the default Linux wheel is the CUDA build
+# (several GB of nvidia libraries a CPU-only host never uses). Install the CPU
+# build first so pip sees torch as already satisfied. A no-op for the default
+# extras, which carry no encoder.
+RUN case ",${OE_EXTRAS}," in \
+      *,semantic,*|*,semantic-encoder,*) \
+        pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu ;; \
+    esac \
+    && pip install --no-cache-dir "./backend[${OE_EXTRAS}]"
 
 RUN chown -R oe:oe /app
 USER oe

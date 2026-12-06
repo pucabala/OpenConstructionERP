@@ -45,6 +45,10 @@ services:
     image: ghcr.io/pucabala/openconstruction-backend:latest
     pull_policy: always
     restart: unless-stopped
+    # This host is shared with other projects: when the encoder needs more RAM
+    # than this, only the backend is killed (and restarted), not its neighbours.
+    mem_limit: 3800m
+    memswap_limit: 3800m
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,6 +64,14 @@ services:
       OE_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       REDIS_URL: redis://redis:6379/0
       QDRANT_URL: http://qdrant:6333
+      # CWICR catalogues live on this Qdrant server (snapshot restore needs a
+      # server; without it the backend opens an embedded store in /data).
+      CWICR_QDRANT_URL: http://qdrant:6333
+      # Local BGE-M3 (FlagEmbedding). Cache the model on the data volume so a
+      # redeploy does not download ~2 GB again, and skip the INT8 ONNX attempt
+      # that FlagEmbedding cannot load (it falls back to FP32 anyway).
+      HF_HOME: /data/hf
+      CWICR_EMBEDDING_INT8: "false"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}

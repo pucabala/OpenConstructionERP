@@ -40,6 +40,10 @@ jobs:
           context: .
           file: deploy/docker/Dockerfile.unified
           target: api
+          # Fork: ship the local BGE-M3 stack (FlagEmbedding + CPU torch) so the
+          # CWICR ranker runs on this host.
+          build-args: |
+            OE_EXTRAS=server,semantic-clients,semantic
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/openconstruction-backend:latest
           cache-from: type=gha,scope=backend
