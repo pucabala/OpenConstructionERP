@@ -551,6 +551,14 @@ def _encode_or_raise(texts: list[str]) -> dict[str, Any]:
         raise MatchIndexError(ERR_EMBEDDER, 503, str(exc)) from exc
 
 
+def _point_vectors(dense: Any, sparse: Any) -> dict[str, Any]:
+    """Named vectors for one point; a remote encoder's empty sparse vector is left out."""
+    vectors: dict[str, Any] = {"dense": dense}
+    if getattr(sparse, "indices", None):
+        vectors["sparse"] = sparse
+    return vectors
+
+
 def _models() -> Any:
     """``qdrant_client.http.models``, imported on use (an optional extra)."""
     from qdrant_client.http import models  # noqa: PLC0415
@@ -665,7 +673,7 @@ async def index_catalogue(job: IndexJob, *, session_factory: Any = None) -> None
             points = [
                 m.PointStruct(
                     id=pid,
-                    vector={"dense": encoded["dense"][j], "sparse": encoded["sparse"][j]},
+                    vector=_point_vectors(encoded["dense"][j], encoded["sparse"][j]),
                     payload=payloads[pid],
                 )
                 for j, pid in enumerate(batch)
