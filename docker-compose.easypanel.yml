@@ -60,6 +60,13 @@ services:
       OE_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       REDIS_URL: redis://redis:6379/0
       QDRANT_URL: http://qdrant:6333
+      # CWICR catalogues live on this Qdrant server (snapshot restore needs a
+      # server; without it the backend opens an embedded store in /data).
+      CWICR_QDRANT_URL: http://qdrant:6333
+      # Optional remote BGE-M3 encoder for the CWICR ranker (empty = local encoder).
+      CWICR_EMBEDDING_API_URL: ${CWICR_EMBEDDING_API_URL:-}
+      CWICR_EMBEDDING_API_KEY: ${CWICR_EMBEDDING_API_KEY:-}
+      CWICR_EMBEDDING_API_MODEL: ${CWICR_EMBEDDING_API_MODEL:-baai/bge-m3}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
