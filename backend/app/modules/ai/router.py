@@ -32,7 +32,7 @@ from app.core.file_signature import (
 from app.core.file_signature import (
     require as require_signature,
 )
-from app.core.i18n import get_locale, t
+from app.core.i18n import get_locale, locale_candidates, t
 from app.core.validation.messages import translate
 from app.dependencies import (
     CurrentUserId,
@@ -902,6 +902,82 @@ async def get_estimate_job(
     return _build_job_response(job)
 
 
+# Language the advisor is told to answer in, by the code the UI sends
+# (``i18next.language``). Regional codes the UI offers carry their own entry
+# where the variety matters; every other regional code resolves through its
+# base language, so ``pt-BR`` never falls through to English.
+_ADVISOR_LANGUAGE_NAMES: dict[str, str] = {
+    "en": "English",
+    "de": "German",
+    "fr": "French",
+    "es": "Spanish",
+    "pt": "Portuguese",
+    "ru": "Russian",
+    "zh": "Chinese",
+    "ar": "Arabic",
+    "hi": "Hindi",
+    "tr": "Turkish",
+    "it": "Italian",
+    "nl": "Dutch",
+    "pl": "Polish",
+    "cs": "Czech",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "sv": "Swedish",
+    "no": "Norwegian",
+    "da": "Danish",
+    "fi": "Finnish",
+    "bg": "Bulgarian",
+    "hu": "Hungarian",
+    "hr": "Croatian",
+    "id": "Indonesian",
+    "ro": "Romanian",
+    "th": "Thai",
+    "vi": "Vietnamese",
+    "uk": "Ukrainian",
+    "uz": "Uzbek",
+    "et": "Estonian",
+    "ky": "Kyrgyz",
+    "bn": "Bengali",
+    "kk": "Kazakh",
+    "fil": "Filipino",
+    "ur": "Urdu",
+    "fa": "Persian",
+    "he": "Hebrew",
+    "el": "Greek",
+}
+
+_ADVISOR_REGIONAL_NAMES: dict[str, str] = {
+    "pt-br": "Brazilian Portuguese (use Brazilian spelling and construction terminology)",
+    "es-mx": "Mexican Spanish",
+    "es-cl": "Chilean Spanish",
+    "es-co": "Colombian Spanish",
+    "en-us": "American English",
+    "en-gb": "British English",
+    "zh-hk": "Traditional Chinese (Hong Kong)",
+}
+
+
+def advisor_language_name(locale: str | None) -> str:
+    """The language name the advisor prompt asks the model to answer in.
+
+    ``locale`` is whatever the client sent: a base code (``pt``), a regional
+    one (``pt-BR``, ``pt_br``), in any case, or nothing. A regional variety the
+    product offers is named as such; any other region answers in its base
+    language; only a code nobody ships falls back to English.
+    """
+    if not isinstance(locale, str) or not locale.strip():
+        return "English"
+    candidates = locale_candidates(locale)
+    for code in candidates:
+        if code in _ADVISOR_REGIONAL_NAMES:
+            return _ADVISOR_REGIONAL_NAMES[code]
+    for code in candidates:
+        if code in _ADVISOR_LANGUAGE_NAMES:
+            return _ADVISOR_LANGUAGE_NAMES[code]
+    return "English"
+
+
 # ── AI Cost Advisor chat ──────────────────────────────────────────────────
 
 
@@ -1024,47 +1100,7 @@ async def advisor_chat(
             logger.debug("AI advisor: project context lookup failed", exc_info=True)
 
     # 4. Build prompt - locale-aware, allows general knowledge
-    _LOCALE_NAMES = {
-        "en": "English",
-        "de": "German",
-        "fr": "French",
-        "es": "Spanish",
-        "pt": "Portuguese",
-        "ru": "Russian",
-        "zh": "Chinese",
-        "ar": "Arabic",
-        "hi": "Hindi",
-        "tr": "Turkish",
-        "it": "Italian",
-        "nl": "Dutch",
-        "pl": "Polish",
-        "cs": "Czech",
-        "ja": "Japanese",
-        "ko": "Korean",
-        "sv": "Swedish",
-        "no": "Norwegian",
-        "da": "Danish",
-        "fi": "Finnish",
-        "bg": "Bulgarian",
-        "hu": "Hungarian",
-        "hr": "Croatian",
-        "id": "Indonesian",
-        "ro": "Romanian",
-        "th": "Thai",
-        "vi": "Vietnamese",
-        "uk": "Ukrainian",
-        "uz": "Uzbek",
-        "et": "Estonian",
-        "ky": "Kyrgyz",
-        "bn": "Bengali",
-        "kk": "Kazakh",
-        "fil": "Filipino",
-        "ur": "Urdu",
-        "fa": "Persian",
-        "he": "Hebrew",
-        "el": "Greek",
-    }
-    lang_name = _LOCALE_NAMES.get(locale, "English")
+    lang_name = advisor_language_name(locale)
 
     system_prompt = (
         f"You are an AI Cost Advisor for construction projects - a smart, interactive "
