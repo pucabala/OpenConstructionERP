@@ -17,6 +17,16 @@ jobs:
   build-and-push:
     runs-on: ubuntu-latest
     steps:
+      # Vite peaks close to the runner's 16 GB; without extra swap the build
+      # sometimes dies with "cannot allocate memory".
+      - name: Add swap for the Vite build
+        run: |
+          sudo fallocate -l 8G /swapfile-build
+          sudo chmod 600 /swapfile-build
+          sudo mkswap /swapfile-build
+          sudo swapon /swapfile-build
+          free -h
+
       - name: Checkout
         uses: actions/checkout@v4
 
