@@ -17,6 +17,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
+from app.core.upload_streaming import read_body_bounded
 from app.dependencies import CurrentUserId, RequirePermission, SessionDep
 from app.modules.webhook_leads.schemas import (
     IngestionResponse,
@@ -24,6 +25,10 @@ from app.modules.webhook_leads.schemas import (
     PayloadMappingResponse,
     PayloadMappingUpdate,
     SecretRotateResponse,
+    TimeEntryMapPut,
+    TimeEntryMapResponse,
+    TimeEntryRefResponse,
+    WebhookLeadsListResponse,
     WebhookLogResponse,
     WebhookSourceCreate,
     WebhookSourceCreatedResponse,
@@ -31,6 +36,9 @@ from app.modules.webhook_leads.schemas import (
     WebhookSourceUpdate,
 )
 from app.modules.webhook_leads.service import WebhookLeadsService
+
+# A lead form delivery is a few KB; refuse anything near the global body limit before hashing it.
+_MAX_WEBHOOK_BODY_BYTES = 1024 * 1024
 
 router = APIRouter(tags=["webhook_leads"])
 
@@ -64,7 +72,7 @@ async def ingest_webhook(
     verification) and only then parses JSON. Every attempt is audit
     logged inside the service before any response is returned.
     """
-    raw_body = await request.body()
+    raw_body = await read_body_bounded(request, _MAX_WEBHOOK_BODY_BYTES)
     try:
         parsed = json.loads(raw_body) if raw_body else {}
     except (ValueError, TypeError):
@@ -76,6 +84,25 @@ async def ingest_webhook(
 
     headers = {k.lower(): v for k, v in request.headers.items()}
     remote_ip = client_identifier(request)
+
+    if await service.has_time_map(source_slug):
+        outcome = await service.ingest_time_entry(
+            source_slug=source_slug,
+            raw_body=raw_body,
+            parsed_payload=parsed,
+            headers=headers,
+            remote_ip=remote_ip,
+        )
+        response.headers["X-Webhook-Log-Id"] = str(outcome.log.id)
+        if outcome.duplicate:
+            response.status_code = status.HTTP_200_OK
+        return IngestionResponse(
+            status="duplicate" if outcome.duplicate else "accepted",
+            log_id=outcome.log.id,
+            timesheet_id=outcome.timesheet_id,
+            line_id=outcome.line_id,
+            duplicate=outcome.duplicate,
+        )
 
     log, lead_id = await service.ingest(
         source_slug=source_slug,
@@ -226,6 +253,56 @@ async def delete_mapping(
     service: WebhookLeadsService = Depends(_get_service),
 ) -> None:
     await service.delete_mapping(mapping_id, user_id=user_id)
+
+
+# ── Time entry map (admin) ────────────────────────────────────────────────
+
+
+@router.get("/sources/{source_id}/time-map/", response_model=TimeEntryMapResponse)
+async def get_time_map(
+    source_id: uuid.UUID,
+    user_id: CurrentUserId,
+    _perm: None = Depends(RequirePermission("webhook_leads.read")),
+    service: WebhookLeadsService = Depends(_get_service),
+) -> TimeEntryMapResponse:
+    return TimeEntryMapResponse.model_validate(await service.get_time_map(source_id, user_id=user_id))
+
+
+@router.put("/sources/{source_id}/time-map/", response_model=TimeEntryMapResponse)
+async def put_time_map(
+    source_id: uuid.UUID,
+    data: TimeEntryMapPut,
+    user_id: CurrentUserId,
+    _perm: None = Depends(RequirePermission("webhook_leads.update")),
+    service: WebhookLeadsService = Depends(_get_service),
+) -> TimeEntryMapResponse:
+    return TimeEntryMapResponse.model_validate(await service.put_time_map(source_id, data.field_map, user_id=user_id))
+
+
+@router.delete("/sources/{source_id}/time-map/", status_code=204)
+async def delete_time_map(
+    source_id: uuid.UUID,
+    user_id: CurrentUserId,
+    _perm: None = Depends(RequirePermission("webhook_leads.update")),
+    service: WebhookLeadsService = Depends(_get_service),
+) -> None:
+    await service.delete_time_map(source_id, user_id=user_id)
+
+
+@router.get("/sources/{source_id}/time-imports/", response_model=WebhookLeadsListResponse)
+async def list_time_imports(
+    source_id: uuid.UUID,
+    user_id: CurrentUserId,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    _perm: None = Depends(RequirePermission("webhook_leads.read")),
+    service: WebhookLeadsService = Depends(_get_service),
+) -> WebhookLeadsListResponse:
+    items = await service.list_time_imports(source_id, offset=offset, limit=limit, user_id=user_id)
+    total = await service.count_time_imports(source_id, user_id=user_id)
+    return WebhookLeadsListResponse(
+        items=[TimeEntryRefResponse.model_validate(r) for r in items], total=total, offset=offset, limit=limit
+    )
 
 
 # ── Logs (admin, read-only audit) ─────────────────────────────────────────

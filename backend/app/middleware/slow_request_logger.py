@@ -14,10 +14,15 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
+from app.core.log_redaction import redact_url
+
 logger = logging.getLogger("slow_requests")
 
 # Default threshold in seconds (500ms)
 _DEFAULT_THRESHOLD_SECONDS = 0.5
+
+# Probes and the client-error beacon are not user-facing work; logging them as slow is noise.
+_UNLOGGED_PATHS = frozenset({"/api/health", "/api/v1/client-errors"})
 
 
 class SlowRequestLoggerMiddleware(BaseHTTPMiddleware):
@@ -38,11 +43,11 @@ class SlowRequestLoggerMiddleware(BaseHTTPMiddleware):
         response: Response = await call_next(request)
         duration = time.monotonic() - start
 
-        if duration > self.threshold_seconds:
+        if duration > self.threshold_seconds and request.url.path.rstrip("/") not in _UNLOGGED_PATHS:
             logger.warning(
                 "Slow request: %s %s took %.2fs (status %s)",
                 request.method,
-                request.url.path,
+                redact_url(request.url.path),
                 duration,
                 response.status_code,
             )

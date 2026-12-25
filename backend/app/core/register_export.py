@@ -70,6 +70,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from app.core.currency_registry import minor_units
 from app.core.document_locale import normalize_document_locale, resolve_document_locale, translate
 from app.core.pdf_appearance import DOCUMENT_TYPES
 from app.core.pdf_branding import (
@@ -194,12 +195,14 @@ class ProjectHeader:
         code: The project number, when it has one.
         currency: ISO 4217 code, upper-cased; empty when none is set.
         country: ISO 3166-1 alpha-2 of the project's country, when recorded.
+        unit_system: ``"metric"`` or ``"imperial"``, the project's display units.
     """
 
     name: str = ""
     code: str | None = None
     currency: str = ""
     country: str | None = None
+    unit_system: str = "metric"
 
     @property
     def label(self) -> str:
@@ -642,7 +645,12 @@ def _as_decimal(value: Any) -> Decimal | None:
 
 
 def format_amount(
-    value: Any, style: NumberStyle, currency: str | None = None, *, decimals: int = 2, locale: str | None = None
+    value: Any,
+    style: NumberStyle,
+    currency: str | None = None,
+    *,
+    decimals: int | None = None,
+    locale: str | None = None,
 ) -> str:
     """A money amount in the market's separators, with its currency code.
 
@@ -655,7 +663,8 @@ def format_amount(
         value: A ``Decimal``, or anything ``Decimal`` reads. Never a float.
         style: The separators, from :func:`app.core.regional_format.number_style`.
         currency: ISO 4217 code appended after a no-break space, when given.
-        decimals: Fraction digits.
+        decimals: Fraction digits. Left out, the currency's own minor unit
+            (none for a yen, three for a Kuwaiti dinar), two without a currency.
         locale: The document language, to print the currency its way.
 
     Returns:
@@ -665,6 +674,8 @@ def format_amount(
     amount = _as_decimal(value)
     if amount is None:
         return EMPTY
+    if decimals is None:
+        decimals = minor_units(currency) if (currency or "").strip() else 2
     text = format_number(amount, decimals, style)
     code = printed_currency(currency, locale) if locale else (currency or "").strip().upper()
     return f"{text} {code}" if code else text

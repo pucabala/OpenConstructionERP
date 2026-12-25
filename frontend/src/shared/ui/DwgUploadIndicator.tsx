@@ -137,6 +137,8 @@ export function DwgUploadIndicator() {
                 startedAt={primary.status === 'converting' ? (primary.serverStartedAt ?? primary.startedAt) : null}
                 limitS={primary.limitS}
                 uploadPercent={primary.progress}
+                uploadDetail={primary}
+                fileBytes={primary.fileSize}
               />
             </div>
           )}
@@ -228,6 +230,8 @@ function DwgJobRow({
               startedAt={job.status === 'converting' ? (job.serverStartedAt ?? job.startedAt) : null}
               limitS={job.limitS}
               uploadPercent={job.progress}
+              uploadDetail={job}
+              fileBytes={job.fileSize}
             />
             {job.status === 'converting' && (
               <p className="text-2xs text-content-quaternary mt-0.5">

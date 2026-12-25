@@ -125,6 +125,11 @@ def no_owner_check(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(drawing_refs, "drawing_refs_for_boq", AsyncMock(return_value={}))
     monkeypatch.setattr(router, "_verify_boq_owner", AsyncMock(return_value=None))
+    # The session is a stand-in, so the image reads (a query each) answer "no images".
+    monkeypatch.setattr(router, "_group_fallback", AsyncMock(return_value={}))
+    monkeypatch.setattr(router, "_position_image_blobs", AsyncMock(return_value={}))
+    monkeypatch.setattr(router, "_section_image_ids", AsyncMock(return_value={}))
+    monkeypatch.setattr(router, "_export_image_blobs", AsyncMock(return_value={}))
     monkeypatch.setattr(projects_repository, "ProjectRepository", _Projects)
 
 
@@ -164,7 +169,7 @@ async def test_the_workbook_is_written_off_the_loop(monkeypatch: pytest.MonkeyPa
     from openpyxl import load_workbook
 
     seen: list[int] = []
-    monkeypatch.setattr(router, "neutralise_formula", _recording(seen, router.neutralise_formula))
+    monkeypatch.setattr(router, "_xl_text", _recording(seen, router._xl_text))
 
     body = await _call(router.export_boq_excel, embed_markups=None)
 
@@ -204,3 +209,26 @@ async def test_the_bc3_file_is_built_off_the_loop(monkeypatch: pytest.MonkeyPatc
     assert b"RC wall C30/37" in body
     assert seen, "the BC3 builder never ran"
     assert threading.get_ident() not in seen
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("no_owner_check")
+@pytest.mark.parametrize("text", ["- Bodenklasse 3", "=Sonderposition", "+49 30 1234", "@Titel"])
+async def test_a_text_starting_like_a_formula_is_written_as_typed_and_stays_text(text: str) -> None:
+    import io
+
+    from openpyxl import load_workbook
+
+    svc = _service()
+    svc.get_boq_with_positions.return_value.positions[0].description = text
+    svc.get_boq_structured_for_export.return_value.sections[0].positions[0].description = text
+
+    response = await router.export_boq_excel(
+        boq_id=uuid.uuid4(), _user_id="u1", payload={}, session=MagicMock(), service=svc, embed_markups=None
+    )
+    body = await _body(response)
+
+    cells = [c for row in load_workbook(io.BytesIO(body)).active.iter_rows() for c in row if c.value == text]
+    assert cells, "the text carries no apostrophe"
+    assert all(c.data_type == "s" for c in cells), "typed text, never a formula"
+    assert all(c.quotePrefix for c in cells), "Excel keeps it text when edited"

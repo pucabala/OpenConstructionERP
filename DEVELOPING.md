@@ -1,7 +1,7 @@
 # Developing on OpenConstructionERP, with or without an AI assistant
 
 This file exists because the platform is large and its shape is not obvious from the outside.
-There are 193 backend modules and around 180 frontend feature directories, and a newcomer who starts
+There are 277 backend modules and around 180 frontend feature directories, and a newcomer who starts
 by reading files at random will spend a week learning things that fit on a few pages. What
 follows is that few pages. It is written for a competent developer who wants to run the
 platform, change it for their own market, and be right about how it works rather than
@@ -328,10 +328,10 @@ the tree in front of you, so the check you run before pushing is the one that co
 
 This is the most common reason to fork, so here is where regional behaviour actually lives.
 
-Regional packs are the main mechanism. There are 13 of them, directories matching
+Regional packs are the main mechanism. There are 14 of them, directories matching
 `backend/app/modules/*_pack/`: `asia_pac_pack`, `china_pack`, `dach_pack`, `india_pack`,
 `latam_pack`, `mexico_pack`, `middle_east_pack`, `russia_pack`, `sa_pack`, `uk_pack`,
-`us_ca_pack`, `us_pack` and `us_tx_pack`. A pack declares what a market expects: its currency,
+`us_ca_pack`, `us_pack`, `us_pr_pack` and `us_tx_pack`. A pack declares what a market expects: its currency,
 its date and number formats, the standards it uses, its measurement system, and the ISO 3166-1
 alpha-2 country codes it claims.
 

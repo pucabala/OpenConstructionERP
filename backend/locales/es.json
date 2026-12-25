@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "La tabla {table} tiene fila de encabezado.",
   "document_tables.rules.header_fail": "La tabla {table} no tiene fila de encabezado; sus columnas están numeradas.",
   "costs.catalog_name_unavailable": "Este nombre no se puede usar para un nuevo catálogo. Elige otro nombre.",
+  "costs.region_outside_catalog": "La región de un elemento de un catálogo debe ser la del propio catálogo.",
+  "takeoff.proposal_not_accepted": "Acepte esta medición sugerida antes de incluirla en un presupuesto.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Presupuesto de construcción de código abierto"
@@ -187,7 +189,25 @@
         "empty": "Los dos presupuestos son idénticos.",
         "total": "Total"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Niveles de oferta: desglose de costes por nivel",
+      "title_positions": "Niveles de oferta por partida",
+      "tier_low": "Nivel bajo",
+      "tier_mid": "Nivel medio",
+      "tier_high": "Nivel alto",
+      "cat_material_main": "Materiales principales",
+      "cat_material_auxiliary": "Materiales auxiliares",
+      "cat_labour": "Mano de obra",
+      "cat_equipment": "Maquinaria",
+      "cat_subcontract": "Subcontratas",
+      "cat_site_costs": "Costes de obra",
+      "cat_markups": "Recargos e impuestos",
+      "cat_other": "Otros y sin asignar",
+      "col_category": "Categoría de coste",
+      "empty": "No hay partidas valoradas en estos presupuestos."
+    },
+    "markup_negative_percentage": "Solo se admite un porcentaje negativo en una línea de ajuste de oferta (una oferta por debajo del cuadro de precios)."
   },
   "costs": {
     "title": "Base de precios",
@@ -408,7 +428,11 @@
     "committed": "Comprometido",
     "actual": "Real",
     "forecast": "Previsión",
-    "variance": "Desviación"
+    "variance": "Desviación",
+    "errors": {
+      "payment_settles_nothing": "Este pago no liquidaría nada: la factura no tiene nada pendiente, o el importe y la retención son ambos cero.",
+      "claim_not_found": "Certificación de obra no encontrada"
+    }
   },
   "procurement": {
     "title": "Compras",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Subcontratista",
       "type_kickoff": "Inicio",
       "type_closeout": "Cierre",
-      "type_commercial": "Comercial"
+      "type_commercial": "Comercial",
+      "meeting_status": "Estado:",
+      "col_name": "Nombre",
+      "col_company": "Empresa",
+      "attendee_present": "Presente",
+      "attendee_absent": "Ausente",
+      "attendee_excused": "Excusado",
+      "meeting_status_draft": "Borrador",
+      "meeting_status_scheduled": "Programada",
+      "meeting_status_in_progress": "En curso",
+      "meeting_status_completed": "Completada",
+      "meeting_status_cancelled": "Cancelada"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Observaciones",
         "sig_issued": "Emitido por",
         "sig_received": "Recibido por",
-        "register_filename": "registro-remisiones"
+        "register_filename": "registro-remisiones",
+        "item_document": "Documento",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "N.º de licencia",
         "offer_subtotal": "Subtotal {name}",
         "offer_net_total": "Total neto",
+        "offer_rounding": "Redondeo",
         "offer_tax_on": "{label} {rate} % sobre {base}",
+        "offer_inclusions": "Incluye",
         "offer_exclusions": "Exclusiones",
         "offer_assumptions": "Supuestos",
         "offer_preliminaries": "Gastos generales",
@@ -1438,6 +1477,10 @@
         "offer_signing": "A la firma",
         "offer_completion": "A la finalización",
         "offer_days_after": "{days} días después de {event}",
+        "offer_on_acceptance": "A la recepción de la obra",
+        "offer_days_after_acceptance": "{days} días después de la recepción de la obra",
+        "offer_on_activity": "Al terminar la actividad vinculada",
+        "offer_days_after_activity": "{days} días después de la actividad vinculada",
         "ai_generated": "Generado por IA",
         "drawing": "Plano",
         "cost_estimate": "PRESUPUESTO",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} incluido en los precios",
         "client": "Cliente",
         "client_address": "Dirección del cliente",
+        "client_tax_id": "Identificación fiscal del cliente",
         "project_number": "Número de proyecto",
         "payment_terms": "Condiciones de pago"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Este PDF incluye una factura electrónica EN 16931 integrada (Factur-X / ZUGFeRD). El XML integrado es el documento válido.",
         "date_format": "%d/%m/%Y",
         "decimal_separator": ",",
-        "group_separator": "."
+        "group_separator": ".",
+        "doc_title_credit_note": "NOTA DE CRÉDITO",
+        "vat_group": "IVA {category} {rate} % sobre {basis}",
+        "vat_exemption": "Causa de exención de IVA: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Ninguna"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Solicitud y certificado de pago",
+        "doc_title": "Solicitud de pago (orden de líneas G702/G703)",
+        "notice": "Numerado en el orden de líneas G702/G703. No es un formulario AIA publicado.",
+        "contractor_statement": "El contratista confirma que esta solicitud muestra la obra ejecutada y los materiales almacenados al final del período indicado, valorados a precios de contrato, que los subcontratistas y proveedores han recibido su parte de los pagos anteriores, y solicita el pago de la línea 8.",
+        "certifier_statement": "El certificador ha comprobado esta solicitud con el avance en obra y los registros aportados, y recomienda el pago del importe certificado. La firma no cambia ningún derecho ni obligación del contrato.",
+        "signature": "Firma",
+        "name_and_title": "Nombre y cargo",
+        "date": "Fecha",
+        "notary_state": "Estado / condado",
+        "notary_sworn": "Jurado ante mí el",
+        "notary_public": "Notario",
+        "notary_commission": "Vence el mandato",
+        "change_previous": "Aprobado en períodos anteriores",
+        "change_this_period": "Aprobado en este período",
+        "change_later": "Aprobado tras el fin del período",
+        "change_undated": "Sin fecha de aprobación registrada",
+        "project": "Proyecto",
+        "project_address": "Dirección del proyecto",
+        "owner": "Propietario",
+        "contractor": "Contratista",
+        "architect": "Arquitecto / ingeniero",
+        "contract": "Contrato",
+        "application_no": "Solicitud n.º",
+        "application_date": "Fecha de la solicitud",
+        "period_from": "Período desde",
+        "period_to": "Período hasta",
+        "contract_date": "Fecha del contrato",
+        "currency": "Moneda",
+        "line_1": "1. Importe original del contrato",
+        "line_2": "2. Cambio neto por órdenes de cambio",
+        "line_3": "3. Importe del contrato a la fecha (1 + 2)",
+        "line_4": "4. Total ejecutado y almacenado a la fecha",
+        "line_5": "5. Retención",
+        "line_5a": "a. de obra ejecutada",
+        "line_5b": "b. de material almacenado",
+        "line_6": "6. Total devengado menos retención (4 - 5)",
+        "line_7": "7. Menos certificados de pago anteriores",
+        "line_8": "8. Pago actual debido",
+        "line_9": "9. Saldo por terminar incluida la retención",
+        "change_orders": "Órdenes de cambio",
+        "additions": "Adiciones",
+        "deductions": "Deducciones",
+        "totals": "Totales",
+        "net_change_line2": "Cambio neto (línea 2)",
+        "net_change": "Cambio neto",
+        "schedule_note": "El presupuesto por partidas suma {total}, {difference} de diferencia con la línea 3.",
+        "certification": "Certificación",
+        "notary": "Notario",
+        "certified_by": "Certificado por",
+        "certified_on": "Certificado el",
+        "architect_certified": "Certificado por el arquitecto",
+        "owner_certified": "Certificado por el propietario",
+        "amount_certified": "Importe certificado",
+        "continuation_sheet": "Hoja de continuación",
+        "col_item": "Partida",
+        "col_description": "Descripción de la obra",
+        "col_scheduled": "Valor programado",
+        "col_previous": "De períodos anteriores",
+        "col_this_period": "Este período",
+        "col_stored": "Almacenado",
+        "col_total_completed": "Total ejecutado",
+        "col_balance": "Saldo por terminar",
+        "col_retainage": "Retención",
+        "col_retainage_work": "I, de obra ejecutada",
+        "col_retainage_stored": "I, de material almacenado",
+        "grand_total": "Total general",
+        "schedule_less_line3": "Presupuesto menos línea 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Paquete de cierre",
+        "default_title": "Entrega digital y paquete de cierre",
+        "default_project": "Proyecto",
+        "project_type": "Tipo de proyecto",
+        "built": "Generado",
+        "banner_ready": "LISTO - {pct} % completo - todos los elementos requeridos verificados",
+        "banner_open": "{pct} % completo - {missing} elemento(s) requerido(s) pendiente(s)",
+        "required_items": "Elementos requeridos",
+        "delivered": "Entregados",
+        "checklist": "Lista de verificación",
+        "col_item": "Elemento",
+        "col_status": "Estado",
+        "col_evidence": "Evidencia",
+        "col_verified": "Verificado",
+        "outstanding": "Elementos requeridos pendientes",
+        "name_punch": "Cierre de remates",
+        "title_punch": "Evidencia de cierre de remates",
+        "name_inspection": "Certificados de inspección final",
+        "title_inspection": "Certificados de inspección final",
+        "name_commissioning": "Certificados de puesta en marcha",
+        "title_commissioning": "Certificados de pruebas y puesta en marcha"
+      },
+      "labels": {
+        "status": {
+          "empty": "Vacío",
+          "bound": "Vinculado",
+          "verified": "Verificado"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Evaluación de opciones",
+        "sheet_trade": "Por oficio",
+        "title_appraisal": "Evaluación de opciones de diseño - {name}",
+        "file_prefix": "Evaluación de opciones de diseño",
+        "file_fallback": "evaluacion",
+        "meta_matrix": "Moneda de comparación: {ccy}    Base: {baseline}    Opciones: {count}    Generado: {generated}",
+        "section_options": "Opciones",
+        "h_no": "N.º",
+        "h_option": "Opción",
+        "h_direct": "Coste directo",
+        "h_markups": "Recargos",
+        "h_total": "Total general",
+        "h_delta": "Diferencia con la base",
+        "h_delta_pct": "Diferencia %",
+        "h_cost_m2": "Coste por m2",
+        "h_gfa": "Superficie construida (m2)",
+        "h_duration": "Duración (días)",
+        "h_finish": "Fin",
+        "h_delta_days": "Diferencia en días con la base",
+        "h_carbon": "Carbono incorporado A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Carbono por m2 (kgCO2e/m2)",
+        "h_elements": "Elementos",
+        "h_positions": "Partidas",
+        "h_validation": "Validación",
+        "h_note": "Nota",
+        "role_baseline": "Base",
+        "role_recommended": "Recomendada",
+        "role_linked": "Presupuesto vinculado",
+        "no_options": "Aún no hay opciones en este conjunto.",
+        "section_recommendation": "Recomendación",
+        "recommended_option": "Opción recomendada",
+        "none": "Ninguna",
+        "confidence": "Confianza (0-1)",
+        "basis": "Fundamento",
+        "fairness_heading": "Control de equidad: {status}",
+        "h_severity": "Gravedad",
+        "h_check": "Control",
+        "fairness_ok": "OK",
+        "fairness_none": "No se planteó ninguna objeción de equidad.",
+        "title_trade": "Coste por oficio - {name}",
+        "meta_trade": "Moneda de comparación: {ccy}    Oficios: {count}    Generado: {generated}",
+        "section_trade": "Coste por oficio (una columna por opción)",
+        "h_trade": "Oficio",
+        "h_classification": "Clasificación",
+        "h_base_qty": "Cantidad base",
+        "h_base_unit": "Unidad base",
+        "total": "TOTAL",
+        "no_trade_rows": "Aún no hay partidas valoradas en ninguna opción.",
+        "unclassified": "Sin clasificar",
+        "reason.lowestCostPerM2": "Menor coste por m2 entre las opciones valoradas.",
+        "reason.lowestTotal": "Menor total general entre las opciones valoradas.",
+        "reason.onlyOption": "La única opción valorada del conjunto.",
+        "reason.none": "Ninguna opción pudo valorarse, por lo que aún no se recomienda ninguna.",
+        "fairness.singleOption": "Solo hay una opción en el conjunto, así que no hay nada con qué comparar.",
+        "fairness.noBaseline": "No se eligió ninguna opción base, por lo que no se muestran las diferencias.",
+        "fairness.unpricedOptions": "{count} opción(es) aún no están valoradas y cuentan como cero.",
+        "fairness.mixedCurrencyOption": "{count} opción(es) mezclan monedas en su propio presupuesto; cada total se convirtió a la moneda de comparación antes de sumarse, nunca se mezcló.",
+        "fairness.comparisonCurrencyUnavailable": "No se pudo aplicar la moneda de comparación solicitada {requested}; las cifras se muestran en {used}.",
+        "fairness.missingGfa": "Al menos una opción valorada no tiene superficie construida, por lo que su coste por m2 no es significativo.",
+        "fairness.mixedGfa": "Las opciones usan superficies construidas distintas, así que lea el coste por m2 con cautela.",
+        "fairness.validationPending": "Ninguna opción se ha validado todavía.",
+        "fairness.partialProgramme": "{answered} de {total} opciones enlazan un cronograma, por lo que la columna de duración no ordena todo el conjunto.",
+        "fairness.partialCarbon": "{answered} de {total} opciones enlazan un inventario de carbono, por lo que la columna de carbono no ordena todo el conjunto."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Advertencias",
+          "error": "Requiere atención",
+          "pending": "Pendiente"
+        },
+        "severity": {
+          "error": "Error",
+          "warning": "Advertencia",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Oficio",
+          "none": "Sin clasificar"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Remisión {number}",
+        "heading": "HOJA DE REMISIÓN",
+        "number": "Número",
+        "subject": "Asunto",
+        "reason": "Motivo",
+        "sent_at": "Enviado el",
+        "status": "Estado",
+        "notes": "Notas",
+        "items": "Elementos",
+        "recipients": "Destinatarios",
+        "no_items": "Sin elementos.",
+        "no_recipients": "Sin destinatarios.",
+        "col_kind": "Tipo",
+        "col_name": "Nombre",
+        "col_version": "Versión",
+        "col_email": "Correo",
+        "col_role": "Rol",
+        "generated_by": "Generado por OpenConstructionERP - Remisiones de archivos."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Generado {timestamp}",
+        "no_data": "(sin datos)",
+        "no_rows": "(sin filas)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "El botón de abajo abre el presupuesto con las mediciones. Introduzca sus precios unitarios en línea, guarde un borrador cuando quiera y envíe su oferta antes del plazo. No necesita una cuenta.",
       "link_personal": "Este enlace es personal para su empresa. Por favor, no lo reenvíe.",
       "cta": "Abrir el presupuesto e introducir precios",
-      "no_link": "Revisen la documentación y envíennos su oferta antes del plazo indicado."
+      "no_link": "Revisen la documentación y envíennos su oferta antes del plazo indicado.",
+      "reminder": "Recordatorio: el plazo de presentación se acerca y aún no hemos recibido su oferta."
     },
     "notification_email": {
       "greeting": "Hola, {name}:",
@@ -2426,6 +2692,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "La clave de API de IA no es válida o ha caducado. Abra Configuración > IA y actualice la clave.",
       "model_outdated": "El nombre del modelo de IA está desactualizado o no disponible. Abra Configuración > IA e indique un nombre de modelo válido.",
       "not_configured": "IA no configurada. Agregue su clave API en Configuración."
     }
@@ -2888,6 +3155,7 @@
       "row": {
         "envelope": "Techo presupuestario",
         "demand": "Demanda",
+        "restricted_demand": "de la cual, en proyectos que no puede abrir",
         "gap": "Brecha"
       }
     }
@@ -2922,5 +3190,71 @@
     "unassigned": "La incidencia '{title}' está abierta sin nadie asignado",
     "stale": "La incidencia '{title}' se creó el {raised}; la revisión actual es {current}",
     "urgent_no_due": "La incidencia urgente '{title}' no tiene fecha de vencimiento"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Este cliente potencial ya se ha convertido.",
+    "portal_document_no_access": "No tiene acceso a este documento.",
+    "portal_document_file_missing": "Este archivo ya no existe.",
+    "portal_document_file_gone": "Este archivo ya no está almacenado en el servidor.",
+    "crm_stage_not_found": "Etapa del embudo no encontrada",
+    "crm_deal_created_closed": "Una oportunidad se crea abierta. Use Ganada o Perdida para cerrarla.",
+    "crm_closing_stage": "Una oportunidad abierta no puede estar en una etapa ganada o perdida. Use Ganada o Perdida.",
+    "portal_user_suspended": "Este usuario del portal está suspendido. Reactívelo primero.",
+    "portal_document_not_found": "Documento no encontrado",
+    "portal_handover_item_not_found": "Elemento de entrega no encontrado",
+    "po_number_locked": "El pedido {number} está en estado {status}; su número solo se puede cambiar mientras sea un borrador.",
+    "po_number_taken": "El número de pedido '{number}' ya existe en este proyecto.",
+    "po_invoice_already_created": "La factura {number} ya se creó a partir de la orden de compra {po_number}. Ábrala en Finanzas en lugar de crearla de nuevo.",
+    "position_not_found": "Partida no encontrada",
+    "trade_template_unknown": "Plantilla de oficio desconocida",
+    "layout_not_found": "Diseño no encontrado",
+    "document_kind_unknown": "Tipo de documento desconocido",
+    "chat_session_not_found": "Sesión de chat no encontrada",
+    "chat_message_not_found": "Mensaje de chat no encontrado",
+    "award_package_no_boq": "El paquete no tiene un presupuesto (BOQ) vinculado en el que escribir los precios",
+    "award_package_status": "No se puede adjudicar un paquete en estado {status}",
+    "award_bid_status": "No se puede adjudicar una oferta en estado {status}",
+    "upload_lost": "Se perdió la carga. Vuelva a enviar el archivo.",
+    "rfi_answer_via_respond": "Use la acción Responder para contestar una solicitud de información (RFI).",
+    "rfi_close_needs_response": "No se puede cerrar una solicitud de información (RFI) sin una respuesta oficial.",
+    "rfi_close_bad_status": "No se puede cerrar una solicitud de información (RFI) con el estado '{status}'.",
+    "ncr_close_via_action": "Cierre una no conformidad (NCR) con la acción Cerrar, no editando el estado.",
+    "submittal_submit_via_action": "Envíe un documento con la acción Enviar, no editando el estado.",
+    "diary_already_exists": "El diario de obra del proyecto {project_id} del {diary_date} ya existe.",
+    "punch_reopen_reason_required": "Indique por qué se reabre este elemento.",
+    "bid_status_fixed_after_award": "Este paquete de licitación está en estado {status}; el estado de la oferta ganadora ya no puede cambiarse.",
+    "bid_has_no_price": "Esta oferta no incluye ningún precio y no puede adjudicarse.",
+    "change_order_link_other_project": "Una orden de compra o RFI vinculada pertenece a otro proyecto.",
+    "locale_unsupported": "El idioma '{locale_code}' no está disponible. Elija uno de los idiomas ofrecidos en Configuración.",
+    "timezone_unknown": "La zona horaria '{zone}' es desconocida. Use un nombre IANA como Europe/Berlin.",
+    "duplicate_record": "Este registro ya existe. Cambie el valor que debe ser único o edite el registro existente.",
+    "validation_rules_not_loaded": "Las reglas de validación '{rule_set}' no están cargadas en esta instalación.",
+    "propdev_payment_on_cancelled_schedule": "El calendario de pagos está cancelado, por lo que no se pueden registrar pagos en sus cuotas.",
+    "timesheet_changed_concurrently": "Otra persona acaba de modificar esta hoja de horas. Vuelva a cargarla para ver su estado actual.",
+    "document_revision_archived": "Este documento está archivado. Los documentos archivados no admiten una nueva revisión.",
+    "attachment_too_large": "El adjunto es demasiado grande (máximo {max_mb} MB).",
+    "transmittal_item_outside_project": "Un elemento de la remisión hace referencia a un documento o revisión que no pertenece a este proyecto.",
+    "permit_window_ended": "El periodo de trabajo de este permiso ha terminado. Emita un nuevo permiso para los trabajos.",
+    "permit_self_approval": "Un permiso no puede ser aprobado por la persona que lo solicitó.",
+    "permit_jsa_other_project": "El análisis de seguridad del trabajo vinculado pertenece a otro proyecto.",
+    "gaeb_file_type_unsupported": "Tipo de archivo no admitido. Suba un archivo GAEB XML (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "El archivo subido está vacío.",
+    "ai_agents_project_halted": "Todos los agentes están detenidos en este proyecto. No se puede iniciar ninguna ejecución.",
+    "ai_agents_run_already_applied": "Estas propuestas ya se aplicaron a este presupuesto. Aplicarlas de nuevo duplicaría cada partida.",
+    "photo_too_large": "Foto demasiado grande (máx. {max_mb} MB). Reduzca la imagen o súbala con una resolución menor.",
+    "user_not_found": "Usuario no encontrado",
+    "form_template_archived": "No se puede rellenar una plantilla archivada.",
+    "calibration_tenant_write_required": "Cambiar una calibración de toda la organización requiere qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "El código de especificación '{code}' ya existe",
+      "procured_no_delete": "No se puede eliminar una especificación pedida",
+      "positions_not_in_project": "Algunas partidas no pertenecen a este proyecto",
+      "already_candidate": "Este artículo ya es un candidato",
+      "reject_approved_candidate": "Apruebe otro candidato antes de rechazar este",
+      "attachment_not_of_item": "El adjunto no pertenece a este artículo",
+      "procure_needs_approval": "Solo una especificación aprobada puede marcarse como pedida"
+    }
   }
 }

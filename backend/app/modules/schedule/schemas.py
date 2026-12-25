@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 from app.core.cpm import canonical_exception_dates, check_work_days_in_range
 from app.core.decimal_types import Decimal18_4, Decimal20_4, FiniteDecimal
 from app.modules.schedule.constraints import normalize_constraint
+from app.modules.schedule.task_types import DEFAULT_TASK_TYPE, TASK_TYPE_PATTERN
 
 
 def _check_calendar_metadata(metadata: Any) -> None:
@@ -235,8 +236,8 @@ class ActivityDependency(BaseModel):
 
     activity_id: UUID
     type: str = Field(default="FS", pattern=r"^(FS|SS|FF|SF)$")
-    # Negative lag allowed (lead time); bound both sides at int32.
-    lag_days: int = Field(default=0, ge=-_INT32_MAX, le=_INT32_MAX)
+    # Negative lag allowed (lead time); bounded so the CPM pass can still date it.
+    lag_days: int = Field(default=0, ge=-_MAX_SCHEDULE_DAYS, le=_MAX_SCHEDULE_DAYS)
 
 
 class ActivityResource(BaseModel):
@@ -275,6 +276,7 @@ class ActivityCreate(BaseModel):
         pattern=r"^(not_started|in_progress|completed|delayed)$",
     )
     activity_type: str = Field(default="task", pattern=r"^(task|milestone|summary)$")
+    task_type: str = Field(default=DEFAULT_TASK_TYPE, pattern=TASK_TYPE_PATTERN)
     dependencies: list[ActivityDependency] = Field(default_factory=list, max_length=1000)
     resources: list[ActivityResource] = Field(default_factory=list, max_length=1000)
     boq_position_ids: list[UUID] = Field(default_factory=list, max_length=10_000)
@@ -334,6 +336,33 @@ class ActivityCreate(BaseModel):
         return self
 
 
+class ActivityEditSuccessor(BaseModel):
+    """A later activity the network would move if an edit were saved."""
+
+    id: UUID
+    name: str
+    wbs_code: str | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    new_start_date: str | None = None
+    new_end_date: str | None = None
+
+
+class ActivityEditPreview(BaseModel):
+    """The dates an edit settles on and what it moves, before it is saved."""
+
+    start_date: str | None = None
+    end_date: str | None = None
+    duration_days: int | None = None
+    is_milestone: bool = False
+    # Where the dependency network would put this activity on the next reschedule, when that is not where the edit puts it.
+    network_start_date: str | None = None
+    network_end_date: str | None = None
+    successors: list[ActivityEditSuccessor] = Field(default_factory=list)
+    project_end_before: str | None = None
+    project_end_after: str | None = None
+
+
 class ActivityMove(BaseModel):
     """Move an activity, with its subtree, among its siblings or into another section.
 
@@ -385,6 +414,8 @@ class ActivityUpdate(BaseModel):
         pattern=r"^(not_started|in_progress|completed|delayed)$",
     )
     activity_type: str | None = Field(default=None, pattern=r"^(task|milestone|summary)$")
+    # Omitted stays out of the update; an explicit null is a 422, not a NOT NULL error.
+    task_type: str = Field(default=None, pattern=TASK_TYPE_PATTERN)  # type: ignore[assignment]
     # Strict bool with a None default: an omitted field stays out of the
     # update, and an explicit null is a 422 rather than a NOT NULL error.
     client_visible: bool = Field(default=None)  # type: ignore[assignment]
@@ -462,6 +493,8 @@ class ActivityResponse(BaseModel):
     end_date: str
     duration_days: int
     progress_pct: float
+    actual_start: str | None = None
+    actual_end: str | None = None
     status: str
     activity_type: str
     dependencies: list[dict[str, Any]]
@@ -482,6 +515,7 @@ class ActivityResponse(BaseModel):
     free_float: int | None = None
     is_critical: bool = False
     client_visible: bool = False
+    task_type: str = DEFAULT_TASK_TYPE
 
     # Constraint, code, BIM fields
     constraint_type: str | None = None
@@ -727,6 +761,7 @@ class GanttActivity(BaseModel):
     assignee_text: str | None = None
     # Shown to the client in the portal's upcoming milestones.
     client_visible: bool = False
+    task_type: str = DEFAULT_TASK_TYPE
     # Scheduling constraint, so the table and the bar's detail panel can show
     # the "start no earlier than" floor a dragged bar leaves behind.
     constraint_type: str | None = None
@@ -1019,12 +1054,18 @@ class ImportResult(BaseModel):
     activities_imported: int = 0
     relationships_imported: int = 0
     calendars_imported: int = 0
+    resources_imported: int = 0
+    assignments_imported: int = 0
     warnings: list[str] = Field(default_factory=list)
     source_document_id: str | None = Field(
         default=None, description="The stored original file in the project's documents"
     )
     baseline_id: str | None = Field(
         default=None, description="Unapproved baseline created from the file's baseline 0 (MS Project XML only)"
+    )
+    autolink_offer: dict[str, Any] | None = Field(
+        default=None,
+        description="Preview of linking the new activities to the project's newest BIM model; null without a model",
     )
 
 
@@ -1096,8 +1137,8 @@ class RelationshipCreate(BaseModel):
     predecessor_id: UUID
     successor_id: UUID
     relationship_type: str = Field(default="FS", pattern=r"^(FS|FF|SS|SF)$")
-    # Negative lag allowed (lead time); bound both sides at int32.
-    lag_days: int = Field(default=0, ge=-_INT32_MAX, le=_INT32_MAX)
+    # Negative lag allowed (lead time); bounded so the CPM pass can still date it.
+    lag_days: int = Field(default=0, ge=-_MAX_SCHEDULE_DAYS, le=_MAX_SCHEDULE_DAYS)
 
 
 class RelationshipUpdate(BaseModel):
@@ -1112,8 +1153,8 @@ class RelationshipUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
 
     relationship_type: Literal["FS", "FF", "SS", "SF"] | None = None
-    # Negative lag allowed (lead time); bound both sides at int32.
-    lag_days: int | None = Field(default=None, ge=-_INT32_MAX, le=_INT32_MAX)
+    # Negative lag allowed (lead time); bounded so the CPM pass can still date it.
+    lag_days: int | None = Field(default=None, ge=-_MAX_SCHEDULE_DAYS, le=_MAX_SCHEDULE_DAYS)
 
 
 class RelationshipResponse(BaseModel):

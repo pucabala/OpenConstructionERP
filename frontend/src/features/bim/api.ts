@@ -27,7 +27,8 @@ import i18next from 'i18next';
 import { isModuleLoaded } from '@/shared/lib/moduleProbe';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type { BIMElementData, BIMModelData } from '@/shared/ui/BIMViewer';
-import { postWithUploadProgress } from '@/shared/lib/uploadWithProgress';
+import { createRateTracker, postWithUploadProgress, type UploadProgressDetail } from '@/shared/lib/uploadWithProgress';
+import { RESUMABLE_THRESHOLD_BYTES, uploadResumable } from '@/features/file-manager/resumableUpload';
 import type { SandboxMatchRow, SandboxRule, SandboxRunResult, SandboxSkipRow } from './ruleSandbox';
 import type { PropertyFilterValue } from './ruleOperators';
 import type { BimLinkQuantityRecord } from '@/features/boq/grid/bimLinkProvenance';
@@ -144,6 +145,8 @@ export interface BIMUploadResponse {
 }
 
 export interface BIMCadUploadResponse {
+  /** Zero or negative IFC quantities the file states and the elements left out. */
+  quantity_warnings?: Array<{ set?: string; quantity: string; reason: string; value?: number }>;
   /** Nullable — preflight `converter_required` rejects return `null`
    *  because no BIMModel row is created in that path. */
   model_id: string | null;
@@ -816,6 +819,44 @@ export interface BIMLinkCheckResponse {
  *  (rule set ``bim_link``; messages arrive in the caller's language). */
 export async function fetchBIMLinkCheck(modelId: string): Promise<BIMLinkCheckResponse> {
   return apiGet<BIMLinkCheckResponse>(`/v1/bim_hub/models/${encodeURIComponent(modelId)}/link-check/`);
+}
+
+export interface BIMCompletenessReport {
+  project_id: string;
+  elements: {
+    total: number;
+    unlinked: number;
+    coverage_pct: number;
+    models: {
+      model_id: string;
+      name: string;
+      version: string;
+      element_total: number;
+      unlinked_total: number;
+      unlinked_by_type: { element_type: string; count: number }[];
+      unlinked_elements: { id: string; stable_id: string; name: string; element_type: string }[];
+    }[];
+  };
+  positions: {
+    total: number;
+    unlinked: number;
+    coverage_pct: number;
+    items: { id: string; boq_id: string; ordinal: string | null; description: string; unit: string | null }[];
+  };
+}
+
+/** Both directions of the model/bill link: elements without a position and positions without an element. */
+export async function fetchBIMCompleteness(
+  projectId: string,
+  opts: { modelId?: string; boqId?: string } = {},
+): Promise<BIMCompletenessReport> {
+  const params = new URLSearchParams();
+  if (opts.modelId) params.set('model_id', opts.modelId);
+  if (opts.boqId) params.set('boq_id', opts.boqId);
+  const qs = params.toString();
+  return apiGet<BIMCompletenessReport>(
+    `/v1/bim_hub/projects/${encodeURIComponent(projectId)}/completeness/${qs ? `?${qs}` : ''}`,
+  );
 }
 
 /** Ids of the model's elements linked to no BOQ position ("show in 3D" of the link check). */
@@ -1857,6 +1898,7 @@ export async function uploadCADFile(
   conversionDepth?: 'standard' | 'medium' | 'complete',
   parentModelId?: string | null,
   onProgress?: (percent: number) => void,
+  onDetail?: (detail: UploadProgressDetail) => void,
 ): Promise<BIMCadUploadResponse> {
   const formData = new FormData();
   formData.append('file', file);
@@ -1875,12 +1917,34 @@ export async function uploadCADFile(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  // Big models go in resumable chunks: assembled on disk by the server, then
+  // handed to the same ingest as a single POST (same checks, same answer).
+  if (onProgress && file.size >= RESUMABLE_THRESHOLD_BYTES) {
+    const rate = createRateTracker();
+    const sent = await uploadResumable(file, {
+      projectId,
+      category: 'bim_cad',
+      signal,
+      completeParams: {
+        name,
+        discipline,
+        conversion_depth: conversionDepth ?? 'standard',
+        ...(parentModelId ? { parent_model_id: parentModelId } : {}),
+      },
+      onProgress: (percent) => {
+        onProgress(percent);
+        onDetail?.(rate(Math.round((percent / 100) * file.size), file.size));
+      },
+    });
+    return sent.result as unknown as BIMCadUploadResponse;
+  }
+
   let response: Response;
   try {
     const url = `/api/v1/bim_hub/upload-cad/?${params.toString()}`;
     // fetch cannot report how much of the body has left the browser; XHR can.
     response = onProgress
-      ? await postWithUploadProgress(url, headers, formData, onProgress, signal)
+      ? await postWithUploadProgress(url, headers, formData, onProgress, signal, onDetail)
       : await fetch(url, { method: 'POST', headers, body: formData, signal });
   } catch (networkErr) {
     // Re-throw AbortError as-is so callers can distinguish cancellation

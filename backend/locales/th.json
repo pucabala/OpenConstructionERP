@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "ตาราง {table} มีแถวหัวเรื่อง",
   "document_tables.rules.header_fail": "ตาราง {table} ไม่มีแถวหัวเรื่อง คอลัมน์ถูกกำกับด้วยตัวเลข",
   "costs.catalog_name_unavailable": "ไม่สามารถใช้ชื่อนี้สำหรับแคตตาล็อกใหม่ได้ กรุณาเลือกชื่ออื่น",
+  "costs.region_outside_catalog": "ภูมิภาคของรายการในแคตตาล็อกต้องเป็นภูมิภาคของแคตตาล็อกนั้นเอง",
+  "takeoff.proposal_not_accepted": "โปรดยอมรับการวัดที่แนะนำนี้ก่อนนำไปใส่ในใบแสดงปริมาณ",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "การประมาณราคาก่อสร้างแบบโอเพนซอร์ส"
@@ -187,7 +189,25 @@
         "empty": "ประมาณการทั้งสองเหมือนกัน",
         "total": "รวมทั้งสิ้น"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "ระดับใบเสนอราคา: แจกแจงต้นทุนตามระดับ",
+      "title_positions": "ระดับใบเสนอราคาตามรายการ",
+      "tier_low": "ระดับต่ำ",
+      "tier_mid": "ระดับกลาง",
+      "tier_high": "ระดับสูง",
+      "cat_material_main": "วัสดุหลัก",
+      "cat_material_auxiliary": "วัสดุประกอบ",
+      "cat_labour": "ค่าแรง",
+      "cat_equipment": "เครื่องจักรและอุปกรณ์",
+      "cat_subcontract": "ผู้รับเหมาช่วง",
+      "cat_site_costs": "ค่าใช้จ่ายหน้างาน",
+      "cat_markups": "ค่าดำเนินการและภาษี",
+      "cat_other": "อื่น ๆ และยังไม่ได้จัดสรร",
+      "col_category": "หมวดต้นทุน",
+      "empty": "ไม่มีรายการที่กำหนดราคาในการประมาณการเหล่านี้"
+    },
+    "markup_negative_percentage": "อนุญาตให้ใช้เปอร์เซ็นต์ติดลบเฉพาะในรายการปรับราคาประมูลเท่านั้น (ราคาเสนอต่ำกว่าบัญชีราคา)"
   },
   "costs": {
     "title": "ฐานข้อมูลต้นทุน",
@@ -408,7 +428,11 @@
     "committed": "ผูกพันแล้ว",
     "actual": "จริง",
     "forecast": "คาดการณ์",
-    "variance": "ส่วนต่าง"
+    "variance": "ส่วนต่าง",
+    "errors": {
+      "payment_settles_nothing": "การชำระเงินนี้จะไม่ชำระสิ่งใดเลย: ใบแจ้งหนี้ไม่มียอดค้างชำระเหลืออยู่ หรือจำนวนเงินและยอดหักไว้เป็นศูนย์ทั้งคู่",
+      "claim_not_found": "ไม่พบใบเบิกงวดงาน"
+    }
   },
   "procurement": {
     "title": "การจัดซื้อ",
@@ -510,7 +534,18 @@
       "type_subcontractor": "ผู้รับเหมาช่วง",
       "type_kickoff": "เริ่มต้นโครงการ",
       "type_closeout": "ส่งมอบงาน",
-      "type_commercial": "การค้า"
+      "type_commercial": "การค้า",
+      "meeting_status": "สถานะ:",
+      "col_name": "ชื่อ",
+      "col_company": "บริษัท",
+      "attendee_present": "เข้าร่วม",
+      "attendee_absent": "ขาด",
+      "attendee_excused": "ลา",
+      "meeting_status_draft": "ฉบับร่าง",
+      "meeting_status_scheduled": "กำหนดการแล้ว",
+      "meeting_status_in_progress": "กำลังดำเนินการ",
+      "meeting_status_completed": "เสร็จสิ้น",
+      "meeting_status_cancelled": "ยกเลิก"
     }
   },
   "inspections": {
@@ -997,7 +1032,9 @@
         "action_required": "สิ่งที่ต้องดำเนินการ",
         "no_cover_note": "ไม่มีหมายเหตุนำส่ง",
         "register_filename": "tabian-bai-nam-song-ekasan",
-        "sig_received": "ผู้รับเอกสาร"
+        "sig_received": "ผู้รับเอกสาร",
+        "item_document": "เอกสาร",
+        "item_revision": "ฉบับแก้ไข"
       }
     },
     "furniture": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "เลขที่ใบอนุญาต",
         "offer_subtotal": "ยอดรวมย่อย {name}",
         "offer_net_total": "รวมก่อนภาษี",
+        "offer_rounding": "การปัดเศษ",
         "offer_tax_on": "{label} {rate}% จาก {base}",
+        "offer_inclusions": "รวมอยู่ในราคา",
         "offer_exclusions": "ข้อยกเว้น",
         "offer_assumptions": "ข้อสมมติ",
         "offer_preliminaries": "งานเตรียมการ",
@@ -1438,6 +1477,10 @@
         "offer_signing": "เมื่อลงนาม",
         "offer_completion": "เมื่อเสร็จงาน",
         "offer_days_after": "{days} วันหลัง {event}",
+        "offer_on_acceptance": "เมื่อรับมอบงาน",
+        "offer_days_after_acceptance": "{days} วันหลังรับมอบงาน",
+        "offer_on_activity": "หลังกิจกรรมที่เชื่อมโยง",
+        "offer_days_after_activity": "{days} วันหลังกิจกรรมที่เชื่อมโยง",
         "ai_generated": "สร้างโดย AI",
         "drawing": "แบบ",
         "cost_estimate": "ประมาณการค่าใช้จ่าย",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} รวมอยู่ในราคาแล้ว",
         "client": "ลูกค้า",
         "client_address": "ที่อยู่ลูกค้า",
+        "client_tax_id": "เลขประจำตัวผู้เสียภาษีของลูกค้า",
         "project_number": "หมายเลขโครงการ",
         "payment_terms": "เงื่อนไขการชำระเงิน"
       }
@@ -1512,7 +1556,10 @@
         "footer": "PDF นี้มีใบแจ้งหนี้อิเล็กทรอนิกส์ EN 16931 (Factur-X / ZUGFeRD) ฝังอยู่ ไฟล์ XML ที่ฝังไว้คือเอกสารที่มีผลตามกฎหมาย",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "ใบลดหนี้",
+        "vat_group": "VAT {category} {rate}% จาก {basis}",
+        "vat_exemption": "เหตุผลการยกเว้น VAT: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "ไม่มี"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "ใบขอรับเงินและใบรับรองการจ่ายเงิน",
+        "doc_title": "ใบขอรับเงิน (ลำดับบรรทัด G702/G703)",
+        "notice": "ลำดับเลขตามบรรทัด G702/G703 ไม่ใช่แบบฟอร์ม AIA ที่เผยแพร่",
+        "contractor_statement": "ผู้รับเหมายืนยันว่าใบขอรับเงินนี้แสดงงานที่ทำแล้วและวัสดุที่เก็บไว้ ณ สิ้นงวดข้างต้น ตามราคาสัญญา ผู้รับเหมาช่วงและผู้ขายวัสดุได้รับส่วนของตนจากการจ่ายเงินครั้งก่อนแล้ว และขอรับเงินตามบรรทัดที่ 8",
+        "certifier_statement": "ผู้รับรองได้ตรวจใบขอรับเงินนี้เทียบกับความก้าวหน้าหน้างานและบันทึกที่ส่งมา และเสนอให้จ่ายเงินตามจำนวนที่รับรอง การลงนามไม่เปลี่ยนสิทธิหรือหน้าที่ใดตามสัญญา",
+        "signature": "ลายมือชื่อ",
+        "name_and_title": "ชื่อและตำแหน่ง",
+        "date": "วันที่",
+        "notary_state": "รัฐ / เคาน์ตี",
+        "notary_sworn": "ปฏิญาณต่อหน้าข้าพเจ้าเมื่อ",
+        "notary_public": "โนตารีปับลิก",
+        "notary_commission": "การมอบอำนาจสิ้นสุด",
+        "change_previous": "อนุมัติในงวดก่อน",
+        "change_this_period": "อนุมัติในงวดนี้",
+        "change_later": "อนุมัติหลังสิ้นงวด",
+        "change_undated": "ไม่มีวันที่อนุมัติที่บันทึกไว้",
+        "project": "โครงการ",
+        "project_address": "ที่อยู่โครงการ",
+        "owner": "เจ้าของโครงการ",
+        "contractor": "ผู้รับเหมา",
+        "architect": "สถาปนิก / วิศวกร",
+        "contract": "สัญญา",
+        "application_no": "ใบขอรับเงินเลขที่",
+        "application_date": "วันที่ขอรับเงิน",
+        "period_from": "งวดตั้งแต่",
+        "period_to": "งวดถึง",
+        "contract_date": "วันที่ทำสัญญา",
+        "currency": "สกุลเงิน",
+        "line_1": "1. มูลค่าสัญญาเดิม",
+        "line_2": "2. การเปลี่ยนแปลงสุทธิจากคำสั่งเปลี่ยนแปลง",
+        "line_3": "3. มูลค่าสัญญาถึงปัจจุบัน (1 + 2)",
+        "line_4": "4. รวมงานที่ทำแล้วและวัสดุที่เก็บไว้ถึงปัจจุบัน",
+        "line_5": "5. เงินประกันผลงาน",
+        "line_5a": "ก. จากงานที่ทำแล้ว",
+        "line_5b": "ข. จากวัสดุที่เก็บไว้",
+        "line_6": "6. รวมที่ได้รับหักเงินประกัน (4 - 5)",
+        "line_7": "7. หักใบรับรองการจ่ายเงินก่อนหน้า",
+        "line_8": "8. เงินที่ถึงกำหนดจ่ายปัจจุบัน",
+        "line_9": "9. ยอดคงเหลือที่ต้องทำให้เสร็จรวมเงินประกัน",
+        "change_orders": "คำสั่งเปลี่ยนแปลง",
+        "additions": "เพิ่ม",
+        "deductions": "หัก",
+        "totals": "รวม",
+        "net_change_line2": "การเปลี่ยนแปลงสุทธิ (บรรทัด 2)",
+        "net_change": "การเปลี่ยนแปลงสุทธิ",
+        "schedule_note": "ตารางปริมาณงานรวมได้ {total} ต่างจากบรรทัด 3 อยู่ {difference}",
+        "certification": "การรับรอง",
+        "notary": "โนตารี",
+        "certified_by": "รับรองโดย",
+        "certified_on": "รับรองเมื่อ",
+        "architect_certified": "สถาปนิกรับรอง",
+        "owner_certified": "เจ้าของโครงการรับรอง",
+        "amount_certified": "จำนวนเงินที่รับรอง",
+        "continuation_sheet": "ใบต่อเนื่อง",
+        "col_item": "รายการ",
+        "col_description": "รายละเอียดงาน",
+        "col_scheduled": "มูลค่าตามแผน",
+        "col_previous": "จากงวดก่อน",
+        "col_this_period": "งวดนี้",
+        "col_stored": "เก็บไว้",
+        "col_total_completed": "รวมที่ทำแล้ว",
+        "col_balance": "คงเหลือ",
+        "col_retainage": "เงินประกัน",
+        "col_retainage_work": "I, จากงานที่ทำแล้ว",
+        "col_retainage_stored": "I, จากวัสดุที่เก็บไว้",
+        "grand_total": "รวมทั้งสิ้น",
+        "schedule_less_line3": "ตารางปริมาณงานหักบรรทัด 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "ชุดส่งมอบงาน",
+        "default_title": "การส่งมอบดิจิทัลและชุดส่งมอบงาน",
+        "default_project": "โครงการ",
+        "project_type": "ประเภทโครงการ",
+        "built": "สร้างเมื่อ",
+        "banner_ready": "พร้อม - เสร็จ {pct}% - ตรวจสอบรายการที่จำเป็นครบทั้งหมดแล้ว",
+        "banner_open": "เสร็จ {pct}% - รายการที่จำเป็นค้างอยู่ {missing} รายการ",
+        "required_items": "รายการที่จำเป็น",
+        "delivered": "ส่งมอบแล้ว",
+        "checklist": "รายการตรวจสอบ",
+        "col_item": "รายการ",
+        "col_status": "สถานะ",
+        "col_evidence": "หลักฐาน",
+        "col_verified": "ตรวจสอบแล้ว",
+        "outstanding": "รายการที่จำเป็นที่ค้างอยู่",
+        "name_punch": "การแก้ไขข้อบกพร่อง",
+        "title_punch": "หลักฐานการแก้ไขข้อบกพร่อง",
+        "name_inspection": "ใบรับรองการตรวจสอบขั้นสุดท้าย",
+        "title_inspection": "ใบรับรองการตรวจสอบขั้นสุดท้าย",
+        "name_commissioning": "ใบรับรองการทดสอบระบบ",
+        "title_commissioning": "ใบรับรองการทดสอบและการเดินระบบ"
+      },
+      "labels": {
+        "status": {
+          "empty": "ว่าง",
+          "bound": "เชื่อมโยงแล้ว",
+          "verified": "ตรวจสอบแล้ว"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "การประเมินทางเลือก",
+        "sheet_trade": "แยกตามหมวดงาน",
+        "title_appraisal": "การประเมินทางเลือกการออกแบบ - {name}",
+        "file_prefix": "การประเมินทางเลือกการออกแบบ",
+        "file_fallback": "การประเมิน",
+        "meta_matrix": "สกุลเงินเปรียบเทียบ: {ccy}    ฐาน: {baseline}    ทางเลือก: {count}    สร้างเมื่อ: {generated}",
+        "section_options": "ทางเลือก",
+        "h_no": "ลำดับ",
+        "h_option": "ทางเลือก",
+        "h_direct": "ต้นทุนทางตรง",
+        "h_markups": "ส่วนเพิ่ม",
+        "h_total": "ยอดรวมทั้งสิ้น",
+        "h_delta": "ผลต่างจากฐาน",
+        "h_delta_pct": "ผลต่าง %",
+        "h_cost_m2": "ต้นทุนต่อ ตร.ม.",
+        "h_gfa": "พื้นที่รวม (ตร.ม.)",
+        "h_duration": "ระยะเวลา (วัน)",
+        "h_finish": "เสร็จสิ้น",
+        "h_delta_days": "ผลต่างเป็นวันจากฐาน",
+        "h_carbon": "คาร์บอนแฝง A1-A5 (kgCO2e)",
+        "h_carbon_m2": "คาร์บอนต่อ ตร.ม. (kgCO2e/ตร.ม.)",
+        "h_elements": "องค์ประกอบ",
+        "h_positions": "รายการงาน",
+        "h_validation": "การตรวจสอบความถูกต้อง",
+        "h_note": "หมายเหตุ",
+        "role_baseline": "ฐาน",
+        "role_recommended": "แนะนำ",
+        "role_linked": "ประมาณการที่เชื่อมโยง",
+        "no_options": "ชุดนี้ยังไม่มีทางเลือก",
+        "section_recommendation": "ข้อเสนอแนะ",
+        "recommended_option": "ทางเลือกที่แนะนำ",
+        "none": "ไม่มี",
+        "confidence": "ความเชื่อมั่น (0-1)",
+        "basis": "เหตุผล",
+        "fairness_heading": "การตรวจสอบความเป็นธรรม: {status}",
+        "h_severity": "ความรุนแรง",
+        "h_check": "การตรวจสอบ",
+        "fairness_ok": "OK",
+        "fairness_none": "ไม่พบข้อกังวลด้านความเป็นธรรม",
+        "title_trade": "ต้นทุนแยกตามหมวดงาน - {name}",
+        "meta_trade": "สกุลเงินเปรียบเทียบ: {ccy}    หมวดงาน: {count}    สร้างเมื่อ: {generated}",
+        "section_trade": "ต้นทุนแยกตามหมวดงาน (หนึ่งคอลัมน์ต่อทางเลือก)",
+        "h_trade": "หมวดงาน",
+        "h_classification": "การจัดประเภท",
+        "h_base_qty": "ปริมาณฐาน",
+        "h_base_unit": "หน่วยฐาน",
+        "total": "รวม",
+        "no_trade_rows": "ยังไม่มีรายการงานที่ตั้งราคาในทางเลือกใด",
+        "unclassified": "ยังไม่จัดประเภท",
+        "reason.lowestCostPerM2": "ต้นทุนต่อ ตร.ม. ต่ำสุดในบรรดาทางเลือกที่ตั้งราคาแล้ว",
+        "reason.lowestTotal": "ยอดรวมทั้งสิ้นต่ำสุดในบรรดาทางเลือกที่ตั้งราคาแล้ว",
+        "reason.onlyOption": "ทางเลือกเดียวที่ตั้งราคาแล้วในชุด",
+        "reason.none": "ไม่สามารถตั้งราคาทางเลือกใดได้ จึงยังไม่มีข้อแนะนำ",
+        "fairness.singleOption": "ชุดมีทางเลือกเดียว จึงไม่มีสิ่งที่ใช้เปรียบเทียบ",
+        "fairness.noBaseline": "ยังไม่ได้เลือกทางเลือกฐาน จึงไม่แสดงผลต่าง",
+        "fairness.unpricedOptions": "ทางเลือก {count} รายการยังไม่ได้ตั้งราคาและนับเป็นศูนย์",
+        "fairness.mixedCurrencyOption": "ทางเลือก {count} รายการใช้หลายสกุลเงินในบัญชีปริมาณของตนเอง ทุกยอดรวมถูกแปลงเป็นสกุลเงินเปรียบเทียบก่อนรวม ไม่เคยปะปนกัน",
+        "fairness.comparisonCurrencyUnavailable": "ไม่สามารถใช้สกุลเงินเปรียบเทียบที่ร้องขอ {requested} ได้ ตัวเลขแสดงเป็น {used}",
+        "fairness.missingGfa": "ทางเลือกที่ตั้งราคาแล้วอย่างน้อยหนึ่งรายการไม่มีพื้นที่รวม ต้นทุนต่อ ตร.ม. จึงไม่มีความหมาย",
+        "fairness.mixedGfa": "ทางเลือกใช้พื้นที่รวมต่างกัน โปรดอ่านต้นทุนต่อ ตร.ม. อย่างระมัดระวัง",
+        "fairness.validationPending": "ยังไม่มีทางเลือกใดที่ผ่านการตรวจสอบความถูกต้อง",
+        "fairness.partialProgramme": "{answered} จาก {total} ทางเลือกเชื่อมโยงตารางเวลา คอลัมน์ระยะเวลาจึงไม่จัดอันดับทั้งชุด",
+        "fairness.partialCarbon": "{answered} จาก {total} ทางเลือกเชื่อมโยงบัญชีคาร์บอน คอลัมน์คาร์บอนจึงไม่จัดอันดับทั้งชุด"
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "คำเตือน",
+          "error": "ต้องให้ความสนใจ",
+          "pending": "รอดำเนินการ"
+        },
+        "severity": {
+          "error": "ข้อผิดพลาด",
+          "warning": "คำเตือน",
+          "info": "ข้อมูล"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "หมวดงาน",
+          "none": "ยังไม่จัดประเภท"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "การส่งเอกสาร {number}",
+        "heading": "ใบปะหน้าการส่งเอกสาร",
+        "number": "หมายเลข",
+        "subject": "เรื่อง",
+        "reason": "เหตุผล",
+        "sent_at": "ส่งเมื่อ",
+        "status": "สถานะ",
+        "notes": "หมายเหตุ",
+        "items": "รายการ",
+        "recipients": "ผู้รับ",
+        "no_items": "ไม่มีรายการ",
+        "no_recipients": "ไม่มีผู้รับ",
+        "col_kind": "ประเภท",
+        "col_name": "ชื่อ",
+        "col_version": "เวอร์ชัน",
+        "col_email": "อีเมล",
+        "col_role": "บทบาท",
+        "generated_by": "สร้างโดย OpenConstructionERP - การส่งไฟล์"
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "สร้างเมื่อ {timestamp}",
+        "no_data": "(ไม่มีข้อมูล)",
+        "no_rows": "(ไม่มีแถว)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "กดปุ่มด้านล่างเพื่อเปิดใบแสดงปริมาณงานและราคา กรอกราคาต่อหน่วยทางออนไลน์ บันทึกฉบับร่างได้ทุกเมื่อ และยื่นข้อเสนอก่อนครบกำหนด ไม่ต้องมีบัญชีผู้ใช้",
       "link_personal": "ลิงก์นี้ออกให้เฉพาะบริษัทของท่าน โปรดอย่าส่งต่อ",
       "cta": "เปิดใบแสดงปริมาณงานและกรอกราคา",
-      "no_link": "โปรดตรวจสอบรายละเอียดของแพ็กเกจ และส่งข้อเสนอราคากลับมาก่อนกำหนดข้างต้น"
+      "no_link": "โปรดตรวจสอบรายละเอียดของแพ็กเกจ และส่งข้อเสนอราคากลับมาก่อนกำหนดข้างต้น",
+      "reminder": "ขอแจ้งเตือนว่ากำหนดเวลายื่นข้อเสนอใกล้เข้ามาแล้ว และเรายังไม่ได้รับใบเสนอราคาของท่าน"
     },
     "notification_email": {
       "greeting": "เรียน คุณ{name}",
@@ -2561,6 +2827,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "คีย์ API ของ AI ไม่ถูกต้องหรือหมดอายุ เปิดการตั้งค่า > AI แล้วอัปเดตคีย์ API",
       "model_outdated": "ชื่อโมเดล AI ล้าสมัยหรือไม่พร้อมใช้งาน เปิดการตั้งค่า > AI แล้วระบุชื่อโมเดลที่ใช้งานได้จริงสำหรับผู้ให้บริการของคุณ",
       "not_configured": "ยังไม่ได้ตั้งค่า AI โปรดตั้งค่าผู้ให้บริการ AI ในการตั้งค่า"
     }
@@ -2902,6 +3169,7 @@
       "row": {
         "envelope": "วงเงินงบประมาณ",
         "demand": "ความต้องการงบ",
+        "restricted_demand": "ในจำนวนนี้อยู่ในโครงการที่คุณเปิดไม่ได้",
         "gap": "ส่วนต่าง"
       }
     }
@@ -2936,5 +3204,71 @@
     "unassigned": "ประเด็น '{title}' ยังเปิดอยู่และไม่มีผู้รับผิดชอบ",
     "stale": "ประเด็น '{title}' ถูกแจ้งเมื่อ {raised} ฉบับแก้ไขปัจจุบันคือ {current}",
     "urgent_no_due": "ประเด็นเร่งด่วน '{title}' ไม่มีกำหนดส่ง"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "ลีดนี้ถูกแปลงแล้ว",
+    "portal_document_no_access": "คุณไม่มีสิทธิ์เข้าถึงเอกสารนี้",
+    "portal_document_file_missing": "ไฟล์นี้ไม่มีอยู่แล้ว",
+    "portal_document_file_gone": "ไฟล์นี้ไม่ได้จัดเก็บบนเซิร์ฟเวอร์แล้ว",
+    "crm_stage_not_found": "ไม่พบขั้นตอนของไปป์ไลน์",
+    "crm_deal_created_closed": "ดีลจะถูกสร้างในสถานะเปิด ใช้ ชนะ หรือ แพ้ เพื่อปิดดีล",
+    "crm_closing_stage": "ดีลที่เปิดอยู่ไม่สามารถอยู่ในขั้นชนะหรือแพ้ได้ ใช้ ชนะ หรือ แพ้ แทน",
+    "portal_user_suspended": "ผู้ใช้พอร์ทัลนี้ถูกระงับ โปรดเปิดใช้งานอีกครั้งก่อน",
+    "portal_document_not_found": "ไม่พบเอกสาร",
+    "portal_handover_item_not_found": "ไม่พบรายการส่งมอบ",
+    "po_number_locked": "ใบสั่งซื้อ {number} อยู่ในสถานะ {status} เปลี่ยนเลขที่ได้เฉพาะตอนเป็นฉบับร่าง",
+    "po_number_taken": "เลขที่ใบสั่งซื้อ '{number}' มีอยู่แล้วในโครงการนี้",
+    "po_invoice_already_created": "ใบแจ้งหนี้ {number} ถูกสร้างจากใบสั่งซื้อ {po_number} แล้ว เปิดในส่วนการเงินแทนการสร้างใหม่",
+    "position_not_found": "ไม่พบรายการ",
+    "trade_template_unknown": "ไม่รู้จักเทมเพลตงาน",
+    "layout_not_found": "ไม่พบเลย์เอาต์",
+    "document_kind_unknown": "ไม่รู้จักประเภทเอกสาร",
+    "chat_session_not_found": "ไม่พบเซสชันแชต",
+    "chat_message_not_found": "ไม่พบข้อความแชต",
+    "award_package_no_boq": "แพ็กเกจไม่มี BOQ ที่เชื่อมโยงสำหรับเขียนราคากลับไป",
+    "award_package_status": "ไม่สามารถมอบงานแพ็กเกจที่อยู่ในสถานะ {status} ได้",
+    "award_bid_status": "ไม่สามารถมอบงานใบเสนอราคาที่อยู่ในสถานะ {status} ได้",
+    "upload_lost": "ไฟล์ที่อัปโหลดสูญหาย กรุณาส่งไฟล์อีกครั้ง",
+    "rfi_answer_via_respond": "ใช้การดำเนินการตอบกลับเพื่อตอบคำขอข้อมูล (RFI)",
+    "rfi_close_needs_response": "ไม่สามารถปิดคำขอข้อมูล (RFI) ได้หากยังไม่มีคำตอบอย่างเป็นทางการ",
+    "rfi_close_bad_status": "ไม่สามารถปิดคำขอข้อมูล (RFI) ที่มีสถานะ '{status}' ได้",
+    "ncr_close_via_action": "ปิดรายงานความไม่สอดคล้อง (NCR) ด้วยการดำเนินการปิด ไม่ใช่การแก้ไขสถานะ",
+    "submittal_submit_via_action": "ส่งเอกสารด้วยการดำเนินการส่ง ไม่ใช่การแก้ไขสถานะ",
+    "diary_already_exists": "บันทึกประจำวันของโครงการ {project_id} วันที่ {diary_date} มีอยู่แล้ว",
+    "punch_reopen_reason_required": "ระบุเหตุผลที่เปิดรายการนี้อีกครั้ง",
+    "bid_status_fixed_after_award": "แพ็กเกจประมูลนี้อยู่ในสถานะ {status} จึงไม่สามารถเปลี่ยนสถานะของข้อเสนอที่ชนะได้อีก",
+    "bid_has_no_price": "ข้อเสนอนี้ไม่มีราคาและไม่สามารถมอบสัญญาได้",
+    "change_order_link_other_project": "ใบสั่งซื้อหรือ RFI ที่เชื่อมโยงเป็นของโครงการอื่น",
+    "locale_unsupported": "ภาษา '{locale_code}' ไม่พร้อมใช้งาน เลือกหนึ่งในภาษาที่มีในการตั้งค่า",
+    "timezone_unknown": "ไม่รู้จักเขตเวลา '{zone}' ใช้ชื่อ IANA เช่น Europe/Berlin",
+    "duplicate_record": "มีระเบียนนี้อยู่แล้ว เปลี่ยนค่าที่ต้องไม่ซ้ำ หรือแก้ไขระเบียนที่มีอยู่",
+    "validation_rules_not_loaded": "กฎการตรวจสอบ '{rule_set}' ไม่ได้โหลดในการติดตั้งนี้",
+    "propdev_payment_on_cancelled_schedule": "ตารางการชำระเงินถูกยกเลิกแล้ว จึงไม่สามารถบันทึกการชำระเงินสำหรับงวดของตารางนี้ได้",
+    "timesheet_changed_concurrently": "ใบบันทึกเวลานี้เพิ่งถูกผู้อื่นแก้ไข โปรดโหลดใหม่เพื่อดูสถานะปัจจุบัน",
+    "document_revision_archived": "เอกสารนี้ถูกเก็บถาวรแล้ว ไม่สามารถเพิ่มฉบับแก้ไขใหม่ให้กับเอกสารที่เก็บถาวรได้",
+    "attachment_too_large": "ไฟล์แนบมีขนาดใหญ่เกินไป (สูงสุด {max_mb} MB)",
+    "transmittal_item_outside_project": "รายการในใบนำส่งอ้างถึงเอกสารหรือฉบับแก้ไขที่ไม่อยู่ในโครงการนี้",
+    "permit_window_ended": "ช่วงเวลาทำงานของใบอนุญาตนี้สิ้นสุดแล้ว กรุณาออกใบอนุญาตใหม่สำหรับงานนี้",
+    "permit_self_approval": "ผู้ขอใบอนุญาตไม่สามารถอนุมัติใบอนุญาตของตนเองได้",
+    "permit_jsa_other_project": "การวิเคราะห์ความปลอดภัยในงานที่เชื่อมโยงเป็นของโครงการอื่น",
+    "gaeb_file_type_unsupported": "ไม่รองรับประเภทไฟล์นี้ อัปโหลดไฟล์ GAEB XML (.x81, .x83, .x84, .x86, .xml)",
+    "upload_empty": "ไฟล์ที่อัปโหลดว่างเปล่า",
+    "ai_agents_project_halted": "เอเจนต์ทั้งหมดถูกหยุดในโครงการนี้ ไม่สามารถเริ่มการเรียกใช้ได้",
+    "ai_agents_run_already_applied": "ข้อเสนอเหล่านี้ถูกนำไปใช้กับ BOQ นี้แล้ว การนำไปใช้อีกครั้งจะทำให้ทุกรายการซ้ำกัน",
+    "photo_too_large": "รูปภาพมีขนาดใหญ่เกินไป (สูงสุด {max_mb} MB) โปรดย่อขนาดรูปหรืออัปโหลดด้วยความละเอียดที่ต่ำลง",
+    "user_not_found": "ไม่พบผู้ใช้",
+    "form_template_archived": "ไม่สามารถกรอกเทมเพลตที่เก็บถาวรได้",
+    "calibration_tenant_write_required": "การเปลี่ยนการสอบเทียบระดับองค์กรต้องมีสิทธิ์ qms.calibration.tenant_write (MANAGER+)"
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "รหัสข้อกำหนด '{code}' มีอยู่แล้ว",
+      "procured_no_delete": "ไม่สามารถลบข้อกำหนดที่สั่งซื้อแล้วได้",
+      "positions_not_in_project": "บางรายการไม่อยู่ในโครงการนี้",
+      "already_candidate": "สินค้านี้เป็นตัวเลือกอยู่แล้ว",
+      "reject_approved_candidate": "อนุมัติตัวเลือกอื่นก่อนปฏิเสธตัวเลือกนี้",
+      "attachment_not_of_item": "ไฟล์แนบไม่ได้เป็นของสินค้านี้",
+      "procure_needs_approval": "ทำเครื่องหมายว่าสั่งซื้อแล้วได้เฉพาะข้อกำหนดที่อนุมัติแล้วเท่านั้น"
+    }
   }
 }

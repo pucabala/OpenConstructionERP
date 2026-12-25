@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from fastapi.responses import StreamingResponse
 
 from app.core.bulk_ops import BulkAssignRequest, BulkDeleteRequest, BulkStatusRequest
+from app.core.upload_limits import read_upload_limited
 from app.dependencies import CurrentUserId, RequirePermission, SessionDep, verify_project_access
 from app.modules.tasks.schemas import (
     TaskBimLinkRequest,
@@ -636,7 +637,7 @@ async def import_tasks_file(
             detail="Unsupported file type. Please upload an Excel (.xlsx) or CSV (.csv) file.",
         )
 
-    content = await file.read()
+    content = await read_upload_limited(file, "list", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -80,7 +80,8 @@ import {
   Replace,
   ShoppingCart,
   Package,
-  FileEdit,
+  FileDiff,
+  BotMessageSquare,
   BookOpen,
   Wrench,
   Timer,
@@ -198,6 +199,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/clash': Radar,
   '/bim/rules': SlidersHorizontal,
   '/requirements/matrix': FileCheck,
+  '/requirement-spec': ListChecks,
   // ── 6. Scheduling ─────────────────────────────────────────────────
   '/schedule': CalendarDays,
   '/schedule-advanced': LineChart,
@@ -237,7 +239,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/moc': Replace,
   '/supplier-catalogs': ShoppingCart,
   '/procurement': Package,
-  '/changeorders': FileEdit,
+  '/changeorders': FileDiff,
   // ── 10. Field Operations ──────────────────────────────────────────
   '/daily-diary': BookOpen,
   '/field-reports': ClipboardList,
@@ -306,9 +308,11 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/ai-agents': Bot,
   '/ai-agents/catalogue': Bot,
   '/document-assistant': MessageSquare,
+  '/ai-agents/document': MessageSquare,
+  '/ai-agents/rules': Bot,
   '/project-skills': BookCheck,
   '/advisor': MessageSquare,
-  '/chat': MessageSquare,
+  '/chat': BotMessageSquare,
   '/teams': ShieldCheck,
   '/pipelines': GitBranch,
   // ── Admin grid (bottom of sidebar) ────────────────────────────────
@@ -326,6 +330,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/site-logistics': Truck,
   '/commissioning': ClipboardCheck,
   '/esg': Leaf,
+  '/product-specs': Boxes,
   // ── Gap features ──────────────────────────────────────────────────
   '/forms': ClipboardList,
   // ── Footer CTA ────────────────────────────────────────────────────

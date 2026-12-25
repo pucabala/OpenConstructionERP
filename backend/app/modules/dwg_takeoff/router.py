@@ -60,6 +60,7 @@ from app.modules.dwg_takeoff.schemas import (
     DwgEntityGroupResponse,
     DwgLayerVisibilityUpdate,
     DwgOfflineReadinessResponse,
+    GroupBoqLinkRequest,
 )
 from app.modules.dwg_takeoff.service import DwgTakeoffService
 
@@ -260,9 +261,6 @@ async def upload_drawing(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid file type. Only .dwg and .dxf files are accepted.",
         )
-
-    # Per product policy, no upload size cap - memory-safety still
-    # comes from the streaming downstream pipeline.
 
     try:
         drawing = await service.upload_drawing(
@@ -468,6 +466,26 @@ async def get_drawing(
         view_status=view_status,
         view_error_message=view_error,
     )
+
+
+@router.post("/drawings/{drawing_id}/retry/", response_model=DwgDrawingResponse)
+async def retry_drawing_conversion(
+    drawing_id: uuid.UUID,
+    user_id: CurrentUserId = None,  # type: ignore[assignment]
+    session: SessionDep = None,  # type: ignore[assignment]
+    _perm: None = Depends(RequirePermission("dwg_takeoff.create")),
+    service: DwgTakeoffService = Depends(_get_service),
+) -> DwgDrawingResponse:
+    """Run the conversion again from the stored file of a failed drawing.
+
+    Returns at once with the row back at ``uploaded``; the page keeps polling
+    the drawing for the stage. 409 when the drawing is not failed, 410 when
+    the stored file is gone (the user uploads it again).
+    """
+    await _gate_by_drawing(drawing_id, user_id, service, session)
+    drawing = await service.retry_conversion(drawing_id)
+    version = await service.get_latest_version(drawing.id)
+    return _drawing_to_response(drawing, version)
 
 
 @router.delete("/drawings/{drawing_id}", status_code=204)
@@ -815,7 +833,7 @@ async def update_drawing_scale(
     data: DwgDrawingScaleUpdate,
     user_id: CurrentUserId = None,  # type: ignore[assignment]
     session: SessionDep = None,  # type: ignore[assignment]
-    _perm: None = Depends(RequirePermission("dwg_takeoff.create")),
+    _perm: None = Depends(RequirePermission("dwg_takeoff.update")),
     service: DwgTakeoffService = Depends(_get_service),
 ) -> DwgDrawingResponse:
     """Persist the drawing's scale denominator + active scale mode.
@@ -840,7 +858,7 @@ async def update_layer_visibility(
     data: DwgLayerVisibilityUpdate,
     user_id: CurrentUserId = None,  # type: ignore[assignment]
     session: SessionDep = None,  # type: ignore[assignment]
-    _perm: None = Depends(RequirePermission("dwg_takeoff.read")),
+    _perm: None = Depends(RequirePermission("dwg_takeoff.update")),
     service: DwgTakeoffService = Depends(_get_service),
 ) -> DwgDrawingVersionResponse:
     """Toggle layer visibility in the latest drawing version.
@@ -1081,6 +1099,24 @@ async def delete_entity_group(
     await service.delete_entity_group(group_id)
 
 
+@router.post("/groups/{group_id}/link-boq/", response_model=DwgEntityGroupResponse)
+async def link_entity_group_to_boq(
+    group_id: uuid.UUID,
+    data: GroupBoqLinkRequest,
+    user_id: CurrentUserId = None,  # type: ignore[assignment]
+    session: SessionDep = None,  # type: ignore[assignment]
+    _perm: None = Depends(RequirePermission("dwg_takeoff.update")),
+    service: DwgTakeoffService = Depends(_get_service),
+) -> DwgEntityGroupResponse:
+    """Write a group's summed quantity into a BOQ position, restated in the position's unit.
+
+    Units that measure different things are refused with 422 and nothing is written.
+    """
+    await _gate_by_group(group_id, user_id, service, session)
+    item = await service.link_group_to_boq(group_id, data)
+    return _group_to_response(item)
+
+
 # ── Offline Readiness (R3 #9) ────────────────────────────────────────────────
 
 
@@ -1106,7 +1142,11 @@ def _request_is_loopback(request: Request) -> bool:
 
 
 @router.get("/offline-readiness/", response_model=DwgOfflineReadinessResponse)
-async def offline_readiness(request: Request) -> DwgOfflineReadinessResponse:
+async def offline_readiness(
+    request: Request,
+    _user_id: CurrentUserId = None,  # type: ignore[assignment]
+    _perm: None = Depends(RequirePermission("dwg_takeoff.read")),
+) -> DwgOfflineReadinessResponse:
     """Probe local-converter availability for the DWG takeoff page.
 
     The backend runs fully offline; this endpoint surfaces whether the

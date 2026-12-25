@@ -80,7 +80,6 @@ import { MiniGeometryPreview } from '@/shared/ui/MiniGeometryPreview';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import {
   DismissibleInfo,
-  BetaBanner,
   Breadcrumb,
   ModuleGuideButton,
   CollapsibleSection,
@@ -122,6 +121,7 @@ import { ClashRunDiffBadge } from './ClashRunDiffBadge';
 import { ClashRuleEditor } from './ClashRuleEditor';
 import { ClashRuleSuggestionBanner } from './ClashRuleSuggestionBanner';
 import { ClashKpiPanel } from './ClashKpiPanel';
+import { ClashRiskMatrixPanel } from './ClashRiskMatrixPanel';
 import { ClashSmartIssuesPanel } from './ClashSmartIssuesPanel';
 import { getNumberLocale } from '@/stores/usePreferencesStore';
 import { ClashCostImpactColumn } from './ClashCostImpactColumn';
@@ -317,10 +317,13 @@ function pairClusterKey(r: ClashResult): string {
 }
 
 /** True when an ISO "YYYY-MM-DD" due date is strictly before today (local
- *  date). Used for the overdue chip styling. */
-function isOverdue(due: string | null | undefined): boolean {
-  if (!due) return false;
-  const today = new Date();
+ *  date) and the clash still needs work. Used for the overdue chip styling. */
+export function isOverdue(
+  due: string | null | undefined,
+  status: string,
+  today: Date = new Date(),
+): boolean {
+  if (!due || !OPEN_STATUSES.includes(status)) return false;
   const todayStr = `${today.getFullYear()}-${String(
     today.getMonth() + 1,
   ).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -559,6 +562,7 @@ export function ClashDetectionPage() {
   // Wave A4 — UI flags for the new rule editor modal + KPI dashboard tab.
   const [rulesOpen, setRulesOpen] = useState(false);
   const [kpiTabOpen, setKpiTabOpen] = useState(false);
+  const [riskTabOpen, setRiskTabOpen] = useState(false);
   // Project-wide Smart Issues management panel (persistent clash identities
   // + suppress/unsuppress). Toggled from the run header like the KPI tab.
   const [issuesTabOpen, setIssuesTabOpen] = useState(false);
@@ -2860,6 +2864,16 @@ export function ClashDetectionPage() {
                       ? t('clash.kpi_panel.hide', { defaultValue: 'Hide KPI dashboard' })
                       : t('clash.kpi_panel.show', { defaultValue: 'KPI dashboard' })}
                   </Button>
+                  <Button
+                    variant={riskTabOpen ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => setRiskTabOpen((v) => !v)}
+                    data-testid="clash-risk-toggle"
+                  >
+                    {riskTabOpen
+                      ? t('clash.risk_matrix.hide', { defaultValue: 'Hide schedule risk' })
+                      : t('clash.risk_matrix.show', { defaultValue: 'Schedule risk' })}
+                  </Button>
                 </div>
               </div>
               {issuesTabOpen && (
@@ -2868,6 +2882,7 @@ export function ClashDetectionPage() {
               {kpiTabOpen && (
                 <ClashKpiPanel projectId={projectId} runId={runId} />
               )}
+              {riskTabOpen && <ClashRiskMatrixPanel projectId={projectId} />}
               <ClashRuleEditor
                 open={rulesOpen}
                 onClose={() => setRulesOpen(false)}
@@ -3813,7 +3828,7 @@ export function ClashDetectionPage() {
                           const kbActive = kbRow >= 0 && kbIndex === kbRow;
                           const sev = severityOf(r);
                           const cCount = r.comments?.length ?? 0;
-                          const overdue = isOverdue(r.due_date);
+                          const overdue = isOverdue(r.due_date, r.status);
                           return (
                             <tr
                               key={r.id}
@@ -4565,7 +4580,7 @@ function Header({
 }) {
   const { t } = useTranslation();
   // Canonical top block (MODULE_STYLE_GUIDE.md §2): Breadcrumb (project ->
-  // module, hidden when it has no depth), the shared BetaBanner, then the
+  // module, hidden when it has no depth), then the
   // shared PageHeader - the same order /bim/federations and the EIR matrix
   // use, so the three coordination pages read identically. The module name +
   // icon live in the global top app bar, so the page renders only its
@@ -4580,7 +4595,6 @@ function Header({
           { label: t('nav.clash_detection', { defaultValue: 'Clash Detection' }) },
         ]}
       />
-      <BetaBanner moduleKey="clash" />
       <PageHeader
         srTitle={t('clash.title', { defaultValue: 'Clash Detection' })}
         subtitle={t('clash.subtitle', {
@@ -5688,6 +5702,13 @@ function ModelCardPicker({
                 key={m.id}
                 type="button"
                 disabled={disabled}
+                title={
+                  disabled
+                    ? t('clash.model_no_elements', {
+                        defaultValue: 'This model has no elements yet. Process it in BIM first.',
+                      })
+                    : undefined
+                }
                 aria-pressed={isSel}
                 onClick={() => !disabled && onToggle(m.id)}
                 className={clsx(
@@ -6116,7 +6137,7 @@ function ClashDetailPanel({
                 {t('common.save', { defaultValue: 'Save' })}
               </Button>
             </div>
-            {isOverdue(row.due_date) && (
+            {isOverdue(row.due_date, row.status) && (
               <p className="mt-1 text-2xs font-medium text-semantic-error">
                 {t('clash.overdue', {
                   defaultValue: 'This clash is overdue.',

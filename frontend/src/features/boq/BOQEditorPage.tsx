@@ -1,5 +1,8 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
+import { useUpdateFromTakeoff } from './updateFromTakeoff';
+import { resourceTypeOf } from '@/features/costs/resourceTypes';
+import { useProjectUnitSystem } from '../projects/ProjectUnitSystemCard';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -7,7 +10,7 @@ import { useNormBaseColumns } from '@/features/norm-pricing/useNormBaseColumns';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useUnitsSystem } from '@/features/market/api';
 // lucide-react icons used by sub-components (BOQToolbar, BOQGrid, etc.) — none needed directly here
-import { Database, Download, ExternalLink, X, Sparkles, AlertTriangle as WarnTriangle, Lock, Copy, Wallet, Keyboard, GitCompare, RefreshCw, ShieldCheck, FlaskConical, Send, Percent, CheckCircle, ArrowLeft, LayoutList, SlidersHorizontal, LayoutTemplate, Layers } from 'lucide-react';
+import { Database, Download, ExternalLink, X, Sparkles, AlertTriangle as WarnTriangle, Lock, Copy, Wallet, Keyboard, GitCompare, RefreshCw, ShieldCheck, FlaskConical, Send, Percent, CheckCircle, ArrowLeft, LayoutList, SlidersHorizontal, LayoutTemplate, LockOpen, History } from 'lucide-react';
 import { Button, Badge, Breadcrumb, ModuleHelpButton, ModuleGuideButton, ConfirmDialog, DismissibleInfo, IntroRichText, PageHeader } from '@/shared/ui';
 import { useConfirm } from '@/shared/hooks/useConfirm';
 import { useProgressStore } from '@/shared/ui/GlobalProgress';
@@ -28,7 +31,7 @@ import { useBIMLinkSelectionStore } from '@/stores/useBIMLinkSelectionStore';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { usePreferencesStore, useNumberLocale } from '@/stores/usePreferencesStore';
 import { useDisplayQuantity } from '@/shared/hooks/useDisplayQuantity';
-import { orderAfterLineMove, orderAfterSectionMove, siblingDropTarget } from './boqReorder';
+import { orderAfterLineMove, orderAfterSectionMove, sectionMoveTarget, siblingDropTarget } from './boqReorder';
 import {
   boqApi,
   billDirectCost,
@@ -52,13 +55,16 @@ import {
 import { resourceSplitMoneyTotals, nextResourceSplitMode, type ResourceSplitMode } from './grid/columnDefs';
 import { ApiError } from '@/shared/lib/api';
 import { projectsApi, type Project, type ProjectFxRate } from '@/features/projects/api';
+import { useModuleStore } from '@/stores/useModuleStore';
+import { useSpecsByPosition } from '@/features/product-specs/SpecExtras';
 import { fetchBIMModels } from '@/features/bim/api';
 import { buildLinkFromModelUrl, buildQuantityRulesUrl } from '@/features/bim/quantityRuleLinks';
 // AutocompleteInput used in sub-components, not directly here
 // import { AutocompleteInput } from './AutocompleteInput';
-import { AIChatPanel } from './AIChatPanel';
 import { importFidelityNotice, importLanded, importToastText, type ImportToastResult } from './importToastText';
 import { editorErrorText } from './editorErrorText';
+import { nextChildOrdinal, nextTopLevelOrdinal } from './nextOrdinal';
+import { exportImagePref, imageExportParams } from './ExportImageOptions';
 import { BOQRenameTitle } from './BOQRenameTitle';
 import { TemplateFromBoqDialog } from './TemplateFromBoqDialog';
 import { carriesPriceList, saveImportedPriceList } from './saveImportedPriceList';
@@ -67,7 +73,7 @@ import { alreadyImported, importFailureFromBody, importFailureText } from './imp
 import { toolbarImportRoute } from './importRoute';
 import { AICostFinderPanel } from './AICostFinderPanel';
 import { AISmartPanel } from './AISmartPanel';
-import { AIPositionCopilot } from './AIPositionCopilot';
+import { useChatPosition } from './useChatPosition';
 // ClassificationPicker used in sub-components
 // import { ClassificationPicker } from './ClassificationPicker';
 import { VersionHistoryDrawer, type VersionHistoryTab } from './VersionHistoryDrawer';
@@ -99,11 +105,12 @@ import { changeKindLabel } from '@/features/variations/VariationSourcePicker';
 import { SensitivityChart } from './SensitivityChart';
 import { CostRiskPanel } from './CostRiskPanel';
 import { MarkupPanel } from './MarkupPanel';
-import { levyAdjusted } from './markupLevy';
+import { footerMarkupLabel, footerMarkupTotals, footerTaxLabel, footerTaxTotals } from './footerMarkups';
+import { markupScopeOf } from './scopedMarkups';
 import BOQGrid from './BOQGrid';
 import type { BOQGridHandle } from './BOQGrid';
 import { allResourcesExpanded, type ResourceExpansionState } from './resourceExpansion';
-import { BatchActionBar } from './BatchActionBar';
+import { BatchActionBar, type BatchFactorKind } from './BatchActionBar';
 import { planBatchDelete, withoutSections } from './batchSelection';
 import { ScenarioDialog } from './ScenarioDialog';
 import { BranchControls } from './branches/BranchControls';
@@ -115,13 +122,18 @@ import { ResourceScalingDialog, type ResourceScalingScope } from './ResourceScal
 import { reportFromHeaders } from './exchangeFidelityApi';
 import type { ScaleMetric } from './resourceScalingApi';
 import { BOQFilterBar, type BoqFilterKind } from './BOQFilterBar';
+import { isFromDesign } from './designProvenance';
+import { lineProvenance } from './lineProvenance';
+import { LineProvenanceDrawer } from './LineProvenanceDrawer';
 import { BOQOutline } from './BOQOutline';
 import { EstimateCheckBadge } from '@/features/estimate-checks/EstimateCheckBadge';
 import { SeenOnBadge } from '@/features/lessons-learned/SeenOnBadge';
-import type { TenderPackageRef } from './api';
+import type { CostSearchPage, TenderPackageRef } from './api';
 import { BOQSheetMode, SheetModeToggle, useSheetMode } from './sheet/SheetMode';
 import { boqGuide } from './boqGuide';
 import { isTextEntryElement, resolveBoqShortcut } from './boqShortcuts';
+import { DocumentChatPanel } from '@/features/erp-chat/DocumentChat/DocumentChatPanel';
+import { PresenceAvatars, useLiveSync } from '@/features/collab_locks';
 // evaluateFormula used in BOQGrid, not directly here
 // import { evaluateFormula } from './grid/cellEditors';
 
@@ -131,7 +143,6 @@ import {
   UNDO_STACK_LIMIT,
   type UndoEntry,
   getVatRate,
-  getVatRateFromMarkups,
   getCurrencySymbol,
   getCurrencyCode,
   createFormatter,
@@ -150,6 +161,8 @@ import {
 } from './boqHelpers';
 
 import { BOQToolbar } from './BOQToolbar';
+import { EstimateToolsBar } from './EstimateToolsBar';
+import { estimateToolsApi } from './estimateToolsApi';
 import { PriceReviewPanel } from './PriceReviewPanel';
 import { ExcelPasteModal, type PastedRow } from './ExcelPasteModal';
 import { pastedStructure } from './boqStructure';
@@ -158,6 +171,7 @@ import { RecurringLinesPanel } from './RecurringLinesPanel';
 import { QualityScoreRing, TipsPanel, QuickAddFAB, EmptyBOQOnboarding, ExportWarningDialog } from './BOQSummaryPanel';
 import { ActivityPanel } from './ActivityPanel';
 import { CostDatabaseSearchModal, AssemblyPickerModal } from './BOQModals';
+import { QuantityFactorDialog } from './QuantityFactorDialog';
 import { InsertAssemblyModal, type ApplyToPositionResult } from './InsertAssemblyModal';
 import { CatalogPickerModal, type CatalogResource } from './CatalogPickerModal';
 import { CustomColumnsDialog } from './CustomColumnsDialog';
@@ -290,16 +304,33 @@ export function BOQEditorPage() {
     enabled: !!boq?.project_id,
   });
 
-  // A bill opened by its URL names its project in the breadcrumb, while the
-  // header picker read "Select project" because nothing had set the context.
-  // Pin the bill's project once it is known, only when no project is active,
-  // so an explicit pick elsewhere is never overridden.
+  useProjectUnitSystem(project);
+
+  // Live sync (RFC 38 R10): other people's position edits refresh the bill, but
+  // never while a cell is being typed in or a save of ours is in flight.
+  const liveSync = useLiveSync({
+    entityType: 'boq',
+    entityId: boqId ?? null,
+    enabled: !!boqId,
+    queryKeys: () => [['boq', boqId]],
+    isDirty: () => isTextEntryElement(document.activeElement) || queryClient.isMutating() > 0,
+    knownVersion: (change) => {
+      if (change.entity !== 'position' || change.op === 'bulk' || !change.id) return undefined;
+      const cached = queryClient.getQueryData<{ positions?: Array<{ id: string; version?: number }> }>(['boq', boqId]);
+      return cached?.positions?.find((p) => p.id === change.id)?.version;
+    },
+  });
+
+  // The header picker and the chat work in the active project, so opening a bill
+  // makes its project the active one. Once per bill: a later pick in the header stays.
   const contextProjectId = useProjectContextStore((s) => s.activeProjectId);
   const pinActiveProject = useProjectContextStore((s) => s.setActiveProject);
+  const pinnedForBoq = useRef<string | null>(null);
   useEffect(() => {
-    if (!boq?.project_id || !project?.name || contextProjectId) return;
-    pinActiveProject(boq.project_id, project.name);
-  }, [boq?.project_id, project?.name, contextProjectId, pinActiveProject]);
+    if (!boq?.id || !boq.project_id || !project?.name || pinnedForBoq.current === boq.id) return;
+    pinnedForBoq.current = boq.id;
+    if (contextProjectId !== boq.project_id) pinActiveProject(boq.project_id, project.name);
+  }, [boq?.id, boq?.project_id, project?.name, contextProjectId, pinActiveProject]);
 
   /* ── Deferred warm-up for non-critical queries ─────────────────────
      The editor's first paint used to fire seven heavy requests at once
@@ -485,12 +516,6 @@ export function BOQEditorPage() {
   const maxNestingDepth =
     boqLimits?.max_nesting_depth ?? DEFAULT_MAX_NESTING_DEPTH;
 
-  /**
-   * VAT rate driven from the `tax`-category markup row — single source of
-   * truth shared with the backend PDF/Excel exports. Returns 0 (No VAT)
-   * when no tax markup exists. Never falls back to a country default.
-   */
-  const vatRate = useMemo(() => getVatRateFromMarkups(markups), [markups]);
 
   const addToast = useToastStore((s) => s.addToast);
   const removeToast = useToastStore((s) => s.removeToast);
@@ -596,6 +621,8 @@ export function BOQEditorPage() {
     return null;
   }, [selectedPositionIds, activePositionId, boq?.positions]);
   const boqGridRef = useRef<BOQGridHandle>(null);
+  const productSpecsOn = useModuleStore((s) => s.isModuleEnabled('oe_product_specs'));
+  const specsByPositionQ = useSpecsByPosition(boq?.project_id, productSpecsOn);
   // The project's country narrows the unit picker's system.
   const projectUnitsSystem = useUnitsSystem(boq?.project_id ?? null);
 
@@ -622,7 +649,7 @@ export function BOQEditorPage() {
   const trackedDeleteRef = useRef<((id: string) => void) | null>(null);
   /** Stable ref for handleExport — allows keyboard shortcut access before declaration. */
   const handleExportRef = useRef<((format: string) => void) | null>(null);
-  /** Stable ref for the AI-copilot toggle (Alt+I) — set after declaration so
+  /** Stable ref for the chat about the active position (Alt+I) — set after declaration so
    *  the keyboard handler can reach it without widening its dependency array. */
   const toggleAICopilotRef = useRef<(() => void) | null>(null);
 
@@ -1380,6 +1407,7 @@ export function BOQEditorPage() {
     } catch { /* localStorage unavailable - the choice lasts for this visit */ }
   }, [showDrawingRefs]);
   const [drawingPositionId, setDrawingPositionId] = useState<string | null>(null);
+  const [provenancePositionId, setProvenancePositionId] = useState<string | null>(null);
   const [drawingCompare, setDrawingCompare] = useState<{ from: string; to: string } | null>(null);
   const openDrawingRef = useCallback(
     (ref: DrawingRef) => {
@@ -1396,6 +1424,11 @@ export function BOQEditorPage() {
     queryFn: () => takeoffApi.listDocuments(boq?.project_id),
     enabled: drawingCompare !== null && !!boq?.project_id,
   });
+
+  const designLineCount = useMemo(
+    () => (boq?.positions ?? []).filter((p) => !isSection(p) && isFromDesign(p)).length,
+    [boq?.positions],
+  );
 
   const totalLeafCount = useMemo(
     () => (boq?.positions ?? []).filter((p) => !isSection(p)).length,
@@ -1430,6 +1463,8 @@ export function BOQEditorPage() {
           return typeof p.source === 'string' && p.source.toLowerCase().includes('ai');
         case 'drawing_revised':
           return !isSection(p) && isOnOutdatedDrawing(drawingRefs, p.id);
+        case 'design':
+          return !isSection(p) && isFromDesign(p);
         default:
           return true;
       }
@@ -1503,20 +1538,14 @@ export function BOQEditorPage() {
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [costFinderOpen, setCostFinderOpen] = useState(false);
   const [smartPanelOpen, setSmartPanelOpen] = useState(false);
-  /**
-   * Per-position AI copilot dock. ``aiCopilotOpen`` controls visibility;
-   * ``aiCopilotPositionId`` is the position it acts on. While open the dock
-   * follows the active row (see the effect below) so clicking another partida
-   * retargets the copilot to it and replays that row's persisted history.
-   */
-  const [aiCopilotOpen, setAiCopilotOpen] = useState(false);
-  const [aiCopilotPositionId, setAiCopilotPositionId] = useState<string | null>(null);
   const [costDbModalOpen, setCostDbModalOpen] = useState(false);
   const [assemblyModalOpen, setAssemblyModalOpen] = useState(false);
   const [insertAssemblyFor, setInsertAssemblyFor] = useState<string | null>(null);
   const [excelPasteOpen, setExcelPasteOpen] = useState(false);
   const [customColumnsOpen, setCustomColumnsOpen] = useState(false);
   const [variablesOpen, setVariablesOpen] = useState(false);
+  /** Default quantity factor dialog: a section's, or the bill's when sectionId is null. */
+  const [factorTarget, setFactorTarget] = useState<{ sectionId: string | null } | null>(null);
   // Issue #292 - one-shot seed for the variables dialog when a position
   // quantity is captured from the grid context menu. A fresh object per
   // capture doubles as the dialog's apply-once token.
@@ -1591,6 +1620,7 @@ export function BOQEditorPage() {
             queryClient.prefetchInfiniteQuery({
               queryKey: ['cost-search', firstRegion, '', ''],
               initialPageParam: null as string | null,
+              getNextPageParam: (last: CostSearchPage) => last.next_cursor,
               queryFn: () =>
                 fetchCostSearch({
                   region: firstRegion,
@@ -1676,29 +1706,6 @@ export function BOQEditorPage() {
     return () => clearTimeout(timer);
   }, [highlightPositionId, boq, setSearchParams]);
 
-  const aiChatContext = useMemo(
-    () => ({
-      project_name: boq?.name ?? 'Unnamed project',
-      // Empty currency / standard means "tell the AI the project doesn't
-      // carry one yet, so it can decline to make currency-specific
-      // recommendations" — preferable to lying with EUR/din276 on a
-      // project that's actually USD/MasterFormat.
-      currency: project?.currency ?? '',
-      standard: (project as unknown as Record<string, unknown>)?.classification_standard as string ?? '',
-      existing_positions_count: boq?.positions.length ?? 0,
-    }),
-    [boq?.name, boq?.positions.length, project?.currency, project],
-  );
-
-  const handleAIAddPositions = useCallback(
-    (items: CreatePositionData[]) => {
-      for (const item of items) {
-        addMutation.mutate(item);
-      }
-    },
-    [addMutation],
-  );
-
   /** Wrap updateMutation to record an undo entry before applying. */
   const trackedUpdate = useCallback(
     (posId: string, newData: UpdatePositionData, oldData: UpdatePositionData) => {
@@ -1719,30 +1726,44 @@ export function BOQEditorPage() {
     [updatePositionMutate],
   );
 
-  /* ── Per-position AI copilot ──────────────────────────────────────── */
+  /* ── The position the global chat is about ───────────────────────── */
 
-  /** Open the copilot dock targeting a specific position. */
-  const handleOpenAICopilot = useCallback((posId: string) => {
-    setAiCopilotPositionId(posId);
-    setAiCopilotOpen(true);
+  /** Record an undo step for values the server already holds. */
+  const pushUndo = useCallback((positionId: string, oldData: UpdatePositionData, newData: UpdatePositionData) => {
+    undoStackRef.current.push({ type: 'update', positionId, oldData, newData });
+    if (undoStackRef.current.length > UNDO_STACK_LIMIT) undoStackRef.current.shift();
+    redoStackRef.current = [];
+    setUndoRedoVersion((v) => v + 1);
   }, []);
+  const { focus: chatFocus, select: selectChatPosition } = useChatPosition(boqId, boq?.positions, pushUndo);
 
-  // The inline copilot stays anchored to the position it was opened on (it
-  // renders as a full-width row directly under that position). It re-targets
-  // only on an explicit reopen (context menu / Alt+I), never on passive row
-  // selection, so the panel does not jump around as the user clicks the grid.
+  /** Open the chat about one position. */
+  const handleOpenAICopilot = useCallback(
+    (posId: string) => {
+      selectChatPosition(posId);
+      setCostFinderOpen(false);
+      setSmartPanelOpen(false);
+      setAiChatOpen(true);
+    },
+    [selectChatPosition],
+  );
+  const handleChatOpenChange = useCallback(
+    (open: boolean) => {
+      setAiChatOpen(open);
+      if (!open) selectChatPosition(null);
+    },
+    [selectChatPosition],
+  );
 
-  // Alt+I toggle: close if open, else open on the active/selected partida.
-  // Wired through a ref so the curated keydown effect can call it without
-  // listing every dependency (same pattern as addPositionRef et al.).
+  // The chat stays on the position it was opened for; only Alt+I or the row
+  // menu moves it, never a passive row selection. Alt+I on the same position
+  // closes it. Through a ref, so the keydown effect needs no more dependencies.
   toggleAICopilotRef.current = () => {
-    if (aiCopilotOpen) {
-      setAiCopilotOpen(false);
+    const target = activePositionId ?? (selectedPositionIds.length === 1 ? selectedPositionIds[0]! : null);
+    if (aiChatOpen && chatFocus && (!target || target === chatFocus.id)) {
+      handleChatOpenChange(false);
       return;
     }
-    const target =
-      activePositionId ??
-      (selectedPositionIds.length === 1 ? selectedPositionIds[0]! : null);
     if (!target) {
       addToast({
         type: 'info',
@@ -1754,79 +1775,6 @@ export function BOQEditorPage() {
     }
     handleOpenAICopilot(target);
   };
-
-  /**
-   * Mirror a copilot review into the grid cache + undo stack via
-   * ``trackedUpdate`` so the accepted changes are Ctrl+Z-undoable and the row
-   * repaints immediately.
-   *
-   * The server already wrote every accepted suggestion (the copilot never
-   * writes on its own; the user accepted these in the review list). ``after``
-   * is the server's position once ALL of them landed, so it is mirrored as ONE
-   * undo entry: the fields that differ from the cached row, old values from
-   * that row. Deriving the after-state from the server instead of re-applying
-   * each suggestion on the client keeps several suggestions accepted together
-   * (two resource additions, a rate and a quantity) from overwriting each
-   * other. The follow-up PATCH re-sends values the server already holds.
-   */
-  const handleCopilotReviewApplied = useCallback(
-    (after: Position) => {
-      const next = normalizePosition(after);
-      const pos = boq?.positions.find((p) => p.id === next.id);
-      if (!pos) return;
-
-      const newData: UpdatePositionData = {};
-      const oldData: UpdatePositionData = {};
-      if (next.description !== pos.description) {
-        newData.description = next.description;
-        oldData.description = pos.description;
-      }
-      if (next.unit !== pos.unit) {
-        newData.unit = next.unit;
-        oldData.unit = pos.unit;
-      }
-      if (next.quantity !== pos.quantity) {
-        newData.quantity = next.quantity;
-        oldData.quantity = pos.quantity;
-      }
-      if (next.unit_rate !== pos.unit_rate) {
-        newData.unit_rate = next.unit_rate;
-        oldData.unit_rate = pos.unit_rate;
-      }
-      if (JSON.stringify(next.metadata ?? {}) !== JSON.stringify(pos.metadata ?? {})) {
-        newData.metadata = next.metadata ?? {};
-        oldData.metadata = pos.metadata ?? {};
-      }
-      if (Object.keys(newData).length === 0) return;
-      trackedUpdate(next.id, newData, oldData);
-    },
-    [boq?.positions, trackedUpdate],
-  );
-
-  /**
-   * Render the inline copilot for the BOQ grid's injected full-width row. The
-   * grid calls this for the position the copilot is open on; we look the
-   * position up fresh from the cache so applies (which mirror into the cache)
-   * flow straight back into the panel.
-   */
-  const renderInlineCopilot = useCallback(
-    (posId: string) => {
-      if (!boqId) return null;
-      const pos = boq?.positions.find((p) => p.id === posId) ?? null;
-      return (
-        <AIPositionCopilot
-          variant="inline"
-          boqId={boqId}
-          positionId={posId}
-          position={pos}
-          isOpen
-          onClose={() => setAiCopilotOpen(false)}
-          onReviewApplied={handleCopilotReviewApplied}
-        />
-      );
-    },
-    [boqId, boq?.positions, handleCopilotReviewApplied],
-  );
 
   /* ── Batch action handlers ──────────────────────────────────────── */
 
@@ -1915,12 +1863,16 @@ export function BOQEditorPage() {
    * recomputed totals land immediately.
    */
   const handleBatchFactor = useCallback(
-    async (ids: string[], kind: 'rate' | 'quantity', factor: number) => {
+    async (ids: string[], kind: BatchFactorKind, factor: number, note?: string) => {
       if (!boqId || ids.length === 0) return;
       try {
         const result = await boqApi.bulkUpdatePositions(boqId, {
           ids,
-          ...(kind === 'rate' ? { rate_factor: factor } : { quantity_factor: factor }),
+          ...(kind === 'rate'
+            ? { rate_factor: factor }
+            : kind === 'set_factor'
+              ? { updates: { quantity_factor: String(factor), ...(note ? { quantity_factor_note: note } : {}) } }
+              : { quantity_factor: factor }),
         });
         queryClient.invalidateQueries({ queryKey: ['boq', boqId] });
         queryClient.invalidateQueries({ queryKey: ['boq-activity', boqId] });
@@ -2348,6 +2300,26 @@ export function BOQEditorPage() {
     },
   });
 
+  const moveSectionMutation = useMutation({
+    mutationFn: (body: { position_id: string; parent_id: string | null; index: number }) =>
+      estimateToolsApi.movePosition(boqId!, body),
+    onSuccess: () => {
+      invalidateAll();
+      addToast({
+        type: 'success',
+        title: t('boq.positions_reordered', { defaultValue: 'Positions reordered' }),
+      });
+    },
+    onError: (e: Error) => {
+      invalidateAll();
+      addToast({
+        type: 'error',
+        title: t('boq.reorder_failed', { defaultValue: 'Failed to reorder positions' }),
+        message: e.message,
+      });
+    },
+  });
+
   /* A drag sends the lines the grid showed; the server renumbers only what it
    * is given, so the full bill is completed here or the moved rows fall back. */
   const handleReorderPositions = useCallback(
@@ -2365,13 +2337,19 @@ export function BOQEditorPage() {
       // The drop may land on a line or sub-section inside a sibling section.
       const toId = siblingDropTarget(boq.positions, fromId, overId);
       const order = toId ? orderAfterSectionMove(boq.positions, fromId, toId) : null;
-      if (!order) {
-        invalidateAll();
+      if (order) {
+        reorderMutation.mutate(order);
         return;
       }
-      reorderMutation.mutate(order);
+      // Dropped into another section: nest it there (server renumbers the subtree).
+      const into = sectionMoveTarget(boq.positions, fromId, overId);
+      if (into) {
+        moveSectionMutation.mutate({ position_id: fromId, ...into });
+        return;
+      }
+      invalidateAll();
     },
-    [boq, reorderMutation, invalidateAll],
+    [boq, reorderMutation, moveSectionMutation, invalidateAll],
   );
 
   /* ── Delete section with all its positions ──────────────────── */
@@ -2620,32 +2598,16 @@ export function BOQEditorPage() {
     [boq, currencyCode, fxRates],
   );
 
-  const markupTotals = useMemo(() => {
-    let running = directCost;
-    return markups
-      .filter((m) => m.is_active !== false && m.category !== 'tax')
-      .map((m) => {
-        let amount = 0;
-        if (m.markup_type === 'fixed') {
-          // fixed_amount arrives as a Decimal-as-string ("500.00"); coerce
-          // before arithmetic so ``running += amount`` adds rather than
-          // string-concatenating (which poisoned the footer + Excel/PDF totals).
-          amount = toNum(m.fixed_amount);
-        } else if (m.apply_to === 'cumulative' || m.apply_to === 'subtotal') {
-          // 'subtotal' shares the cumulative base on the server (direct cost +
-          // preceding markups); keep the footer Net Total / VAT / gross in step
-          // with the authoritative grand total for GAEB-imported tax markups.
-          amount = running * (m.percentage / 100);
-        } else {
-          amount = directCost * (m.percentage / 100);
-        }
-        const base = m.apply_to === 'cumulative' || m.apply_to === 'subtotal' ? running : directCost;
-        const levy = levyAdjusted(m.metadata, base, amount);
-        amount = levy.amount;
-        if (levy.compounds) running += amount;
-        return { ...m, amount, runningTotal: running };
-      });
-  }, [directCost, markups]);
+  // Banded and escalation lines need their own arithmetic; the panel and the
+  // server price them, so the footer does too (see footerMarkups.ts).
+  const markupScope = useMemo(
+    () => markupScopeOf(boq?.positions ?? [], currencyCode, fxRates),
+    [boq?.positions, currencyCode, fxRates],
+  );
+  const markupTotals = useMemo(
+    () => footerMarkupTotals(markups, directCost, markupScope),
+    [directCost, markups, markupScope],
+  );
 
   const netTotal = useMemo(() => {
     if (markupTotals.length === 0) return directCost;
@@ -2653,19 +2615,16 @@ export function BOQEditorPage() {
     return last ? last.runningTotal : directCost;
   }, [directCost, markupTotals]);
 
-  /* Client-side VAT / gross. This chain is NOT authoritative and must not be
-   * printed under a "Grand Total" label — ``vatRate`` resolves a single tax
-   * markup, so a BOQ with two tax lines (Brazil BDI) or a fixed-amount tax
-   * loses the rest. It stays client-side because the grid footer needs
-   * net / VAT / gross as three separate rows that react to a cell edit
-   * instantly, which a server round-trip cannot do. Nothing that leaves the
-   * page reads it: every export, the PDF included, is the server's.
-   * The authority for the total of everything is the server's
-   * ``cost-breakdown.grand_total`` (see the ``costBreakdown`` query above),
-   * which is what the toolbar card, the Markup panel and the Cost Breakdown
-   * panel print. Audit #156. */
-  const vatAmount = (netTotal - taxInclusiveCost) * vatRate;
-  const grossTotal = netTotal + vatAmount;
+  /* Client-side tax rows and gross total: one amount per active tax line, so
+   * the grid footer reacts to a cell edit instantly. The authority for the
+   * total of everything is still the server's ``cost-breakdown.grand_total``
+   * (the ``costBreakdown`` query above), which the toolbar card and the
+   * panels print; every export is the server's. Audit #156. */
+  const taxTotals = useMemo(
+    () => footerTaxTotals(markups, directCost, taxInclusiveCost, markupScope),
+    [markups, directCost, taxInclusiveCost, markupScope],
+  );
+  const grossTotal = netTotal + taxTotals.reduce((sum, tax) => sum + tax.amount, 0);
 
   /* ── Display currency (Issue #88) ─────────────────────────────────────
    *  Lets the user flip the entire BOQ visualisation between the project's
@@ -3020,31 +2979,6 @@ export function BOQEditorPage() {
       if (!boqId || boq?.is_locked) return;
       const allPositions = boq?.positions ?? [];
 
-      /* Generate the next ordinal using the standard "gap-of-10" scheme
-       * common in German/Austrian AVA software:
-       *
-       *   01.10, 01.20, 01.30, …            ← child positions
-       *   01, 02, 03, …                     ← top-level sections
-       *   0010, 0020, …                     ← top-level positions (no section)
-       *
-       * The +10 gap lets the user later insert 01.15 between 01.10 and 01.20
-       * without renumbering everything. We look at the LARGEST existing
-       * sibling ordinal (parsed) and add 10 — that way ordinals stay sorted
-       * even if previous ones were manually edited. */
-
-      const nextChildOrdinal = (parentOrdinal: string, siblings: Position[]): string => {
-        // Pick the largest numeric suffix among siblings (e.g. "01.30" → 30)
-        let maxSuffix = 0;
-        const prefix = `${parentOrdinal}.`;
-        for (const sib of siblings) {
-          if (!sib.ordinal?.startsWith(prefix)) continue;
-          const suffix = parseInt(sib.ordinal.slice(prefix.length), 10);
-          if (!isNaN(suffix) && suffix > maxSuffix) maxSuffix = suffix;
-        }
-        const nextSuffix = maxSuffix + 10;
-        return `${parentOrdinal}.${String(nextSuffix).padStart(2, '0')}`;
-      };
-
       /* Issue #139 — when inserting *between* two siblings, pick an ordinal
        * that sorts strictly between them by halving the gap on the trailing
        * numeric segment (e.g. "01.20" + "01.30" → "01.25"). Returns null
@@ -3122,14 +3056,7 @@ export function BOQEditorPage() {
                 parentOrdinal,
                 allPositions.filter((p) => p.parent_id === parentId),
               )
-            : (() => {
-                let maxTop = 0;
-                for (const p of allPositions) {
-                  const num = parseInt(p.ordinal ?? '', 10);
-                  if (!isNaN(num) && num > maxTop) maxTop = num;
-                }
-                return String((Math.floor(maxTop / 10) + 1) * 10).padStart(4, '0');
-              })();
+            : nextTopLevelOrdinal(allPositions);
         }
       } else if (parentId) {
         const parentSection = allPositions.find((p) => p.id === parentId);
@@ -3144,13 +3071,7 @@ export function BOQEditorPage() {
           ordinal = nextChildOrdinal(lastSection.section.ordinal, lastSection.children);
         } else {
           // No sections — generate a unique top-level ordinal in 4-digit gap-of-10
-          let maxTop = 0;
-          for (const p of allPositions) {
-            const num = parseInt(p.ordinal ?? '', 10);
-            if (!isNaN(num) && num > maxTop) maxTop = num;
-          }
-          const next = (Math.floor(maxTop / 10) + 1) * 10;
-          ordinal = String(next).padStart(4, '0');
+          ordinal = nextTopLevelOrdinal(allPositions);
         }
       }
 
@@ -3404,7 +3325,7 @@ export function BOQEditorPage() {
       // tendering page's package list (keyed on the active project) includes
       // the new package before we deep-link to it.
       if (boq?.project_id) setActiveProject(boq.project_id, project?.name ?? '');
-      navigate(`/tenders?package=${pkg.id}`);
+      navigate(`/tenders/edit/tendering?package=${encodeURIComponent(pkg.id)}`);
     },
     [navigate, setActiveProject, boq?.project_id, project?.name],
   );
@@ -3474,7 +3395,8 @@ export function BOQEditorPage() {
        * from a printed estimate the grid itself totalled correctly. */
       const token = useAuthStore.getState().accessToken;
       // Map frontend format names to API endpoints and query params
-      const exportFormat = format === 'gaeb_x84' ? 'gaeb' : format;
+      const exportFormat =
+        format === 'gaeb_x84' ? 'gaeb' : format === 'source_xlsx' ? 'source-workbook' : format;
       const params = new URLSearchParams();
       // The route reads the phase from ``?format=``. It used to be sent as
       // ``?phase=84``, which the route ignores, so "with prices" downloaded
@@ -3489,6 +3411,7 @@ export function BOQEditorPage() {
         params.set('measurement_system', measurementSystem);
         params.set('include_resources', 'true');
       }
+      for (const [k, v] of Object.entries(imageExportParams(format, exportImagePref.read()))) params.set(k, v);
       const query = params.toString();
       let r: Response;
       try {
@@ -3510,7 +3433,7 @@ export function BOQEditorPage() {
       if (r.ok) {
         const blob = await r.blob();
         const extensions: Record<string, string> = {
-          excel: 'xlsx', csv: 'csv', pdf: 'pdf', gaeb: 'x83', gaeb_x84: 'x84', bc3: 'bc3',
+          excel: 'xlsx', source_xlsx: 'xlsx', csv: 'csv', pdf: 'pdf', gaeb: 'x83', gaeb_x84: 'x84', bc3: 'bc3',
         };
         triggerDownload(blob, `${boq?.name ?? 'boq'}.${extensions[format] ?? format}`);
         const fidelity = reportFromHeaders(r.headers);
@@ -3542,6 +3465,11 @@ export function BOQEditorPage() {
           // list is not a title.
           if (typeof errBody?.detail === 'string' && errBody.detail) {
             errorMsg = errBody.detail;
+          } else if (format === 'source_xlsx' && errBody?.detail?.code) {
+            errorMsg = t('boq.export_source_workbook_unavailable', {
+              defaultValue:
+                'This estimate has no uploaded .xlsx workbook to fill. Import the client file first.',
+            });
           }
         } catch {
           // Response was not JSON — use default message
@@ -4108,6 +4036,7 @@ export function BOQEditorPage() {
       // ambiguity. Variant marker travels on the resource entry so the
       // backend `_stamp_resource_variant_snapshots` freezes the rate.
       const components = item.components || [];
+      const itemResourceType = resourceTypeOf(item) || undefined;
       let newResources: Array<Record<string, unknown>>;
 
       // Cache the full variant catalog on the resource so the BOQ row's
@@ -4208,7 +4137,7 @@ export function BOQEditorPage() {
               return {
                 name: c.name,
                 code: c.code || '',
-                type: c.type || 'other',
+                type: c.type || itemResourceType || 'other',
                 unit: c.unit,
                 quantity: c.quantity,
                 unit_rate: c.unit_rate,
@@ -4224,7 +4153,7 @@ export function BOQEditorPage() {
               };
             })
           : [{
-              name: item.description, code: item.code, type: 'material',
+              name: item.description, code: item.code, type: itemResourceType ?? 'material',
               unit: item.unit, quantity: 1, unit_rate: item.rate,
               total: item.rate,
               // No variant marker here, but we still cache the variants if
@@ -5028,15 +4957,19 @@ export function BOQEditorPage() {
     );
     rows.push({ ...base, _footerType: 'direct_cost', id: '_direct_cost', description: t('boq.direct_cost', { defaultValue: 'DIRECT COST' }), total: directCost, ...(splitMoney ? { _resourceSplitMoney: splitMoney } : {}) });
     for (const m of markupTotals) {
-      rows.push({ ...base, _footerType: `markup_${m.id}`, id: `_markup_${m.id}`, description: `${m.name} ${fmt.format(m.percentage)}%`, total: m.amount });
+      rows.push({ ...base, _footerType: `markup_${m.id}`, id: `_markup_${m.id}`, description: footerMarkupLabel(m, (n) => fmt.format(n)), total: m.amount });
     }
     rows.push({ ...base, _footerType: 'net_total', id: '_net_total', description: t('boq.net_total', { defaultValue: 'NET TOTAL' }), total: netTotal });
-    if (vatRate > 0) {
-      rows.push({ ...base, _footerType: 'vat', id: '_vat', description: `${t('boq.vat', { defaultValue: 'VAT' })} ${fmt.format(vatRate * 100)}%`, total: vatAmount });
+    for (const tax of taxTotals) {
+      if (tax.amount === 0) continue;
+      const label = footerTaxLabel(tax, taxTotals.length === 1, t('boq.vat', { defaultValue: 'VAT' }), locale);
+      rows.push({ ...base, _footerType: 'vat', id: `_vat_${tax.id}`, description: label, total: tax.amount });
+    }
+    if (rows.some((r) => r._footerType === 'vat')) {
       rows.push({ ...base, _footerType: 'gross_total', id: '_gross_total', description: t('boq.gross_total', { defaultValue: 'GROSS TOTAL' }), total: grossTotal });
     }
     return rows;
-  }, [hasPositions, boq?.positions, directCost, markupTotals, netTotal, vatRate, vatAmount, grossTotal, t, fmt, currencyCode, fxRates]);
+  }, [hasPositions, boq?.positions, directCost, markupTotals, netTotal, taxTotals, grossTotal, t, fmt, currencyCode, fxRates]);
 
   /** Handle cost suggestion selected from AG Grid autocomplete editor */
   const handleGridSelectSuggestion = useCallback(
@@ -5044,10 +4977,19 @@ export function BOQEditorPage() {
       const pos = boq?.positions.find((p) => p.id === positionId);
       if (!pos) return;
       const components = item.components || [];
+      const itemResourceType = resourceTypeOf(item) || undefined;
       const resources = components.map((c) => ({
-        name: c.name, code: c.code || '', type: c.type || 'other',
+        name: c.name, code: c.code || '', type: c.type || itemResourceType || 'other',
         unit: c.unit, ...catalogComponentAmounts(c),
       }));
+      // A typed single-line item (no breakdown) keeps its labour / material /
+      // equipment type as one resource at its rate.
+      if (resources.length === 0 && itemResourceType) {
+        resources.push({
+          name: item.description, code: item.code, type: itemResourceType,
+          unit: item.unit, quantity: 1, unit_rate: Number(item.rate) || 0, total: Number(item.rate) || 0,
+        });
+      }
       // Picked from another item, the old link and price-list block go; the
       // server copies the new item's block from the link.
       const newMeta = repointedMetadata(pos.metadata, item);
@@ -5231,6 +5173,7 @@ export function BOQEditorPage() {
    * project scoped and only this page knows the project.
    */
   const [actualsPositionId, setActualsPositionId] = useState<string | null>(null);
+  const updateFromTakeoff = useUpdateFromTakeoff();
   const [procurementPositionId, setProcurementPositionId] = useState<string | null>(null);
 
   /** Take-off sheet state. The panel reads and computes on its own; this
@@ -5477,7 +5420,7 @@ export function BOQEditorPage() {
             )}
             {boq.is_locked && isManager && (
               <Button variant="secondary" onClick={handleUnlock} disabled={unlockMutation.isPending}>
-                <Lock size={14} className="mr-1" />
+                <LockOpen size={14} className="mr-1" />
                 {t('boq.unlock', { defaultValue: 'Unlock' })}
               </Button>
             )}
@@ -5535,7 +5478,7 @@ export function BOQEditorPage() {
                 setShowVersionHistory(true);
               }}
             >
-              <Layers size={14} className="mr-1" />
+              <History size={14} className="mr-1" />
               {t('boq.tab_revisions', { defaultValue: 'Revisions' })}
             </Button>
             <Button
@@ -5769,6 +5712,20 @@ export function BOQEditorPage() {
           </div>
         )}
 
+        <EstimateToolsBar
+          boqId={boq.id}
+          boqName={boq.name}
+          projectId={boq.project_id}
+          positions={boq.positions}
+          selectedIds={selectedPositionIds}
+          readOnly={Boolean(boq.is_locked)}
+        />
+        {(liveSync.users.length > 0 || liveSync.status === 'closed') && (
+          <div className="flex justify-end px-1 pb-1">
+            <PresenceAvatars users={liveSync.users} status={liveSync.status} />
+          </div>
+        )}
+
         <BOQToolbar
           readOnly={Boolean(boq.is_locked)}
           t={t}
@@ -5831,6 +5788,8 @@ export function BOQEditorPage() {
           resourceSplitMode={resourceSplitMode}
           onCycleResourceSplit={cycleResourceSplit}
           onManageVariables={() => setVariablesOpen(true)}
+          defaultQuantityFactor={(boq?.metadata?.quantity_factor as string | null | undefined) ?? null}
+          onSetDefaultQuantityFactor={() => setFactorTarget({ sectionId: null })}
           onRenumber={handleRenumber}
           onStructure={hasPositions ? () => setStructureOpen(true) : undefined}
           onRecurringLines={hasPositions ? () => setRecurringOpen(true) : undefined}
@@ -5908,6 +5867,7 @@ export function BOQEditorPage() {
           total={totalLeafCount}
           active={filterActive}
           outdatedDrawingCount={outdatedDrawingCount}
+          designCount={designLineCount}
           showDrawingColumn={showDrawingRefs}
           onToggleDrawingColumn={toggleDrawingColumn}
           onClear={() => {
@@ -5933,6 +5893,7 @@ export function BOQEditorPage() {
           ref={boqGridRef}
           projectId={boq?.project_id ?? null}
           unitsSystem={projectUnitsSystem}
+          specsByPosition={productSpecsOn ? specsByPositionQ.data : undefined}
           positions={filteredGridPositions}
           onUpdatePosition={trackedUpdate}
           onDeletePosition={trackedDelete}
@@ -5944,6 +5905,7 @@ export function BOQEditorPage() {
           onFormulaApplied={handleGridFormulaApplied}
           onReorderPositions={handleReorderPositions}
           onReorderSections={handleReorderSections}
+          onSetSectionFactor={(sectionId: string) => setFactorTarget({ sectionId })}
           onScaleSection={(sectionId: string) => {
             const section = boq.positions.find((p) => p.id === sectionId);
             setScalingMetric('hours');
@@ -5984,6 +5946,7 @@ export function BOQEditorPage() {
           onOpenAICopilot={handleOpenAICopilot}
           onPriceAnalysis={setPriceAnalysisPositionId}
           onShowPositionActuals={setActualsPositionId}
+          onUpdateFromTakeoff={(id) => { void updateFromTakeoff(id); }}
           onShowProcurementTrace={setProcurementPositionId}
           onShowMeasurement={setMeasurementPositionId}
           classificationStandard={project?.classification_standard}
@@ -5991,8 +5954,6 @@ export function BOQEditorPage() {
           onTraceLine={variationRequestId ? setTracePositionId : undefined}
           variationTraces={variationTraceBadges}
           variationUntracedBadge={variationUntracedBadge}
-          aiCopilotPositionId={aiCopilotOpen ? aiCopilotPositionId : null}
-          renderInlineCopilot={renderInlineCopilot}
           onAddManualResource={handleAddManualResource}
           onLookupResourceByCode={handleLookupResourceByCode}
           onDuplicatePosition={handleDuplicatePosition}
@@ -6023,10 +5984,13 @@ export function BOQEditorPage() {
           costAllocations={costAllocations}
           onOpenCostAllocation={setAllocationPositionId}
           showDrawingRefs={showDrawingRefs}
+          boqQuantityFactor={(boq?.metadata?.quantity_factor as string | null | undefined) ?? null}
           drawingRefs={drawingRefs}
           onOpenDrawingRef={openDrawingRef}
           onCompareDrawingRef={compareDrawingRef}
           onOpenDrawingRefs={setDrawingPositionId}
+          onOpenProvenance={setProvenancePositionId}
+          onPositionImageChanged={invalidateAll}
           boqVariables={boqVariables}
           bimModelId={bimModelId}
           onHighlightBIMElements={handleHighlightBIMElements}
@@ -6045,9 +6009,6 @@ export function BOQEditorPage() {
         </div>
       )}
 
-      {/* The per-position AI copilot renders inline as a full-width row
-          directly under its position inside the grid (renderInlineCopilot +
-          BOQGrid aiCopilotPositionId), not as a dock under the grid. */}
 
       {/* ── Price Review Panel (shown after Price Check) ────────────── */}
       {anomalyMap.size > 0 && (
@@ -6068,6 +6029,7 @@ export function BOQEditorPage() {
         <div data-testid="boq-markup-panel">
           <MarkupPanel
             boqId={boqId}
+            countryCode={(project as { country_code?: string | null } | undefined)?.country_code ?? null}
             markups={markups}
             directCost={directCost}
             currencySymbol={currencySymbol}
@@ -6078,6 +6040,7 @@ export function BOQEditorPage() {
             pricedFromPublishedRates={boq?.metadata?.priced_from_published_rates === true}
             taxIncludedInPrices={boq?.metadata?.tax_included_in_prices === true}
             taxInclusiveCost={taxInclusiveCost}
+            scope={markupScope}
             readOnly={Boolean(boq?.is_locked)}
           />
         </div>
@@ -6137,13 +6100,20 @@ export function BOQEditorPage() {
       />
 
       {/* ── AI Chat Panel ──────────────────────────────────────────────── */}
-      <AIChatPanel
-        boqId={boqId!}
-        context={aiChatContext}
-        isOpen={aiChatOpen}
-        onClose={() => setAiChatOpen(false)}
-        onAddPositions={handleAIAddPositions}
-      />
+      {boqId && (
+        <DocumentChatPanel
+          document={{
+            kind: 'boq',
+            id: boqId,
+            title: boq?.name || undefined,
+            selection: chatFocus ? [chatFocus.id] : undefined,
+          }}
+          focus={chatFocus}
+          floating
+          open={aiChatOpen}
+          onOpenChange={handleChatOpenChange}
+        />
+      )}
 
       {/* ── AI Cost Finder Panel ───────────────────────────────────── */}
       <AICostFinderPanel
@@ -6559,6 +6529,42 @@ export function BOQEditorPage() {
         />
       )}
 
+      {factorTarget && boqId && (() => {
+        const section = factorTarget.sectionId
+          ? boq?.positions.find((p) => p.id === factorTarget.sectionId)
+          : undefined;
+        const apply = async (value: string | null) => {
+          try {
+            if (section) {
+              await boqApi.updatePosition(section.id, { quantity_factor: value });
+            } else {
+              await boqApi.setQuantityFactor(boqId, value);
+            }
+            invalidateAll();
+            setFactorTarget(null);
+          } catch (err) {
+            addToast({
+              type: 'error',
+              title: t('boq.qty_factor_failed', { defaultValue: 'Could not set the quantity factor' }),
+              message: err instanceof Error ? err.message : undefined,
+            });
+          }
+        };
+        return (
+          <QuantityFactorDialog
+            scope={section ? 'section' : 'boq'}
+            label={section ? section.description || section.ordinal : undefined}
+            value={
+              section
+                ? (section.quantity_factor ?? null)
+                : ((boq?.metadata?.quantity_factor as string | null | undefined) ?? null)
+            }
+            onApply={apply}
+            onClose={() => setFactorTarget(null)}
+          />
+        );
+      })()}
+
       {/* ── What-if scenario dialog ───────────────────────────────── */}
       {boqId && (
         <ScenarioDialog
@@ -6824,6 +6830,21 @@ export function BOQEditorPage() {
             onClose={() => setDrawingPositionId(null)}
             onOpenRef={openDrawingRef}
             onCompareRef={compareDrawingRef}
+          />
+        );
+      })()}
+
+      {provenancePositionId && boq && (() => {
+        const pos = boq.positions.find((p) => p.id === provenancePositionId);
+        const lp = pos ? lineProvenance(pos as { metadata?: Record<string, unknown> | null }) : null;
+        if (!pos || !lp) return null;
+        return (
+          <LineProvenanceDrawer
+            key={provenancePositionId}
+            ordinal={pos.ordinal}
+            description={pos.description}
+            provenance={lp}
+            onClose={() => setProvenancePositionId(null)}
           />
         );
       })()}
@@ -7111,6 +7132,7 @@ export function BOQEditorPage() {
         onImported={invalidateAll}
         onFidelityReport={openFidelityReport}
         onStructure={() => setStructureOpen(true)}
+        boqName={boq?.name ?? ''}
       />
       {boqId && (
         <ExchangeFidelityDialog

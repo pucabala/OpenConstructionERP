@@ -8,6 +8,7 @@ on:
       - "deploy/docker/Dockerfile.frontend"
       - ".github/workflows/build-frontend.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -48,11 +49,29 @@ jobs:
           tags: |
             type=raw,value=latest
 
+      - name: Prepare fork Dockerfile (Vite build without typecheck)
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          src = Path("deploy/docker/Dockerfile.frontend").read_text(encoding="utf-8")
+          target = "RUN NODE_OPTIONS=--max-old-space-size=12288 npm run build"
+          count = src.count(target)
+          assert count == 1, f"Expected 1 occurrence of {target!r}, found {count}"
+          replacement = (
+              "# Fork: run Vite directly without full typecheck so the GitHub-hosted runner does not OOM.\n"
+              "RUN node --max-old-space-size=12288 ./node_modules/vite/bin/vite.js build"
+          )
+          Path("/tmp/Dockerfile.frontend.fork").write_text(
+              src.replace(target, replacement, 1), encoding="utf-8"
+          )
+          EOF
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/docker/Dockerfile.frontend
+          file: /tmp/Dockerfile.frontend.fork
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha

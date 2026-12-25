@@ -139,6 +139,16 @@ async def deadline_tick() -> None:
     await _run_once()
 
 
+async def tender_reminder_tick() -> None:
+    """Remind the firms that have not answered a tender package that is near its deadline."""
+    from app.database import async_session_factory
+    from app.modules.tendering.reminders import ReminderService
+
+    async with async_session_factory() as session:
+        await ReminderService(session).run_due()
+        await session.commit()
+
+
 async def governance_tick() -> None:
     """Escalate gate conditions that passed their due date."""
     from app.modules.project_governance.escalation import run_once
@@ -150,6 +160,13 @@ async def ai_agents_tick() -> None:
     from app.modules.ai_agents.scheduler import fire_due_runs
 
     await fire_due_runs()
+
+
+async def agent_rules_tick() -> None:
+    """Run the enabled schedule-triggered agent rules that are due."""
+    from app.modules.agent_rules.scheduler import fire_due_rules
+
+    await fire_due_rules()
 
 
 async def webhook_retry_tick() -> None:
@@ -194,7 +211,6 @@ async def prewarm_cost_caches() -> None:
     # These caches are read by every user, so they hold shared rows only; a
     # caller's own catalogues are merged in live by the routes that serve them.
     async with async_session_factory() as session:
-        # shared_scope() is a plain (synchronous) context manager: `with`, not `async with`.
         with cost_scope.shared_scope():
             active = (CostItem.is_active.is_(True), CostItem.region.isnot(None), CostItem.region != "")
             r = await session.execute(select(distinct(CostItem.region)).where(*active))
@@ -314,6 +330,12 @@ def register_builtin_processes(
             logger_names=["app.modules.ai_agents.scheduler"],
         ),
         _spec(
+            "agent_rules_scheduler",
+            _loop(60, agent_rules_tick, 60),
+            ["agent_rules"],
+            logger_names=["app.modules.agent_rules.scheduler"],
+        ),
+        _spec(
             "approval_sla_monitor",
             _loop(1800, sla_tick, 1800),
             ["approval_routes"],
@@ -324,6 +346,12 @@ def register_builtin_processes(
             _loop(HOUR_S, deadline_tick, HOUR_S),
             ["deadlines"],
             logger_names=["app.modules.deadlines.sweeper"],
+        ),
+        _spec(
+            "tender_reminders",
+            _loop(HOUR_S, tender_reminder_tick, HOUR_S),
+            ["tendering"],
+            logger_names=["app.modules.tendering.reminders"],
         ),
         _spec("risk_escalation", _loop(HOUR_S, risk_tick, HOUR_S), ["risk"]),
         _spec(

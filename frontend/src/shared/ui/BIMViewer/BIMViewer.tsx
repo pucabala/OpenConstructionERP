@@ -14,6 +14,9 @@ import { useTranslation } from 'react-i18next';
 import { disciplineLabel } from '@/shared/lib/disciplineLabel';
 import { placeholderFromConverterWithoutMesh } from '@/shared/lib/placeholderGeometry';
 import { MatchSuggestionsPanel } from '@/features/match';
+import { RegionSelectOverlay } from '@/features/erp-chat/DocumentChat/RegionSelectOverlay';
+import { outlineOf, type Point2, type RegionMode } from '@/features/erp-chat/DocumentChat/useChatRegionStore';
+import { DerivedItemsSection } from '@/features/product-specs/DerivedItemsSection';
 import clsx from 'clsx';
 import {
   Home,
@@ -54,6 +57,7 @@ import {
   RotateCcw,
   Move3d,
   LocateFixed,
+  BoxSelect,
 } from 'lucide-react';
 import { fetchBIMElementContext, fetchBIMElementProperties } from '@/features/bim/api';
 import { prettifyCategoryName } from '@/features/bim/bimCategoryTaxonomy';
@@ -92,14 +96,35 @@ import {
   NO_LINK_OPACITY,
 } from './color5d';
 import { TimelineScrubber } from './TimelineScrubber';
+import { FourDLooksPanel } from './FourDLooksPanel';
+import { useFourDAppearance } from './fourDAppearanceStore';
+import { lookTable } from './fourDTaskTypes';
+import { Cost5dOverlay } from './Cost5dOverlay';
+import { pickScheduleId } from './cost5dCurve';
+import { GanttStrip } from './gantt/GanttStrip';
 import { use4dTimeline } from './use4dTimeline';
-import { resolveElementStatus, type FourDStatus } from './4dStatus';
+import {
+  resolveElementStatus,
+  type FourDStatus,
+} from './4dStatus';
+import { FourDTimeIndex, needsFull4dPaint } from './fourDTimeIndex';
+import { FourDAutolink } from './FourDAutolink';
 import { INSTALL_STATUS_HEX, resolveInstallStatus } from './installStatus';
 import { YouAreHereMarker } from './YouAreHereMarker';
 import { isWithinBounds, modelPointFromGeo } from './geoLocate';
 import SimilarItemsPanel from '@/shared/ui/SimilarItemsPanel';
 import { Slider } from '@/shared/ui/Slider';
 import { useBIMViewerStore } from '@/stores/useBIMViewerStore';
+import { useIsRTL } from '@/shared/hooks/useIsRTL';
+import {
+  PANEL_KEY_STEP,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
+  clampPanelWidth,
+  panelWidthAfterDrag,
+  readPanelWidth,
+  writePanelWidth,
+} from '@/features/bim/panelWidth';
 import { useBIMGeometryCache } from '@/stores/useBIMGeometryCache';
 import { useBIMMeasurementsStore } from '@/stores/useBIMMeasurementsStore';
 import { useToastStore } from '@/stores/useToastStore';
@@ -120,6 +145,13 @@ import { HeavyGate } from '@/shared/ui/DemoHeavyGate';
  * prettifyCategoryName, so this localises the count and the separator around a
  * label that has not been translated yet.
  */
+/** User-timing mark for the geometry benchmark (frontend/bench); no effect on behaviour. */
+function perfMark(name: string, modelId: string): void {
+  try {
+    performance.mark(name, { detail: { modelId } });
+  } catch { /* no User Timing */ }
+}
+
 function selectionPartLabel(part: { count: number; category: string }): string {
   return `${part.count.toLocaleString(getNumberLocale())} ${prettifyCategoryName(part.category)}`;
 }
@@ -158,6 +190,14 @@ export interface BIMViewerProps {
    *  parent can drive the viewer directly - e.g. build a BCF capture bridge
    *  that snapshots the camera and canvas. */
   onSceneReady?: (scene: SceneManager | null) => void;
+  /** Draw an area over the model and hand back the elements inside it (chat area
+   *  selection). Null or absent while nothing is being selected. */
+  regionSelect?: {
+    mode: RegionMode;
+    /** Ids whose screen centre is inside the outline, and the outline in canvas px. */
+    onDone: (ids: string[], outline: Point2[]) => void;
+    onCancel: () => void;
+  } | null;
   /** Project WGS84 anchor. When present, a "locate me" control appears that
    *  drops a device-GPS pin into the model relative to this point. */
   geoAnchor?: { lat: number; lon: number } | null;
@@ -178,6 +218,9 @@ export interface BIMViewerProps {
   error?: string | null;
   /** URL to DAE/COLLADA geometry file (served from backend). */
   geometryUrl?: string | null;
+  /** A new `geometryUrl` replaces the loaded geometry in place: the old frame stays until the new one is parsed, the
+   *  camera and the progress overlay are left alone. For a model that is edited live (design preview). */
+  swapGeometry?: boolean;
   /**
    * Optional visibility predicate. When set, the viewer calls
    * ElementManager.applyFilter(predicate) so only matching elements stay
@@ -226,6 +269,11 @@ export interface BIMViewerProps {
   /** Hex colour per element id for the ``zone_status`` mode (progress by zone, resolved by the
    *  host at the scrubber date). Elements absent from the map are faded. */
   statusColorByElementId?: Record<string, string>;
+  /** Plan / actual / variance colours painted over the 4D timeline mode instead of its own
+   *  status colours. Elements absent from the map are faded. `null` keeps the 4D statuses. */
+  planActualColors?: Record<string, string> | null;
+  /** Called with the scrubber position (UTC ms) whenever the 4D cursor moves. */
+  onFourDTimeChange?: (ms: number) => void;
   /** ISO-8601 recorded date of each element's headline progress entry (the
    *  same entry whose percentage is in `progressByElementId`), keyed by
    *  element id. Surfaced in the selected-element info panel as "as of
@@ -236,6 +284,10 @@ export interface BIMViewerProps {
   showBoundingBoxes?: boolean;
   /** Element IDs to isolate (hide everything else). Empty = show all. */
   isolatedIds?: string[] | null;
+  /** Moves the 4D timeline cursor to this time (ms) when it changes; the scrubber stays live. */
+  fourDTimeMs?: number | null;
+  /** Bump to re-apply the same fourDTimeMs after the user scrubbed away. */
+  fourDTimeSeq?: number;
   /** Fired when the user changes isolation from inside the viewer
    *  (keyboard `I`, context menu, "Isolate selection" button, "Show
    *  all" button).  Pass through to the parent so the filter panel
@@ -741,6 +793,7 @@ function BIMViewerInner({
   onSelectionChange,
   onElementHover,
   onSceneReady,
+  regionSelect = null,
   geoAnchor = null,
   metresToModelUnits = 1,
   viewMode: _viewMode = 'default',
@@ -750,6 +803,7 @@ function BIMViewerInner({
   isLoading = false,
   error = null,
   geometryUrl = null,
+  swapGeometry = false,
   showBoundingBoxes = false,
   filterPredicate = null,
   colorByMode = 'default',
@@ -757,6 +811,10 @@ function BIMViewerInner({
   progressDateByElementId,
   statusColorByElementId,
   isolatedIds = null,
+  fourDTimeMs = null,
+  fourDTimeSeq = 0,
+  planActualColors = null,
+  onFourDTimeChange,
   onIsolationChange,
   highlightedIds = null,
   onGeometryLoaded,
@@ -872,6 +930,58 @@ function BIMViewerInner({
   const hiddenCategories = useBIMViewerStore((s) => s.hiddenCategories);
   const resetHiddenCategories = useBIMViewerStore((s) => s.resetHiddenCategories);
   const measureActive = useBIMViewerStore((s) => s.measureActive);
+  const boxSelectActive = useBIMViewerStore((s) => s.boxSelectActive);
+  const setBoxSelectActive = useBIMViewerStore((s) => s.setBoxSelectActive);
+  const isRTL = useIsRTL();
+  const [panelWidth, setPanelWidth] = useState<number>(readPanelWidth);
+  const panelDragRef = useRef<{ x: number; width: number } | null>(null);
+  const onPanelGripDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    panelDragRef.current = { x: e.clientX, width: panelWidth };
+  };
+  const onPanelGripMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = panelDragRef.current;
+    if (!d) return;
+    setPanelWidth(panelWidthAfterDrag(d.width, e.clientX - d.x, isRTL, containerRef.current?.clientWidth));
+  };
+  const onPanelGripUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = panelDragRef.current;
+    if (!d) return;
+    panelDragRef.current = null;
+    const next = panelWidthAfterDrag(d.width, e.clientX - d.x, isRTL, containerRef.current?.clientWidth);
+    setPanelWidth(next);
+    writePanelWidth(next);
+  };
+  const onPanelGripKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const grow = isRTL ? 'ArrowRight' : 'ArrowLeft';
+    const shrink = isRTL ? 'ArrowLeft' : 'ArrowRight';
+    const delta = e.key === grow ? PANEL_KEY_STEP : e.key === shrink ? -PANEL_KEY_STEP : 0;
+    if (!delta) return;
+    e.preventDefault();
+    const next = clampPanelWidth(panelWidth + delta, containerRef.current?.clientWidth);
+    setPanelWidth(next);
+    writePanelWidth(next);
+  };
+  const panelGrip = (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      tabIndex={0}
+      aria-valuemin={PANEL_MIN_WIDTH}
+      aria-valuemax={PANEL_MAX_WIDTH}
+      aria-valuenow={panelWidth}
+      aria-label={t('bim.resize_properties_panel', { defaultValue: 'Resize properties panel' })}
+      title={t('bim.resize_properties_panel', { defaultValue: 'Resize properties panel' })}
+      data-testid="bim-panel-resize-grip"
+      onPointerDown={onPanelGripDown}
+      onPointerMove={onPanelGripMove}
+      onPointerUp={onPanelGripUp}
+      onPointerCancel={onPanelGripUp}
+      onKeyDown={onPanelGripKey}
+      className="absolute inset-y-0 start-0 w-1.5 -ms-0.5 cursor-col-resize touch-none rounded-s-lg hover:bg-oe-blue/30 focus:bg-oe-blue/40 focus:outline-none z-10"
+    />
+  );
   const setMeasureActive = useBIMViewerStore((s) => s.setMeasureActive);
   const measureKind = useBIMViewerStore((s) => s.measureKind);
   const setMeasureKind = useBIMViewerStore((s) => s.setMeasureKind);
@@ -1159,6 +1269,35 @@ function BIMViewerInner({
     projectId,
     colorByMode === '4d_schedule' || colorByMode === 'install_status',
   );
+  const fourDIndex = useMemo(
+    () =>
+      fourD.isAvailable
+        ? new FourDTimeIndex(fourD.elementToActivities, fourD.activitiesById)
+        : null,
+    [fourD.isAvailable, fourD.elementToActivities, fourD.activitiesById],
+  );
+  const fourDAppearance = useFourDAppearance();
+  const fourDLooks = useMemo(() => lookTable(fourDAppearance), [fourDAppearance]);
+  const setFourDTime = fourD.setCurrentMs;
+  useEffect(() => {
+    if (fourDTimeMs != null) setFourDTime(fourDTimeMs);
+  }, [fourDTimeMs, fourDTimeSeq, setFourDTime]);
+  useEffect(() => {
+    if (fourD.isAvailable) onFourDTimeChange?.(fourD.currentMs);
+  }, [fourD.isAvailable, fourD.currentMs, onFourDTimeChange]);
+  const fourDPaintRef = useRef<{
+    index: FourDTimeIndex | null;
+    epoch: number;
+    mgr: unknown;
+    geometry: number;
+    looks: unknown;
+  }>({
+    index: null,
+    epoch: -1,
+    mgr: null,
+    geometry: -1,
+    looks: null,
+  });
 
   /** 5D cost rate stats — min / max unit_rate across all linked BOQ
    *  positions on the loaded elements.  Drives the legend strip in the
@@ -1413,6 +1552,7 @@ function BIMViewerInner({
       },
     });
     selectionMgrRef.current = selectionMgr;
+    selectionMgr.setBoxSelectMode(useBIMViewerStore.getState().boxSelectActive);
 
     // Measure / Section box / Walk mode are authoring-adjacent tools with no
     // place in the view-only portal viewer - skip constructing them entirely
@@ -1619,6 +1759,7 @@ function BIMViewerInner({
   // meshes.  In-place data updates remain for non-identity changes (link
   // updates, validation refresh).
   const lastLoadedModelIdRef = useRef<string | null>(null);
+  const loadedUrlRef = useRef<string | null>(null);
   useEffect(() => {
     if (!elementMgrRef.current || !elements) return;
     const modelChanged = lastLoadedModelIdRef.current !== modelId;
@@ -1666,28 +1807,34 @@ function BIMViewerInner({
     if (!elementMgrRef.current || !geometryUrl || !elements?.length) return;
     const mgr = elementMgrRef.current;
     mgr.setGlbUpAxis(glbUpAxis);
+    const swapping = swapGeometry && mgr.hasLoadedGeometry() && loadedUrlRef.current !== geometryUrl;
     // Only load if not already loaded for this URL
-    if (!mgr.hasLoadedGeometry()) {
+    if (!mgr.hasLoadedGeometry() || swapping) {
+      loadedUrlRef.current = geometryUrl;
       // Reset progress + error state at the start of every load.
-      setGeometryProgress(0);
-      setGeometryError(null);
-      setGeometryErrorStack(null);
-      setGeometryErrorDiagnostic(null);
-      setGeometryErrorStatus(null);
-      setGeometryErrorRequestId(null);
+      if (!swapping) {
+        setGeometryProgress(0);
+        setGeometryError(null);
+        setGeometryErrorStack(null);
+        setGeometryErrorDiagnostic(null);
+        setGeometryErrorStatus(null);
+        setGeometryErrorRequestId(null);
+      }
       // Per-modelId geometry cache (RFC 19 §UX-1). Hits skip the network
       // round-trip entirely; misses populate the cache for the next mount.
       const cacheStore = useBIMGeometryCache.getState();
+      perfMark('oe:geometry-start', modelId);
       mgr
         .loadGeometry(
           geometryUrl,
           (fraction) => {
+            if (swapping) return;
             // ColladaLoader fires this on every XHR progress event,
             // typically every few KB.  We clamp to [0, 1] defensively
             // and let the React render schedule batch updates.
             setGeometryProgress(Math.max(0, Math.min(1, fraction)));
           },
-          {
+          swapping ? undefined : {
             lookup: (url) => {
               const hit = cacheStore.get(modelId, url);
               if (!hit) return null;
@@ -1707,14 +1854,18 @@ function BIMViewerInner({
           // Final 100% tick is emitted by ElementManager itself
           // (after parsing finishes); hide the overlay one frame
           // later so the bar fully fills before disappearing.
-          setGeometryProgress(1);
-          if (geometryProgressTimeoutRef.current !== null) {
-            clearTimeout(geometryProgressTimeoutRef.current);
+          if (!swapping) {
+            setGeometryProgress(1);
+            if (geometryProgressTimeoutRef.current !== null) {
+              clearTimeout(geometryProgressTimeoutRef.current);
+            }
+            geometryProgressTimeoutRef.current = setTimeout(() => {
+              setGeometryProgress(null);
+              geometryProgressTimeoutRef.current = null;
+            }, 200);
           }
-          geometryProgressTimeoutRef.current = setTimeout(() => {
-            setGeometryProgress(null);
-            geometryProgressTimeoutRef.current = null;
-          }, 200);
+          perfMark('oe:geometry-loaded', modelId);
+          requestAnimationFrame(() => perfMark('oe:first-frame', modelId));
           onGeometryLoadedRef.current?.(mgr.getMeshMatchRatio());
           // Signal that the meshMap is now populated so any deep-link
           // isolate / clash-highlight / clash-focus that arrived before the
@@ -1738,7 +1889,7 @@ function BIMViewerInner({
             // focus. The corresponding effect frames the right subset/point
             // instead (re-triggered by geometryReadyNonce). Without this the
             // post-load fit would yank the camera back to the whole model.
-            if (narrowingActiveRef.current) return;
+            if (narrowingActiveRef.current || swapping) return;
             sceneRef.current?.zoomToFit();
           };
           fit();
@@ -1994,12 +2145,27 @@ function BIMViewerInner({
   // so a deep-link that arrived before the GLB finished is re-applied.
   useEffect(() => {
     if (!elementMgrRef.current) return;
+    // highlight() wipes every colour override; in 4D mode the colour effect
+    // paints the highlight on top of the tint instead.
+    if (colorByMode === '4d_schedule' && fourD.isAvailable) return;
     if (clashHighlightIds && clashHighlightIds.length > 0) {
       elementMgrRef.current.highlight(clashHighlightIds, 0xff3b30);
     } else {
       elementMgrRef.current.highlight(highlightedIds ?? []);
     }
-  }, [highlightedIds, clashHighlightIds, elements, geometryReadyNonce]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightedIds, clashHighlightIds, elements, geometryReadyNonce, colorByMode, fourD.isAvailable]);
+
+  // Only 4D mode must repaint on these; other colour-by modes would wipe a highlight.
+  const in4d = colorByMode === '4d_schedule';
+  const fourDGeometry = in4d ? geometryReadyNonce : 0;
+  const fourDHighlight = in4d ? highlightedIds : undefined;
+  const fourDClash = in4d ? clashHighlightIds : undefined;
+
+  // A model comparison and the zone status are the point of their page: repaint
+  // them under a highlight, which drops every colour override.
+  const tintedHighlight =
+    colorByMode === 'zone_status' || (diffChangeByStableId && diffChangeByStableId.size > 0) ? highlightedIds : undefined;
 
   // Apply color-by mode when it changes.
   // Field-based modes use the existing hash-to-hue palette via colorBy().
@@ -2035,6 +2201,7 @@ function BIMViewerInner({
             return change === 'added' || change === 'modified' ? 1 : 0.35;
           },
         );
+        if (tintedHighlight?.length) mgr.paintHighlight(tintedHighlight);
       });
       return;
     }
@@ -2082,40 +2249,48 @@ function BIMViewerInner({
         mgr.resetColors();
         return;
       }
-      import('three').then((THREE) => {
-        const GREY_HIDDEN = new THREE.Color('#9ca3af');
-        // Amber = in-progress (spec allows a user-configured colour later,
-        // but the default matches validation-warning amber so the visual
-        // language stays consistent across the viewer).
-        const AMBER = new THREE.Color('#f59e0b');
-        mgr.colorByDirect(
-          (el) => {
-            const status = resolveElementStatus(
-              el.id,
-              fourD.currentMs,
-              fourD.elementToActivities,
-              fourD.activitiesById,
-            );
-            if (status === 'unlinked') return null; // leave untouched
-            if (status === 'not_started') return GREY_HIDDEN;
-            if (status === 'completed') return null; // full normal colour
-            return AMBER; // in_progress
-          },
-          (el) => {
-            const status = resolveElementStatus(
-              el.id,
-              fourD.currentMs,
-              fourD.elementToActivities,
-              fourD.activitiesById,
-            );
-            // Not-started elements fade to 20% opacity so the user still
-            // sees the ghost shape of the future work (helps orient the
-            // scene as the scrubber moves).
-            if (status === 'not_started') return 0.2;
-            return 1;
-          },
-        );
-      });
+      if (planActualColors) {
+        // The status index no longer matches what is painted: force a full pass when it is back.
+        fourDPaintRef.current = { index: null, epoch: -1, mgr, geometry: -1, looks: null };
+        import('three').then((THREE) => {
+          mgr.colorByDirect(
+            (el) => (planActualColors[el.id] ? new THREE.Color(planActualColors[el.id]) : null),
+            (el) => (planActualColors[el.id] ? 1 : NO_LINK_OPACITY),
+          );
+        });
+        return;
+      }
+      // Time-indexed: only elements whose state changed since the last
+      // scrub position are repainted; a full pass runs when the index or
+      // the manager's colour overrides were reset.
+      const index = fourDIndex;
+      if (!index) return;
+      {
+        const painted = fourDPaintRef.current;
+        // Geometry arriving later (meshMap was empty on the first pass) and a
+        // highlight() that dropped the tint both force a full repaint.
+        const full = needsFull4dPaint(painted, {
+          index,
+          epoch: mgr.colorEpoch,
+          mgr,
+          geometry: fourDGeometry,
+          looks: fourDLooks,
+        });
+        if (full) {
+          mgr.resetColors();
+          index.reset();
+          index.seek(fourD.currentMs);
+        }
+        const rows = full ? null : index.seek(fourD.currentMs);
+        mgr.apply4dLooks(index.ids, index.states, index.types, rows, fourDLooks);
+        fourDPaintRef.current = { index, epoch: mgr.colorEpoch, mgr, geometry: fourDGeometry, looks: fourDLooks };
+        // highlight() ran before this effect and cleared the tint; put it back on top.
+        if (fourDClash && fourDClash.length > 0) {
+          mgr.paintHighlight(fourDClash, 0xff3b30);
+        } else if (fourDHighlight && fourDHighlight.length > 0) {
+          mgr.paintHighlight(fourDHighlight);
+        }
+      }
     } else if (colorByMode === '5d_cost') {
       // Build a rate map: for each element, pick the highest unit_rate
       // across its linked BOQ positions. "Highest" because the user is
@@ -2180,6 +2355,7 @@ function BIMViewerInner({
           (el) => (colours[el.id] ? new THREE.Color(colours[el.id]) : null),
           (el) => (colours[el.id] ? 1 : NO_LINK_OPACITY),
         );
+        if (tintedHighlight?.length) mgr.paintHighlight(tintedHighlight);
       });
     } else if (colorByMode === 'install_status') {
       // Install-status overlay - a discrete green / amber / grey bucket per
@@ -2220,10 +2396,18 @@ function BIMViewerInner({
     // 4D mode is time-varying: recolour whenever the scrubber moves or
     // the schedule data re-arrives.  These deps are harmless for other
     // modes because `fourD.currentMs` is a stable 0 when unavailable.
+    planActualColors,
     fourD.isAvailable,
     fourD.currentMs,
     fourD.activitiesById,
     fourD.elementToActivities,
+    fourDIndex,
+    // 4D repaint must follow late geometry and highlight() resets.
+    fourDGeometry,
+    fourDHighlight,
+    fourDClash,
+    tintedHighlight,
+    fourDLooks,
   ]);
 
   // Sync per-category opacity (RFC 19 §4.2) from the shared store — materials
@@ -2300,6 +2484,11 @@ function BIMViewerInner({
     measureMgrRef.current?.setActive(measureActive);
     selectionMgrRef.current?.setSuspended(measureActive);
   }, [measureActive]);
+
+  // Box select: a plain left-drag draws the rectangle instead of orbiting.
+  useEffect(() => {
+    selectionMgrRef.current?.setBoxSelectMode(boxSelectActive);
+  }, [boxSelectActive]);
 
   // Sync measure kind (distance / area / angle) + vertex snapping from the
   // shared store. Changing the kind clears any half-traced measurement.
@@ -3081,6 +3270,27 @@ function BIMViewerInner({
     }
   }, [onIsolationChange]);
 
+  const ganttSelectedIds = useMemo(
+    () => selectionMgrRef.current?.getSelectedIds() ?? [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectionCount, selectedElement],
+  );
+
+  const handleGanttIsolate = useCallback(
+    (ids: string[]) => {
+      const mgr = elementMgrRef.current;
+      if (!mgr) return;
+      mgr.isolate(ids);
+      setIsIsolated(true);
+      onIsolationChange?.(ids);
+      const meshes = ids
+        .map((id) => mgr.getMesh(id))
+        .filter((m): m is NonNullable<typeof m> => m != null);
+      if (meshes.length > 0) sceneRef.current?.zoomToSelection(meshes);
+    },
+    [onIsolationChange],
+  );
+
   const handleSelectionHide = useCallback(() => {
     if (!selectionMgrRef.current || !elementMgrRef.current) return;
     const ids = selectionMgrRef.current.getSelectedIds();
@@ -3174,6 +3384,10 @@ function BIMViewerInner({
           if (readOnly) break;
           e.preventDefault();
           setMeasureActive(!useBIMViewerStore.getState().measureActive);
+          break;
+        case 'x':
+          e.preventDefault();
+          setBoxSelectActive(!useBIMViewerStore.getState().boxSelectActive);
           break;
         case 's':
           // Toggle Tools tab on the right panel (RFC 19 §4.5).
@@ -3391,6 +3605,18 @@ function BIMViewerInner({
           defaultValue: '3D BIM model viewer - use mouse or touch to orbit, zoom, and pan',
         })}
       />
+      {regionSelect && (
+        <RegionSelectOverlay
+          mode={regionSelect.mode}
+          onCancel={regionSelect.onCancel}
+          onDone={(points, mode) => {
+            const r = canvasRef.current?.getBoundingClientRect();
+            const local = points.map((p) => ({ x: p.x - (r?.left ?? 0), y: p.y - (r?.top ?? 0) }));
+            const outline = outlineOf(local, mode);
+            regionSelect.onDone(selectionMgrRef.current?.pickIdsInOutline(outline) ?? [], outline);
+          }}
+        />
+      )}
 
       {/* WebGL-unavailable fallback. The WebGLRenderer constructor threw, so
           there is no 3D scene to show. Rather than letting that throw crash
@@ -4130,6 +4356,14 @@ function BIMViewerInner({
           <>
             <div className="w-px h-5 bg-border-light mx-1.5" />
             <ToolbarButton
+              icon={BoxSelect}
+              label={t('bim.box_select_toggle', { defaultValue: 'Box select (X)' })}
+              onClick={() => setBoxSelectActive(!boxSelectActive)}
+              active={boxSelectActive}
+              variant="group"
+              testId="bim-box-select-toggle"
+            />
+            <ToolbarButton
               icon={Ruler}
               label={t('bim.measure_toggle', { defaultValue: 'Measure distance (M)' })}
               onClick={() => setMeasureActive(!measureActive)}
@@ -4245,7 +4479,7 @@ function BIMViewerInner({
         locateState === 'error') && (
         <div
           className={clsx(
-            'absolute top-14 start-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-lg backdrop-blur text-2xs font-medium shadow-lg select-none',
+            'absolute top-14 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-lg backdrop-blur text-2xs font-medium shadow-lg select-none',
             locateState === 'locating'
               ? 'bg-slate-900/85 text-white'
               : 'bg-amber-100/95 text-amber-900 border border-amber-300',
@@ -4289,7 +4523,7 @@ function BIMViewerInner({
           user exits walk mode. */}
       {walkActive && (
         <div
-          className="absolute top-3 start-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/85 backdrop-blur text-white text-2xs font-medium shadow-lg select-none"
+          className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/85 backdrop-blur text-white text-2xs font-medium shadow-lg select-none"
           data-testid="bim-walk-hint"
           role="status"
           aria-live="polite"
@@ -4390,7 +4624,7 @@ function BIMViewerInner({
           tab to drop stale measurements. */}
       {measureActive && (
         <div
-          className="absolute top-14 start-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 px-3 py-2 rounded-md bg-surface-primary border border-oe-blue/40 shadow-sm text-2xs text-content-secondary"
+          className="absolute top-14 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 px-3 py-2 rounded-md bg-surface-primary border border-oe-blue/40 shadow-sm text-2xs text-content-secondary"
           data-testid="bim-measure-hint"
         >
           <div className="flex items-center gap-2">
@@ -4485,7 +4719,7 @@ function BIMViewerInner({
           are selected.  Gives quick access to BOQ/Hide/Isolate/Clear without
           right-clicking. */}
       {selectionCount > 0 && (
-        <div className="absolute bottom-3 start-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-lg bg-surface-primary border border-oe-blue/40 shadow-md px-3 py-1.5">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-lg bg-surface-primary border border-oe-blue/40 shadow-md px-3 py-1.5">
           <span className="text-xs font-semibold text-content-primary whitespace-nowrap">
             {t('bim.selection_count', {
               count: selectionCount,
@@ -4542,6 +4776,18 @@ function BIMViewerInner({
           mode AND when the project has a usable schedule.  The hook
           returns `isAvailable: false` for unscheduled projects so the
           viewer stays clean. */}
+      {colorByMode === '4d_schedule' &&
+        fourD.isAvailable &&
+        fourD.elementToActivities.size === 0 &&
+        projectId &&
+        modelId && <FourDAutolink projectId={projectId} modelId={modelId} />}
+
+      {colorByMode === '4d_schedule' && fourD.isAvailable && (
+        <Cost5dOverlay
+          scheduleId={pickScheduleId(fourD.activities as readonly { schedule_id?: string }[])}
+          currentMs={fourD.currentMs}
+        />
+      )}
       {colorByMode === '4d_schedule' && fourD.isAvailable && (
         <TimelineScrubber
           startMs={fourD.startMs}
@@ -4553,8 +4799,21 @@ function BIMViewerInner({
           speed={fourD.speed}
           onSpeedChange={fourD.setSpeed}
           activeActivity={fourD.activeActivityName}
+          gantt={
+            <GanttStrip
+              activities={fourD.activities}
+              elementToActivities={fourD.elementToActivities}
+              startMs={fourD.startMs}
+              endMs={fourD.endMs}
+              currentMs={fourD.currentMs}
+              onSeek={fourD.setCurrentMs}
+              selectedElementIds={ganttSelectedIds}
+              onIsolate={handleGanttIsolate}
+            />
+          }
         />
       )}
+      {colorByMode === '4d_schedule' && fourD.isAvailable && <FourDLooksPanel />}
 
       {/* 5D cost legend — bottom-right, visible only in 5d_cost mode. Shows
           the rate range linked to the currently-coloured model plus a
@@ -4919,6 +5178,8 @@ function BIMViewerInner({
                 ['Click', t('bim.shortcut_desc_click', { defaultValue: 'Select element' })],
                 ['Ctrl+Click', t('bim.shortcut_desc_multi', { defaultValue: 'Multi-select (toggle)' })],
                 ['Shift+Click', t('bim.shortcut_desc_add', { defaultValue: 'Add to selection' })],
+                ['X', t('bim.shortcut_desc_box', { defaultValue: 'Toggle box select' })],
+                ['Shift+Drag', t('bim.shortcut_desc_box_drag', { defaultValue: 'Box select: right = inside, left = touching' })],
                 ['DblClick', t('bim.shortcut_desc_dblclick', { defaultValue: 'Isolate element' })],
                 ['DblClick empty', t('bim.shortcut_desc_dblclick_empty', { defaultValue: 'Exit isolation' })],
                 ['Right-click', t('bim.shortcut_desc_context', { defaultValue: 'Context menu' })],
@@ -4943,7 +5204,8 @@ function BIMViewerInner({
           A single selected element still shows the Properties panel
           (handled above). */}
       {summaryPanelOpen && (!selectedElement || (selectedElementIds && selectedElementIds.length > 1)) && modelSummary && elementCount > 0 && (
-        <div className="absolute top-12 end-3 w-72 bg-surface-primary/95 backdrop-blur-sm border border-border-light rounded-lg shadow-lg z-20 max-h-[calc(100%-6rem)] overflow-y-auto">
+        <div style={{ width: panelWidth }} className="absolute top-12 end-3 max-w-[calc(100%-1.5rem)] bg-surface-primary/95 backdrop-blur-sm border border-border-light rounded-lg shadow-lg z-20 max-h-[calc(100%-6rem)] overflow-y-auto">
+          {panelGrip}
           <div className="px-4 py-3 border-b border-border-light">
             <div className="flex items-center gap-2">
               {modelSummary.scope === 'selection' ? (
@@ -5316,7 +5578,8 @@ function BIMViewerInner({
           summary aggregates the multi-pick, which is what the user
           actually wants in that case. */}
       {selectedElement && (!selectedElementIds || selectedElementIds.length <= 1) && (
-        <div data-testid="bim-properties-panel" className="absolute top-12 end-3 w-72 bg-surface-primary/95 backdrop-blur-sm border border-border-light rounded-lg shadow-lg z-20 max-h-[calc(100%-6rem)] flex flex-col">
+        <div data-testid="bim-properties-panel" style={{ width: panelWidth }} className="absolute top-12 end-3 max-w-[calc(100%-1.5rem)] bg-surface-primary/95 backdrop-blur-sm border border-border-light rounded-lg shadow-lg z-20 max-h-[calc(100%-6rem)] flex flex-col">
+          {panelGrip}
           <div className="p-3 border-b border-border-light shrink-0">
             {(() => {
               // Is the element an "Unmatched" stub (mesh has no BIMElement
@@ -5939,6 +6202,7 @@ function BIMViewerInner({
                 </div>
               )}
             </div>
+            {(selectedElement.boq_links?.length ?? 0) > 0 && <DerivedItemsSection elementId={selectedElement.id} />}
 
             {/* Linked Documents — always rendered when callbacks present
                 so users can ADD links from an empty state too. */}

@@ -59,6 +59,7 @@ import {
   SideDrawer,
   type SearchableSelectOption,
 } from '@/shared/ui';
+import { BulkEditControls } from './BulkEditControls';
 import { DateDisplay } from '@/shared/ui/DateDisplay';
 import { MoneyDisplay } from '@/shared/ui/MoneyDisplay';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -78,7 +79,9 @@ import {
   cancelAssignment,
   proposeAssignment,
   updateAssignment,
+  getAssignmentActualHours,
   deleteAssignment,
+  bulkUpdateAssignments,
   listSkills,
   listWindows,
   listRequests,
@@ -3125,6 +3128,35 @@ function AssignmentsTab({
     onError: (err) => addToast({ type: 'error', title: getErrorMessage(err) }),
   });
 
+  const bulkEditMut = useMutation({
+    mutationFn: bulkUpdateAssignments,
+    onSuccess: ({ updated, failed }) => {
+      invalidate();
+      if (failed.length === 0) setSelected(new Set());
+      else setSelected(new Set(failed.map((f) => f.id)));
+      addToast(
+        failed.length === 0
+          ? {
+              type: 'success',
+              title: t('resources.bulk_edit_ok', {
+                defaultValue: '{{count}} assignments updated',
+                count: updated.length,
+              }),
+            }
+          : {
+              type: 'warning',
+              title: t('resources.bulk_edit_partial', {
+                defaultValue: '{{ok}} of {{total}} updated, {{failed}} not changed',
+                ok: updated.length,
+                total: updated.length + failed.length,
+                failed: failed.length,
+              }),
+            },
+      );
+    },
+    onError: (err) => addToast({ type: 'error', title: getErrorMessage(err) }),
+  });
+
   /* keyboard shortcuts — only when no modal/dialog is open */
   const [focusedId, setFocusedId] = useState<string | null>(null);
   useEffect(() => {
@@ -3213,6 +3245,11 @@ function AssignmentsTab({
                 >
                   {t('common.clear', { defaultValue: 'Clear' })}
                 </button>
+                <BulkEditControls
+                  ids={Array.from(selected)}
+                  pending={bulkEditMut.isPending}
+                  onApply={(body) => bulkEditMut.mutate(body)}
+                />
                 <Button
                   size="sm"
                   variant="ghost"
@@ -3618,6 +3655,12 @@ function EditAssignmentModal({
     allocation_percent: assignment.allocation_percent,
     status: assignment.status,
     notes: assignment.notes ?? '',
+    actual_override_h:
+      assignment.actual_override_h == null ? '' : String(assignment.actual_override_h),
+  });
+  const actualQ = useQuery({
+    queryKey: ['resources', 'assignment-actual', assignment.id],
+    queryFn: () => getAssignmentActualHours(assignment.id),
   });
 
   const isPast = new Date(assignment.end_at).getTime() < Date.now();
@@ -3634,6 +3677,8 @@ function EditAssignmentModal({
         allocation_percent: form.allocation_percent,
         status: form.status as AssignmentStatus,
         notes: form.notes,
+        // Empty clears the override so Field Time hours apply again.
+        actual_override_h: form.actual_override_h.trim() === '' ? null : Number(form.actual_override_h),
       }),
     onSuccess: () => {
       addToast({
@@ -3753,6 +3798,35 @@ function EditAssignmentModal({
             }
             className={inputCls}
           />
+        </WideModalField>
+        <WideModalField
+          label={t('resources.actual_hours', { defaultValue: 'Actual hours' })}
+          hint={t('resources.actual_hours_hint', {
+            defaultValue: 'Leave empty to use approved Field Time hours.',
+          })}
+        >
+          <input
+            type="number"
+            name="actual_override_h"
+            min={0}
+            step="0.25"
+            value={form.actual_override_h}
+            placeholder={actualQ.data ? String(actualQ.data.field_time_h) : ''}
+            onChange={(e) => setForm({ ...form, actual_override_h: e.target.value })}
+            className={inputCls}
+          />
+          {actualQ.data && (
+            <div data-testid="actual-hours-source" className="mt-1 text-xs text-content-secondary">
+              {actualQ.data.actual_h} h -{' '}
+              {actualQ.data.source === 'manual'
+                ? t('resources.actual_src_manual', { defaultValue: 'Source: manual override' })
+                : actualQ.data.source === 'field_time'
+                  ? t('resources.actual_src_field_time', {
+                      defaultValue: 'Source: Field Time (approved)',
+                    })
+                  : t('resources.actual_src_none', { defaultValue: 'No approved Field Time hours' })}
+            </div>
+          )}
         </WideModalField>
         <WideModalField label={t('resources.col_status', { defaultValue: 'Status' })}>
           <select

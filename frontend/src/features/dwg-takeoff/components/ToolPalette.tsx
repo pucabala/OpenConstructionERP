@@ -14,17 +14,16 @@ import clsx from 'clsx';
 import {
   MousePointer2,
   Hand,
-  Ruler,
-  PenTool,
+  Pentagon,
   Type,
-  ArrowRight,
-  Square,
+  ArrowUpRight,
+  RectangleHorizontal,
   Circle,
-  Spline,
   Minus,
-  Crosshair,
+  DraftingCompass,
   Hash,
 } from 'lucide-react';
+import { LengthIcon, PolylineIcon } from '@/shared/ui/icons/constructionIcons';
 
 export type DwgTool =
   | 'select'
@@ -58,16 +57,16 @@ interface ToolDef {
 const TOOLS: ToolDef[] = [
   { id: 'select', icon: MousePointer2, labelKey: 'dwg_takeoff.tool_select', labelFallback: 'Select', group: 'navigate', shortcut: 'V' },
   { id: 'pan', icon: Hand, labelKey: 'dwg_takeoff.tool_pan', labelFallback: 'Pan', group: 'navigate', shortcut: 'H' },
-  { id: 'distance', icon: Ruler, labelKey: 'dwg_takeoff.tool_distance', labelFallback: 'Distance', group: 'measure', shortcut: 'D' },
+  { id: 'distance', icon: LengthIcon, labelKey: 'dwg_takeoff.tool_distance', labelFallback: 'Distance', group: 'measure', shortcut: 'D' },
   { id: 'line', icon: Minus, labelKey: 'dwg_takeoff.tool_line', labelFallback: 'Line', group: 'measure', shortcut: 'L' },
-  { id: 'polyline', icon: Spline, labelKey: 'dwg_takeoff.tool_polyline', labelFallback: 'Polyline', group: 'measure', shortcut: 'P' },
-  { id: 'area', icon: PenTool, labelKey: 'dwg_takeoff.tool_area', labelFallback: 'Area', group: 'measure', shortcut: 'A' },
-  { id: 'rectangle', icon: Square, labelKey: 'dwg_takeoff.tool_rectangle', labelFallback: 'Rectangle', group: 'measure', shortcut: 'R' },
+  { id: 'polyline', icon: PolylineIcon, labelKey: 'dwg_takeoff.tool_polyline', labelFallback: 'Polyline', group: 'measure', shortcut: 'P' },
+  { id: 'area', icon: Pentagon, labelKey: 'dwg_takeoff.tool_area', labelFallback: 'Area', group: 'measure', shortcut: 'A' },
+  { id: 'rectangle', icon: RectangleHorizontal, labelKey: 'dwg_takeoff.tool_rectangle', labelFallback: 'Rectangle', group: 'measure', shortcut: 'R' },
   { id: 'circle', icon: Circle, labelKey: 'dwg_takeoff.tool_circle', labelFallback: 'Circle', group: 'measure', shortcut: 'C' },
   { id: 'count', icon: Hash, labelKey: 'dwg_takeoff.tool_count', labelFallback: 'Count', group: 'measure', shortcut: 'N' },
-  { id: 'arrow', icon: ArrowRight, labelKey: 'dwg_takeoff.tool_arrow', labelFallback: 'Arrow', group: 'markup' },
+  { id: 'arrow', icon: ArrowUpRight, labelKey: 'dwg_takeoff.tool_arrow', labelFallback: 'Arrow', group: 'markup' },
   { id: 'text_pin', icon: Type, labelKey: 'dwg_takeoff.tool_text_pin', labelFallback: 'Text pin', group: 'markup', shortcut: 'T' },
-  { id: 'calibrate', icon: Crosshair, labelKey: 'dwg_takeoff.tool_calibrate', labelFallback: 'Calibrate', group: 'scale', shortcut: 'K' },
+  { id: 'calibrate', icon: DraftingCompass, labelKey: 'dwg_takeoff.tool_calibrate', labelFallback: 'Calibrate', group: 'scale', shortcut: 'K' },
 ];
 
 const GROUPS: { id: ToolGroup; labelKey: string; labelFallback: string }[] = [
@@ -90,9 +89,14 @@ interface Props {
   onToolChange: (tool: DwgTool) => void;
   activeColor: string;
   onColorChange: (color: string) => void;
+  /** Why drawing is unavailable (viewer role). Navigation tools stay live. */
+  readOnlyReason?: string;
 }
 
-export function ToolPalette({ activeTool, onToolChange, activeColor, onColorChange }: Props) {
+/** Tools that only navigate; every other tool creates annotations or scale. */
+export const DWG_NAVIGATE_TOOLS: readonly DwgTool[] = ['select', 'pan'];
+
+export function ToolPalette({ activeTool, onToolChange, activeColor, onColorChange, readOnlyReason }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -107,19 +111,21 @@ export function ToolPalette({ activeTool, onToolChange, activeColor, onColorChan
           {TOOLS.filter((d) => d.group === g.id).map(({ id, icon: Icon, labelKey, labelFallback, shortcut }) => {
             const label = t(labelKey, { defaultValue: labelFallback }) as string;
             const title = shortcut ? `${label} (${shortcut})` : label;
+            const locked = !!readOnlyReason && !DWG_NAVIGATE_TOOLS.includes(id);
             return (
               <button
                 key={id}
                 type="button"
-                title={title}
+                title={locked ? `${label}: ${readOnlyReason}` : title}
                 aria-label={title}
+                disabled={locked}
                 aria-pressed={activeTool === id}
                 data-oe-segment
                 data-testid={`dwg-tool-${id}`}
                 data-shortcut={shortcut ?? ''}
                 onClick={() => onToolChange(id)}
                 className={clsx(
-                  'flex h-7 w-7 items-center justify-center rounded-sm transition-colors',
+                  'flex h-7 w-7 items-center justify-center rounded-sm transition-colors disabled:pointer-events-none disabled:opacity-40',
                   activeTool === id
                     ? 'bg-surface-primary text-oe-blue shadow-sm'
                     : 'text-content-secondary hover:text-content-primary',

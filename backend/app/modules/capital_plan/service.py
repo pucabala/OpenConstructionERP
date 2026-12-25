@@ -49,6 +49,10 @@ def _conflict(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
 
 
+def _forbidden(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
 def _unprocessable(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
 
@@ -107,11 +111,32 @@ class CapitalPlanService:
             raise _not_found("Scenario")
         return scenario
 
-    async def get_item(self, item_id: uuid.UUID) -> CapitalPlanItem:
+    async def _scope(self, user_id: str | None) -> set[uuid.UUID] | None:
+        """Projects whose items the caller may see; ``None`` means every item."""
+        if user_id is None:
+            return None
+        return await accessible_project_ids(self.session, user_id)
+
+    async def get_item(self, item_id: uuid.UUID, user_id: str | None = None) -> CapitalPlanItem:
         item = await self.repo.get_item(item_id)
         if item is None:
             raise _not_found("Item")
+        if item.project_id is not None:
+            scope = await self._scope(user_id)
+            if scope is not None and item.project_id not in scope:
+                raise _not_found("Item")
         return item
+
+    async def _split_items(
+        self, scenario_id: uuid.UUID, scope: set[uuid.UUID] | None
+    ) -> tuple[list[CapitalPlanItem], list[CapitalPlanItem]]:
+        """``(shown, restricted)``: restricted items may only enter a figure, never be named."""
+        shown: list[CapitalPlanItem] = []
+        restricted: list[CapitalPlanItem] = []
+        for item in await self.repo.list_items(scenario_id):
+            visible = scope is None or item.project_id is None or item.project_id in scope
+            (shown if visible else restricted).append(item)
+        return shown, restricted
 
     async def _node_subtree(self, node_id: uuid.UUID) -> list[uuid.UUID]:
         nodes = list((await self.session.execute(select(PortfolioNode))).scalars().all())
@@ -170,8 +195,14 @@ class CapitalPlanService:
         await self.session.flush()
         return plan
 
-    async def delete_plan(self, plan_id: uuid.UUID) -> None:
-        await self.repo.delete_row(await self.get_plan(plan_id))
+    async def delete_plan(self, plan_id: uuid.UUID, user_id: str | None = None) -> None:
+        plan = await self.get_plan(plan_id)
+        scope = await self._scope(user_id)
+        if scope is not None:
+            for scenario in await self.repo.list_scenarios(plan_id):
+                if (await self._split_items(scenario.id, scope))[1]:
+                    raise _forbidden("The plan holds items of projects you cannot open")
+        await self.repo.delete_row(plan)
 
     # ── Envelopes ──────────────────────────────────────────────────────────
 
@@ -228,10 +259,27 @@ class CapitalPlanService:
         await self.session.flush()
         return scenario
 
-    async def delete_scenario(self, plan_id: uuid.UUID, scenario_id: uuid.UUID) -> None:
+    async def _assert_nothing_unseen_is_lost(self, scenario: CapitalPlanScenario, user_id: str | None) -> None:
+        """Refuse when the scenario is the only home of an item the caller cannot see.
+
+        A clone starts out holding only copies, so whoever made it can still delete it.
+        """
+        scope = await self._scope(user_id)
+        restricted = (await self._split_items(scenario.id, scope))[1]
+        if not restricted:
+            return
+        kept: list[dict[str, Any]] = []
+        for other in await self.repo.list_scenarios(scenario.plan_id):
+            if other.id != scenario.id:
+                kept += [{**item_dict(i), "id": None} for i in await self.repo.list_items(other.id)]
+        if any({**item_dict(i), "id": None} not in kept for i in restricted):
+            raise _forbidden("The scenario holds items of projects you cannot open")
+
+    async def delete_scenario(self, plan_id: uuid.UUID, scenario_id: uuid.UUID, user_id: str | None = None) -> None:
         scenario = await self.get_scenario(scenario_id, plan_id)
         if scenario.is_baseline:
             raise _conflict("The baseline scenario cannot be deleted")
+        await self._assert_nothing_unseen_is_lost(scenario, user_id)
         await self.repo.delete_row(scenario)
 
     async def clone_scenario(self, plan_id: uuid.UUID, scenario_id: uuid.UUID, name: str | None) -> CapitalPlanScenario:
@@ -262,11 +310,12 @@ class CapitalPlanService:
     # ── Items ──────────────────────────────────────────────────────────────
 
     async def list_items(
-        self, scenario_id: uuid.UUID, *, offset: int = 0, limit: int | None = None
+        self, scenario_id: uuid.UUID, *, offset: int = 0, limit: int | None = None, user_id: str | None = None
     ) -> tuple[list[CapitalPlanItem], int]:
         await self.get_scenario(scenario_id)
-        rows = await self.repo.list_items(scenario_id, offset=offset, limit=limit)
-        return rows, await self.repo.count_items(scenario_id)
+        scope = await self._scope(user_id)
+        rows = await self.repo.list_items(scenario_id, offset=offset, limit=limit, projects=scope)
+        return rows, await self.repo.count_items(scenario_id, projects=scope)
 
     async def _require_project(self, project_id: uuid.UUID | None, user_id: str | None) -> None:
         """A linked project must exist and be reachable by the caller."""
@@ -297,7 +346,7 @@ class CapitalPlanService:
         return item
 
     async def patch_item(self, item_id: uuid.UUID, data: ItemPatch, user_id: str | None = None) -> CapitalPlanItem:
-        item = await self.get_item(item_id)
+        item = await self.get_item(item_id, user_id)
         fields = data.model_dump(exclude_unset=True)
         await self._require_project(fields.get("project_id"), user_id)
         phasing = fields.pop("phasing", None)
@@ -312,19 +361,22 @@ class CapitalPlanService:
         await self.session.flush()
         return item
 
-    async def delete_item(self, item_id: uuid.UUID) -> None:
-        await self.repo.delete_row(await self.get_item(item_id))
+    async def delete_item(self, item_id: uuid.UUID, user_id: str | None = None) -> None:
+        await self.repo.delete_row(await self.get_item(item_id, user_id))
 
-    async def apply_statuses(self, scenario_id: uuid.UUID, data: ApplyStatuses) -> list[CapitalPlanItem]:
+    async def apply_statuses(
+        self, scenario_id: uuid.UUID, data: ApplyStatuses, user_id: str | None = None
+    ) -> list[CapitalPlanItem]:
         """Set item statuses in bulk (the user accepting a funding suggestion)."""
         await self.get_scenario(scenario_id)
-        by_id = {i.id: i for i in await self.repo.list_items(scenario_id)}
+        scope = await self._scope(user_id)
+        by_id = {i.id: i for i in await self.repo.list_items(scenario_id, projects=scope)}
         for change in data.items:
             if change.id not in by_id:
                 raise _not_found("Item")
             by_id[change.id].status = change.status
         await self.session.flush()
-        return await self.repo.list_items(scenario_id)
+        return await self.repo.list_items(scenario_id, projects=scope)
 
     # ── Import ─────────────────────────────────────────────────────────────
 
@@ -409,7 +461,9 @@ class CapitalPlanService:
 
     # ── Analysis ───────────────────────────────────────────────────────────
 
-    async def _payload(self, plan: CapitalPlan, items: list[CapitalPlanItem]) -> dict[str, Any]:
+    async def _payload(
+        self, plan: CapitalPlan, items: list[CapitalPlanItem], restricted: list[CapitalPlanItem]
+    ) -> dict[str, Any]:
         from app.modules.projects.models import Project
 
         ids = {i.project_id for i in items if i.project_id}
@@ -421,43 +475,51 @@ class CapitalPlanService:
             "plan": plan_dict(plan),
             "envelopes": envelope_dicts(await self.repo.list_envelopes(plan.id)),
             "items": [item_dict(i) for i in items],
+            "restricted": [item_dict(i) for i in restricted],
             "baseline_count": await self.repo.count_baselines(plan.id),
             "project_currencies": currencies,
         }
 
-    async def summary(self, scenario_id: uuid.UUID) -> dict[str, Any]:
+    async def summary(self, scenario_id: uuid.UUID, user_id: str | None = None) -> dict[str, Any]:
         scenario = await self.get_scenario(scenario_id)
         plan = await self.get_plan(scenario.plan_id)
-        items = await self.repo.list_items(scenario_id)
-        payload = await self._payload(plan, items)
-        result = logic.summarise(payload["plan"], payload["envelopes"], payload["items"])
+        items, restricted = await self._split_items(scenario_id, await self._scope(user_id))
+        payload = await self._payload(plan, items, restricted)
+        result = logic.summarise(payload["plan"], payload["envelopes"], payload["items"], payload["restricted"])
         result["unfunded"] = [str(i.id) for i in items if i.status == "proposed"]
         result["findings"] = await run_rules(payload)
         return result
 
-    async def autofund(self, scenario_id: uuid.UUID) -> dict[str, Any]:
+    async def autofund(self, scenario_id: uuid.UUID, user_id: str | None = None) -> dict[str, Any]:
         """A funding suggestion. Nothing is written; the user applies it separately."""
         scenario = await self.get_scenario(scenario_id)
         plan = await self.get_plan(scenario.plan_id)
-        items = await self.repo.list_items(scenario_id)
-        payload = await self._payload(plan, items)
+        items, restricted = await self._split_items(scenario_id, await self._scope(user_id))
+        payload = await self._payload(plan, items, restricted)
         return {
-            "items": logic.autofund(payload["envelopes"], payload["items"]),
+            "items": logic.autofund(payload["envelopes"], payload["items"], payload["restricted"]),
             "findings": await run_rules(payload),
         }
 
-    async def compare(self, plan_id: uuid.UUID, a: uuid.UUID, b: uuid.UUID) -> dict[str, Any]:
+    async def compare(
+        self, plan_id: uuid.UUID, a: uuid.UUID, b: uuid.UUID, user_id: str | None = None
+    ) -> dict[str, Any]:
         plan = await self.get_plan(plan_id)
         await self.get_scenario(a, plan_id)
         await self.get_scenario(b, plan_id)
         envelopes = envelope_dicts(await self.repo.list_envelopes(plan_id))
-        items_a = [item_dict(i) for i in await self.repo.list_items(a)]
-        items_b = [item_dict(i) for i in await self.repo.list_items(b)]
-        return logic.compare(plan_dict(plan), envelopes, items_a, items_b)
+        scope = await self._scope(user_id)
+        shown_a, restricted_a = await self._split_items(a, scope)
+        shown_b, restricted_b = await self._split_items(b, scope)
+        return logic.compare(
+            plan_dict(plan),
+            envelopes,
+            *([item_dict(i) for i in rows] for rows in (shown_a, shown_b, restricted_a, restricted_b)),
+        )
 
     # ── Export ─────────────────────────────────────────────────────────────
 
-    async def export_xlsx(self, scenario_id: uuid.UUID, locale: str) -> bytes:
+    async def export_xlsx(self, scenario_id: uuid.UUID, locale: str, user_id: str | None = None) -> bytes:
         """The scenario as a workbook with the plan years as columns."""
         from openpyxl import Workbook
         from openpyxl.styles import Font
@@ -469,9 +531,9 @@ class CapitalPlanService:
 
         scenario = await self.get_scenario(scenario_id)
         plan = await self.get_plan(scenario.plan_id)
-        items = await self.repo.list_items(scenario_id)
-        payload = await self._payload(plan, items)
-        summary = logic.summarise(payload["plan"], payload["envelopes"], payload["items"])
+        items, restricted = await self._split_items(scenario_id, await self._scope(user_id))
+        payload = await self._payload(plan, items, restricted)
+        summary = logic.summarise(payload["plan"], payload["envelopes"], payload["items"], payload["restricted"])
         spend_by_id = {row["id"]: row["spend"] for row in summary["items"]}
         years = summary["years"]
 
@@ -496,8 +558,11 @@ class CapitalPlanService:
                 ]
             )
         ws.append([])
-        for key, field in (("envelope", "envelope"), ("demand", "demand"), ("gap", "gap")):
-            ws.append([word(f"row.{key}"), "", "", "", *[Decimal(r[field]) for r in summary["rows"]]])
+        lines = ["envelope", "demand", "gap"]
+        if payload["restricted"]:
+            lines.insert(2, "restricted_demand")
+        for field in lines:
+            ws.append([word(f"row.{field}"), "", "", "", *[Decimal(r[field]) for r in summary["rows"]]])
             for cell in ws[ws.max_row]:
                 cell.font = Font(bold=True)
         for row in ws.iter_rows(min_row=4, min_col=4):

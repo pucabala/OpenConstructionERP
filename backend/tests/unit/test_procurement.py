@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
@@ -94,6 +95,11 @@ class _StubPORepo:
             for k, v in kwargs.items():
                 setattr(po, k, v)
             po.updated_at = datetime.now(UTC)
+
+    async def number_taken(self, project_id: uuid.UUID, po_number: str, *, exclude_id: uuid.UUID | None = None) -> bool:
+        return any(
+            r.project_id == project_id and r.po_number == po_number and r.id != exclude_id for r in self.rows.values()
+        )
 
     async def next_po_number(self, project_id: uuid.UUID) -> str:
         self._counter += 1
@@ -279,12 +285,12 @@ async def test_create_po_persists_items_and_reaggregates_totals() -> None:
     by_desc = {it.description: it for it in persisted}
     assert by_desc["Cement"].quantity == "100"
     assert by_desc["Cement"].unit_rate == "120"
-    assert by_desc["Cement"].amount == "12000"
-    assert by_desc["Sand"].amount == "2000"
+    assert Decimal(by_desc["Cement"].amount) == Decimal("12000")
+    assert Decimal(by_desc["Sand"].amount) == Decimal("2000")
 
     # Aggregated totals: 100*120 + 50*40 = 14000, tax=0
-    assert po.amount_subtotal == "14000"
-    assert po.amount_total == "14000"
+    assert Decimal(po.amount_subtotal) == Decimal("14000")
+    assert Decimal(po.amount_total) == Decimal("14000")
 
     # Returned PO carries the items collection (no longer dropped)
     assert len(po.items) == 2

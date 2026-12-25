@@ -1,0 +1,78 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      synced: ${{ steps.sync.outputs.synced }}
+      build_backend: ${{ steps.sync.outputs.build_backend }}
+      build_frontend: ${{ steps.sync.outputs.build_frontend }}
+    steps:
+      - name: Checkout fork main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Fetch upstream and merge if behind
+        id: sync
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/datadrivenconstruction/OpenConstructionERP.git
+          git fetch upstream main
+
+          BEHIND=$(git rev-list --count HEAD..upstream/main)
+          if [ "$BEHIND" -eq 0 ]; then
+            echo "Already up to date with upstream/main."
+            echo "synced=false" >> "$GITHUB_OUTPUT"
+            echo "build_backend=false" >> "$GITHUB_OUTPUT"
+            echo "build_frontend=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          OLD_SHA=$(git rev-parse HEAD)
+          git merge --no-edit upstream/main
+
+          CHANGED=$(git diff --name-only "$OLD_SHA" HEAD)
+          if echo "$CHANGED" | grep -qE '^(backend/|modules/|packages/|packs/|data/|deploy/docker/Dockerfile\.unified$)'; then
+            echo "build_backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if echo "$CHANGED" | grep -qE '^(frontend/|deploy/docker/Dockerfile\.frontend$)'; then
+            echo "build_frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          git push origin main
+          echo "synced=true" >> "$GITHUB_OUTPUT"
+
+  build-backend:
+    needs: sync
+    if: needs.sync.outputs.build_backend == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-backend.yml
+
+  build-frontend:
+    needs: sync
+    if: needs.sync.outputs.build_frontend == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-frontend.yml

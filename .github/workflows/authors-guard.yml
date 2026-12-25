@@ -12,6 +12,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -20,6 +24,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-${{ github.ref_type == 'tag' && 1 || 2 }}
+      queue: max
     runs-on: ubuntu-latest
     steps:
       - name: Verify every commit in the PR is first-party

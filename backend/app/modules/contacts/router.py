@@ -38,6 +38,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.upload_guards import reject_if_xlsx_bomb
+from app.core.upload_limits import read_upload_limited
 from app.dependencies import CurrentUserId, RequirePermission, SessionDep, verify_project_access
 from app.modules.contacts.models import Contact
 from app.modules.contacts.schemas import (
@@ -260,6 +261,7 @@ async def search_contacts(
     q: str = Query(..., min_length=1, max_length=200),
     contact_type: str | None = Query(default=None),
     is_active: bool = Query(default=True),
+    companies_only: bool = Query(default=False, description="Only contacts that are a company, not a person"),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
     user_id: CurrentUserId = None,  # type: ignore[assignment]
@@ -276,6 +278,7 @@ async def search_contacts(
         contact_type=contact_type,
         is_active=is_active,
         owner_id=owner_filter,
+        companies_only=companies_only,
         offset=offset,
         limit=limit,
     )
@@ -730,7 +733,7 @@ async def import_contacts_file(
         )
 
     # Read file content
-    content = await file.read()
+    content = await read_upload_limited(file, "list", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

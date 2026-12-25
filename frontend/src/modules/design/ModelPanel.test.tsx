@@ -173,7 +173,9 @@ describe('ModelPanel', () => {
     await waitFor(() => expect(fetchGeneration.mock.calls.length).toBeGreaterThan(before));
     expect(screen.queryByRole('link', { name: 'Open acceptance' })).toBeNull();
     api.gen = { enabled: true, reason: null, job: { job_id: 'j1', status: 'done', progress: 1, log_tail: [], revision_id: 'r9' } };
-    const link = await screen.findByRole('link', { name: 'Open acceptance' }, { timeout: 5000 });
+    // the poll fires on a 2s wall clock; drive the same refetch directly so no real time is waited on
+    await client.refetchQueries({ queryKey: ['design-generation', 'p1'] });
+    const link = await screen.findByRole('link', { name: 'Open acceptance' });
     expect(link).toHaveAttribute('href', '/design/acceptance?revision=r9');
   });
 
@@ -289,10 +291,12 @@ describe('ModelPanel', () => {
     const user = await mount();
     const floors = await screen.findByLabelText('Storeys above ground');
     expect(await screen.findByTestId('model-preview')).toHaveTextContent('Preview — simplified; the revision is built by the generator');
+    // the first frame is on screen before the edit: clearing the field drops it, and the same geometry must come back
+    await screen.findByTestId('model-preview-counts');
     await user.clear(floors);
     await user.type(floors, '5');
     // debounced: the dry-run brief for the last value only goes to the worker
-    await waitFor(() => expect(api.preview).toHaveBeenLastCalledWith('p1', 4, { '/massing/floors_above': 5 }));
+    await waitFor(() => expect(api.preview).toHaveBeenLastCalledWith('p1', 4, { '/massing/floors_above': 5 }, expect.any(AbortSignal)));
     await waitFor(() => expect(screen.getByTestId('model-preview-counts')).toHaveTextContent('IfcWall 2'));
     expect(screen.getByTestId('model-preview-counts')).toHaveTextContent('IfcFooting 1');
     expect(JSON.parse(seen.filter((m) => m.type === 'gen').at(-1)!.brief!)).toEqual({ values: { '/massing/floors_above': 5 } });

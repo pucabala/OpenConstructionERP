@@ -4,15 +4,23 @@ on:
   branch_protection_rule:
   schedule:
     - cron: "23 4 * * 2"
-  push:
-    branches: [main]
+  # Not on every push to main: the score moves with repository settings and
+  # releases, not with commits. Release candidates can be scored by hand.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analysis:
     name: Scorecard analysis
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-1
+      queue: max
     runs-on: ubuntu-latest
     permissions:
       security-events: write
@@ -41,6 +49,6 @@ jobs:
           retention-days: 5
 
       - name: Upload to code-scanning
-        uses: github/codeql-action/upload-sarif@4bfa242aa49c5f7c6770b98670d354a7dfac05f8 # v3
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: results.sarif

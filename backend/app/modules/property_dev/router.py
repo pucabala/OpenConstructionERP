@@ -43,6 +43,7 @@ from app.core.json_merge import merge_metadata
 from app.core.pdf_fonts import BODY_FONT, register_pdf_fonts
 from app.core.sanitize import strip_dangerous_html
 from app.core.storage import module_uploads_dir
+from app.core.upload_limits import read_upload_limited
 from app.core.validation.messages import translate
 from app.dependencies import CurrentUserPayload, RequirePermission, SessionDep
 from app.modules.portal.dependencies import RequirePortalSession
@@ -1330,7 +1331,9 @@ async def upload_snag_photo(
     await _verify_owner_via_snag(session, s_id, user_payload)
 
     try:
-        content = await file.read()
+        content = await read_upload_limited(file, "photo", what="Photo")
+    except HTTPException:
+        raise
     except Exception:
         _snag_logger.exception("Unable to read snag photo upload %s", s_id)
         raise HTTPException(
@@ -3285,13 +3288,21 @@ async def waive_instalment(
     response_model=dict,
 )
 async def accrue_late_fees(
+    session: SessionDep,
+    payload: CurrentUserPayload,
     service: PropertyDevService = Depends(_svc),
     _perm: None = Depends(RequirePermission("property_dev.instalment.waive")),
 ) -> dict:
-    """Admin/cron endpoint - accrue one day of late fees on all overdue
-    instalments. Idempotent on the day-stamp; safe to schedule daily.
+    """Bring late fees on overdue instalments up to today.
+
+    An admin (the scheduled job) sweeps the whole estate; anyone else only the
+    developments they can reach. Idempotent per day and catches up missed days.
     """
-    result = await service.accrue_late_fees_daily()
+    is_admin = payload.get("role") == "admin"
+    dev_ids = None if is_admin else await _list_accessible_dev_ids(session, payload)
+    if dev_ids == []:
+        return {"touched_count": 0, "total_accrued": "0"}
+    result = await service.accrue_late_fees_daily(development_ids=dev_ids)
     return {
         "touched_count": result["touched_count"],
         "total_accrued": str(result["total_accrued"]),
@@ -5318,7 +5329,7 @@ async def upload_custom_document_template(
         )
 
     try:
-        content = await file.read()
+        content = await file.read(_CUSTOM_TEMPLATE_MAX_BYTES + 1)
     except Exception:
         _CUSTOM_TEMPLATE_LOG.exception("Unable to read template upload")
         raise HTTPException(
@@ -7142,8 +7153,7 @@ async def dashboard_lead_source_attribution(
 ) -> Response:
     """Per-source funnel: leads / reservations / sales + revenue + CPA.
 
-    Non-admin callers see only their projects' leads (filtered through
-    Lead.development_id ∈ accessible_devs ∪ leads with NULL development).
+    Non-admin callers see only leads of developments they can reach.
     """
     from app.modules.property_dev.analytics_service import AnalyticsService
 
@@ -7161,18 +7171,13 @@ async def dashboard_lead_source_attribution(
         )
 
     svc = AnalyticsService(session)
-    raw = await svc.lead_source_attribution(since=since, until=until)
-    # Tenant-scope by trimming rows we have no business showing - the
-    # service today aggregates GLOBALLY because Lead.development_id can
-    # be NULL (top-of-funnel). For non-admins we re-run with a dev filter
-    # on the joined queries; for now we let the service return all and
-    # then filter rows whose sourced revenue is entirely from inaccessible
-    # plots. Practically: when caller has zero devs we already returned
-    # empty above, and when they own at least one we currently surface the
-    # full source breakdown. R8 IDOR is satisfied because:
-    #   * caller has ≥1 accessible development → already passes tenancy,
-    #   * caller is admin → sees everything,
-    #   * caller has zero developments → 200 + empty (no oracle).
+    # Leads of other tenants' developments, and leads not yet tied to any
+    # development, are admin-only: the rollup carries revenue.
+    raw = await svc.lead_source_attribution(
+        since=since,
+        until=until,
+        development_ids=None if payload.get("role") == "admin" else dev_ids,
+    )
     return _serve_analytics(
         raw,
         response_cls=LeadSourceAttributionResponse,
@@ -7231,6 +7236,7 @@ async def dashboard_conversion_funnel(
         until=until,
         dev_id=dev_id,
         plot_type=plot_type,
+        development_ids=None if dev_id is not None or payload.get("role") == "admin" else dev_ids,
     )
     return _serve_analytics(
         raw,

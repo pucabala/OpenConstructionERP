@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Tabel {table} heeft een koprij.",
   "document_tables.rules.header_fail": "Tabel {table} heeft geen koprij; de kolommen zijn genummerd.",
   "costs.catalog_name_unavailable": "Deze naam kan niet worden gebruikt voor een nieuwe catalogus. Kies een andere naam.",
+  "costs.region_outside_catalog": "De regio van een item in een catalogus moet de regio van de catalogus zelf zijn.",
+  "takeoff.proposal_not_accepted": "Accepteer deze voorgestelde meting voordat u die in een bestek opneemt.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Open-source bouwkostencalculatie"
@@ -187,7 +189,25 @@
         "empty": "De twee ramingen zijn identiek.",
         "total": "Totaal"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Offerteniveaus: kostenverdeling per niveau",
+      "title_positions": "Offerteniveaus per post",
+      "tier_low": "Laag niveau",
+      "tier_mid": "Middenniveau",
+      "tier_high": "Hoog niveau",
+      "cat_material_main": "Hoofdmaterialen",
+      "cat_material_auxiliary": "Hulpmaterialen",
+      "cat_labour": "Arbeid",
+      "cat_equipment": "Materieel",
+      "cat_subcontract": "Onderaanneming",
+      "cat_site_costs": "Bouwplaatskosten",
+      "cat_markups": "Opslagen en belastingen",
+      "cat_other": "Overig en niet toegewezen",
+      "col_category": "Kostencategorie",
+      "empty": "Geen geprijsde posten in deze ramingen."
+    },
+    "markup_negative_percentage": "Een negatief percentage is alleen toegestaan op een regel voor inschrijvingsaanpassing (een bod onder de prijslijst)."
   },
   "costs": {
     "title": "Prijsdatabase",
@@ -408,7 +428,11 @@
     "committed": "Vastgelegd",
     "actual": "Werkelijk",
     "forecast": "Prognose",
-    "variance": "Afwijking"
+    "variance": "Afwijking",
+    "errors": {
+      "payment_settles_nothing": "Deze betaling zou niets vereffenen: er staat niets meer open op de factuur, of bedrag en inhouding zijn allebei nul.",
+      "claim_not_found": "Termijnstaat niet gevonden"
+    }
   },
   "procurement": {
     "title": "Inkoop",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Onderaannemer",
       "type_kickoff": "Startvergadering",
       "type_closeout": "Oplevering",
-      "type_commercial": "Commercieel"
+      "type_commercial": "Commercieel",
+      "meeting_status": "Status:",
+      "col_name": "Naam",
+      "col_company": "Bedrijf",
+      "attendee_present": "Aanwezig",
+      "attendee_absent": "Afwezig",
+      "attendee_excused": "Afgemeld",
+      "meeting_status_draft": "Concept",
+      "meeting_status_scheduled": "Gepland",
+      "meeting_status_in_progress": "Bezig",
+      "meeting_status_completed": "Afgerond",
+      "meeting_status_cancelled": "Geannuleerd"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Opmerkingen",
         "sig_issued": "Verzonden door",
         "sig_received": "Ontvangen door",
-        "register_filename": "verzendregister"
+        "register_filename": "verzendregister",
+        "item_document": "Document",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Vergunningnr.",
         "offer_subtotal": "Subtotaal {name}",
         "offer_net_total": "Netto totaal",
+        "offer_rounding": "Afronding",
         "offer_tax_on": "{label} {rate}% over {base}",
+        "offer_inclusions": "Inbegrepen",
         "offer_exclusions": "Uitsluitingen",
         "offer_assumptions": "Uitgangspunten",
         "offer_preliminaries": "Voorbereidende werken",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Bij ondertekening",
         "offer_completion": "Bij oplevering",
         "offer_days_after": "{days} dagen na {event}",
+        "offer_on_acceptance": "Bij oplevering",
+        "offer_days_after_acceptance": "{days} dagen na oplevering",
+        "offer_on_activity": "Na de gekoppelde activiteit",
+        "offer_days_after_activity": "{days} dagen na de gekoppelde activiteit",
         "ai_generated": "Door AI gegenereerd",
         "drawing": "Tekening",
         "cost_estimate": "KOSTENRAMING",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} inbegrepen in de prijzen",
         "client": "Opdrachtgever",
         "client_address": "Adres opdrachtgever",
+        "client_tax_id": "Btw-nummer klant",
         "project_number": "Projectnummer",
         "payment_terms": "Betalingsvoorwaarden"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Deze PDF bevat een ingesloten EN 16931-e-factuur (Factur-X / ZUGFeRD). Het ingesloten XML-bestand is het bepalende document.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ",",
-        "group_separator": "."
+        "group_separator": ".",
+        "doc_title_credit_note": "CREDITNOTA",
+        "vat_group": "btw {category} {rate}% over {basis}",
+        "vat_exemption": "Reden btw-vrijstelling: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Geen"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Betalingsaanvraag en betalingscertificaat",
+        "doc_title": "Betalingsaanvraag (regelvolgorde G702/G703)",
+        "notice": "Genummerd in de regelvolgorde van G702/G703. Dit is geen gepubliceerd AIA-formulier.",
+        "contractor_statement": "De aannemer bevestigt dat deze aanvraag het uitgevoerde werk en de opgeslagen materialen aan het einde van bovenstaande periode toont, gewaardeerd tegen contractprijzen, dat onderaannemers en leveranciers hun deel van eerdere betalingen hebben ontvangen, en vraagt om betaling van regel 8.",
+        "certifier_statement": "De certificeerder heeft deze aanvraag getoetst aan de voortgang op de bouwplaats en de aangeleverde gegevens en adviseert tot betaling van het gecertificeerde bedrag. Ondertekening wijzigt geen recht of plicht onder het contract.",
+        "signature": "Handtekening",
+        "name_and_title": "Naam en functie",
+        "date": "Datum",
+        "notary_state": "Staat / county",
+        "notary_sworn": "Beëdigd voor mij op",
+        "notary_public": "Notaris",
+        "notary_commission": "Bevoegdheid verloopt",
+        "change_previous": "Goedgekeurd in eerdere perioden",
+        "change_this_period": "Goedgekeurd in deze periode",
+        "change_later": "Goedgekeurd na het einde van de periode",
+        "change_undated": "Zonder vastgelegde goedkeuringsdatum",
+        "project": "Project",
+        "project_address": "Projectadres",
+        "owner": "Opdrachtgever",
+        "contractor": "Aannemer",
+        "architect": "Architect / ingenieur",
+        "contract": "Contract",
+        "application_no": "Aanvraag nr.",
+        "application_date": "Datum aanvraag",
+        "period_from": "Periode van",
+        "period_to": "Periode tot",
+        "contract_date": "Contractdatum",
+        "currency": "Valuta",
+        "line_1": "1. Oorspronkelijke contractsom",
+        "line_2": "2. Nettowijziging door wijzigingsopdrachten",
+        "line_3": "3. Contractsom tot nu toe (1 + 2)",
+        "line_4": "4. Totaal uitgevoerd en opgeslagen tot nu toe",
+        "line_5": "5. Inhouding",
+        "line_5a": "a. op uitgevoerd werk",
+        "line_5b": "b. op opgeslagen materiaal",
+        "line_6": "6. Totaal verdiend minus inhouding (4 - 5)",
+        "line_7": "7. Minus eerdere betalingscertificaten",
+        "line_8": "8. Nu verschuldigde betaling",
+        "line_9": "9. Resterend saldo inclusief inhouding",
+        "change_orders": "Wijzigingsopdrachten",
+        "additions": "Toevoegingen",
+        "deductions": "Aftrekposten",
+        "totals": "Totalen",
+        "net_change_line2": "Nettowijziging (regel 2)",
+        "net_change": "Nettowijziging",
+        "schedule_note": "De bestekspecificatie telt op tot {total}, dat is {difference} van regel 3.",
+        "certification": "Certificering",
+        "notary": "Notaris",
+        "certified_by": "Gecertificeerd door",
+        "certified_on": "Gecertificeerd op",
+        "architect_certified": "Gecertificeerd door architect",
+        "owner_certified": "Gecertificeerd door opdrachtgever",
+        "amount_certified": "Gecertificeerd bedrag",
+        "continuation_sheet": "Vervolgblad",
+        "col_item": "Post",
+        "col_description": "Omschrijving van het werk",
+        "col_scheduled": "Geplande waarde",
+        "col_previous": "Uit eerder",
+        "col_this_period": "Deze periode",
+        "col_stored": "Opgeslagen",
+        "col_total_completed": "Totaal uitgevoerd",
+        "col_balance": "Resterend",
+        "col_retainage": "Inhouding",
+        "col_retainage_work": "I, op uitgevoerd werk",
+        "col_retainage_stored": "I, op opgeslagen materiaal",
+        "grand_total": "Eindtotaal",
+        "schedule_less_line3": "Bestekspecificatie minus regel 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Opleveringsdossier",
+        "default_title": "Digitale overdracht en opleveringsdossier",
+        "default_project": "Project",
+        "project_type": "Projecttype",
+        "built": "Opgesteld",
+        "banner_ready": "KLAAR - {pct}% voltooid - alle vereiste onderdelen gecontroleerd",
+        "banner_open": "{pct}% voltooid - {missing} vereist(e) onderdeel/onderdelen open",
+        "required_items": "Vereiste onderdelen",
+        "delivered": "Geleverd",
+        "checklist": "Controlelijst",
+        "col_item": "Onderdeel",
+        "col_status": "Status",
+        "col_evidence": "Bewijs",
+        "col_verified": "Gecontroleerd",
+        "outstanding": "Openstaande vereiste onderdelen",
+        "name_punch": "Afwerking van opleverpunten",
+        "title_punch": "Bewijs van afgewerkte opleverpunten",
+        "name_inspection": "Eindinspectiecertificaten",
+        "title_inspection": "Eindinspectiecertificaten",
+        "name_commissioning": "Inbedrijfstellingscertificaten",
+        "title_commissioning": "Test- en inbedrijfstellingscertificaten"
+      },
+      "labels": {
+        "status": {
+          "empty": "Leeg",
+          "bound": "Gekoppeld",
+          "verified": "Gecontroleerd"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Variantenbeoordeling",
+        "sheet_trade": "Per discipline",
+        "title_appraisal": "Beoordeling van ontwerpvarianten - {name}",
+        "file_prefix": "Beoordeling van ontwerpvarianten",
+        "file_fallback": "beoordeling",
+        "meta_matrix": "Vergelijkingsvaluta: {ccy}    Basis: {baseline}    Varianten: {count}    Opgesteld: {generated}",
+        "section_options": "Varianten",
+        "h_no": "Nr.",
+        "h_option": "Variant",
+        "h_direct": "Directe kosten",
+        "h_markups": "Opslagen",
+        "h_total": "Totaal",
+        "h_delta": "Verschil met basis",
+        "h_delta_pct": "Verschil %",
+        "h_cost_m2": "Kosten per m2",
+        "h_gfa": "BVO (m2)",
+        "h_duration": "Duur (dagen)",
+        "h_finish": "Einde",
+        "h_delta_days": "Verschil in dagen met basis",
+        "h_carbon": "Ingebedde koolstof A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Koolstof per m2 (kgCO2e/m2)",
+        "h_elements": "Elementen",
+        "h_positions": "Posten",
+        "h_validation": "Validatie",
+        "h_note": "Opmerking",
+        "role_baseline": "Basis",
+        "role_recommended": "Aanbevolen",
+        "role_linked": "Gekoppelde raming",
+        "no_options": "Nog geen varianten in deze set.",
+        "section_recommendation": "Aanbeveling",
+        "recommended_option": "Aanbevolen variant",
+        "none": "Geen",
+        "confidence": "Zekerheid (0-1)",
+        "basis": "Grondslag",
+        "fairness_heading": "Eerlijkheidscontrole: {status}",
+        "h_severity": "Ernst",
+        "h_check": "Controle",
+        "fairness_ok": "OK",
+        "fairness_none": "Er zijn geen eerlijkheidsbezwaren gesignaleerd.",
+        "title_trade": "Kosten per discipline - {name}",
+        "meta_trade": "Vergelijkingsvaluta: {ccy}    Disciplines: {count}    Opgesteld: {generated}",
+        "section_trade": "Kosten per discipline (één kolom per variant)",
+        "h_trade": "Discipline",
+        "h_classification": "Classificatie",
+        "h_base_qty": "Basishoeveelheid",
+        "h_base_unit": "Basiseenheid",
+        "total": "TOTAAL",
+        "no_trade_rows": "Nog geen geprijsde posten in enige variant.",
+        "unclassified": "Niet geclassificeerd",
+        "reason.lowestCostPerM2": "Laagste kosten per m2 van de geprijsde varianten.",
+        "reason.lowestTotal": "Laagste totaal van de geprijsde varianten.",
+        "reason.onlyOption": "De enige geprijsde variant in de set.",
+        "reason.none": "Geen variant kon worden geprijsd, dus er is nog geen aanbeveling.",
+        "fairness.singleOption": "Slechts één variant in de set, dus er is niets om mee te vergelijken.",
+        "fairness.noBaseline": "Er is geen basisvariant gekozen, dus de verschillen worden niet getoond.",
+        "fairness.unpricedOptions": "{count} variant(en) zijn nog niet geprijsd en tellen als nul.",
+        "fairness.mixedCurrencyOption": "{count} variant(en) mengen valuta's in hun eigen begroting; elk totaal is vóór het optellen naar de vergelijkingsvaluta omgerekend, nooit gemengd.",
+        "fairness.comparisonCurrencyUnavailable": "De gevraagde vergelijkingsvaluta {requested} kon niet worden toegepast; de bedragen staan in {used}.",
+        "fairness.missingGfa": "Minstens één geprijsde variant heeft geen bruto vloeroppervlak, dus de kosten per m2 zijn niet betekenisvol.",
+        "fairness.mixedGfa": "Varianten gebruiken verschillende bruto vloeroppervlakken, lees de kosten per m2 dus met voorzichtigheid.",
+        "fairness.validationPending": "Er is nog geen variant gevalideerd.",
+        "fairness.partialProgramme": "{answered} van {total} varianten koppelen een planning, dus de kolom duur rangschikt niet de hele set.",
+        "fairness.partialCarbon": "{answered} van {total} varianten koppelen een koolstofinventaris, dus de koolstofkolom rangschikt niet de hele set."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Waarschuwingen",
+          "error": "Aandacht nodig",
+          "pending": "In behandeling"
+        },
+        "severity": {
+          "error": "Fout",
+          "warning": "Waarschuwing",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Discipline",
+          "none": "Niet geclassificeerd"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Transmittal {number}",
+        "heading": "DEKBLAD VAN DE TRANSMITTAL",
+        "number": "Nummer",
+        "subject": "Onderwerp",
+        "reason": "Reden",
+        "sent_at": "Verzonden op",
+        "status": "Status",
+        "notes": "Opmerkingen",
+        "items": "Onderdelen",
+        "recipients": "Ontvangers",
+        "no_items": "Geen onderdelen.",
+        "no_recipients": "Geen ontvangers.",
+        "col_kind": "Soort",
+        "col_name": "Naam",
+        "col_version": "Versie",
+        "col_email": "E-mail",
+        "col_role": "Rol",
+        "generated_by": "Gegenereerd door OpenConstructionERP - Bestandstransmittals."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Opgesteld {timestamp}",
+        "no_data": "(geen gegevens)",
+        "no_rows": "(geen rijen)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Met de knop hieronder opent u de staat van hoeveelheden. Vul uw eenheidsprijzen online in, sla een concept op wanneer u wilt en dien uw offerte voor de uiterste datum in. Een account is niet nodig.",
       "link_personal": "Deze link is persoonlijk voor uw bedrijf. Stuur hem alstublieft niet door.",
       "cta": "Staat openen en prijzen invullen",
-      "no_link": "Bekijk de stukken en stuur ons uw offerte voor de bovengenoemde uiterste datum."
+      "no_link": "Bekijk de stukken en stuur ons uw offerte voor de bovengenoemde uiterste datum.",
+      "reminder": "Herinnering: de uiterste inleverdatum nadert en wij hebben uw offerte nog niet ontvangen."
     },
     "notification_email": {
       "greeting": "Beste {name},",
@@ -2540,6 +2806,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "De AI-API-sleutel is ongeldig of verlopen. Open Instellingen > AI en werk de sleutel bij.",
       "model_outdated": "De naam van het AI-model is verouderd of niet beschikbaar. Open Instellingen > AI en stel een actueel geldige modelnaam in voor uw provider.",
       "not_configured": "AI is niet ingesteld. Stel een AI-provider in via Instellingen."
     }
@@ -2881,6 +3148,7 @@
       "row": {
         "envelope": "Jaarbudget",
         "demand": "Vraag",
+        "restricted_demand": "waarvan in projecten die u niet kunt openen",
         "gap": "Tekort"
       }
     }
@@ -2915,5 +3183,71 @@
     "unassigned": "Punt '{title}' is open en aan niemand toegewezen",
     "stale": "Punt '{title}' is gemeld op {raised}; de huidige revisie is {current}",
     "urgent_no_due": "Spoedpunt '{title}' heeft geen deadline"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Deze lead is al geconverteerd.",
+    "portal_document_no_access": "U hebt geen toegang tot dit document.",
+    "portal_document_file_missing": "Dit bestand bestaat niet meer.",
+    "portal_document_file_gone": "Dit bestand is niet meer op de server opgeslagen.",
+    "crm_stage_not_found": "Pijplijnfase niet gevonden",
+    "crm_deal_created_closed": "Een deal wordt open aangemaakt. Gebruik Gewonnen of Verloren om hem af te sluiten.",
+    "crm_closing_stage": "Een open deal kan niet in een gewonnen of verloren fase staan. Gebruik Gewonnen of Verloren.",
+    "portal_user_suspended": "Deze portaalgebruiker is geschorst. Activeer deze eerst opnieuw.",
+    "portal_document_not_found": "Document niet gevonden",
+    "portal_handover_item_not_found": "Opleveringsitem niet gevonden",
+    "po_number_locked": "Bestelling {number} heeft status {status}; het nummer kan alleen worden gewijzigd zolang het een concept is.",
+    "po_number_taken": "Bestelnummer '{number}' bestaat al in dit project.",
+    "po_invoice_already_created": "Factuur {number} is al aangemaakt op basis van inkooporder {po_number}. Open deze in Financiën in plaats van hem opnieuw aan te maken.",
+    "position_not_found": "Post niet gevonden",
+    "trade_template_unknown": "Onbekende bouwdeelsjabloon",
+    "layout_not_found": "Indeling niet gevonden",
+    "document_kind_unknown": "Onbekend documenttype",
+    "chat_session_not_found": "Chatsessie niet gevonden",
+    "chat_message_not_found": "Chatbericht niet gevonden",
+    "award_package_no_boq": "Het pakket heeft geen gekoppelde hoeveelheidsstaat om de prijzen naar terug te schrijven",
+    "award_package_status": "Een pakket met status {status} kan niet worden gegund",
+    "award_bid_status": "Een inschrijving met status {status} kan niet worden gegund",
+    "upload_lost": "De upload is verloren gegaan. Stuur het bestand opnieuw.",
+    "rfi_answer_via_respond": "Gebruik de actie Beantwoorden om een informatieaanvraag (RFI) te beantwoorden.",
+    "rfi_close_needs_response": "Een informatieaanvraag (RFI) kan niet worden gesloten zonder officieel antwoord.",
+    "rfi_close_bad_status": "Een informatieaanvraag (RFI) met status '{status}' kan niet worden gesloten.",
+    "ncr_close_via_action": "Sluit een afwijkingsrapport (NCR) met de actie Sluiten, niet door de status te wijzigen.",
+    "submittal_submit_via_action": "Dien een indiening in met de actie Indienen, niet door de status te wijzigen.",
+    "diary_already_exists": "Het dagboek voor project {project_id} op {diary_date} bestaat al.",
+    "punch_reopen_reason_required": "Geef aan waarom dit item opnieuw wordt geopend.",
+    "bid_status_fixed_after_award": "Dit aanbestedingspakket heeft de status {status}; de status van het winnende bod kan niet meer worden gewijzigd.",
+    "bid_has_no_price": "Dit bod bevat geen prijs en kan niet worden gegund.",
+    "change_order_link_other_project": "Een gekoppelde inkooporder of RFI hoort bij een ander project.",
+    "locale_unsupported": "De taal '{locale_code}' is niet beschikbaar. Kies een van de talen die in Instellingen worden aangeboden.",
+    "timezone_unknown": "Tijdzone '{zone}' is onbekend. Gebruik een IANA-naam zoals Europe/Berlin.",
+    "duplicate_record": "Dit record bestaat al. Wijzig de waarde die uniek moet zijn, of bewerk het bestaande record.",
+    "validation_rules_not_loaded": "De validatieregels '{rule_set}' zijn op deze installatie niet geladen.",
+    "propdev_payment_on_cancelled_schedule": "Het betalingsschema is geannuleerd, dus er kunnen geen betalingen op de termijnen worden geboekt.",
+    "timesheet_changed_concurrently": "Deze urenstaat is zojuist door iemand anders gewijzigd. Laad hem opnieuw om de huidige status te zien.",
+    "document_revision_archived": "Dit document is gearchiveerd. Aan gearchiveerde documenten kan geen nieuwe revisie worden toegevoegd.",
+    "attachment_too_large": "De bijlage is te groot (maximaal {max_mb} MB).",
+    "transmittal_item_outside_project": "Een regel van de transmittal verwijst naar een document of revisie buiten dit project.",
+    "permit_window_ended": "Het werkvenster van deze vergunning is verstreken. Maak een nieuwe vergunning aan voor het werk.",
+    "permit_self_approval": "Een vergunning kan niet worden goedgekeurd door degene die haar heeft aangevraagd.",
+    "permit_jsa_other_project": "De gekoppelde taakrisicoanalyse hoort bij een ander project.",
+    "gaeb_file_type_unsupported": "Bestandstype wordt niet ondersteund. Upload een GAEB XML-bestand (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Het geüploade bestand is leeg.",
+    "ai_agents_project_halted": "Alle agents zijn gestopt in dit project. Er kan geen run starten.",
+    "ai_agents_run_already_applied": "Deze voorstellen zijn al op deze begroting toegepast. Opnieuw toepassen zou elke regel dupliceren.",
+    "photo_too_large": "Foto te groot (max. {max_mb} MB). Verklein de afbeelding of upload deze in een lagere resolutie.",
+    "user_not_found": "Gebruiker niet gevonden",
+    "form_template_archived": "Een gearchiveerd sjabloon kan niet worden ingevuld.",
+    "calibration_tenant_write_required": "Het wijzigen van een organisatiebrede kalibratie vereist qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Specificatiecode '{code}' bestaat al",
+      "procured_no_delete": "Een bestelde specificatie kan niet worden verwijderd",
+      "positions_not_in_project": "Sommige posten horen niet bij dit project",
+      "already_candidate": "Dit artikel is al een kandidaat",
+      "reject_approved_candidate": "Keur eerst een andere kandidaat goed voordat u deze afwijst",
+      "attachment_not_of_item": "De bijlage hoort niet bij dit artikel",
+      "procure_needs_approval": "Alleen een goedgekeurde specificatie kan als besteld worden gemarkeerd"
+    }
   }
 }

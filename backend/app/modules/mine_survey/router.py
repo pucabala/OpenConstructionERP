@@ -46,6 +46,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
+from app.core.content_disposition import attachment_disposition
 from app.core.document_locale import normalize_document_locale
 from app.core.i18n import SUPPORTED_LOCALES
 from app.dependencies import CurrentUserId, RequirePermission, SessionDep, verify_project_access
@@ -304,18 +305,19 @@ async def certify(
 async def report_pdf(
     period_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId, locale: str = _LOCALE
 ) -> Response:
+    from app.core.regional_format import project_country  # noqa: PLC0415
     from app.modules.mine_survey.report_pdf import build_period_report  # noqa: PLC0415
     from app.modules.projects.models import Project  # noqa: PLC0415
 
     service, p = await _period(period_id, session, user_id)
     data = await service.report_data(p, locale)
     project = await session.get(Project, p.project_id)
-    pdf = build_period_report(data, project.name if project else "")
+    pdf = build_period_report(data, project.name if project else "", project_country(project))
     return Response(
         content=pdf,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="mine-period-{p.label}.pdf"',
+            "Content-Disposition": attachment_disposition(f"mine-period-{p.label}.pdf"),
             "Content-Language": normalize_document_locale(locale, SUPPORTED_LOCALES, "en"),
         },
     )
@@ -465,7 +467,7 @@ async def stake_list(pattern_id: uuid.UUID, session: SessionDep, user_id: Curren
     return Response(
         content=await depth.stake_list(p),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{p.code}-collars.csv"'},
+        headers={"Content-Disposition": attachment_disposition(f"{p.code}-collars.csv")},
     )
 
 

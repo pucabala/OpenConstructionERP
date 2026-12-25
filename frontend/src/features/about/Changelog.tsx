@@ -67,6 +67,41 @@ const UNRELEASED: ChangelogEntry | null = null;
 // carry the long form and are left alone as the record of what shipped.
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '21.1.0',
+    date: '2026-12-24',
+    tag: 'NEW',
+    summary:
+      'Sign-in gains a second factor, the requirement specification, resource levelling and solicitations arrive, and money, dates and access checks are tightened across finance, contracts, procurement and site modules.',
+  },
+  {
+    version: '21.0.0',
+    date: '2026-12-18',
+    tag: 'NEW',
+    summary:
+      'One chat follows you through drawings, models, bills and offers, and proposes measurements and prices that you confirm. Takeoff reads scales, symbols and scanned sheets, and an offer goes from the priced bill to an issued document in the app.',
+  },
+  {
+    version: '20.10.0',
+    date: '2026-12-16',
+    tag: 'NEW',
+    summary:
+      'From drawing to bid in one flow: reliable takeoff scales, an AI takeoff pipeline, subcontractor price rounds and a document chat with citations. Teams see edits live, 4D compares plan with actual, and native e-signature arrives.',
+  },
+  {
+    version: '20.9.0',
+    date: '2026-12-10',
+    tag: 'NEW',
+    summary:
+      'The Design editor sits under one top bar with undo and redo, takeoff finds rooms and reads PDF vectors with scale snapping, and the 4D view repaints only what changed.',
+  },
+  {
+    version: '20.8.0',
+    date: '2026-12-08',
+    tag: 'NEW',
+    summary:
+      'A design revision turns into a bill in one step, the Design editor chats through your AI settings, IFC models sit at their real positions, and estimates stay inside their project.',
+  },
+  {
     version: '20.7.1',
     date: '2026-12-03',
     tag: 'NEW',

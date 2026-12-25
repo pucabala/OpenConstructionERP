@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { BridgeFailure, connectBridge, framePort, modulePort, type HostHandlers, type Port } from './host';
+import { BridgeFailure, aiErrorReply, connectBridge, framePort, modulePort, type HostHandlers, type Port } from './host';
 import { checkMessage, type HostMsg, type OpenMsg } from './protocol';
 
 const PID = '746402cb-14a8-430c-b3b9-9c6908fa75d7';
@@ -207,6 +207,117 @@ describe('connectBridge', () => {
   });
 });
 
+describe('the ERP bar carries the editor title row', () => {
+  it('open asks for it, state reaches the bar, and a bar button becomes a command', async () => {
+    const { port, sent, emit } = memoryPort();
+    const undo = vi.fn();
+    const link = connectBridge(port, handlers({ open: vi.fn(async () => ({ ...OPEN, ui: { title_bar: false } })), undo }));
+    link.command('edit.undo');
+    expect(sent).toEqual([]);
+    emit(READY);
+    await flush();
+    expect(checkMessage(sent[0], 'host')).toEqual([]);
+    emit({ bridge: 1, type: 'state', undo: true, redo: false });
+    expect(undo).toHaveBeenCalledWith({ undo: true, redo: false });
+    link.command('edit.redo');
+    expect(sent.at(-1)).toEqual({ bridge: 1, type: 'command', id: 'edit.redo' });
+    expect(checkMessage(sent.at(-1), 'host')).toEqual([]);
+    expect(checkMessage({ bridge: 1, type: 'command', id: 'file.save_as' }, 'host')).not.toEqual([]);
+    expect(checkMessage({ bridge: 1, type: 'state', undo: 'yes', redo: false }, 'editor')).not.toEqual([]);
+  });
+});
+
+describe('editor AI chat through the ERP', () => {
+  const AI_OPEN: OpenMsg = { ...OPEN, ai: { available: true, chat: true, model: 'anthropic/claude-sonnet-5.5' } };
+  const CHAT = {
+    bridge: 'ddc-web-bridge/1', op: 'chat', model: 'm', max_output_tokens: 4096, temperature: null,
+    messages: [{ role: 'user', parts: [{ type: 'text', text: 'build a 6x6 m carport' }] }],
+    tools: [{ name: 'add_wall', description: 'd', input_schema: { type: 'object' } }],
+  };
+
+  async function asked(over: Partial<HostHandlers>, msg: Record<string, unknown>) {
+    const { port, sent, emit } = memoryPort();
+    connectBridge(port, handlers(over));
+    emit(READY);
+    await flush();
+    emit({ bridge: 1, type: 'ai_request', request_id: 'c1', ...msg });
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    return sent[1] as Extract<HostMsg, { type: 'ai_result' }>;
+  }
+
+  it('open carries the model name and the chat flag, never a key', () => {
+    expect(checkMessage(AI_OPEN, 'host')).toEqual([]);
+    expect(checkMessage({ ...AI_OPEN, ai: { ...AI_OPEN.ai, key: 'sk-x' } }, 'host')).not.toEqual([]);
+    expect(checkMessage({ bridge: 1, type: 'ai_request', request_id: 'c1', action: 'chat', request: CHAT }, 'editor')).toEqual([]);
+  });
+
+  it('hands the envelope to the ERP and returns the reply with tool calls as is', async () => {
+    const reply = {
+      bridge: 'ddc-web-bridge/1', text: '', finish: 'tool_calls', usage: { input_tokens: 10, output_tokens: 5 },
+      tool_calls: [{ id: 't1', name: 'add_wall', args: { length_m: 6 } }],
+    } as const;
+    const aiChat = vi.fn(async () => ({ ...reply }));
+    const r = await asked({ open: vi.fn(async () => AI_OPEN), aiChat }, { action: 'chat', request: CHAT });
+    expect(aiChat).toHaveBeenCalledWith(CHAT);
+    expect(r).toEqual({ bridge: 1, type: 'ai_result', request_id: 'c1', status: 'confirmed', reply });
+    expect(checkMessage(r, 'host')).toEqual([]);
+  });
+
+  it('passes a provider auth error through, and maps an ERP refusal to an editor error kind', async () => {
+    const authReply = { bridge: 'ddc-web-bridge/1', error: { kind: 'auth', message: 'key refused' } } as const;
+    const r1 = await asked({ open: vi.fn(async () => AI_OPEN), aiChat: vi.fn(async () => ({ ...authReply })) },
+      { action: 'chat', request: CHAT });
+    expect(r1).toMatchObject({ status: 'failed', reply: authReply });
+    const limited = Object.assign(new Error('slow down'), { status: 429 });
+    const r2 = await asked({ open: vi.fn(async () => AI_OPEN), aiChat: vi.fn(async () => { throw limited; }) },
+      { action: 'models' });
+    expect(r2).toMatchObject({ status: 'failed', reply: { error: { kind: 'rate_limited', retry_after_s: 60 } } });
+  });
+
+  it('answers unavailable without calling the ERP when no AI is set up', async () => {
+    const aiChat = vi.fn();
+    const r = await asked({ aiChat }, { action: 'chat', request: CHAT });
+    expect(aiChat).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ status: 'unavailable', reply: { bridge: 'ddc-web-bridge/1', error: { kind: 'blocked' } } });
+  });
+
+  it('models goes to the ERP as an op models envelope and returns the list', async () => {
+    const aiChat = vi.fn(async () => ({ bridge: 'ddc-web-bridge/1' as const, models: ['a/b', 'c/d'] }));
+    const r = await asked({ open: vi.fn(async () => AI_OPEN), aiChat }, { action: 'models' });
+    expect(aiChat).toHaveBeenCalledWith({ bridge: 'ddc-web-bridge/1', op: 'models' });
+    expect(r).toMatchObject({ status: 'confirmed', reply: { models: ['a/b', 'c/d'] } });
+  });
+
+  it('a request over 2 MB never leaves the page', async () => {
+    const aiChat = vi.fn();
+    const big = { ...CHAT, messages: [{ role: 'user', parts: [{ type: 'text', text: 'x'.repeat(2 * 1024 * 1024) }] }] };
+    const r = await asked({ open: vi.fn(async () => AI_OPEN), aiChat }, { action: 'chat', request: big });
+    expect(aiChat).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ status: 'failed', reply: { error: { kind: 'http', status: 413 } } });
+  });
+
+  it('the old brief_from_text path still goes to the brief handler', async () => {
+    const ai = vi.fn(async () => ({ status: 'declined' as const }));
+    const aiChat = vi.fn();
+    const r = await asked({ open: vi.fn(async () => AI_OPEN), ai, aiChat }, { action: 'brief_from_text', text: 'hotel' });
+    expect(ai).toHaveBeenCalledWith('hotel');
+    expect(aiChat).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ status: 'declined' });
+  });
+});
+
+describe('aiErrorReply', () => {
+  it('maps ERP refusals to the kinds the editor knows', () => {
+    const err = (status?: number) => Object.assign(new Error('m'), status ? { status } : {});
+    expect(aiErrorReply(err()).error).toMatchObject({ kind: 'network' });
+    expect(aiErrorReply(err(401)).error).toMatchObject({ kind: 'auth' });
+    expect(aiErrorReply(err(403)).error).toMatchObject({ kind: 'blocked' });
+    expect(aiErrorReply(err(429)).error).toEqual({ kind: 'rate_limited', message: 'm', retry_after_s: 60 });
+    expect(aiErrorReply(err(502)).error).toEqual({ kind: 'http', message: 'm', status: 502 });
+    expect(aiErrorReply(err(502)).bridge).toBe('ddc-web-bridge/1');
+  });
+});
+
 describe('carriers', () => {
   it('module: keeps the ready posted during mount', async () => {
     const posted: unknown[] = [];
@@ -236,5 +347,86 @@ describe('carriers', () => {
     window.dispatchEvent(new MessageEvent('message', { data: READY, source: frame.contentWindow }));
     expect(got).toHaveLength(1);
     frame.remove();
+  });
+});
+
+describe('the chat reads the ERP and opens its revision step', () => {
+  const ERP_OPEN: OpenMsg = { ...OPEN, erp: { read: ['estimate', 'revision'], create_revision: true } };
+  const ANSWER = {
+    estimate: { currency: 'EUR', total: 2040, draft_revision_id: DRAFT.revision_id, positions: [
+      { code: '01.001', name: 'Wall', unit: 'm2', qty: 25.5, rate: 80, amount: 2040, elements: ['L01/wall/1'] },
+      { code: '01.002', name: 'Slab', unit: 'm3', qty: 12.5, rate: null, amount: 0, elements: [] }] },
+    rules: [{ id: 'x', title: 'not offered', elements: [] }],
+    revision: { number: 2, status: 'published', approval: 'accepted' },
+  };
+
+  async function opened(over: Partial<HostHandlers>) {
+    const { port, sent, emit } = memoryPort();
+    connectBridge(port, handlers({ open: vi.fn(async () => ERP_OPEN), ...over }));
+    emit(READY);
+    await flush();
+    return { sent, emit };
+  }
+
+  it('open carries the offer, and a query is answered with only the topics offered and asked', async () => {
+    expect(checkMessage(ERP_OPEN, 'host')).toEqual([]);
+    const erp = vi.fn(async () => ANSWER);
+    const { sent, emit } = await opened({ erp });
+    const q = { bridge: 1, type: 'erp_query', request_id: 'q1', topics: ['estimate', 'rules'], draft_revision_id: DRAFT.revision_id };
+    expect(checkMessage(q, 'editor')).toEqual([]);
+    emit(q);
+    await flush();
+    expect(erp).toHaveBeenCalledWith({ topics: ['estimate'], draft_revision_id: DRAFT.revision_id });
+    const r = sent.at(-1)!;
+    expect(r).toEqual({ bridge: 1, type: 'erp_result', request_id: 'q1', ok: true, estimate: ANSWER.estimate });
+    expect(checkMessage(r, 'host')).toEqual([]);
+  });
+
+  it('a failing ERP or a topic not offered answers ok false', async () => {
+    const down = Object.assign(new Error('gone'), { status: 503 });
+    const { sent, emit } = await opened({ erp: vi.fn(async () => { throw down; }) });
+    emit({ bridge: 1, type: 'erp_query', request_id: 'q1', topics: ['revision'] });
+    emit({ bridge: 1, type: 'erp_query', request_id: 'q2', topics: ['rules'] });
+    await flush();
+    const byId = Object.fromEntries(sent.filter((m) => m.type === 'erp_result').map((m) => [(m as { request_id: string }).request_id, m]));
+    expect(byId.q1).toMatchObject({ ok: false, error: { code: 'unavailable', status: 503 } });
+    expect(byId.q2).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    for (const m of Object.values(byId)) expect(checkMessage(m, 'host')).toEqual([]);
+  });
+
+  it('create_revision runs the page step only when offered and editable', async () => {
+    const createRevision = vi.fn();
+    const { emit } = await opened({ createRevision });
+    emit({ bridge: 1, type: 'create_revision', draft_revision_id: DRAFT.revision_id });
+    expect(createRevision).toHaveBeenCalledWith(DRAFT.revision_id);
+
+    const view = vi.fn();
+    const v = memoryPort();
+    connectBridge(v.port, handlers({ open: vi.fn(async () => ({ ...ERP_OPEN, mode: 'view' as const })), createRevision: view }));
+    v.emit(READY);
+    await flush();
+    v.emit({ bridge: 1, type: 'create_revision' });
+    const plain = vi.fn();
+    const p = memoryPort();
+    connectBridge(p.port, handlers({ createRevision: plain }));
+    p.emit(READY);
+    await flush();
+    p.emit({ bridge: 1, type: 'create_revision' });
+    expect(view).not.toHaveBeenCalled();
+    expect(plain).not.toHaveBeenCalled();
+  });
+
+  it('ai_setup opens the ERP AI settings only while no AI is set up', async () => {
+    const aiSetup = vi.fn();
+    const { emit } = await opened({ aiSetup });
+    emit({ bridge: 1, type: 'ai_setup' });
+    expect(aiSetup).toHaveBeenCalledTimes(1);
+    const on = vi.fn();
+    const p = memoryPort();
+    connectBridge(p.port, handlers({ open: vi.fn(async () => ({ ...ERP_OPEN, ai: { available: true } })), aiSetup: on }));
+    p.emit(READY);
+    await flush();
+    p.emit({ bridge: 1, type: 'ai_setup' });
+    expect(on).not.toHaveBeenCalled();
   });
 });

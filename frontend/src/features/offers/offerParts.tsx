@@ -3,8 +3,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Send } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
-import { TEXT_PLACEHOLDERS, createCustomer, type Offer } from './api';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
+import { TEXT_PLACEHOLDERS, createCustomer, saveBillingAddress, type MarkupPreview, type Offer, type PostalAddress } from './api';
+import { formatCurrency } from '@/shared/lib/money';
+import { getErrorMessage } from '@/shared/lib/api';
 import { useDismiss } from '@/shared/hooks/useDismiss';
+import { ContactSearchInput } from '@/shared/ui/ContactSearchInput';
 
 /** The primary action. While an error stands it is disabled and the first error is shown, not only hinted. */
 export function SendAction({
@@ -22,7 +26,7 @@ export function SendAction({
   return (
     <span className="inline-flex">
       <Button size="sm" icon={<Send size={14} />} disabled={!canSend || pending} onClick={onSend} title={!canSend ? (firstError ?? '') : undefined}>
-        {t('offers.download_mark_sent', { defaultValue: 'Download and mark sent' })}
+        {t('offers.issue_offer', { defaultValue: 'Issue offer' })}
       </Button>
       {/* Read out by screen readers; on screen the subtitle's "to fix" count and the section finding say it. */}
       {!canSend && firstError && (
@@ -73,8 +77,8 @@ export function CustomerEmpty({
     try {
       const contact = await createCustomer({ name, email, country, projectId, setAsProjectClient: asClient });
       onCreated(contact.id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+    } catch {
+      setError(t('offers.customer_create_failed', { defaultValue: 'The customer could not be saved. Check the name and e-mail, then try again.' }));
     } finally {
       setBusy(false);
     }
@@ -82,8 +86,15 @@ export function CustomerEmpty({
 
   if (!open) {
     return (
-      <div className="rounded-lg border border-dashed border-border-light p-4">
-        <p className="mb-2 text-sm font-medium">{t('offers.customer_empty', { defaultValue: 'Who is this offer for?' })}</p>
+      <div className="space-y-2 rounded-lg border border-dashed border-border-light p-4">
+        <p className="text-sm font-medium">{t('offers.customer_empty', { defaultValue: 'Who is this offer for?' })}</p>
+        <div data-testid="offer-customer-picker">
+          <ContactSearchInput
+            value=""
+            placeholder={t('offers.customer_search', { defaultValue: 'Search your contacts' })}
+            onChange={(id) => id && onCreated(id)}
+          />
+        </div>
         <Button size="sm" onClick={() => setOpen(true)}>
           {t('offers.add_customer', { defaultValue: 'Add customer' })}
         </Button>
@@ -121,6 +132,63 @@ export function CustomerEmpty({
       <Button size="sm" type="submit" disabled={busy || !name.trim()}>
         {t('offers.add_customer', { defaultValue: 'Add customer' })}
       </Button>
+    </form>
+  );
+}
+
+/** The customer's missing billing address, entered where the offer asks for it. */
+export function CustomerAddressForm({ contactId, address, onSaved }: { contactId: string; address: PostalAddress; onSaved: () => void }) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<PostalAddress>(address);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const fields = [
+    { key: 'street', label: t('projects.address_street', { defaultValue: 'Street' }), autoComplete: 'street-address', wide: true },
+    { key: 'postcode', label: t('contacts.field_postcode', { defaultValue: 'Postcode' }), autoComplete: 'postal-code', wide: false },
+    { key: 'city', label: t('contacts.field_city', { defaultValue: 'City' }), autoComplete: 'address-level2', wide: false },
+    { key: 'state', label: t('contacts.field_state', { defaultValue: 'State / region' }), autoComplete: 'address-level1', wide: true },
+  ] as const;
+  const complete = Boolean(draft.street?.trim() && draft.city?.trim());
+
+  const save = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await saveBillingAddress(contactId, draft);
+      onSaved();
+    } catch (e) {
+      setError(getErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="mt-3 grid grid-cols-2 gap-2"
+      data-testid="offer-customer-address"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (complete) void save();
+      }}
+    >
+      {fields.map((f) => (
+        <input
+          key={f.key}
+          className={`oe-input w-full ${f.wide ? 'col-span-2' : ''}`}
+          value={draft[f.key] ?? ''}
+          autoComplete={f.autoComplete}
+          onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+          aria-label={f.label}
+          placeholder={f.label}
+        />
+      ))}
+      {error && <p className="col-span-2 text-xs text-semantic-error">{error}</p>}
+      <span className="col-span-2">
+        <Button size="sm" type="submit" disabled={busy || !complete}>
+          {t('common.save', { defaultValue: 'Save' })}
+        </Button>
+      </span>
     </form>
   );
 }
@@ -187,5 +255,172 @@ export function AcceptDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+type MarkupPresentation = Offer['markup_presentation'];
+
+/** Whether markups are folded into the unit prices (the client sees no markup line) or printed as lines. */
+export function MarkupPresentationField({
+  value,
+  readOnly,
+  onChange,
+}: {
+  value: MarkupPresentation;
+  readOnly: boolean;
+  onChange: (next: MarkupPresentation) => void;
+}) {
+  const { t } = useTranslation();
+  const spread = value === 'spread';
+  return (
+    <fieldset className="mt-3" disabled={readOnly}>
+      <label className="inline-flex items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          data-testid="offer-spread-markups"
+          checked={spread}
+          onChange={(e) => onChange(e.target.checked ? 'spread' : 'lines')}
+        />
+        {t('offers.markups.distribute', { defaultValue: 'Distribute markups into unit prices' })}
+      </label>
+      <p className="mt-1 text-xs text-content-tertiary" data-testid="offer-rounding-note">
+        {spread
+          ? t('offers.markups.distribute_hint', {
+              defaultValue:
+                'Overhead, profit, contingency and the other percentage markups are folded into each line\'s unit price, so the client sees no markup lines. The lines add up to the offer total exactly: the cents lost by rounding unit prices go to the largest line with quantity 1 or a lump sum, otherwise to the largest line.',
+            })
+          : t('offers.markups.lines_hint', {
+              defaultValue: 'Lines show your prices before markups; each markup prints as its own line.',
+            })}
+      </p>
+      {!spread && (
+        <div className="mt-2">
+          {(['lines', 'section'] as const).map((m) => (
+            <label key={m} className="mr-4 inline-flex items-center gap-1 text-sm">
+              <input type="radio" name="markup" checked={value === m} onChange={() => onChange(m)} />
+              {t(`offers.markups.${m}`, { defaultValue: m })}
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+const PREVIEW_ROWS = 6;
+
+/** Side by side: the unit prices before markups and as the customer sees them; the total is the same either way. */
+export function MarkupPreviewTable({ preview, spread }: { preview: MarkupPreview; spread: boolean }) {
+  const { t } = useTranslation();
+  const rows = preview.rows.filter((r) => r.role !== 'optional' && r.role !== 'alternative' && r.unit_rate_before !== '');
+  if (rows.length === 0) return null;
+  const shown = rows.slice(0, PREVIEW_ROWS);
+  const money = (v: string) => formatCurrency(Number(v), preview.currency);
+  return (
+    <div className="mt-3 rounded-lg border border-border-light p-3" data-testid="offer-markup-preview">
+      <p className="text-sm font-medium">{t('offers.markups.preview_title', { defaultValue: 'What the customer sees' })}</p>
+      <table className="mt-2 w-full text-xs">
+        <thead>
+          <tr className="text-left text-content-tertiary">
+            <th className="pr-2 font-normal">{t('offers.markups.col_item', { defaultValue: 'Item' })}</th>
+            <th className="pr-2 text-right font-normal">{t('offers.markups.col_before', { defaultValue: 'Your price' })}</th>
+            <th className="text-right font-normal">{t('offers.markups.col_shown', { defaultValue: 'Customer price' })}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((r) => (
+            <tr key={`${r.ordinal}|${r.description}`} data-testid="offer-markup-preview-row">
+              <td className="max-w-[12rem] truncate pr-2" title={r.description}>
+                {r.ordinal} {r.description}
+              </td>
+              <td className={`pr-2 text-right tabular-nums ${spread ? 'text-content-tertiary line-through' : ''}`}>{money(r.unit_rate_before)}</td>
+              <td className={`text-right tabular-nums ${spread ? 'font-medium' : 'text-content-tertiary'}`}>
+                {money(spread ? r.unit_rate_after : r.unit_rate_before)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > shown.length && (
+        <p className="mt-1 text-xs text-content-tertiary">
+          {t('offers.markups.more_rows', { count: rows.length - shown.length, defaultValue: 'and {{count}} more items' })}
+        </p>
+      )}
+      {!spread && preview.markups.length > 0 && (
+        <ul className="mt-2 text-xs" data-testid="offer-markup-preview-lines">
+          {preview.markups.map((m) => (
+            <li key={m.label} className="flex justify-between">
+              <span>{m.label}</span>
+              <span className="tabular-nums">{money(m.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-xs font-medium" data-testid="offer-markup-preview-total">
+        {preview.totals_match
+          ? t('offers.markups.total_same', { net: money(preview.net_folded), defaultValue: 'Offer total {{net}}, the same in both views.' })
+          : t('offers.markups.total_differs', { defaultValue: 'The two views differ in total. Check the estimate markups.' })}
+      </p>
+      {spread && preview.residual && (
+        <p className="mt-1 text-xs text-content-tertiary" data-testid="offer-markup-preview-residual">
+          {t('offers.markups.residual_note', {
+            amount: money(preview.residual.amount),
+            ordinal: preview.residual.ordinal,
+            defaultValue: 'Rounding cents ({{amount}}) sit on item {{ordinal}}, so the lines add up to the total exactly.',
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Explains the DRAFT watermark and where it goes; the issue button sits in the page header. */
+export function DraftNotice() {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="note"
+      data-testid="offer-draft-notice"
+      className="rounded-lg border border-border-light bg-surface-secondary px-3 py-2 text-sm text-content-secondary"
+    >
+      <span>
+        {t('offers.draft_notice', {
+          defaultValue: 'This offer is a draft. The preview and any download carry a DRAFT watermark until you issue it.',
+        })}
+      </span>
+    </div>
+  );
+}
+
+/** Confirms the one step that freezes the offer and removes the watermark. */
+export function IssueConfirm({
+  open,
+  number,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  open: boolean;
+  number: string;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ConfirmDialog
+      open={open}
+      variant="warning"
+      loading={pending}
+      title={t('offers.issue_title', { number, defaultValue: 'Issue offer {{number}}?' })}
+      message={t('offers.issue_message', {
+        defaultValue:
+          'The offer is frozen with its current prices and marked as sent. The DRAFT watermark disappears and the final PDF downloads. Later changes need a new revision.',
+      })}
+      confirmLabel={t('offers.issue_offer', { defaultValue: 'Issue offer' })}
+      cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }

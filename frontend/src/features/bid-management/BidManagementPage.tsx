@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  Package as PackageIcon,
   Mail,
   Inbox,
   HelpCircle,
@@ -27,7 +26,9 @@ import {
   Network,
   Gavel,
   ShoppingCart,
+  Package,
 } from 'lucide-react';
+import { STATUS_ICON } from '@/shared/ui/icons/conceptIcons';
 import {
   Button,
   Card,
@@ -110,6 +111,7 @@ import { buildBidManagementInsights } from './bidManagementInsights';
 import { fmtList, fmtFixed } from '@/shared/lib/formatters';
 import { getNumberLocale } from '@/stores/usePreferencesStore';
 import { useCostLineLabel } from '@/features/costmodel/CostLinePicker';
+import { DocumentChatPanel } from '@/features/erp-chat/DocumentChat/DocumentChatPanel';
 
 // English fallbacks for the computed `bid_management.prequal_*` keys. The default used to be
 // the raw value, so until the key lands in a locale the screen shows the bare
@@ -382,7 +384,7 @@ function SubcontractorPickerModal({
                     </span>
                   )}
                 </span>
-                <Badge variant={PREQUAL_PICKER_VARIANT[sub.prequalification_status]} dot>
+                <Badge variant={PREQUAL_PICKER_VARIANT[sub.prequalification_status]} icon={STATUS_ICON[sub.prequalification_status]}>
                   {t(`bid_management.prequal_${sub.prequalification_status}`, {
                     defaultValue: MANAGEMENT_PREQUAL_LABELS[sub.prequalification_status] ?? sub.prequalification_status,
                   })}
@@ -428,7 +430,7 @@ function HowBidManagementWorks() {
 
   const steps: { icon: React.ReactNode; title: string; desc: string }[] = [
     {
-      icon: <PackageIcon size={14} className="text-oe-blue" />,
+      icon: <Package size={14} className="text-oe-blue" />,
       title: t('bid_management.flow_1_title', { defaultValue: 'Package scope' }),
       desc: t('bid_management.flow_1_desc', {
         defaultValue: 'Bundle a slice of the project into a bid package.',
@@ -660,7 +662,7 @@ export function BidManagementPage() {
           items={[{ label: t('nav.bid_management', { defaultValue: 'Bid Management' }) }]}
         />
         <EmptyState
-          icon={<PackageIcon size={22} />}
+          icon={<Package size={22} />}
           title={t('bid_management.no_project', {
             defaultValue: 'Select a project to manage bid packages',
           })}
@@ -765,7 +767,7 @@ export function BidManagementPage() {
               {
                 id: 'packages',
                 label: t('bid_management.tab_packages', { defaultValue: 'Packages' }),
-                icon: PackageIcon,
+                icon: Package,
               },
               {
                 id: 'invitations',
@@ -878,6 +880,9 @@ export function BidManagementPage() {
           currency={currentProject?.currency || undefined}
         />
       )}
+      {selectedPackageId && (
+        <DocumentChatPanel document={{ kind: 'bid_package', id: selectedPackageId }} floating defaultOpen={false} />
+      )}
 
       {createOpen && (
         <CreatePackageModal
@@ -907,7 +912,7 @@ function PackageTable({
   if (rows.length === 0) {
     return (
       <EmptyState
-        icon={<PackageIcon size={22} />}
+        icon={<Package size={22} />}
         title={t('bid_management.empty_packages', { defaultValue: 'No bid packages yet' })}
         description={t('bid_management.empty_packages_desc', {
           defaultValue: 'Bundle scope, invite bidders and award the best offer.',
@@ -954,7 +959,7 @@ function PackageTable({
                 {r.submission_deadline ? <DateDisplay value={r.submission_deadline} /> : '—'}
               </td>
               <td className="px-4 py-2">
-                <Badge variant={PACKAGE_STATUS_VARIANT[r.status]} dot>
+                <Badge variant={PACKAGE_STATUS_VARIANT[r.status]} icon={STATUS_ICON[r.status]}>
                   {packageStatusLabel(t, r.status)}
                 </Badge>
               </td>
@@ -1085,7 +1090,7 @@ function PackageInvitationsRow({
                       {inv.sent_at ? <DateDisplay value={inv.sent_at} /> : '—'}
                     </td>
                     <td className="px-3 py-1.5">
-                      <Badge variant={INVITATION_STATUS_VARIANT[inv.status]} dot>
+                      <Badge variant={INVITATION_STATUS_VARIANT[inv.status]} icon={STATUS_ICON[inv.status]}>
                         {invitationStatusLabel(t, inv.status)}
                       </Badge>
                     </td>
@@ -2134,7 +2139,7 @@ function PackageDrawer({
                 <Field
                   label={t('bid_management.status')}
                   value={
-                    <Badge variant={PACKAGE_STATUS_VARIANT[pkg.status]} dot>
+                    <Badge variant={PACKAGE_STATUS_VARIANT[pkg.status]} icon={STATUS_ICON[pkg.status]}>
                       {packageStatusLabel(t, pkg.status)}
                     </Badge>
                   }
@@ -2424,7 +2429,7 @@ function PackageDrawer({
                             <span className="font-medium">{inv.invitee_company_name || '—'}</span>
                             <span className="ml-2 text-content-tertiary">{inv.invitee_email}</span>
                           </span>
-                          <Badge variant={INVITATION_STATUS_VARIANT[inv.status]} dot>
+                          <Badge variant={INVITATION_STATUS_VARIANT[inv.status]} icon={STATUS_ICON[inv.status]}>
                             {invitationStatusLabel(t, inv.status)}
                           </Badge>
                           {canRecord && (

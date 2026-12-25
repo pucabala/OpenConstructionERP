@@ -10,10 +10,8 @@ Public disclosure before a fix is available puts users at risk.
 
 ### How to Report
 
-1. **GitHub Security Advisories** (preferred):
-   [Create a new advisory](https://github.com/datadrivenconstruction/OpenConstructionERP/security/advisories/new)
-
-2. **Email:** `info@datadrivenconstruction.io`
+Use GitHub private vulnerability reporting, the only channel for security
+reports: [Create a new advisory](https://github.com/datadrivenconstruction/OpenConstructionERP/security/advisories/new)
 
 ### What to Include
 
@@ -31,36 +29,54 @@ We follow coordinated disclosure:
 
 | Action                | Target time                                              |
 |-----------------------|----------------------------------------------------------|
-| Acknowledgement       | 48 hours                                                 |
-| Initial assessment    | 5 business days                                          |
-| Fix development       | 14 business days (critical: 72 hours)                    |
+| Acknowledgement       | 24 hours                                                 |
+| Triage and severity   | 5 business days (we tell you if we cannot reproduce it)  |
+| Fix: critical (CVSS 9.0+) | 72 hours                                             |
+| Fix: high (CVSS 7.0-8.9)  | 14 business days                                     |
+| Fix: medium and low   | Next regular release, at the latest 90 days              |
 | Public disclosure     | After a fix is released; at the latest 120 days from report |
 
 For actively exploited vulnerabilities, we shorten all stages and
 publish a mitigation advisory as soon as one is available.
 
-### Advisories and CVE identifiers
+### Coordinated Disclosure
 
-Every confirmed vulnerability gets a GitHub Security Advisory that names
-the affected and the fixed versions, and a CVE identifier that we request
-through GitHub, which is a CVE Numbering Authority. We request the
-identifier ourselves so the record carries the verified facts: the
-component, the fixed release and the severity we assessed with the
-reporter. All published advisories are listed at
-<https://github.com/datadrivenconstruction/OpenConstructionERP/security/advisories>.
+Please keep a finding private until the advisory is published or 120
+days have passed, whichever comes first; we keep you informed at every
+step. If a fix needs longer, we agree a new date with you rather than
+letting the deadline pass in silence. We will not pursue legal action
+over research done in good faith within this policy: testing your own
+installation, touching no data that is not yours beyond what is needed
+to show the issue, not degrading services operated by others, and
+reporting privately to us.
 
-Please keep a report private until we publish the advisory, and leave the
-CVE request to us, so that one accurate record exists rather than
-duplicates from different sources. Reporters are credited in the
-advisory and in the CVE record unless they ask for anonymity.
+### How We Handle a Confirmed Vulnerability
+
+1. We confirm and rate it (CVSS 3.1, agreed with the reporter), and open
+   a private GitHub Security Advisory so the reporter, the fix and the
+   discussion stay in one place. Any sign of
+   exploitation moves the case to the regulatory track below at once.
+2. We write the fix ourselves in the advisory's private fork, with a
+   regression test that fails on the vulnerable code, and ship it in a
+   patch release.
+   Security updates are free for every supported version.
+3. We publish the advisory with the fixed version and request a CVE
+   through GitHub, so scanners can see it. The reporter is credited
+   unless they ask us not to.
+4. Users learn about the update through the release notes, the
+   in-app update check and the advisory.
 
 ## Supported Versions
 
-| Version track           | Security updates                                    |
-|-------------------------|-----------------------------------------------------|
-| Latest release (20.x)   | Yes                                                 |
-| Previous minor          | Critical fixes only, for six months after superseded |
-| Older releases          | No - upgrade path published in release notes         |
+| Version track                   | Security updates                                     |
+|---------------------------------|------------------------------------------------------|
+| Latest release (21.x)           | Yes                                                  |
+| Previous minor                  | Critical fixes only, for six months after superseded |
+| Older releases                  | No - upgrade path published in release notes         |
+
+The support period of the commercial edition and the location of the
+software bill of materials for each release are described in
+[docs/security/CRA.md](docs/security/CRA.md).
 
 ## Scope
 
@@ -155,11 +171,27 @@ your download matches it. Both have to pass.
 
 ## Regulatory Reporting
 
-Where required by EU Regulation 2024/2847 (Cyber Resilience Act,
-vulnerability-reporting obligations effective 11 September 2026),
-we report actively exploited vulnerabilities through the ENISA
-Single Reporting Platform and cooperate with the German Federal
-Office for Information Security (BSI) / CERT-Bund.
+Regulation (EU) 2024/2847 (Cyber Resilience Act) applies to the
+commercial edition. Its vulnerability-reporting obligations have
+applied since 11 September 2026. For a vulnerability in our product
+that is being actively exploited we:
+
+- send an early warning within 24 hours of becoming aware of it,
+- send a vulnerability notification within 72 hours,
+- send a final report within 14 days after a corrective measure is
+  available,
+
+For a severe incident having an impact on the security of the product
+the same platform receives an early warning within 24 hours, an
+incident notification within 72 hours and a final report within one
+month after that notification. Both are
+sent through the ENISA single reporting platform, to the CSIRT
+designated as coordinator (in Germany the Federal Office for
+Information Security, BSI). We also tell affected users how to
+mitigate it, without waiting for the final report.
+
+A software bill of materials in CycloneDX and SPDX format is attached
+to every release. See [docs/security/CRA.md](docs/security/CRA.md).
 
 The DDC-operated instance additionally complies with GDPR
 Art. 33 personal-data-breach notification (72 hours to the
@@ -174,7 +206,7 @@ anonymity is requested.
 
 ## Contact
 
-All security communication: `info@datadrivenconstruction.io`.
-Where GitHub Security Advisories are available, please use that
-channel for reports that include sensitive proof-of-concept
-material.
+All security communication goes through
+[GitHub private vulnerability reporting](https://github.com/datadrivenconstruction/OpenConstructionERP/security/advisories/new).
+Every installation also publishes this contact in machine-readable
+form at `/.well-known/security.txt` (RFC 9116).

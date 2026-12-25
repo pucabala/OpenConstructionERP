@@ -13,7 +13,7 @@ Stateless service layer.  Handles:
 import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation
 from types import SimpleNamespace
 from typing import Any
 
@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import record_provenance as provenance
 from app.core.cost_types import BUDGET_CATEGORIES, CostTypeShare, normalize_cost_type, split_by_cost_type
 from app.core.cost_types import OTHER as OTHER_COST_TYPE
+from app.core.currency_registry import money_quantum
 from app.core.events import event_bus
 from app.core.json_merge import merge_metadata
 from app.modules.costmodel.contract_exposure import compute_contract_exposure
@@ -50,6 +51,7 @@ from app.modules.costmodel.schemas import (
     BudgetLineCreate,
     BudgetLineUpdate,
     BudgetSummary,
+    BudgetSyncStatus,
     CashFlowCreate,
     CashFlowData,
     CashFlowPeriod,
@@ -183,6 +185,15 @@ def _resource_label(row: Any) -> str:
 def _canonical_category(raw: str) -> str:
     """A budget category as stored: resource spellings fold into the cost type, anything else is kept as typed."""
     return normalize_cost_type(raw) or raw
+
+
+def _evm_dec(value: object) -> Decimal:
+    """A stored money sum as a finite Decimal; 0 when empty or unreadable."""
+    try:
+        out = Decimal(str(value if value not in (None, "") else 0))
+    except (InvalidOperation, ValueError):
+        return Decimal("0")
+    return out if out.is_finite() else Decimal("0")
 
 
 def _str_to_float(value: str | None) -> float:
@@ -1147,19 +1158,27 @@ class CostModelService:
 
         # ── Step 1: Aggregate budget totals ────────────────────────────────
         aggregates = await self.budget_repo.aggregate_by_project(project_id)
-        bac = _str_to_float(aggregates["total_planned"])
-        ac = _str_to_float(aggregates["total_actual"])
+        bac_d = _evm_dec(aggregates["total_planned"])
+        ac_d = _evm_dec(aggregates["total_actual"])
+        bac = float(bac_d)
+        ac = float(ac_d)
+        currency = await self._get_project_currency(project_id)
+        quantum = money_quantum(currency) if currency else Decimal("0.01")
 
-        if bac == 0.0:
-            return EVMResponse(
-                bac=0.0,
-                ac=ac,
-                status="unknown",
-            )
+        def _m(value: Decimal) -> Decimal:
+            return value.quantize(quantum, rounding=ROUND_HALF_UP)
 
         # Budget lines are project-scoped; fetch once up front so both the
         # progress weighting and the time-phased PV computation can reuse them.
         budget_lines, _ = await self.budget_repo.list_for_project(project_id, limit=10000)
+
+        if bac_d == 0:
+            # No budget lines: nothing records an actual where EVM reads it, so AC is unavailable, not 0.
+            return EVMResponse(
+                ac=_m(ac_d) if budget_lines else None,
+                status="unknown",
+                currency=currency,
+            )
 
         # ── Step 2: Read schedule activities for progress ──────────────────
         schedule_repo = ScheduleRepository(self.session)
@@ -1274,18 +1293,21 @@ class CostModelService:
         # approximation) and sum only the fraction elapsed by the data date.
         # Decimal math throughout; we clamp to a minimum of 1% × BAC so SPI
         # never explodes toward infinity when the project has barely started.
-        raw_pv = float(
-            self._time_phased_pv(
-                budget_lines,
-                activity_window=activity_window,
-                project_period=project_period,
-                as_of=today,
-                time_elapsed_pct=time_elapsed_pct,
-            )
+        raw_pv_d = self._time_phased_pv(
+            budget_lines,
+            activity_window=activity_window,
+            project_period=project_period,
+            as_of=today,
+            time_elapsed_pct=time_elapsed_pct,
         )
+        raw_pv = float(raw_pv_d)
         pv_floor = bac * 0.01  # 1% of BAC - prevents divide-by-near-zero
         pv = max(raw_pv, pv_floor)
         ev = bac * (schedule_progress_pct / 100.0)
+        # The amounts again in Decimal: the float figures above only drive the indices.
+        pv_d = max(raw_pv_d, bac_d / 100)
+        ev_d = bac_d * Decimal(str(schedule_progress_pct)) / 100
+        eac_d = bac_d * ac_d / ev_d if ev_d > 0 and ac_d > 0 else bac_d
 
         sv = ev - pv
         cv = ev - ac
@@ -1341,20 +1363,19 @@ class CostModelService:
         # blended unconverted foreign budget lines (mirrors get_dashboard; EVM
         # was the lone money surface in this module missing the flag).
         mixed_currency = len(await self.budget_repo.distinct_currencies(project_id)) > 1
-        currency = await self._get_project_currency(project_id)
 
         return EVMResponse(
-            bac=round(bac, 2),
-            pv=round(pv, 2),
-            ev=round(ev, 2),
-            ac=round(ac, 2),
-            sv=round(sv, 2),
-            cv=round(cv, 2),
+            bac=_m(bac_d),
+            pv=_m(pv_d),
+            ev=_m(ev_d),
+            ac=_m(ac_d),
+            sv=_m(ev_d - pv_d),
+            cv=_m(ev_d - ac_d),
             spi=round(spi, 4),
             cpi=round(cpi, 4),
-            eac=round(eac, 2),
-            etc=round(etc, 2),
-            vac=round(vac, 2),
+            eac=_m(eac_d),
+            etc=_m(max(Decimal("0"), eac_d - ac_d)),
+            vac=_m(bac_d - eac_d),
             tcpi=round(tcpi, 4) if tcpi is not None else None,
             time_elapsed_pct=round(time_elapsed_pct, 2),
             schedule_progress_pct=round(schedule_progress_pct, 2),
@@ -1396,7 +1417,7 @@ class CostModelService:
         # ── Step 2: Get budget breakdown by category ───────────────────────
         budget_rows = await self.budget_repo.aggregate_by_category(project_id)
 
-        original_bac = evm.bac
+        original_bac = float(evm.bac)
         adjusted_bac = 0.0
 
         for row in budget_rows:
@@ -1426,7 +1447,7 @@ class CostModelService:
         # ── Step 4: Compute adjusted EAC using current CPI ────────────────
         cpi = evm.cpi if evm.cpi > 0.0 else 1.0
         adjusted_eac = _safe_divide(adjusted_bac, cpi)
-        original_eac = evm.eac if evm.eac > 0.0 else original_bac
+        original_eac = float(evm.eac) if evm.eac > 0 else original_bac
         delta = adjusted_eac - original_eac
         delta_pct = _variance_pct(original_eac, adjusted_eac) * -1.0 if original_eac > 0.0 else 0.0
 
@@ -1444,8 +1465,8 @@ class CostModelService:
             project_id=project_id,
             period=period,
             planned_cost=str(round(adjusted_bac, 2)),
-            earned_value=str(round(evm.ev, 2)),
-            actual_cost=str(round(evm.ac, 2)),
+            earned_value=str(evm.ev),
+            actual_cost=str(evm.ac if evm.ac is not None else 0),
             forecast_eac=str(round(adjusted_eac, 2)),
             spi=str(round(evm.spi, 4)),
             cpi=str(round(evm.cpi, 4)),
@@ -1617,6 +1638,15 @@ class CostModelService:
             earned,
         )
         return await self.budget_repo.get_by_id(line_id)
+
+    async def budget_sync_status(self, project_id: uuid.UUID, boq_id: uuid.UUID) -> BudgetSyncStatus:
+        """Count the bill's positions with and without a budget line, without writing anything."""
+        from app.modules.boq.repository import PositionRepository
+
+        positions, _ = await PositionRepository(self.session).list_for_boq(boq_id, limit=10000)
+        existing = await self.budget_repo.existing_position_ids(project_id)
+        wired = sum(1 for pos in positions if pos.id in existing)
+        return BudgetSyncStatus(boq_id=boq_id, positions=len(positions), wired=wired, unwired=len(positions) - wired)
 
     async def generate_budget_from_boq(self, project_id: uuid.UUID, boq_id: uuid.UUID) -> list[BudgetLine]:
         """Auto-generate budget lines from BOQ positions.
@@ -3647,8 +3677,40 @@ class LabourActualsService:
                 return line
         return None
 
+    async def _lock_labour_line(self, line: BudgetLine) -> BudgetLine:
+        """Take the line's row lock for the rest of the transaction and re-read it.
+
+        Posting and reversal both read ``metadata_`` (the replay keys, the
+        reversed-before-posted memory), change it and write the whole value
+        back. Two handlers on one project run as concurrent tasks, so without
+        the lock the second one writes over the first one's keys. The lock
+        makes the second wait for the first to commit and read what it left.
+        SQLite has no row locks and ignores it; PostgreSQL honours it.
+        """
+        from sqlalchemy import select
+
+        stmt = (
+            select(BudgetLine)
+            .where(BudgetLine.id == line.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self.session.execute(stmt)).scalar_one()
+
     async def _get_or_create_labour_line(self, project_id: uuid.UUID) -> BudgetLine:
-        """Find (or create) the single auto-maintained labour budget line."""
+        """Find (or create) the single auto-maintained labour budget line.
+
+        Two first postings on one project would each find no line and create one; on PostgreSQL a
+        transaction-scoped advisory lock per project makes the second wait and then find the first's line.
+        """
+        bind = self.session.get_bind()
+        if bind.dialect.name == "postgresql":
+            from sqlalchemy import text
+
+            await self.session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": f"oe_costmodel_labour_line:{project_id}"},
+            )
         existing = await self._find_labour_line(project_id)
         if existing is not None:
             return existing
@@ -3851,6 +3913,7 @@ class LabourActualsService:
         line = await self._find_labour_line(project_id)
         if line is None:
             return Decimal("0")  # nothing was ever posted here
+        line = await self._lock_labour_line(line)
 
         md = dict(line.metadata_) if isinstance(line.metadata_, dict) else {}
         applied = md.get("applied_events")
@@ -3858,6 +3921,27 @@ class LabourActualsService:
             applied = []
         event_key = f"{report_id}:reversed"
         if event_key in applied:
+            return Decimal("0")
+
+        if not any(str(key).startswith(f"{reverses_id}:") for key in applied):
+            # The original's event has not reached the line. Handlers run as
+            # separate tasks, so a reversal published right after its approval
+            # can win the race. Crediting now would take money off other
+            # documents (floored at zero), and the original would then post in
+            # full; instead remember the pair, so the original is dropped when
+            # it arrives and the two net to nothing.
+            tombstones = md.get("reversed_before_posted")
+            tombstones = tombstones if isinstance(tombstones, list) else []
+            md["reversed_before_posted"] = [*tombstones, reverses_id]
+            md["applied_events"] = [*applied, event_key]
+            await self.budget_repo.update_fields(line.id, metadata_=md)
+            logger.info(
+                "Labour reversal: project=%s reversal=%s of=%s arrived before the original posted, "
+                "the original will be dropped",
+                project_id,
+                report_id,
+                reverses_id,
+            )
             return Decimal("0")
 
         refundable, foreign = await self._release_worker_days(
@@ -3968,7 +4052,7 @@ class LabourActualsService:
         if amount <= 0:
             return Decimal("0")
 
-        line = await self._get_or_create_labour_line(project_id)
+        line = await self._lock_labour_line(await self._get_or_create_labour_line(project_id))
         md = dict(line.metadata_) if isinstance(line.metadata_, dict) else {}
         applied = md.get("applied_events")
         if not isinstance(applied, list):
@@ -3976,6 +4060,15 @@ class LabourActualsService:
         event_key = f"{report_id}:{status_value}"
         if event_key in applied:
             return Decimal("0")  # already counted
+        if report_id in (md.get("reversed_before_posted") or []):
+            # Its reversal got here first and is already on the line: posting it now
+            # would leave a cost that nothing reverses.
+            md["applied_events"] = [*applied, event_key]
+            await self.budget_repo.update_fields(line.id, metadata_=md)
+            logger.info(
+                "Labour actuals: project=%s report=%s was reversed before it posted, dropped", project_id, report_id
+            )
+            return Decimal("0")
 
         countable, skipped = await self._claim_worker_days(
             project_id,

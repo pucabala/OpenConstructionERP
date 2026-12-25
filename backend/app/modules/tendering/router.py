@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from app.core.content_disposition import attachment_disposition
+from app.core.regional_format import format_date, format_timestamp, parse_sheet_date
 from app.dependencies import (
     CurrentUserId,
     CurrentUserPayload,
@@ -90,6 +91,7 @@ from app.modules.tendering.schemas import (
     RejectionsSendResponse,
     SealedInfo,
     SealedStatusResponse,
+    SplitBoqData,
     SubmissionModeUpdate,
     X84ImportPreview,
 )
@@ -387,6 +389,70 @@ async def create_package_from_boq(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to create tender package from BOQ",
         )
+
+
+@router.post("/packages/split-boq/", response_model=list[PackageResponse], status_code=201)
+async def split_boq_into_packages(
+    data: SplitBoqData,
+    user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: TenderingService = Depends(_get_service),
+    _perm: None = Depends(RequirePermission("tendering.create")),
+) -> list[PackageResponse]:
+    """Raise one draft package per trade of the bill that no live package covers yet."""
+    await _verify_tender_project_owner(session, data.project_id, user_id, payload)
+    created = await service.split_boq_into_packages(
+        data.project_id, data.boq_id, section_ids=data.section_ids, actor_id=user_id
+    )
+    return [_package_to_response(p) for p in created]
+
+
+@router.get("/boq/{boq_id}/procurement-plan/")
+async def get_procurement_plan(
+    boq_id: uuid.UUID,
+    project_id: uuid.UUID,
+    user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: TenderingService = Depends(_get_service),
+    _perm: None = Depends(RequirePermission("tendering.read")),
+) -> dict:
+    """Per trade of the bill: budget, packages, state; per package: award against budget."""
+    await _verify_tender_project_owner(session, project_id, user_id, payload)
+    return await service.procurement_plan(project_id, boq_id)
+
+
+@router.get("/boq/{boq_id}/procurement-plan/validation/")
+async def validate_procurement_plan(
+    boq_id: uuid.UUID,
+    project_id: uuid.UUID,
+    user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: TenderingService = Depends(_get_service),
+    _perm: None = Depends(RequirePermission("tendering.read")),
+) -> dict:
+    """Run the ``tendering_plan`` rule set over the bill's procurement plan."""
+    from app.core.validation.engine import ValidationContext, rule_registry  # noqa: PLC0415
+    from app.modules.tendering.validators import PLAN_RULE_SET  # noqa: PLC0415
+
+    await _verify_tender_project_owner(session, project_id, user_id, payload)
+    plan = await service.procurement_plan(project_id, boq_id)
+    context = ValidationContext(data=plan, project_id=str(project_id))
+    results = [
+        {
+            "rule_id": r.rule_id,
+            "severity": str(r.severity),
+            "passed": r.passed,
+            "message": r.message,
+            "element_ref": r.element_ref,
+            "suggestion": r.suggestion,
+        }
+        for rule in rule_registry.get_rules_for_sets([PLAN_RULE_SET])
+        for r in await rule.validate(context)
+    ]
+    return {"boq_id": str(boq_id), "passed": all(r["passed"] for r in results), "results": results}
 
 
 @router.get("/packages/", response_model=list[PackageResponse])
@@ -692,9 +758,18 @@ async def put_buyer_prices(
     return _bid_to_response(bid)
 
 
+def _public_origin(request: Request) -> str:
+    """Where the staff member reached the app, for links they hand to bidders."""
+    from app.config import get_settings
+    from app.modules.tendering.bid_portal import public_origin
+
+    return public_origin(request.headers, get_settings().resolved_frontend_url)
+
+
 @router.post("/bids/{bid_id}/bid-link/", response_model=BidInvitationCreated, status_code=201)
 async def create_link_for_bid(
     bid_id: uuid.UUID,
+    request: Request,
     user_id: CurrentUserId,
     payload: CurrentUserPayload,
     session: SessionDep,
@@ -704,7 +779,9 @@ async def create_link_for_bid(
 ) -> BidInvitationCreated:
     """A price-entry link for a bid entered by hand; the firm's submission updates this bid."""
     await _verify_bid_access(service, session, bid_id, user_id, payload)
-    return await _get_bid_portal(session).link_for_bid(bid_id, actor_id=user_id, reopen=reopen)
+    return await _get_bid_portal(session).link_for_bid(
+        bid_id, actor_id=user_id, reopen=reopen, origin=_public_origin(request)
+    )
 
 
 # ── Comparison Endpoint ──────────────────────────────────────────────────────
@@ -728,6 +805,43 @@ async def compare_bids(
     return await service.compare_bids(package_id)
 
 
+@router.get("/packages/{package_id}/price-mirror/")
+async def get_price_mirror(
+    package_id: uuid.UUID,
+    user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: TenderingService = Depends(_get_service),
+    _perm: None = Depends(RequirePermission("tendering.comparison.read")),
+    validate: bool = Query(default=False, description="Also run the tendering_price_mirror rule set"),
+) -> dict:
+    """The Preisspiegel: bidders against positions with min, median, outliers and missing prices."""
+    from app.modules.tendering.price_mirror import build_price_mirror  # noqa: PLC0415
+
+    await _verify_package_owner(service, session, package_id, user_id, payload)
+    await SealedTenderService(session).ensure_open(package_id, user_id=user_id, what="comparison")
+    comparison = await service.compare_bids(package_id)
+    mirror = build_price_mirror(comparison.model_dump(mode="json"))
+    if validate:
+        from app.core.validation.engine import ValidationContext, rule_registry  # noqa: PLC0415
+        from app.modules.tendering.validators import MIRROR_RULE_SET  # noqa: PLC0415
+
+        context = ValidationContext(data=mirror, project_id="")
+        mirror["validation"] = [
+            {
+                "rule_id": r.rule_id,
+                "severity": str(r.severity),
+                "passed": r.passed,
+                "message": r.message,
+                "element_ref": r.element_ref,
+                "suggestion": r.suggestion,
+            }
+            for rule in rule_registry.get_rules_for_sets([MIRROR_RULE_SET])
+            for r in await rule.validate(context)
+        ]
+    return mirror
+
+
 _XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -738,6 +852,13 @@ async def _project_name_and_currency(session: SessionDep, project_id: uuid.UUID)
     if project is None:
         return "", ""
     return str(getattr(project, "name", "") or ""), (getattr(project, "currency", "") or "").strip().upper()
+
+
+async def _project_country(session: SessionDep, project_id: uuid.UUID) -> str | None:
+    from app.modules.projects.repository import ProjectRepository
+
+    project = await ProjectRepository(session).get_by_id(project_id)
+    return (getattr(project, "country_code", None) or None) if project else None
 
 
 @router.get("/packages/{package_id}/comparison/export/")
@@ -825,6 +946,7 @@ async def export_bill_for_bidders_xlsx(
     positions = exportable_positions(boq_data.positions)
     lines = bidder_lines(positions, _positions_in_scope(positions, getattr(package, "metadata_", None)))
     project_name, project_currency = await _project_name_and_currency(session, package.project_id)  # type: ignore[attr-defined]
+    project_country = await _project_country(session, package.project_id)  # type: ignore[attr-defined]
     deadline = getattr(package, "deadline", None)
     sheet_locale = resolve_xlsx_locale(locale, accept_language)
     data = await asyncio.to_thread(
@@ -835,6 +957,7 @@ async def export_bill_for_bidders_xlsx(
         currency=project_currency,
         deadline=str(deadline)[:10] if deadline else "",
         locale=sheet_locale,
+        country_code=project_country,
     )
     filename = f"{getattr(package, 'name', '') or 'tender'} - {xt(sheet_locale, 'bidder_title')}.xlsx"
     return StreamingResponse(
@@ -1012,6 +1135,7 @@ async def remove_package_recipient(
 async def distribute_package(
     package_id: uuid.UUID,
     data: DistributeRequest,
+    request: Request,
     user_id: CurrentUserId,
     payload: CurrentUserPayload,
     session: SessionDep,
@@ -1027,7 +1151,7 @@ async def distribute_package(
     the resolved backend and ``smtp_configured`` instead of crashing.
     """
     await _verify_package_owner(service, session, package_id, user_id, payload)
-    return await service.distribute_package(package_id, data, actor_id=user_id)
+    return await service.distribute_package(package_id, data, actor_id=user_id, origin=_public_origin(request))
 
 
 # ── Bidder price-entry links ──────────────────────────────────────────────────
@@ -1065,6 +1189,7 @@ async def list_bid_invitations(
 async def create_bid_link(
     package_id: uuid.UUID,
     recipient_id: str,
+    request: Request,
     user_id: CurrentUserId,
     payload: CurrentUserPayload,
     session: SessionDep,
@@ -1079,7 +1204,9 @@ async def create_bid_link(
     read-only receipt unless ``reopen`` is set.
     """
     await _verify_package_owner(service, session, package_id, user_id, payload)
-    return await _get_bid_portal(session).create_link(package_id, recipient_id, actor_id=user_id, reopen=reopen)
+    return await _get_bid_portal(session).create_link(
+        package_id, recipient_id, actor_id=user_id, reopen=reopen, origin=_public_origin(request)
+    )
 
 
 @router.post(
@@ -1732,8 +1859,11 @@ async def export_tender_pdf(
     lines: list[str] = []
     lines.append(f"Tender Package: {package.name}")
     lines.append(f"Status: {package.status}")
-    lines.append(f"Deadline: {package.deadline or 'N/A'}")
-    lines.append(f"Generated: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}")
+    country = await _project_country(session, package.project_id)
+    deadline_day = parse_sheet_date(package.deadline, country) if package.deadline else None
+    deadline = format_date(deadline_day, country) if deadline_day else (package.deadline or "N/A")
+    lines.append(f"Deadline: {deadline}")
+    lines.append(f"Generated: {format_timestamp(datetime.now(UTC), country)}")
     lines.append("")
     lines.append(f"Budget Total: {comparison.budget_total:,.2f}")
     lines.append(f"Number of Bids: {comparison.bid_count}")
@@ -2211,3 +2341,8 @@ router.include_router(_addenda_router)
 from app.modules.tendering.award_router import router as _award_router  # noqa: E402
 
 router.include_router(_award_router)
+
+# Price round tools: workbook return, drawing excerpts, reminders and awards by section.
+from app.modules.tendering.bid_tools_router import router as _bid_tools_router  # noqa: E402
+
+router.include_router(_bid_tools_router)

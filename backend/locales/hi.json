@@ -18,11 +18,14 @@
       "row": {
         "envelope": "बजट सीमा",
         "demand": "माँग",
+        "restricted_demand": "इसमें से उन परियोजनाओं में जिन्हें आप नहीं खोल सकते",
         "gap": "अंतर"
       }
     }
   },
   "costs.catalog_name_unavailable": "यह नाम नए कैटलॉग के लिए उपयोग नहीं किया जा सकता। कोई दूसरा नाम चुनें।",
+  "costs.region_outside_catalog": "कैटलॉग में किसी आइटम का क्षेत्र कैटलॉग का अपना क्षेत्र ही होना चाहिए।",
+  "takeoff.proposal_not_accepted": "इस सुझाई गई माप को बिल में डालने से पहले स्वीकार करें।",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "ओपन-सोर्स निर्माण लागत अनुमान"
@@ -203,7 +206,25 @@
         "empty": "दोनों अनुमान समान हैं।",
         "total": "कुल"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "कोटेशन स्तर: स्तर के अनुसार लागत विभाजन",
+      "title_positions": "स्थिति के अनुसार कोटेशन स्तर",
+      "tier_low": "निम्न स्तर",
+      "tier_mid": "मध्यम स्तर",
+      "tier_high": "उच्च स्तर",
+      "cat_material_main": "मुख्य सामग्री",
+      "cat_material_auxiliary": "सहायक सामग्री",
+      "cat_labour": "श्रम",
+      "cat_equipment": "उपकरण",
+      "cat_subcontract": "उप-ठेका",
+      "cat_site_costs": "साइट लागत",
+      "cat_markups": "मार्कअप और कर",
+      "cat_other": "अन्य और अनावंटित",
+      "col_category": "लागत श्रेणी",
+      "empty": "इन अनुमानों में कोई मूल्य-निर्धारित मद नहीं है।"
+    },
+    "markup_negative_percentage": "ऋणात्मक प्रतिशत केवल निविदा समायोजन पंक्ति पर अनुमत है (दर सूची से कम बोली)।"
   },
   "costs": {
     "title": "लागत डेटाबेस",
@@ -424,7 +445,11 @@
     "committed": "प्रतिबद्ध",
     "actual": "वास्तविक",
     "forecast": "पूर्वानुमान",
-    "variance": "अंतर"
+    "variance": "अंतर",
+    "errors": {
+      "payment_settles_nothing": "यह भुगतान कुछ भी निपटान नहीं करेगा: चालान पर कुछ भी बकाया नहीं है, या राशि और रोकी गई राशि दोनों शून्य हैं।",
+      "claim_not_found": "प्रगति दावा नहीं मिला"
+    }
   },
   "procurement": {
     "title": "खरीद",
@@ -526,7 +551,18 @@
       "type_subcontractor": "उप-ठेकेदार",
       "type_kickoff": "आरंभ",
       "type_closeout": "समापन",
-      "type_commercial": "वाणिज्यिक"
+      "type_commercial": "वाणिज्यिक",
+      "meeting_status": "स्थिति:",
+      "col_name": "नाम",
+      "col_company": "कंपनी",
+      "attendee_present": "उपस्थित",
+      "attendee_absent": "अनुपस्थित",
+      "attendee_excused": "अवकाश पर",
+      "meeting_status_draft": "मसौदा",
+      "meeting_status_scheduled": "निर्धारित",
+      "meeting_status_in_progress": "जारी",
+      "meeting_status_completed": "पूर्ण",
+      "meeting_status_cancelled": "रद्द"
     }
   },
   "inspections": {
@@ -1172,7 +1208,9 @@
         "item_notes": "टिप्पणियाँ",
         "sig_issued": "जारीकर्ता",
         "sig_received": "प्राप्तकर्ता",
-        "register_filename": "transmittal-register"
+        "register_filename": "transmittal-register",
+        "item_document": "दस्तावेज़",
+        "item_revision": "संशोधन"
       },
       "labels": {
         "status": {
@@ -1443,7 +1481,9 @@
         "offer_licence": "लाइसेंस सं.",
         "offer_subtotal": "उप-योग {name}",
         "offer_net_total": "शुद्ध कुल",
+        "offer_rounding": "पूर्णांकन",
         "offer_tax_on": "{base} पर {label} {rate}%",
+        "offer_inclusions": "शामिल कार्य",
         "offer_exclusions": "अपवाद",
         "offer_assumptions": "मान्यताएँ",
         "offer_preliminaries": "प्रारंभिक कार्य",
@@ -1454,6 +1494,10 @@
         "offer_signing": "हस्ताक्षर पर",
         "offer_completion": "पूर्ण होने पर",
         "offer_days_after": "{event} के {days} दिन बाद",
+        "offer_on_acceptance": "कार्य स्वीकृति पर",
+        "offer_days_after_acceptance": "कार्य स्वीकृति के {days} दिन बाद",
+        "offer_on_activity": "संबद्ध गतिविधि के बाद",
+        "offer_days_after_activity": "संबद्ध गतिविधि के {days} दिन बाद",
         "ai_generated": "AI द्वारा निर्मित",
         "drawing": "ड्रॉइंग",
         "cost_estimate": "लागत अनुमान",
@@ -1496,6 +1540,7 @@
         "tax_included_in_prices": "{tax} कीमतों में शामिल",
         "client": "ग्राहक",
         "client_address": "ग्राहक का पता",
+        "client_tax_id": "ग्राहक का कर आईडी",
         "project_number": "परियोजना संख्या",
         "payment_terms": "भुगतान की शर्तें"
       }
@@ -1528,7 +1573,10 @@
         "footer": "इस PDF में एम्बेडेड EN 16931 ई-चालान (Factur-X / ZUGFeRD) है। एम्बेडेड XML ही प्रभावी दस्तावेज़ है।",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "क्रेडिट नोट",
+        "vat_group": "VAT {category} {rate}% ({basis} पर)",
+        "vat_exemption": "VAT छूट का कारण: {value}"
       }
     },
     "report": {
@@ -1979,6 +2027,224 @@
           "none": "कोई नहीं"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "भुगतान हेतु आवेदन और प्रमाणपत्र",
+        "doc_title": "भुगतान आवेदन (G702/G703 पंक्ति क्रम)",
+        "notice": "G702/G703 पंक्ति क्रम में क्रमांकित। यह AIA का प्रकाशित फ़ॉर्म नहीं है।",
+        "contractor_statement": "ठेकेदार पुष्टि करता है कि यह आवेदन उपर्युक्त अवधि के अंत तक हुए कार्य और भंडारित सामग्री को अनुबंध दरों पर दर्शाता है, उप-ठेकेदारों और आपूर्तिकर्ताओं को पिछले भुगतानों में उनका हिस्सा मिल चुका है, और पंक्ति 8 के भुगतान का अनुरोध करता है।",
+        "certifier_statement": "प्रमाणकर्ता ने इस आवेदन को साइट की प्रगति और प्रस्तुत अभिलेखों से मिलाकर जाँचा है और प्रमाणित राशि के भुगतान की अनुशंसा करता है। हस्ताक्षर से अनुबंध के अंतर्गत कोई अधिकार या कर्तव्य नहीं बदलता।",
+        "signature": "हस्ताक्षर",
+        "name_and_title": "नाम और पद",
+        "date": "तिथि",
+        "notary_state": "राज्य / काउंटी",
+        "notary_sworn": "मेरे समक्ष शपथ ली गई",
+        "notary_public": "नोटरी पब्लिक",
+        "notary_commission": "कमीशन समाप्ति",
+        "change_previous": "पिछली अवधियों में स्वीकृत",
+        "change_this_period": "इस अवधि में स्वीकृत",
+        "change_later": "अवधि समाप्त होने के बाद स्वीकृत",
+        "change_undated": "स्वीकृति तिथि दर्ज नहीं",
+        "project": "परियोजना",
+        "project_address": "परियोजना का पता",
+        "owner": "स्वामी",
+        "contractor": "ठेकेदार",
+        "architect": "वास्तुकार / इंजीनियर",
+        "contract": "अनुबंध",
+        "application_no": "आवेदन सं.",
+        "application_date": "आवेदन तिथि",
+        "period_from": "अवधि से",
+        "period_to": "अवधि तक",
+        "contract_date": "अनुबंध तिथि",
+        "currency": "मुद्रा",
+        "line_1": "1. मूल अनुबंध राशि",
+        "line_2": "2. परिवर्तन आदेशों से शुद्ध परिवर्तन",
+        "line_3": "3. आज तक अनुबंध राशि (1 + 2)",
+        "line_4": "4. आज तक कुल पूर्ण और भंडारित",
+        "line_5": "5. रोकी गई राशि",
+        "line_5a": "क. पूर्ण कार्य पर",
+        "line_5b": "ख. भंडारित सामग्री पर",
+        "line_6": "6. रोकी राशि घटाकर कुल अर्जित (4 - 5)",
+        "line_7": "7. घटाएँ: पिछले भुगतान प्रमाणपत्र",
+        "line_8": "8. वर्तमान देय भुगतान",
+        "line_9": "9. रोकी राशि सहित पूर्ण करने हेतु शेष",
+        "change_orders": "परिवर्तन आदेश",
+        "additions": "वृद्धि",
+        "deductions": "कटौती",
+        "totals": "योग",
+        "net_change_line2": "शुद्ध परिवर्तन (पंक्ति 2)",
+        "net_change": "शुद्ध परिवर्तन",
+        "schedule_note": "मात्रा सूची का योग {total} है, जो पंक्ति 3 से {difference} है।",
+        "certification": "प्रमाणन",
+        "notary": "नोटरी",
+        "certified_by": "प्रमाणित करने वाला",
+        "certified_on": "प्रमाणन तिथि",
+        "architect_certified": "वास्तुकार द्वारा प्रमाणित",
+        "owner_certified": "स्वामी द्वारा प्रमाणित",
+        "amount_certified": "प्रमाणित राशि",
+        "continuation_sheet": "निरंतरता पत्रक",
+        "col_item": "मद",
+        "col_description": "कार्य का विवरण",
+        "col_scheduled": "निर्धारित मूल्य",
+        "col_previous": "पिछला",
+        "col_this_period": "यह अवधि",
+        "col_stored": "भंडारित",
+        "col_total_completed": "कुल पूर्ण",
+        "col_balance": "पूर्ण करने हेतु शेष",
+        "col_retainage": "रोकी गई राशि",
+        "col_retainage_work": "I, पूर्ण कार्य पर",
+        "col_retainage_stored": "I, भंडारित सामग्री पर",
+        "grand_total": "कुल योग",
+        "schedule_less_line3": "मात्रा सूची घटाकर पंक्ति 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "हस्तांतरण पैकेज",
+        "default_title": "डिजिटल हस्तांतरण और हस्तांतरण पैकेज",
+        "default_project": "परियोजना",
+        "project_type": "परियोजना का प्रकार",
+        "built": "बनाया गया",
+        "banner_ready": "तैयार - {pct}% पूर्ण - सभी आवश्यक मदें सत्यापित",
+        "banner_open": "{pct}% पूर्ण - {missing} आवश्यक मद(ें) लंबित",
+        "required_items": "आवश्यक मदें",
+        "delivered": "सौंपी गईं",
+        "checklist": "जाँच सूची",
+        "col_item": "मद",
+        "col_status": "स्थिति",
+        "col_evidence": "प्रमाण",
+        "col_verified": "सत्यापित",
+        "outstanding": "लंबित आवश्यक मदें",
+        "name_punch": "त्रुटि सुधार",
+        "title_punch": "त्रुटि सुधार का प्रमाण",
+        "name_inspection": "अंतिम निरीक्षण प्रमाणपत्र",
+        "title_inspection": "अंतिम निरीक्षण प्रमाणपत्र",
+        "name_commissioning": "कमीशनिंग प्रमाणपत्र",
+        "title_commissioning": "परीक्षण और कमीशनिंग प्रमाणपत्र"
+      },
+      "labels": {
+        "status": {
+          "empty": "खाली",
+          "bound": "जुड़ा हुआ",
+          "verified": "सत्यापित"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "विकल्पों का मूल्यांकन",
+        "sheet_trade": "ट्रेड के अनुसार",
+        "title_appraisal": "डिज़ाइन विकल्पों का मूल्यांकन - {name}",
+        "file_prefix": "डिज़ाइन विकल्पों का मूल्यांकन",
+        "file_fallback": "mulyankan",
+        "meta_matrix": "तुलना मुद्रा: {ccy}    आधार: {baseline}    विकल्प: {count}    बनाया गया: {generated}",
+        "section_options": "विकल्प",
+        "h_no": "क्र.",
+        "h_option": "विकल्प",
+        "h_direct": "प्रत्यक्ष लागत",
+        "h_markups": "अतिरिक्त शुल्क",
+        "h_total": "कुल योग",
+        "h_delta": "आधार से अंतर",
+        "h_delta_pct": "अंतर %",
+        "h_cost_m2": "प्रति m2 लागत",
+        "h_gfa": "सकल फ़र्श क्षेत्र (m2)",
+        "h_duration": "अवधि (दिन)",
+        "h_finish": "समाप्ति",
+        "h_delta_days": "आधार से दिनों का अंतर",
+        "h_carbon": "अंतर्निहित कार्बन A1-A5 (kgCO2e)",
+        "h_carbon_m2": "प्रति m2 कार्बन (kgCO2e/m2)",
+        "h_elements": "तत्व",
+        "h_positions": "मदें",
+        "h_validation": "सत्यापन",
+        "h_note": "टिप्पणी",
+        "role_baseline": "आधार",
+        "role_recommended": "अनुशंसित",
+        "role_linked": "जुड़ा हुआ अनुमान",
+        "no_options": "इस समूह में अभी कोई विकल्प नहीं है।",
+        "section_recommendation": "अनुशंसा",
+        "recommended_option": "अनुशंसित विकल्प",
+        "none": "कोई नहीं",
+        "confidence": "विश्वास (0-1)",
+        "basis": "आधार",
+        "fairness_heading": "निष्पक्षता जाँच: {status}",
+        "h_severity": "गंभीरता",
+        "h_check": "जाँच",
+        "fairness_ok": "OK",
+        "fairness_none": "निष्पक्षता को लेकर कोई चिंता नहीं उठाई गई।",
+        "title_trade": "ट्रेड के अनुसार लागत - {name}",
+        "meta_trade": "तुलना मुद्रा: {ccy}    ट्रेड: {count}    बनाया गया: {generated}",
+        "section_trade": "ट्रेड के अनुसार लागत (प्रति विकल्प एक स्तंभ)",
+        "h_trade": "ट्रेड",
+        "h_classification": "वर्गीकरण",
+        "h_base_qty": "आधार मात्रा",
+        "h_base_unit": "आधार इकाई",
+        "total": "कुल",
+        "no_trade_rows": "किसी भी विकल्प में अभी कोई मूल्यांकित मद नहीं है।",
+        "unclassified": "अवर्गीकृत",
+        "reason.lowestCostPerM2": "मूल्यांकित विकल्पों में प्रति m2 सबसे कम लागत।",
+        "reason.lowestTotal": "मूल्यांकित विकल्पों में सबसे कम कुल योग।",
+        "reason.onlyOption": "समूह का एकमात्र मूल्यांकित विकल्प।",
+        "reason.none": "कोई विकल्प मूल्यांकित नहीं हो सका, इसलिए अभी कोई अनुशंसा नहीं है।",
+        "fairness.singleOption": "समूह में केवल एक विकल्प है, इसलिए तुलना के लिए कुछ नहीं है।",
+        "fairness.noBaseline": "कोई आधार विकल्प नहीं चुना गया, इसलिए अंतर नहीं दिखाए गए।",
+        "fairness.unpricedOptions": "{count} विकल्प का अभी मूल्यांकन नहीं हुआ है और उन्हें शून्य माना गया है।",
+        "fairness.mixedCurrencyOption": "{count} विकल्प अपने बिल में मुद्राएँ मिलाते हैं; हर कुल को जोड़ने से पहले तुलना मुद्रा में बदला गया, कभी मिलाया नहीं गया।",
+        "fairness.comparisonCurrencyUnavailable": "अनुरोधित तुलना मुद्रा {requested} लागू नहीं की जा सकी; राशियाँ {used} में दिखाई गई हैं।",
+        "fairness.missingGfa": "कम से कम एक मूल्यांकित विकल्प का सकल फ़र्श क्षेत्र नहीं है, इसलिए उसकी प्रति m2 लागत सार्थक नहीं है।",
+        "fairness.mixedGfa": "विकल्पों में अलग-अलग सकल फ़र्श क्षेत्र हैं, इसलिए प्रति m2 लागत सावधानी से पढ़ें।",
+        "fairness.validationPending": "अभी कोई विकल्प सत्यापित नहीं हुआ है।",
+        "fairness.partialProgramme": "{total} में से {answered} विकल्प समय-सारणी जोड़ते हैं, इसलिए अवधि स्तंभ पूरे समूह को क्रमबद्ध नहीं करता।",
+        "fairness.partialCarbon": "{total} में से {answered} विकल्प कार्बन सूची जोड़ते हैं, इसलिए कार्बन स्तंभ पूरे समूह को क्रमबद्ध नहीं करता।"
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "चेतावनियाँ",
+          "error": "ध्यान आवश्यक",
+          "pending": "लंबित"
+        },
+        "severity": {
+          "error": "त्रुटि",
+          "warning": "चेतावनी",
+          "info": "जानकारी"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "ट्रेड",
+          "none": "अवर्गीकृत"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "प्रेषण {number}",
+        "heading": "प्रेषण आवरण पृष्ठ",
+        "number": "संख्या",
+        "subject": "विषय",
+        "reason": "कारण",
+        "sent_at": "भेजा गया",
+        "status": "स्थिति",
+        "notes": "टिप्पणियाँ",
+        "items": "मदें",
+        "recipients": "प्राप्तकर्ता",
+        "no_items": "कोई मद नहीं।",
+        "no_recipients": "कोई प्राप्तकर्ता नहीं।",
+        "col_kind": "प्रकार",
+        "col_name": "नाम",
+        "col_version": "संस्करण",
+        "col_email": "ईमेल",
+        "col_role": "भूमिका",
+        "generated_by": "OpenConstructionERP द्वारा बनाया गया - फ़ाइल प्रेषण।"
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "बनाया गया {timestamp}",
+        "no_data": "(कोई डेटा नहीं)",
+        "no_rows": "(कोई पंक्ति नहीं)"
+      }
     }
   },
   "pdf_footer": {
@@ -2014,7 +2280,8 @@
       "link_help": "नीचे दिया गया बटन मात्रा-सूची (बिल ऑफ क्वांटिटीज़) खोलता है। अपनी इकाई दरें ऑनलाइन भरें, जब चाहें ड्राफ्ट सहेजें और अंतिम तिथि से पहले जमा करें। खाते की आवश्यकता नहीं है।",
       "link_personal": "यह लिंक आपकी कंपनी के लिए विशिष्ट है। कृपया इसे आगे न भेजें।",
       "cta": "मात्रा-सूची खोलें और दरें भरें",
-      "no_link": "कृपया पैकेज का विवरण देखें और ऊपर दी गई अंतिम तिथि से पहले अपना प्रस्ताव भेजें।"
+      "no_link": "कृपया पैकेज का विवरण देखें और ऊपर दी गई अंतिम तिथि से पहले अपना प्रस्ताव भेजें।",
+      "reminder": "अनुस्मारक: निविदा जमा करने की अंतिम तिथि नज़दीक है, और अभी तक हमें आपकी बोली प्राप्त नहीं हुई है।"
     },
     "notification_email": {
       "greeting": "नमस्कार {name},",
@@ -2587,6 +2854,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "एआई API कुंजी अमान्य है या समाप्त हो चुकी है। सेटिंग्स > AI खोलें और अपनी API कुंजी अपडेट करें।",
       "model_outdated": "AI मॉडल का नाम पुराना है या उपलब्ध नहीं है। सेटिंग्स > AI खोलें और अपने प्रदाता के लिए वर्तमान में मान्य मॉडल नाम सेट करें।",
       "not_configured": "AI कॉन्फ़िगर नहीं है। कृपया सेटिंग्स में AI प्रदाता सेट करें।"
     }
@@ -2946,5 +3214,71 @@
     "unassigned": "समस्या '{title}' खुली है और किसी को सौंपी नहीं गई है",
     "stale": "समस्या '{title}' {raised} को उठाई गई; वर्तमान संशोधन {current} है",
     "urgent_no_due": "अत्यावश्यक समस्या '{title}' की कोई नियत तिथि नहीं है"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "यह लीड पहले ही रूपांतरित हो चुकी है।",
+    "portal_document_no_access": "आपको इस दस्तावेज़ तक पहुँच नहीं है।",
+    "portal_document_file_missing": "यह फ़ाइल अब मौजूद नहीं है।",
+    "portal_document_file_gone": "यह फ़ाइल अब सर्वर पर संग्रहीत नहीं है।",
+    "crm_stage_not_found": "पाइपलाइन चरण नहीं मिला",
+    "crm_deal_created_closed": "सौदा खुला बनाया जाता है। इसे बंद करने के लिए जीता या हारा का उपयोग करें।",
+    "crm_closing_stage": "खुला सौदा जीते या हारे चरण में नहीं रह सकता। जीता या हारा का उपयोग करें।",
+    "portal_user_suspended": "यह पोर्टल उपयोगकर्ता निलंबित है। पहले इसे फिर से सक्रिय करें।",
+    "portal_document_not_found": "दस्तावेज़ नहीं मिला",
+    "portal_handover_item_not_found": "हस्तांतरण आइटम नहीं मिला",
+    "po_number_locked": "खरीद ऑर्डर {number} {status} स्थिति में है; इसका क्रमांक केवल ड्राफ़्ट रहते हुए बदला जा सकता है।",
+    "po_number_taken": "खरीद ऑर्डर क्रमांक '{number}' इस प्रोजेक्ट में पहले से मौजूद है।",
+    "po_invoice_already_created": "इनवॉइस {number} पहले ही क्रय आदेश {po_number} से बनाया जा चुका है। इसे फिर से बनाने के बजाय वित्त में खोलें।",
+    "position_not_found": "मद नहीं मिला",
+    "trade_template_unknown": "अज्ञात ट्रेड टेम्पलेट",
+    "layout_not_found": "लेआउट नहीं मिला",
+    "document_kind_unknown": "अज्ञात दस्तावेज़ प्रकार",
+    "chat_session_not_found": "चैट सत्र नहीं मिला",
+    "chat_message_not_found": "चैट संदेश नहीं मिला",
+    "award_package_no_boq": "पैकेज से कोई BOQ जुड़ा नहीं है जिसमें कीमतें वापस लिखी जा सकें",
+    "award_package_status": "{status} स्थिति वाले पैकेज को अवार्ड नहीं किया जा सकता",
+    "award_bid_status": "{status} स्थिति वाली बोली को अवार्ड नहीं किया जा सकता",
+    "upload_lost": "अपलोड की गई फ़ाइल खो गई। कृपया फ़ाइल दोबारा भेजें।",
+    "rfi_answer_via_respond": "सूचना अनुरोध (RFI) का उत्तर देने के लिए उत्तर देने की क्रिया का उपयोग करें।",
+    "rfi_close_needs_response": "आधिकारिक उत्तर के बिना सूचना अनुरोध (RFI) बंद नहीं किया जा सकता।",
+    "rfi_close_bad_status": "स्थिति '{status}' वाला सूचना अनुरोध (RFI) बंद नहीं किया जा सकता।",
+    "ncr_close_via_action": "अनुरूपता-रहित रिपोर्ट (NCR) को स्थिति बदलकर नहीं, बल्कि बंद करने की क्रिया से बंद करें।",
+    "submittal_submit_via_action": "प्रस्तुति को स्थिति बदलकर नहीं, बल्कि जमा करने की क्रिया से जमा करें।",
+    "diary_already_exists": "परियोजना {project_id} की {diary_date} की दैनिक डायरी पहले से मौजूद है।",
+    "punch_reopen_reason_required": "बताएं कि यह मद दोबारा क्यों खोली जा रही है।",
+    "bid_status_fixed_after_award": "इस निविदा पैकेज की स्थिति {status} है, इसलिए विजेता बोली की स्थिति अब बदली नहीं जा सकती।",
+    "bid_has_no_price": "इस बोली में कोई कीमत नहीं है और इसे स्वीकृत नहीं किया जा सकता।",
+    "change_order_link_other_project": "जुड़ा हुआ क्रय आदेश या RFI किसी अन्य परियोजना का है।",
+    "locale_unsupported": "भाषा '{locale_code}' उपलब्ध नहीं है। सेटिंग्स में दी गई भाषाओं में से एक चुनें।",
+    "timezone_unknown": "समय क्षेत्र '{zone}' अज्ञात है। Europe/Berlin जैसे IANA नाम का उपयोग करें।",
+    "duplicate_record": "यह रिकॉर्ड पहले से मौजूद है। जो मान अद्वितीय होना चाहिए उसे बदलें, या मौजूदा रिकॉर्ड संपादित करें।",
+    "validation_rules_not_loaded": "'{rule_set}' सत्यापन नियम इस इंस्टॉलेशन पर लोड नहीं हैं।",
+    "propdev_payment_on_cancelled_schedule": "भुगतान अनुसूची रद्द कर दी गई है, इसलिए इसकी किस्तों पर कोई भुगतान दर्ज नहीं किया जा सकता।",
+    "timesheet_changed_concurrently": "इस टाइमशीट को अभी किसी और ने बदला है। इसकी वर्तमान स्थिति देखने के लिए इसे फिर से लोड करें।",
+    "document_revision_archived": "यह दस्तावेज़ संग्रहीत है। संग्रहीत दस्तावेज़ों में नया संशोधन नहीं जोड़ा जा सकता।",
+    "attachment_too_large": "संलग्नक बहुत बड़ा है (अधिकतम {max_mb} MB)।",
+    "transmittal_item_outside_project": "ट्रांसमिटल की एक मद ऐसे दस्तावेज़ या संशोधन को इंगित करती है जो इस परियोजना में नहीं है।",
+    "permit_window_ended": "इस परमिट की कार्य अवधि समाप्त हो गई है। कार्य के लिए नया परमिट जारी करें।",
+    "permit_self_approval": "परमिट को वही व्यक्ति स्वीकृत नहीं कर सकता जिसने इसके लिए आवेदन किया है।",
+    "permit_jsa_other_project": "जुड़ा हुआ कार्य सुरक्षा विश्लेषण किसी अन्य परियोजना का है।",
+    "gaeb_file_type_unsupported": "असमर्थित फ़ाइल प्रकार। एक GAEB XML फ़ाइल अपलोड करें (.x81, .x83, .x84, .x86, .xml)।",
+    "upload_empty": "अपलोड की गई फ़ाइल खाली है।",
+    "ai_agents_project_halted": "इस परियोजना में सभी एजेंट रोके गए हैं। कोई रन शुरू नहीं हो सकता।",
+    "ai_agents_run_already_applied": "ये प्रस्ताव पहले ही इस BOQ पर लागू किए जा चुके हैं। फिर से लागू करने पर हर पंक्ति दोहराई जाएगी।",
+    "photo_too_large": "फ़ोटो बहुत बड़ी है (अधिकतम {max_mb} MB)। छवि का आकार घटाएँ या कम रिज़ॉल्यूशन में अपलोड करें।",
+    "user_not_found": "उपयोगकर्ता नहीं मिला",
+    "form_template_archived": "संग्रहीत टेम्पलेट भरा नहीं जा सकता।",
+    "calibration_tenant_write_required": "संगठन-स्तर के कैलिब्रेशन को बदलने के लिए qms.calibration.tenant_write (MANAGER+) चाहिए।"
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "विनिर्देश कोड '{code}' पहले से मौजूद है",
+      "procured_no_delete": "ऑर्डर किया गया विनिर्देश हटाया नहीं जा सकता",
+      "positions_not_in_project": "कुछ मदें इस परियोजना में नहीं हैं",
+      "already_candidate": "यह आइटम पहले से ही एक उम्मीदवार है",
+      "reject_approved_candidate": "इसे अस्वीकार करने से पहले किसी अन्य उम्मीदवार को स्वीकृत करें",
+      "attachment_not_of_item": "संलग्नक इस आइटम का नहीं है",
+      "procure_needs_approval": "केवल स्वीकृत विनिर्देश को ही ऑर्डर किया गया चिह्नित किया जा सकता है"
+    }
   }
 }

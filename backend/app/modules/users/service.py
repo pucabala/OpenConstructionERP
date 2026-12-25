@@ -17,6 +17,7 @@ import os
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import bcrypt
 from fastapi import BackgroundTasks, HTTPException, status
@@ -56,6 +57,8 @@ from app.modules.users.schemas import (
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
+    MfaChallengeResponse,
+    MfaEnrolCompleteResponse,
     ResetPasswordRequest,
     ResetPasswordResponse,
     TokenResponse,
@@ -262,6 +265,16 @@ async def _send_verification_email(to: str, verify_url: str, recipient_name: str
             to,
             result.reason,
         )
+
+
+def _mail_configured(settings: Any) -> bool:
+    """Whether the server can really deliver mail (server-wide, same for every address)."""
+    from app.core.email.service import email_delivery_enabled
+
+    try:
+        return email_delivery_enabled(settings)
+    except AttributeError:
+        return True
 
 
 async def _send_reset_email(
@@ -755,7 +768,7 @@ class UserService:
 
     # ── Authentication ─────────────────────────────────────────────────
 
-    async def login(self, data: LoginRequest) -> TokenResponse:
+    async def login(self, data: LoginRequest) -> TokenResponse | MfaChallengeResponse:
         """Authenticate user and return JWT tokens.
 
         Raises HTTPException 401 on invalid credentials.
@@ -820,6 +833,115 @@ class UserService:
                 detail="Invalid email or password",
             )
 
+        challenge = await self._mfa_challenge(user)
+        if challenge is not None:
+            return challenge
+        return await self._finish_password_login(user)
+
+    async def _mfa_challenge(self, user: User) -> MfaChallengeResponse | None:
+        """A second-factor step for this password sign-in, or None when the password is enough."""
+        from app.modules.users import mfa as _mfa
+        from app.modules.users import webauthn as _wa
+
+        row = await _mfa.get_mfa(self.session, user.id)
+        totp_on = _mfa.is_enabled(row)
+        passkeys = await _wa.passkey_count(self.session, user.id)
+        if totp_on or passkeys:
+            row = row or await _mfa.get_or_create_mfa(self.session, user.id)
+            _mfa.assert_not_locked(row)
+            step = "verify"
+            methods = [
+                *(["totp"] if totp_on else []),
+                *(["webauthn"] if passkeys else []),
+                *(["recovery"] if row.recovery_code_hashes else []),
+            ]
+        elif user.role in _mfa.required_roles(self.settings):
+            # Enrol at sign-in rather than lock out: the password alone opens only the setup.
+            step, methods = "enrol", ["totp"]
+        else:
+            return None
+        return MfaChallengeResponse(
+            mfa_token=_mfa.create_challenge_token(user, self.settings, purpose=step),
+            step=step,
+            methods=methods,
+            expires_in=_mfa.CHALLENGE_MINUTES * 60,
+        )
+
+    async def verify_mfa_login(self, mfa_token: str, code: str) -> TokenResponse:
+        """Second step of a password sign-in: a TOTP or recovery code for the challenge token."""
+        from app.modules.users import mfa as _mfa
+        from app.modules.users import webauthn as _wa
+
+        user = await _mfa.user_from_challenge(self.session, mfa_token, self.settings, purpose="verify")
+        row = await _mfa.lock_mfa(self.session, user.id)
+        if not await _wa.has_factor(self.session, row, user.id):
+            raise _mfa._invalid_challenge()  # noqa: SLF001
+        method = await _mfa.check_code(self.session, row, code)
+        await self._audit_mfa(user, "mfa_verified", {"method": method})
+        return await self._finish_password_login(user)
+
+    async def passkey_login_options(self, mfa_token: str, request: Any) -> dict[str, Any]:
+        from app.modules.users import mfa as _mfa
+        from app.modules.users import webauthn as _wa
+
+        user = await _mfa.user_from_challenge(self.session, mfa_token, self.settings, purpose="verify")
+        return await _wa.authentication_options(self.session, self.settings, request, user)
+
+    async def verify_mfa_passkey(
+        self, mfa_token: str, state: str, credential: dict[str, Any], request: Any
+    ) -> TokenResponse:
+        """Second step of a password sign-in with a passkey instead of a code."""
+        from app.modules.users import mfa as _mfa
+        from app.modules.users import webauthn as _wa
+
+        user = await _mfa.user_from_challenge(self.session, mfa_token, self.settings, purpose="verify")
+        await _wa.authenticate(self.session, self.settings, request, user, state=state, credential=credential)
+        await self._audit_mfa(user, "mfa_verified", {"method": "webauthn"})
+        return await self._finish_password_login(user)
+
+    async def _enrolling_user(self, mfa_token: str) -> User:
+        """The user of an enrol token; refused once the account has a factor, which the password alone cannot add to."""
+        from app.modules.users import mfa as _mfa
+        from app.modules.users import webauthn as _wa
+
+        user = await _mfa.user_from_challenge(self.session, mfa_token, self.settings, purpose="enrol")
+        if await _wa.has_factor(self.session, await _mfa.lock_mfa(self.session, user.id), user.id):
+            raise _mfa._invalid_challenge()  # noqa: SLF001
+        return user
+
+    async def start_mfa_enrolment(self, mfa_token: str) -> dict[str, str]:
+        from app.modules.users import mfa as _mfa
+
+        user = await self._enrolling_user(mfa_token)
+        return await _mfa.begin_totp_setup(self.session, user)
+
+    async def complete_mfa_enrolment(self, mfa_token: str, code: str) -> MfaEnrolCompleteResponse:
+        from app.modules.users import mfa as _mfa
+
+        user = await self._enrolling_user(mfa_token)
+        codes = await _mfa.confirm_totp_setup(self.session, user, code)
+        await self._audit_mfa(user, "mfa_enabled", {"at": "login"})
+        tokens = await self._finish_password_login(user)
+        return MfaEnrolCompleteResponse(**tokens.model_dump(), recovery_codes=codes)
+
+    async def _audit_mfa(self, user: User, action: str, after: dict[str, Any]) -> None:
+        try:
+            from app.core.audit_log import log_activity as _log_activity
+
+            await _log_activity(
+                self.session,
+                actor_id=str(user.id),
+                entity_type="user",
+                entity_id=str(user.id),
+                action=action,
+                module="users",
+                after_state=after,
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("audit log skipped for %s (non-fatal)", action)
+
+    async def _finish_password_login(self, user: User) -> TokenResponse:
+        """Everything a sign-in does once every factor is proven: last-login, session, audit, event."""
         # Eagerly read the fields the token and event below need, before the
         # last-login write
         user_id = user.id
@@ -1083,8 +1205,14 @@ class UserService:
         auto_create: bool = True,
         role_from_groups: str | None = None,
         default_role: str = "viewer",
+        email_verified: bool | None = None,
     ) -> TokenResponse:
         """Authenticate via OIDC: find or create user by oidc_sub, issue tokens.
+
+        An existing local account is linked by e-mail only when the provider
+        does not state the address is unverified (``email_verified=false``):
+        otherwise anyone who can register that address at the provider would
+        take over the local account, administrators included.
 
         When *role_from_groups* is set (resolved from the OIDC_GROUP_ROLE_MAP
         configuration), it is applied to the user on every login so that group
@@ -1101,11 +1229,23 @@ class UserService:
             # Try matching by email
             user = await self.user_repo.get_by_email(email)
             if user is not None:
+                if email_verified is False:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail={
+                            "code": "email_not_verified",
+                            "message_key": "auth.oidc_errors.email_not_verified",
+                            "message": (
+                                "The identity provider reports this e-mail address as unverified, "
+                                "so it cannot be linked to the existing account. Verify it at the provider first."
+                            ),
+                        },
+                    )
                 # Link existing account to OIDC
                 user.oidc_sub = oidc_sub
                 user.oidc_issuer = oidc_issuer
                 if role_from_groups:
-                    user.role = role_from_groups
+                    await self._sync_sso_role(user, role_from_groups)
                 await self.session.flush()
             elif auto_create:
                 # Create new user from OIDC claims
@@ -1134,7 +1274,7 @@ class UserService:
                 )
         elif role_from_groups and user.role != role_from_groups:
             # Existing OIDC user: sync role from groups on every login
-            user.role = role_from_groups
+            await self._sync_sso_role(user, role_from_groups)
             await self.session.flush()
 
         if not user.is_active:
@@ -1144,6 +1284,38 @@ class UserService:
             )
 
         return await self._issue_token_pair(user)
+
+    async def _sync_sso_role(self, user: User, new_role: str) -> None:
+        """Apply the role an SSO group mapping resolved, audited; never demote the last active admin."""
+        old_role = user.role
+        if old_role == new_role:
+            return
+        action = "role_changed"
+        reason = "sso_group_sync"
+        if old_role == "admin" and user.is_active and await self.user_repo.count_active_admins(exclude_id=user.id) == 0:
+            logger.warning("SSO group sync would demote the last active admin %s to %s; role kept", user.id, new_role)
+            action = "role_sync_refused"
+            reason = "last_active_admin"
+        else:
+            user.role = new_role
+        try:
+            from app.core.audit_log import log_activity as _log_activity
+
+            await _log_activity(
+                self.session,
+                actor_id=None,
+                entity_type="user",
+                entity_id=str(user.id),
+                action=action,
+                from_status=old_role,
+                to_status=user.role,
+                reason=reason,
+                module="users",
+                before_state={"role": old_role},
+                after_state={"role": user.role, "requested_role": new_role, "email": user.email},
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("audit log skipped for SSO role sync (non-fatal)")
 
     async def refresh_tokens(self, refresh_token: str) -> TokenResponse:
         """Issue new token pair from a valid refresh token.
@@ -1238,9 +1410,11 @@ class UserService:
         # Generic message regardless of whether the email exists
         message = "If this email exists, a password reset link has been sent."
 
+        configured = _mail_configured(self.settings)
+
         if user is None or not user.is_active:
             logger.info("Password reset requested for unknown/inactive email: %s", data.email)
-            return ForgotPasswordResponse(message=message)
+            return ForgotPasswordResponse(message=message, email_configured=configured)
 
         token = create_reset_token(user, self.settings)
 
@@ -1267,7 +1441,7 @@ class UserService:
         else:
             await _send_reset_email(user.email, reset_url, recipient_name, log_url, getattr(user, "locale", None))
 
-        return ForgotPasswordResponse(message=message)
+        return ForgotPasswordResponse(message=message, email_configured=configured)
 
     async def reset_password(self, data: ResetPasswordRequest) -> ResetPasswordResponse:
         """Reset user password using a valid reset token.
@@ -1436,6 +1610,7 @@ class UserService:
         # Capture old role before overwriting so the audit row has before/after.
         old_role: str | None = None
         new_role: str | None = None
+        old_active: bool | None = None
         if "role" in fields or "is_active" in fields:
             prior = await self.user_repo.get_by_id(user_id)
             if prior is None or prior.deleted_at is not None:
@@ -1454,6 +1629,8 @@ class UserService:
             if "role" in fields:
                 old_role = prior.role
                 new_role = str(fields["role"])
+            if "is_active" in fields and fields["is_active"] is not None:
+                old_active = bool(prior.is_active)
 
         await self.user_repo.update_fields(user_id, **fields)
         user = await self.user_repo.get_by_id(user_id)
@@ -1478,6 +1655,23 @@ class UserService:
                 )
             except Exception:  # noqa: BLE001
                 logger.debug("audit log skipped for role_changed (non-fatal)")
+
+        if old_active is not None and old_active != bool(user.is_active):
+            try:
+                from app.core.audit_log import log_activity as _log_activity
+
+                await _log_activity(
+                    self.session,
+                    actor_id=None,
+                    entity_type="user",
+                    entity_id=str(user_id),
+                    action="activated" if user.is_active else "deactivated",
+                    module="users",
+                    before_state={"is_active": old_active},
+                    after_state={"is_active": bool(user.is_active), "email": user.email},
+                )
+            except Exception:  # noqa: BLE001
+                logger.debug("audit log skipped for activation change (non-fatal)")
 
         return user
 

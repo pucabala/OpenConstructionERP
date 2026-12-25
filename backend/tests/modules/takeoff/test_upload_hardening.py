@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import HTTPException
@@ -52,12 +52,26 @@ def _make_tiny_pdf(path, *, texts: list[str] | None = None) -> None:
 def _make_service():
     """A ``TakeoffService`` with a mocked session and an echo repository."""
     svc = object.__new__(service.TakeoffService)
-    svc.session = MagicMock(in_transaction=MagicMock(return_value=False))
+    svc.session = AsyncMock(in_transaction=MagicMock(return_value=False))
     svc.measurement_repo = MagicMock()
 
     class _Repo:
+        def __init__(self):
+            self.doc = None
+
         async def create(self, doc):
+            self.doc = doc
             return doc
+
+        async def list_processing(self, *_a, **_k):
+            return []
+
+        async def update_fields(self, doc_id, **fields):
+            for name, value in fields.items():
+                setattr(self.doc, name, value)
+
+        async def get_by_id(self, doc_id):
+            return self.doc
 
     svc.repo = _Repo()
     return svc
@@ -128,6 +142,32 @@ class TestVectorDensityGuard:
         assert calls["tables"] == 0, "extract_tables must be skipped on a dense page"
         assert result["pages"][0]["text"] == "DENSE PAGE TEXT"
         assert result["pages"][0]["tables"] == []
+
+    def test_drawing_sheet_text_comes_from_pdfium_without_layout_pass(self, monkeypatch, tmp_path):
+        """A sheet above the drawing object limit is read by PDFium, never laid out by pdfminer."""
+        import pypdfium2 as pdfium
+
+        from app.modules.takeoff import pdf_extract_worker as worker
+
+        doc = pdfium.PdfDocument.new()
+        page = doc.new_page(612, 792)
+        page.close()
+        pdf = tmp_path / "sheet.pdf"
+        doc.save(str(pdf))
+        doc.close()
+
+        monkeypatch.setattr(worker, "scan_pages_with_pdfium", lambda _p, _n: [(9_999, 'SCALE: 1/4" = 1\'-0"')])
+        monkeypatch.setattr(worker, "page_object_count", lambda _page: pytest.fail("layout pass must be skipped"))
+
+        result = extract_pdf_data(str(pdf), None)
+
+        assert result["pages"][0]["text"] == 'SCALE: 1/4" = 1\'-0"'
+        assert result["pages"][0]["tables"] == []
+
+    def test_pdfium_scan_counts_objects_and_reads_text(self, tmp_path):
+        from app.modules.takeoff.pdf_extract_worker import scan_pages_with_pdfium
+
+        assert scan_pages_with_pdfium(str(tmp_path / "missing.pdf"), 1) is None
 
     def test_extract_uses_tables_on_sparse_page(self, monkeypatch, tmp_path):
         """A sparse page still runs extract_tables and preserves the result."""
@@ -332,12 +372,13 @@ class TestSizeCap:
         assert exc.value.status_code == 413
 
     @pytest.mark.asyncio
-    async def test_router_bounds_read_and_rejects_oversize(self, monkeypatch):
-        """The route reads at most cap+1 bytes and rejects an over-cap upload."""
+    async def test_router_bounds_read_and_rejects_oversize(self, monkeypatch, tmp_path):
+        """The route streams in bounded chunks and cuts an over-cap upload off."""
         from app.modules.takeoff import router as takeoff_router
 
         monkeypatch.setenv("OE_TAKEOFF_MAX_UPLOAD_MB", "1")  # cap = 1 MB
         monkeypatch.setattr(takeoff_router.upload_limiter, "is_allowed", lambda _uid: (True, None))
+        monkeypatch.setattr(takeoff_router, "_takeoff_documents_dir", lambda: tmp_path)
         cap = service._max_upload_bytes()
 
         class _FakeUpload:
@@ -348,8 +389,9 @@ class TestSizeCap:
 
             async def read(self, n: int = -1) -> bytes:
                 self.read_calls.append(n)
-                size = self._avail if n is None or n < 0 else min(n, self._avail)
-                return b"%PDF-" + b"x" * (max(size, 5) - 5)
+                size = min(n, self._avail)
+                self._avail -= size
+                return b"%PDF-" + b"x" * (size - 5) if size >= 5 else b"x" * size
 
         up = _FakeUpload(cap + 100)
         with pytest.raises(HTTPException) as exc:
@@ -362,9 +404,10 @@ class TestSizeCap:
             )
 
         assert exc.value.status_code == 413
-        # Bounded: asked for exactly cap+1, never an unbounded read(-1).
-        assert up.read_calls == [cap + 1]
-        assert -1 not in up.read_calls
+        # Bounded: every read asks for a fixed chunk, never an unbounded read(-1).
+        assert up.read_calls
+        assert all(0 < n <= 1024 * 1024 for n in up.read_calls)
+        assert list(tmp_path.iterdir()) == []
 
 
 # ---------------------------------------------------------------------------

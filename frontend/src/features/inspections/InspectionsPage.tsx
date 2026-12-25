@@ -44,6 +44,7 @@ import { SyncStatusPill } from '@/features/field/SyncStatusPill';
 import { LocationPicker } from '@/features/locations/LocationPicker';
 import { SavedOnDeviceBadge, MergeHistoryList } from '@/features/field/OfflineRecordBits';
 import { createOrQueue, updateOrQueue, type WithOfflineFlag } from '@/features/field/offlineWrite';
+import { todayStr } from './formDefaults';
 import { overlayRecords } from '@/shared/lib/offline/recordSync';
 import { useOfflineRecords } from '@/shared/lib/offline/useOfflineSync';
 import { checklistWithIds, stripChecklistIds } from './offlineChecklist';
@@ -177,9 +178,8 @@ interface InspectionFormData {
   checklist: ChecklistRow[];
 }
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
 
-const EMPTY_FORM: InspectionFormData = {
+const emptyForm = (): InspectionFormData => ({
   title: '',
   inspection_type: 'general',
   date: todayStr(),
@@ -187,7 +187,7 @@ const EMPTY_FORM: InspectionFormData = {
   location: '',
   location_id: null,
   checklist: [],
-};
+});
 
 /**
  * Map the modal's checklist rows to the wire payload (drops blank rows).
@@ -285,7 +285,7 @@ function CreateInspectionModal({
 }) {
   const { t } = useTranslation();
   const isEdit = !!initialData;
-  const [form, setForm] = useState<InspectionFormData>(initialData ?? EMPTY_FORM);
+  const [form, setForm] = useState<InspectionFormData>(() => initialData ?? emptyForm());
   const [touched, setTouched] = useState(false);
 
   const set = <K extends keyof InspectionFormData>(key: K, value: InspectionFormData[K]) =>
@@ -1490,6 +1490,22 @@ export function InspectionsPage() {
       }),
   });
 
+  const exportPdfMut = useMutation({
+    mutationFn: () =>
+      downloadExcelExport(`/v1/inspections/export/pdf/?project_id=${projectId}`, 'inspections.pdf'),
+    onSuccess: () =>
+      addToast({
+        type: 'success',
+        title: t('inspections.export_success', { defaultValue: 'Export complete' }),
+      }),
+    onError: (e: Error) =>
+      addToast({
+        type: 'error',
+        title: t('common.error', { defaultValue: 'Error' }),
+        message: e.message,
+      }),
+  });
+
   const { confirm, ...confirmProps } = useConfirm();
 
   // Opening the completion flow no longer auto-passes the inspection — it
@@ -1692,6 +1708,21 @@ export function InspectionsPage() {
               disabled={exportMut.isPending || !projectId}
             >
               {t('common.export_excel', { defaultValue: 'Export Excel' })}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={
+                exportPdfMut.isPending ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Upload size={14} />
+                )
+              }
+              onClick={() => exportPdfMut.mutate()}
+              disabled={exportPdfMut.isPending || !projectId}
+            >
+              {t('inspections.export_pdf', { defaultValue: 'Export PDF' })}
             </Button>
             <Button
               variant="primary"

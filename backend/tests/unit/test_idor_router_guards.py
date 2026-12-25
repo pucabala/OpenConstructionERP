@@ -557,6 +557,8 @@ ROUTER_HANDLERS: dict[str, list[str]] = {
         "save_session_to_project",
         # Route census (test_object_scoped_routes_are_all_pinned)
         "create_takeoff_from_source",
+        "validate_document_scales",
+        "quantity_notes",
         "detect_scale",
         "list_proposals",
         "plan_read_accept",
@@ -565,6 +567,7 @@ ROUTER_HANDLERS: dict[str, list[str]] = {
         "recognize_document",
         "review_measurement",
         "similar_symbols",
+        "tag_counts",
         "update_document_page_scales",
     ],
     # v2.6.44 sweep
@@ -655,6 +658,7 @@ ROUTER_HANDLERS: dict[str, list[str]] = {
     ],
     # v2.6.47 sweep
     "requirements": [
+        "export_project_eir_matrix",
         "get_set",
         "update_set",
         "delete_set",
@@ -737,6 +741,7 @@ ROUTER_HANDLERS: dict[str, list[str]] = {
         "upload_drawing",
         "list_drawings",
         "get_drawing",
+        "retry_drawing_conversion",
         "delete_drawing",
         "get_entities",
         "get_thumbnail",
@@ -751,6 +756,7 @@ ROUTER_HANDLERS: dict[str, list[str]] = {
         "create_entity_group",
         "list_entity_groups",
         "delete_entity_group",
+        "link_entity_group_to_boq",
         # Route census (test_object_scoped_routes_are_all_pinned)
         "compare_drawing_versions",
         "create_variation_from_drawing_diff",
@@ -793,6 +799,9 @@ ROUTER_HANDLERS: dict[str, list[str]] = {
     ],
     "tendering": [
         "get_package",
+        "get_price_mirror",
+        "get_procurement_plan",
+        "validate_procurement_plan",
         "file_award_documents",
         "get_package_header",
         "preview_rejections",
@@ -1350,6 +1359,9 @@ _GUARD_WRAPPERS = frozenset(
         # bid and delegates to _verify_package_owner for its package.
         "_verify_package_owner",
         "_verify_bid_access",
+        # tendering.router: awaits verify_project_access on the project in the query; the procurement
+        # plan service then 404s a bill that is not part of that project, so a bill id alone reads nothing.
+        "_verify_tender_project_owner",
         # permits.router: the one place a handler gets its PermitService. It awaits
         # verify_project_access(project_id, user_id, session) before it returns the
         # service, so a handler cannot read or write a row of a project it has not

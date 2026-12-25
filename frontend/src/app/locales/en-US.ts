@@ -249,14 +249,11 @@ const resource = {
     "ai.qto_saved_msg": "{{count}} positions prepared. Open a project bid schedule and use Import to bring them in.",
     "assemblies.what_are_assemblies": "Assemblies are reusable cost recipes that combine multiple resources (materials, labor, equipment) into a single composite rate. For example, a \"Reinforced Concrete Wall\" assembly includes concrete, rebar, formwork, and labor. Apply assemblies to bid schedule positions to auto-populate component costs.",
     "boq.aace_reference": "Based on AACE International Recommended Practice 18R-97. Classification is auto-detected from bid schedule completeness metrics.",
-    "boq.add_all_to_boq": "Add all to Bid Schedule",
     "boq.add_n_positions": "Add {{count}} to Bid Schedule",
-    "boq.add_selected": "Add selected to Bid Schedule",
     "boq.copilot.welcome": "I work on this position. Ask me to improve its description, set a quantity, find a unit rate, or add resources - I pull prices and resources from the catalog.",
     "boq.copilot.qp_price_prompt": "Find and apply a unit rate from the catalog.",
     "boq.copilot.qp_resources_prompt": "Add the matching resources from the catalog.",
     "boq.ai_hint": "Ask me to generate bid schedule positions. For example: \"Add MEP items for a 5-story office building\"",
-    "boq.ai_welcome": "Ask me to generate bid schedule positions. For example: ",
     "boq.boq_created": "Bid Schedule created",
     "boq.boq_name": "Bid Schedule Name",
     "boq.compare_load_error": "Failed to load Bid Schedule data for comparison",
@@ -527,7 +524,7 @@ const resource = {
     "integrations.intro_body": "Connect Teams, Slack, Telegram, Discord, email or a signed webhook and pick which events (tasks, RFIs, invoices, document uploads, bid schedule changes) trigger a message, with a Test button before you save. Subscribe to the calendar feed for due dates, or point n8n, Zapier, Make and BI tools at the REST API for everything else.",
     "integrations.intro_more": "Connectors are grouped into Notifications, Automation, and Data and Analytics. For a chat or email connector (Teams, Slack, Telegram, Discord, email or a signed webhook), click Connect, follow the numbered setup steps, paste in the webhook URL or credentials, and press Test Connection to send a live test before you Save. For a webhook you also tick which events to subscribe to, such as task created, RFI answered, invoice approved, document uploaded or bid schedule changed. Once saved, the connector shows as Connected and you can test or disconnect it any time.\n\nEvents that fire here are the same ones the Notifications inbox collects, and the signed-webhook connector overlaps with the outbound endpoints managed under Webhook targets.\n\n**Getting the most out of it:**\n- Always run Test Connection before Save so a wrong URL fails on your screen, not in production.\n- Copy the calendar feed URL to see project due dates in Google Calendar or Outlook.\n- For anything beyond chat, point n8n, Zapier, Make or a BI tool at the REST API documented at /api/docs.",
     "meetings.status_cancelled": "Canceled",
-    "propdev.compliance.regulator_desc.cma": "Bilingual Wafi off-plan license disclosure (English + Arabic).",
+    "propdev.compliance.regulator_desc.rega": "Bilingual Wafi off-plan license disclosure (English + Arabic).",
     "propdev.compliance.regulator.rega": "<missing>",
     "notifications.boq.created.title": "Bid Schedule created",
     "notifications.boq.created.body": "Your bid schedule '{{boq_name}}' was saved.",
@@ -1173,6 +1170,7 @@ const resource = {
     "cde.flow_intro": "A common data environment is the agreed single source of truth for project documents. Files are organized into ISO 19650 containers, moved through the review states, and issued to the team, so everyone always works off the right version.",
     "cde.roles_intro": "ISO 19650 organizes information work around four functional roles. Agree who does what once and reuse it on every discipline - the same person can author their own package and only view another.",
     "cde.wizard_roles_help": "Assign the four ISO 19650 functional roles. These are responsibilities in the document workflow, not job titles - the reviewer promotes work into the shared area, the approver authorizes a publish.",
+    "cde.errors.manage_organisations_forbidden": "Not allowed to manage organizations",
     "clash.cost.labour": "Labor",
     "commissioning.location_placeholder": "e.g. Roof equipment room",
     "connectors.intro_more": "**How a file becomes a project record:**\n\n1. **Folder.** An operator points a connector at a folder on the server, inside the connectors area (for example a site drop share or a scan-to-folder destination).\n2. **Capture.** Each sync scans that folder, reads every file and fingerprints it, so the same file is never brought in twice.\n3. **Inbound.** New files are registered on the project and show up in Inbound Capture alongside captured email and chat, so everything that arrives lands in one place.\n4. **Records.** From there each file is a first-class project document: searchable, on the timeline and ready to attach to correspondence, bid schedule items or issues.\n\nSyncing is manual and admin-only today, and it only reads. It never moves, renames or deletes anything in the watched folder.",
@@ -1442,6 +1440,7 @@ const resource = {
     "settings.style_accent": "Accent color",
     "settings.style_look_hint": "Classic: neutral colors, one accent for actions and statuses, thin dividers, no gradients or glass.",
     "settings.style_subtitle_v2": "Colors, font, size, contrast and theme. Pick a ready style or tune each part below.",
+    "settings.mail_not_configured_body": "This server cannot send e-mail: password resets, invitations and notifications will not be delivered. Set in the server environment and restart: EMAIL_BACKEND=smtp, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM (docs/email-setup.md)",
     "setup.vectorize_already_loaded": "Catalog already loaded - click the card to refresh and (re)build vectors.",
     "setup.vectorize_not_loaded": "Catalog not yet loaded - click the card to load and build vectors.",
     "setup.vectorize_target_title": "Click \"{{catalog}}\" to vectorize",
@@ -1528,6 +1527,7 @@ const resource = {
     "element_info.link_to_boq": "Link to Bid Schedule",
     "catalogue_install.indicator_title": "Catalog installs",
     "auth.company_placeholder": "Your company or organization",
+    "auth.mfa_enrol_hint": "Your organization requires a second factor. Add this key to an authenticator app, then enter the 6-digit code it shows.",
     "catalogues.install_aria": "Install catalog {{region}}",
     "catalogues.install_progress": "Installing catalog…",
     "catalogues.install_success_title": "Catalog installed",
@@ -1591,6 +1591,7 @@ const resource = {
     "contracts.retention_release": "Retainage release",
     "contracts.tpl_family_hint": "Free text used to group the catalog, not a fixed list.",
     "contracts.payment_terms.pay_when_paid_hint": "Some prompt-payment laws make such a clause void. The validation report says so when yours does.",
+    "contracts.split_lines": "Schedule of values lines to carve out",
     "credentials.empty_desc": "Add the licenses, certifications and training the people and firms on this project hold, and the register starts warning you before any of them lapse.",
     "credentials.flow_1_desc": "Licenses, certifications, statutory memberships, indemnity cover, registrations and training, each with the authority that issued it and the dates it runs between.",
     "credentials.page_subtitle": "Licenses, certifications and training on this project, what the project requires of whom, and who that leaves unable to work today.",
@@ -1613,9 +1614,9 @@ const resource = {
     "site_prep.gate_unknown_title": "Mobilization readiness not established",
     // Spellings an American reader would stumble over, found by reading every
     // en.ts value against a list of British forms and clearing the false
-    // alarms by hand. Three words look British and are not: "cancellation"
+    // alarms by hand. Three words look British and are not: "cancellation",
     // carries two Ls on both sides, "analyses" is usually the plural of
-    // analysis rather than the British verb, and "optimistic" and "realistic"
+    // analysis rather than the British verb, and "optimistic" and "realistic",
     // are not the -ise family at all.
     "moc.category_organizational": "Organizational",
     "accommodation.confirm.cancel_booking_message": "Canceling locks the booking, no further status changes are possible.",
@@ -1749,6 +1750,11 @@ const resource = {
     "design.panel.none.procurement": "No bid package holds this selection.",
     "design.quick.subtitle": "Type, floor area and storeys give a first model, a priced breakdown and a schedule. Nothing is saved.",
     "design.quick.kpi.programme": "Schedule",
+    "leveling_run.applied": "Leveled plan applied",
+    "leveling_run.confirm_title": "Apply the leveled plan?",
+    "leveling_run.col_new": "Leveled",
+    "leveling_run.rule_negative_capacity": "A resource declares a capacity below zero. Leveling counts it as zero.",
+    // 4D logic review and schedule links
   }
 } as { translation: Record<string, string> };
 

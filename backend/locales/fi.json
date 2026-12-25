@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Taulukossa {table} on otsikkorivi.",
   "document_tables.rules.header_fail": "Taulukossa {table} ei ole otsikkoriviä; sen sarakkeet on numeroitu.",
   "costs.catalog_name_unavailable": "Tätä nimeä ei voi käyttää uudelle luettelolle. Valitse toinen nimi.",
+  "costs.region_outside_catalog": "Luettelon rivin alueen on oltava luettelon oma alue.",
+  "takeoff.proposal_not_accepted": "Hyväksy ehdotettu mittaus ennen kuin lisäät sen kustannusarvioon.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Avoimen lähdekoodin rakennuskustannuslaskenta"
@@ -187,7 +189,25 @@
         "empty": "Kustannusarviot ovat identtiset.",
         "total": "Yhteensä"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Tarjoustasot: kustannusjakauma tasoittain",
+      "title_positions": "Tarjoustasot nimikkeittäin",
+      "tier_low": "Matala taso",
+      "tier_mid": "Keskitaso",
+      "tier_high": "Korkea taso",
+      "cat_material_main": "Päämateriaalit",
+      "cat_material_auxiliary": "Apumateriaalit",
+      "cat_labour": "Työ",
+      "cat_equipment": "Kalusto",
+      "cat_subcontract": "Aliurakointi",
+      "cat_site_costs": "Työmaakustannukset",
+      "cat_markups": "Lisät ja verot",
+      "cat_other": "Muut ja kohdistamattomat",
+      "col_category": "Kustannusryhmä",
+      "empty": "Näissä kustannusarvioissa ei ole hinnoiteltuja nimikkeitä."
+    },
+    "markup_negative_percentage": "Negatiivinen prosentti on sallittu vain tarjouksen oikaisurivillä (tarjous hinnaston alapuolella)."
   },
   "costs": {
     "title": "Hintatietokanta",
@@ -408,7 +428,11 @@
     "committed": "Sidottu",
     "actual": "Toteutunut",
     "forecast": "Ennuste",
-    "variance": "Poikkeama"
+    "variance": "Poikkeama",
+    "errors": {
+      "payment_settles_nothing": "Tämä maksu ei suorittaisi mitään: laskulla ei ole enää avointa saldoa, tai sekä summa että pidätys ovat nolla.",
+      "claim_not_found": "Osamaksuvaatimusta ei löytynyt"
+    }
   },
   "procurement": {
     "title": "Hankinta",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Aliurakoitsija",
       "type_kickoff": "Aloitus",
       "type_closeout": "Luovutus",
-      "type_commercial": "Kaupallinen"
+      "type_commercial": "Kaupallinen",
+      "meeting_status": "Tila:",
+      "col_name": "Nimi",
+      "col_company": "Yritys",
+      "attendee_present": "Läsnä",
+      "attendee_absent": "Poissa",
+      "attendee_excused": "Estynyt",
+      "meeting_status_draft": "Luonnos",
+      "meeting_status_scheduled": "Ajoitettu",
+      "meeting_status_in_progress": "Käynnissä",
+      "meeting_status_completed": "Valmis",
+      "meeting_status_cancelled": "Peruttu"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Huomautukset",
         "sig_issued": "Laadinta",
         "sig_received": "Vastaanotto",
-        "register_filename": "lahetterekisteri"
+        "register_filename": "lahetterekisteri",
+        "item_document": "Asiakirja",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Luvan nro",
         "offer_subtotal": "Välisumma {name}",
         "offer_net_total": "Netto yhteensä",
+        "offer_rounding": "Pyöristys",
         "offer_tax_on": "{label} {rate} % summasta {base}",
+        "offer_inclusions": "Sisältää",
         "offer_exclusions": "Rajaukset",
         "offer_assumptions": "Oletukset",
         "offer_preliminaries": "Valmistelevat työt",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Allekirjoitettaessa",
         "offer_completion": "Valmistuttua",
         "offer_days_after": "{days} päivää kohteen {event} jälkeen",
+        "offer_on_acceptance": "Vastaanoton yhteydessä",
+        "offer_days_after_acceptance": "{days} päivää vastaanoton jälkeen",
+        "offer_on_activity": "Liitetyn tehtävän jälkeen",
+        "offer_days_after_activity": "{days} päivää liitetyn tehtävän jälkeen",
         "ai_generated": "Tekoälyn luoma",
         "drawing": "Piirustus",
         "cost_estimate": "KUSTANNUSARVIO",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} sisältyy hintoihin",
         "client": "Asiakas",
         "client_address": "Asiakkaan osoite",
+        "client_tax_id": "Asiakkaan verotunnus",
         "project_number": "Projektinumero",
         "payment_terms": "Maksuehdot"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Tähän PDF-tiedostoon on upotettu EN 16931 -sähköinen lasku (Factur-X / ZUGFeRD). Upotettu XML on virallinen asiakirja.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ",",
-        "group_separator": " "
+        "group_separator": " ",
+        "doc_title_credit_note": "HYVITYSLASKU",
+        "vat_group": "ALV {category} {rate} % summasta {basis}",
+        "vat_exemption": "ALV-vapautuksen peruste: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Ei mitään"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Maksuhakemus ja maksutodistus",
+        "doc_title": "Maksuhakemus (rivijärjestys G702/G703)",
+        "notice": "Numeroitu rivijärjestyksessä G702/G703. Tämä ei ole julkaistu AIA-lomake.",
+        "contractor_statement": "Urakoitsija vahvistaa, että tämä hakemus esittää tehdyt työt ja varastoidut materiaalit yllä olevan jakson lopussa sopimushinnoin, että aliurakoitsijat ja toimittajat ovat saaneet osuutensa aiemmista maksuista, ja pyytää rivin 8 maksamista.",
+        "certifier_statement": "Todistaja on tarkistanut hakemuksen työmaan edistymiseen ja toimitettuihin asiakirjoihin nähden ja suosittelee todistetun summan maksamista. Allekirjoitus ei muuta sopimuksen mukaisia oikeuksia tai velvollisuuksia.",
+        "signature": "Allekirjoitus",
+        "name_and_title": "Nimi ja asema",
+        "date": "Päivämäärä",
+        "notary_state": "Osavaltio / maakunta",
+        "notary_sworn": "Vannottu minun edessäni",
+        "notary_public": "Notaari",
+        "notary_commission": "Valtuutus päättyy",
+        "change_previous": "Hyväksytty aiemmilla jaksoilla",
+        "change_this_period": "Hyväksytty tällä jaksolla",
+        "change_later": "Hyväksytty jakson päättymisen jälkeen",
+        "change_undated": "Ilman kirjattua hyväksymispäivää",
+        "project": "Hanke",
+        "project_address": "Hankkeen osoite",
+        "owner": "Tilaaja",
+        "contractor": "Urakoitsija",
+        "architect": "Arkkitehti / insinööri",
+        "contract": "Sopimus",
+        "application_no": "Hakemuksen nro",
+        "application_date": "Hakemuksen päivämäärä",
+        "period_from": "Jakso alkaen",
+        "period_to": "Jakso asti",
+        "contract_date": "Sopimuksen päivämäärä",
+        "currency": "Valuutta",
+        "line_1": "1. Alkuperäinen sopimussumma",
+        "line_2": "2. Muutostöiden nettomuutos",
+        "line_3": "3. Sopimussumma tähän mennessä (1 + 2)",
+        "line_4": "4. Yhteensä tehty ja varastoitu tähän mennessä",
+        "line_5": "5. Pidätys",
+        "line_5a": "a. tehdyistä töistä",
+        "line_5b": "b. varastoiduista materiaaleista",
+        "line_6": "6. Ansaittu yhteensä pidätyksen jälkeen (4 - 5)",
+        "line_7": "7. Vähennetään aiemmat maksutodistukset",
+        "line_8": "8. Nyt maksettava summa",
+        "line_9": "9. Valmistumiseen jäävä saldo pidätys mukaan lukien",
+        "change_orders": "Muutostyöt",
+        "additions": "Lisäykset",
+        "deductions": "Vähennykset",
+        "totals": "Yhteensä",
+        "net_change_line2": "Nettomuutos (rivi 2)",
+        "net_change": "Nettomuutos",
+        "schedule_note": "Työluettelon summa on {total}, eli {difference} rivistä 3.",
+        "certification": "Todistus",
+        "notary": "Notaari",
+        "certified_by": "Todistanut",
+        "certified_on": "Todistettu",
+        "architect_certified": "Arkkitehdin todistus",
+        "owner_certified": "Tilaajan todistus",
+        "amount_certified": "Todistettu summa",
+        "continuation_sheet": "Jatkolehti",
+        "col_item": "Nimike",
+        "col_description": "Työn kuvaus",
+        "col_scheduled": "Suunniteltu arvo",
+        "col_previous": "Aiemmista",
+        "col_this_period": "Tämä jakso",
+        "col_stored": "Varastoitu",
+        "col_total_completed": "Tehty yhteensä",
+        "col_balance": "Jäljellä",
+        "col_retainage": "Pidätys",
+        "col_retainage_work": "I, tehdyistä töistä",
+        "col_retainage_stored": "I, varastoiduista materiaaleista",
+        "grand_total": "Kokonaissumma",
+        "schedule_less_line3": "Työluettelo miinus rivi 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Luovutuspaketti",
+        "default_title": "Digitaalinen luovutus ja luovutuspaketti",
+        "default_project": "Hanke",
+        "project_type": "Hankkeen tyyppi",
+        "built": "Luotu",
+        "banner_ready": "VALMIS - {pct} % valmis - kaikki vaaditut kohdat tarkastettu",
+        "banner_open": "{pct} % valmis - vaadittuja kohtia avoinna: {missing}",
+        "required_items": "Vaaditut kohdat",
+        "delivered": "Toimitettu",
+        "checklist": "Tarkistuslista",
+        "col_item": "Kohta",
+        "col_status": "Tila",
+        "col_evidence": "Todiste",
+        "col_verified": "Tarkastettu",
+        "outstanding": "Avoimet vaaditut kohdat",
+        "name_punch": "Puutteiden korjaus",
+        "title_punch": "Todiste puutteiden korjauksesta",
+        "name_inspection": "Loppukatselmuksen todistukset",
+        "title_inspection": "Loppukatselmuksen todistukset",
+        "name_commissioning": "Käyttöönottotodistukset",
+        "title_commissioning": "Koeajo- ja käyttöönottotodistukset"
+      },
+      "labels": {
+        "status": {
+          "empty": "Tyhjä",
+          "bound": "Liitetty",
+          "verified": "Tarkastettu"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Vaihtoehtojen arviointi",
+        "sheet_trade": "Työlajeittain",
+        "title_appraisal": "Suunnitteluvaihtoehtojen arviointi - {name}",
+        "file_prefix": "Suunnitteluvaihtoehtojen arviointi",
+        "file_fallback": "arviointi",
+        "meta_matrix": "Vertailuvaluutta: {ccy}    Perusvaihtoehto: {baseline}    Vaihtoehtoja: {count}    Luotu: {generated}",
+        "section_options": "Vaihtoehdot",
+        "h_no": "Nro",
+        "h_option": "Vaihtoehto",
+        "h_direct": "Suorat kustannukset",
+        "h_markups": "Lisät",
+        "h_total": "Kokonaissumma",
+        "h_delta": "Poikkeama perusvaihtoehdosta",
+        "h_delta_pct": "Poikkeama %",
+        "h_cost_m2": "Kustannus per m2",
+        "h_gfa": "Bruttoala (m2)",
+        "h_duration": "Kesto (päivää)",
+        "h_finish": "Valmistuminen",
+        "h_delta_days": "Poikkeama päivinä perusvaihtoehdosta",
+        "h_carbon": "Sitoutunut hiili A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Hiili per m2 (kgCO2e/m2)",
+        "h_elements": "Elementit",
+        "h_positions": "Nimikkeet",
+        "h_validation": "Validointi",
+        "h_note": "Huomautus",
+        "role_baseline": "Perus",
+        "role_recommended": "Suositeltu",
+        "role_linked": "Liitetty kustannusarvio",
+        "no_options": "Tässä joukossa ei vielä ole vaihtoehtoja.",
+        "section_recommendation": "Suositus",
+        "recommended_option": "Suositeltu vaihtoehto",
+        "none": "Ei mitään",
+        "confidence": "Luottamus (0-1)",
+        "basis": "Perustelu",
+        "fairness_heading": "Vertailukelpoisuuden tarkistus: {status}",
+        "h_severity": "Vakavuus",
+        "h_check": "Tarkistus",
+        "fairness_ok": "OK",
+        "fairness_none": "Vertailukelpoisuuteen ei esitetty huomautuksia.",
+        "title_trade": "Kustannus työlajeittain - {name}",
+        "meta_trade": "Vertailuvaluutta: {ccy}    Työlajit: {count}    Luotu: {generated}",
+        "section_trade": "Kustannus työlajeittain (yksi sarake per vaihtoehto)",
+        "h_trade": "Työlaji",
+        "h_classification": "Luokitus",
+        "h_base_qty": "Perusmäärä",
+        "h_base_unit": "Perusyksikkö",
+        "total": "YHTEENSÄ",
+        "no_trade_rows": "Missään vaihtoehdossa ei vielä ole hinnoiteltuja nimikkeitä.",
+        "unclassified": "Luokittelematon",
+        "reason.lowestCostPerM2": "Alin kustannus per m2 hinnoiteltujen vaihtoehtojen joukossa.",
+        "reason.lowestTotal": "Alin kokonaissumma hinnoiteltujen vaihtoehtojen joukossa.",
+        "reason.onlyOption": "Joukon ainoa hinnoiteltu vaihtoehto.",
+        "reason.none": "Yhtäkään vaihtoehtoa ei voitu hinnoitella, joten suositusta ei vielä ole.",
+        "fairness.singleOption": "Joukossa on vain yksi vaihtoehto, joten vertailtavaa ei ole.",
+        "fairness.noBaseline": "Perusvaihtoehtoa ei valittu, joten poikkeamia ei näytetä.",
+        "fairness.unpricedOptions": "{count} vaihtoehtoa ei ole vielä hinnoiteltu, ja ne lasketaan nollaksi.",
+        "fairness.mixedCurrencyOption": "{count} vaihtoehdon oma kustannusarvio sekoittaa valuuttoja; jokainen summa muunnettiin vertailuvaluuttaan ennen yhteenlaskua, ei koskaan sekoitettu.",
+        "fairness.comparisonCurrencyUnavailable": "Pyydettyä vertailuvaluuttaa {requested} ei voitu käyttää; summat näytetään valuutassa {used}.",
+        "fairness.missingGfa": "Ainakin yhdeltä hinnoitellulta vaihtoehdolta puuttuu bruttoala, joten sen kustannus per m2 ei ole merkityksellinen.",
+        "fairness.mixedGfa": "Vaihtoehdoissa on eri bruttoalat, joten lue kustannus per m2 varoen.",
+        "fairness.validationPending": "Yhtäkään vaihtoehtoa ei ole vielä validoitu.",
+        "fairness.partialProgramme": "{answered}/{total} vaihtoehtoa on liitetty aikatauluun, joten kestosarake ei järjestä koko joukkoa.",
+        "fairness.partialCarbon": "{answered}/{total} vaihtoehtoa on liitetty hiili-inventaarioon, joten hiilisarake ei järjestä koko joukkoa."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Varoitukset",
+          "error": "Vaatii huomiota",
+          "pending": "Odottaa"
+        },
+        "severity": {
+          "error": "Virhe",
+          "warning": "Varoitus",
+          "info": "Tieto"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Työlaji",
+          "none": "Luokittelematon"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Lähetys {number}",
+        "heading": "LÄHETYKSEN SAATELEHTI",
+        "number": "Numero",
+        "subject": "Aihe",
+        "reason": "Syy",
+        "sent_at": "Lähetetty",
+        "status": "Tila",
+        "notes": "Huomautukset",
+        "items": "Kohteet",
+        "recipients": "Vastaanottajat",
+        "no_items": "Ei kohteita.",
+        "no_recipients": "Ei vastaanottajia.",
+        "col_kind": "Laji",
+        "col_name": "Nimi",
+        "col_version": "Versio",
+        "col_email": "Sähköposti",
+        "col_role": "Rooli",
+        "generated_by": "Luotu OpenConstructionERP:ssä - Tiedostolähetykset."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Luotu {timestamp}",
+        "no_data": "(ei tietoja)",
+        "no_rows": "(ei rivejä)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Alla oleva painike avaa määräluettelon. Syöttäkää yksikköhintanne verkossa, tallentakaa luonnos milloin haluatte ja jättäkää tarjous ennen määräaikaa. Tiliä ei tarvita.",
       "link_personal": "Linkki on henkilökohtainen yrityksellenne. Älkää välittäkö sitä eteenpäin.",
       "cta": "Avaa määräluettelo ja syötä hinnat",
-      "no_link": "Tutustukaa paketin tietoihin ja lähettäkää tarjouksenne ennen yllä mainittua määräaikaa."
+      "no_link": "Tutustukaa paketin tietoihin ja lähettäkää tarjouksenne ennen yllä mainittua määräaikaa.",
+      "reminder": "Muistutus: tarjousten jättöaika lähestyy, emmekä ole vielä saaneet teidän tarjoustanne."
     },
     "notification_email": {
       "greeting": "Hei {name},",
@@ -2569,6 +2835,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Tekoälyn API-avain on virheellinen tai vanhentunut. Avaa Asetukset > AI ja päivitä avain.",
       "model_outdated": "Tekoälymallin nimi on vanhentunut tai ei ole käytettävissä. Avaa Asetukset > AI ja aseta palveluntarjoajallesi ajantasainen mallin nimi.",
       "not_configured": "Tekoälyä ei ole määritetty. Määritä tekoälyn palveluntarjoaja asetuksissa."
     }
@@ -2910,6 +3177,7 @@
       "row": {
         "envelope": "Budjetti",
         "demand": "Tarve",
+        "restricted_demand": "josta projekteissa, joita et voi avata",
         "gap": "Aukko"
       }
     }
@@ -2944,5 +3212,71 @@
     "unassigned": "Ongelma '{title}' on avoin eikä sillä ole vastuuhenkilöä",
     "stale": "Ongelma '{title}' nostettiin {raised}; nykyinen versio on {current}",
     "urgent_no_due": "Kiireellisellä ongelmalla '{title}' ei ole määräaikaa"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Tämä liidi on jo muunnettu.",
+    "portal_document_no_access": "Sinulla ei ole pääsyä tähän asiakirjaan.",
+    "portal_document_file_missing": "Tätä tiedostoa ei enää ole.",
+    "portal_document_file_gone": "Tätä tiedostoa ei enää säilytetä palvelimella.",
+    "crm_stage_not_found": "Myyntiputken vaihetta ei löytynyt",
+    "crm_deal_created_closed": "Kauppa luodaan avoimena. Sulje se valinnalla Voitettu tai Hävitty.",
+    "crm_closing_stage": "Avoin kauppa ei voi olla voitetussa tai hävityssä vaiheessa. Käytä valintaa Voitettu tai Hävitty.",
+    "portal_user_suspended": "Tämä portaalin käyttäjä on jäädytetty. Aktivoi käyttäjä ensin uudelleen.",
+    "portal_document_not_found": "Asiakirjaa ei löytynyt",
+    "portal_handover_item_not_found": "Luovutuskohdetta ei löytynyt",
+    "po_number_locked": "Tilaus {number} on tilassa {status}; sen numeroa voi muuttaa vain luonnoksena.",
+    "po_number_taken": "Tilausnumero '{number}' on jo olemassa tässä projektissa.",
+    "po_invoice_already_created": "Lasku {number} on jo luotu ostotilauksesta {po_number}. Avaa se Talous-osiossa sen sijaan, että luot sen uudelleen.",
+    "position_not_found": "Kohdetta ei löytynyt",
+    "trade_template_unknown": "Tuntematon työlajipohja",
+    "layout_not_found": "Asettelua ei löytynyt",
+    "document_kind_unknown": "Tuntematon asiakirjatyyppi",
+    "chat_session_not_found": "Keskustelua ei löytynyt",
+    "chat_message_not_found": "Keskusteluviestiä ei löytynyt",
+    "award_package_no_boq": "Paketilla ei ole liitettyä määräluetteloa, johon hinnat voitaisiin kirjata",
+    "award_package_status": "Pakettia tilassa {status} ei voi kohdistaa",
+    "award_bid_status": "Tarjousta tilassa {status} ei voi hyväksyä",
+    "upload_lost": "Lähetetty tiedosto katosi. Lähetä tiedosto uudelleen.",
+    "rfi_answer_via_respond": "Vastaa tietopyyntöön (RFI) Vastaa-toiminnolla.",
+    "rfi_close_needs_response": "Tietopyyntöä (RFI) ei voi sulkea ilman virallista vastausta.",
+    "rfi_close_bad_status": "Tietopyyntöä (RFI), jonka tila on '{status}', ei voi sulkea.",
+    "ncr_close_via_action": "Sulje poikkeamaraportti (NCR) Sulje-toiminnolla, ei muokkaamalla tilaa.",
+    "submittal_submit_via_action": "Lähetä toimitus Lähetä-toiminnolla, ei muokkaamalla tilaa.",
+    "diary_already_exists": "Projektin {project_id} työmaapäiväkirja päivälle {diary_date} on jo olemassa.",
+    "punch_reopen_reason_required": "Kerro, miksi tämä kohde avataan uudelleen.",
+    "bid_status_fixed_after_award": "Tämän tarjouspyyntöpaketin tila on {status}, joten voittaneen tarjouksen tilaa ei voi enää muuttaa.",
+    "bid_has_no_price": "Tässä tarjouksessa ei ole hintaa, eikä sitä voi valita voittajaksi.",
+    "change_order_link_other_project": "Linkitetty ostotilaus tai RFI kuuluu toiseen projektiin.",
+    "locale_unsupported": "Kieli '{locale_code}' ei ole saatavilla. Valitse jokin Asetuksissa tarjotuista kielistä.",
+    "timezone_unknown": "Aikavyöhyke '{zone}' on tuntematon. Käytä IANA-nimeä, kuten Europe/Berlin.",
+    "duplicate_record": "Tietue on jo olemassa. Muuta arvoa, jonka on oltava yksilöllinen, tai muokkaa olemassa olevaa tietuetta.",
+    "validation_rules_not_loaded": "Validointisääntöjä '{rule_set}' ei ole ladattu tähän asennukseen.",
+    "propdev_payment_on_cancelled_schedule": "Maksusuunnitelma on peruttu, joten sen eriin ei voi kirjata maksuja.",
+    "timesheet_changed_concurrently": "Joku muu muutti juuri tätä tuntilistaa. Lataa se uudelleen nähdäksesi sen nykyisen tilan.",
+    "document_revision_archived": "Tämä asiakirja on arkistoitu. Arkistoituihin asiakirjoihin ei voi lisätä uutta revisiota.",
+    "attachment_too_large": "Liite on liian suuri (enintään {max_mb} Mt).",
+    "transmittal_item_outside_project": "Lähetteen rivi viittaa asiakirjaan tai revisioon, joka ei kuulu tähän projektiin.",
+    "permit_window_ended": "Tämän luvan työaika on päättynyt. Laadi työlle uusi lupa.",
+    "permit_self_approval": "Lupaa ei voi hyväksyä sen hakija.",
+    "permit_jsa_other_project": "Linkitetty työn turvallisuusanalyysi kuuluu toiseen projektiin.",
+    "gaeb_file_type_unsupported": "Tiedostotyyppiä ei tueta. Lataa GAEB XML -tiedosto (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Ladattu tiedosto on tyhjä.",
+    "ai_agents_project_halted": "Kaikki agentit on pysäytetty tässä projektissa. Suoritusta ei voi aloittaa.",
+    "ai_agents_run_already_applied": "Nämä ehdotukset on jo lisätty tähän määräluetteloon. Uudelleen lisääminen kahdentaisi jokaisen rivin.",
+    "photo_too_large": "Kuva on liian suuri (enintään {max_mb} Mt). Pienennä kuvaa tai lataa se pienemmällä tarkkuudella.",
+    "user_not_found": "Käyttäjää ei löytynyt",
+    "form_template_archived": "Arkistoitua mallia ei voi täyttää.",
+    "calibration_tenant_write_required": "Koko organisaation kalibroinnin muuttaminen vaatii oikeuden qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Spesifikaatiokoodi '{code}' on jo olemassa",
+      "procured_no_delete": "Tilattua spesifikaatiota ei voi poistaa",
+      "positions_not_in_project": "Osa nimikkeistä ei kuulu tähän projektiin",
+      "already_candidate": "Tämä tuote on jo ehdokas",
+      "reject_approved_candidate": "Hyväksy toinen ehdokas ennen tämän hylkäämistä",
+      "attachment_not_of_item": "Liite ei kuulu tähän tuotteeseen",
+      "procure_needs_approval": "Vain hyväksytty spesifikaatio voidaan merkitä tilatuksi"
+    }
   }
 }

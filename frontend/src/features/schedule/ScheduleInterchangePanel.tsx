@@ -15,6 +15,7 @@
 // POST …/import). Money/quantity values never appear here; everything is
 // counts and structure.
 
+import { AutolinkOfferCard } from './AutolinkOfferCard';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -337,22 +338,20 @@ export function ScheduleInterchangePanel({
       try {
         const parsed = JSON.parse(String(reader.result));
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          throw new Error('Document must be a JSON object');
+          throw new TypeError('not an object');
         }
         setImportDoc(parsed as InterchangeDocument);
         setImportFileName(file.name);
-      } catch (e) {
+      } catch {
+        // The parser's own text is English and engine-specific; the user gets the translated reason.
         setImportDoc(null);
         setImportFileName('');
         addToast({
           type: 'error',
           title: t('schedule.interchange.parse_error', { defaultValue: 'Could not read file' }),
-          message:
-            e instanceof Error
-              ? e.message
-              : t('schedule.interchange.parse_error_msg', {
-                  defaultValue: 'The selected file is not valid interchange JSON.',
-                }),
+          message: t('schedule.interchange.parse_error_msg', {
+            defaultValue: 'The selected file is not valid interchange JSON.',
+          }),
         });
       }
     };
@@ -735,6 +734,7 @@ export function ScheduleInterchangePanel({
                 })}
               </p>
             )}
+            <AutolinkOfferCard scheduleId={scheduleId} offer={vendorResult.autolink_offer} />
             {vendorResult.warnings.length > 0 && (
               <ul className="space-y-1 rounded-lg border border-semantic-warning/30 bg-semantic-warning-bg/40 p-2 text-xs text-content-secondary">
                 {vendorResult.warnings.slice(0, 20).map((w, i) => (

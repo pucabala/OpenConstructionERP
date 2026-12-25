@@ -24,8 +24,9 @@ from datetime import date, datetime
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.upload_limits import read_upload_limited
 from app.dependencies import CurrentUserId, RequirePermission, SessionDep, verify_project_access
 from app.modules.schedule.models import (
     EAC_LINK_MODES,
@@ -33,6 +34,7 @@ from app.modules.schedule.models import (
     EacScheduleLink,
     Schedule,
 )
+from app.modules.schedule.schemas import _iso_day
 from app.modules.schedule.service_4d import (
     EacScheduleLinkService,
     ScheduleDashboardService,
@@ -111,6 +113,17 @@ class ProgressEntryRequest(BaseModel):
     actual_start_date: str | None = None
     actual_finish_date: str | None = None
 
+    @field_validator("actual_start_date", "actual_finish_date", mode="after")
+    @classmethod
+    def _dates_are_iso(cls, value: str | None, info: Any) -> str | None:
+        return _iso_day(value, field=info.field_name)
+
+    @model_validator(mode="after")
+    def _finish_not_before_start(self) -> ProgressEntryRequest:
+        if self.actual_start_date and self.actual_finish_date and self.actual_finish_date < self.actual_start_date:
+            raise ValueError("actual_finish_date must not be before actual_start_date")
+        return self
+
 
 class ProgressEntryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -162,6 +175,19 @@ class SnapshotCostResponse(BaseModel):
     unlinked_cost: str = "0"
     coverage_pct: float = 0.0
     coverage_low: bool = False
+
+
+class CostCurveResponse(BaseModel):
+    """Cumulative planned cost sampled over the schedule span (5D overlay mini S-curve).
+
+    Money is Decimal-as-string in ``currency``; ``points`` is empty when the schedule has no cost data.
+    """
+
+    schedule_id: uuid.UUID
+    currency: str = ""
+    has_cost_data: bool = False
+    bac: str = "0"
+    points: list[dict[str, str]] = Field(default_factory=list)
 
 
 class DashboardResponse(BaseModel):
@@ -299,7 +325,7 @@ async def import_schedule(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Only CSV uploads are supported in this MVP slice. Use the v1 endpoints for PMXML/MSPDI.",
         )
-    raw = await file.read()
+    raw = await read_upload_limited(file, "list", what="File")
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -464,6 +490,37 @@ async def get_snapshot_cost(
 
 
 @schedules_v2_router.get(
+    "/{schedule_id}/snapshot-cost/curve",
+    response_model=CostCurveResponse,
+    dependencies=[Depends(RequirePermission("schedule.read"))],
+)
+async def get_snapshot_cost_curve(
+    schedule_id: uuid.UUID,
+    session: SessionDep,
+    user_id: CurrentUserId,
+) -> CostCurveResponse:
+    """Return the cumulative planned cost over the schedule span, consistent with ``snapshot-cost``."""
+    from sqlalchemy import select
+
+    from app.modules.schedule.cost_curve import build_cost_curve
+    from app.modules.schedule.service_4d import resolve_schedule_currency
+
+    await _verify_schedule_access(session, schedule_id, user_id)
+    activities = list(
+        (await session.execute(select(Activity).where(Activity.schedule_id == schedule_id))).scalars().all()
+    )
+    currency = await resolve_schedule_currency(session, schedule_id)
+    data = build_cost_curve(activities, currency)
+    return CostCurveResponse(
+        schedule_id=schedule_id,
+        currency=currency,
+        has_cost_data=data["has_cost_data"],
+        bac=str(data["bac"]),
+        points=[{"date": p["date"], "pv": str(p["pv"])} for p in data["points"]],
+    )
+
+
+@schedules_v2_router.get(
     "/{schedule_id}/dashboard",
     response_model=DashboardResponse,
     dependencies=[Depends(RequirePermission("schedule.read"))],
@@ -497,7 +554,9 @@ async def create_link(
     body: EacScheduleLinkCreate = Body(...),
 ) -> EacScheduleLinkResponse:
     """Create an EAC schedule link and run a dry-run for the cached count."""
-    await _verify_task_access(session, body.task_id, user_id)
+    activity = await _verify_task_access(session, body.task_id, user_id)
+    schedule = await session.get(Schedule, activity.schedule_id)
+    await _verify_model_in_project(session, schedule, body.model_version_id)
 
     service = EacScheduleLinkService(session)
     try:
@@ -579,7 +638,9 @@ async def dry_run_link(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Link {link_id} not found",
         )
-    await _verify_link_access(session, link, user_id)
+    activity = await _verify_task_access(session, link.task_id, user_id)
+    schedule = await session.get(Schedule, activity.schedule_id)
+    await _verify_model_in_project(session, schedule, body.model_version_id)
     outcome = await service.dry_run(link, body.model_version_id)
     link.matched_element_count = outcome.matched_count
     await session.commit()

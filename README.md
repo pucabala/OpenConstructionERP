@@ -32,9 +32,21 @@ pip install --upgrade openconstructionerp && openconstructionerp
 
 <sub><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme-icons/device-camera-video-dark.svg"><img src="docs/readme-icons/device-camera-video-light.svg" width="14" align="center" alt=""></picture> <b>1-minute teaser above</b> · for the full 12-minute walkthrough → <a href="https://www.youtube.com/watch?v=X06cIaroAeI"><b>watch on YouTube</b></a> · onboarding → BOQ → BIM → DWG → PDF → AI → dashboard</sub>
 
-<img src="docs/screenshots/roles.png" alt="OpenConstructionERP: built for estimators, planners, site supervisors, project managers, BIM coordinators and every other role on a project, on 193 backend modules around one open core" width="800" />
+<img src="docs/screenshots/roles.png" alt="OpenConstructionERP: built for estimators, planners, site supervisors, project managers, BIM coordinators and every other role on a project, on 277 backend modules around one open core" width="800" />
 
 <br/><br/>
+
+### Fully customizable: shape any process you run, fast
+
+```diff
++ Your own modules     build a module for any process your company runs, with the built-in module builder
+~ Modified modules     adapt the settings and validation rules of any module to how you work
+- Remove any module    switch off what you do not need, the core and every other module keep working
+```
+
+<sub>Every module is a plugin with its own manifest, so the platform is assembled from the parts you choose. See the <a href="docs/modules/README.md"><b>module catalogue</b></a>.</sub>
+
+<br/>
 
 ### Download the free desktop app
 
@@ -52,7 +64,7 @@ pip install --upgrade openconstructionerp && openconstructionerp
 <td align="center" width="16.66%"><b>45</b><br/><sub>languages</sub></td>
 <td align="center" width="16.66%"><b>47</b><br/><sub>countries</sub></td>
 <td align="center" width="16.66%"><b>6</b><br/><sub>CAD&nbsp;formats</sub></td>
-<td align="center" width="16.66%"><b>240+</b><br/><sub>modules</sub></td>
+<td align="center" width="16.66%"><b>277</b><br/><sub>modules</sub></td>
 <td align="center" width="16.66%"><b>293</b><br/><sub>guided&nbsp;cases</sub></td>
 </tr>
 </table>
@@ -108,7 +120,7 @@ Details for each area are under [Key Features](#key-features).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme-icons/shield-check-dark.svg"><img src="docs/readme-icons/shield-check-light.svg" width="14" align="center" alt=""></picture> **Quality & Setup**
 - [Guided Onboarding](#-guided-onboarding)
-- [All 240+ Modules](MODULES.md)
+- [All 277 Modules](MODULES.md)
 
 </td>
 </tr>
@@ -363,7 +375,7 @@ Extract quantities from any source - drawings, models, text, or photos:
 - **AI Cost Advisor** - Ask questions about pricing, materials, or estimation methodology. AI answers using your cost database as context
 - **Cost matching** - After AI generates an estimate, match each item against your CWICR database to replace AI-guessed rates with real market prices
 
-The platform also includes 3D globe visualization (Cesium), property development lifecycle, accommodation management, an AI assistant that prepares changes for a person to approve, BIM clash detection, 4D/5D scheduling, tendering and risk management, PDF markups, punch lists, daily diary with HSE tracking, and 30+ regional classification standards. See [MODULES.md](MODULES.md) for the full list of 240+ modules.
+The platform also includes 3D globe visualization (Cesium), property development lifecycle, accommodation management, an AI assistant that prepares changes for a person to approve, BIM clash detection, 4D/5D scheduling, tendering and risk management, PDF markups, punch lists, daily diary with HSE tracking, and 30+ regional classification standards. See [MODULES.md](MODULES.md) for the full list of 277 modules.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme-icons/rocket-dark.svg"><img src="docs/readme-icons/rocket-light.svg" width="14" align="center" alt=""></picture> Guided Onboarding
 
@@ -393,11 +405,11 @@ Rank projects against a limited yearly budget and see what happens if one is del
 Download the installer for your operating system, run it, and OpenConstructionERP opens as a native desktop app. No Python, no pip, no Docker, and no database to set up. Everything runs locally on your machine.
 
 - **[Download for your platform](https://openconstructionerp.com/download)** picks the right file for your OS automatically.
-- Or grab one straight from the **[latest release](https://github.com/datadrivenconstruction/OpenConstructionERP/releases/latest)**: Windows `.exe` installer, macOS `.dmg` (Apple Silicon), or Linux `.deb` / `.AppImage`.
+- Or grab one straight from the **[latest release](https://github.com/datadrivenconstruction/OpenConstructionERP/releases/latest)**: Windows `.exe` installer, macOS `.dmg` (Apple Silicon or Intel), or Linux `.deb` / `.AppImage`.
 
 **Your operating system will warn you before it runs the installer, and that is expected.** There is no code signing certificate for this project yet, so the desktop builds are unsigned. On Windows, SmartScreen says "Windows protected your PC"; choose More info, then Run anyway. If Windows 11 Smart App Control blocks the app instead, there is no Run anyway button, and [Windows blocks the app](docs/desktop/WINDOWS_BLOCKED.md) explains the options. On macOS, Gatekeeper says the developer cannot be verified; open the app from the Finder context menu and choose Open, or clear it with `xattr -dr com.apple.quarantine` on the installed app. Linux packages are unaffected. If you would rather verify the download than trust the warning, every release carries `SHA256SUMS` together with a Sigstore signature and certificate, so you can check the bytes you received against what the build produced.
 
-There is no Intel macOS build at the moment. On an Intel Mac, use the pip or Docker route below.
+The macOS `.dmg` comes in two builds, one for Apple Silicon (`aarch64`) and one for Intel Macs (`x64`); pick the one that matches your Mac.
 
 The first launch takes about a minute while it sets up your local database, then every launch after that is fast. Open source under AGPL-3.0.
 
@@ -557,7 +569,7 @@ The right-hand side of the diagram is the **automatic data retrieval** layer tha
                    │ REST + SSE
 ┌──────────────────┴───────────────────────────────┐
 │  Backend (FastAPI)                               │
-│  240+ auto-discovered modules · Plugin system    │
+│  277 auto-discovered modules  · Plugin system    │
 ├──────────────────────────────────────────────────┤
 │  BOQ · Costs · Schedule · 5D · Validation · AI   │
 │  Takeoff · Tendering · Risk · Reports · Catalog  │
@@ -660,7 +672,7 @@ See **[CONTRIBUTORS.md](CONTRIBUTORS.md)** for the full list. Want to join it? [
 
 ## Security
 
-Report vulnerabilities privately via [GitHub Security Advisories](https://github.com/datadrivenconstruction/OpenConstructionERP/security/advisories/new) or [info@datadrivenconstruction.io](mailto:info@datadrivenconstruction.io). See [SECURITY.md](SECURITY.md) for the full coordinated-disclosure policy and supported versions.
+Report vulnerabilities privately via [GitHub Security Advisories](https://github.com/datadrivenconstruction/OpenConstructionERP/security/advisories/new). See [SECURITY.md](SECURITY.md) for the full coordinated-disclosure policy and supported versions.
 
 ## AI disclaimer
 

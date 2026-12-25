@@ -6,7 +6,7 @@
  * Mirrors backend endpoints at /v1/takeoff/measurements/*.
  */
 
-import { apiGet, apiPost, apiPatch, apiDelete } from '@/shared/lib/api';
+import { apiGet, apiPost, apiPatch, apiDelete, fetchWithAuth } from '@/shared/lib/api';
 import { isModuleLoaded } from '@/shared/lib/moduleProbe';
 
 /* ── Types ────────────────────────────────────────────────────────────── */
@@ -60,6 +60,8 @@ export interface MeasurementCreate {
    *  re-scale would trust when deciding which rows to recompute. */
   scale_source?: ScaleSource | null;
   linked_boq_position_id?: string | null;
+  /** Version the caller read; a stale one answers 409 (optimistic lock). */
+  version?: number;
   /** Mark an area measurement as an opening / void; its area is subtracted
    *  from the group's gross area (net = gross - openings). Area-only. */
   is_deduction?: boolean;
@@ -89,6 +91,10 @@ export interface MeasurementResponse {
    *  Typed loosely on the way in so a value added server-side ahead of this
    *  client does not fail the parse; surfaces render an unknown value as-is. */
   scale_source?: string | null;
+  /** Id of the page calibration that produced the stored value. */
+  scale_id?: string | null;
+  /** Optimistic-lock stamp, bumped on every server-side change. */
+  version?: number;
   linked_boq_position_id: string | null;
   /** True when this area measurement is an opening / void subtracted from
    *  its group's gross area. False / absent for normal measurements. */
@@ -105,6 +111,32 @@ export interface MeasurementResponse {
   /** Review state: 'proposed' (unconfirmed AI suggestion), 'confirmed', or
    *  'rejected'. Manual measurements default to 'confirmed'. */
   review_status?: string;
+}
+
+/** A measurement the server re-derived after a page calibration changed. */
+export interface RescaledMeasurement {
+  id: string;
+  measurement_value: number | null;
+  volume: number | null;
+  perimeter: number | null;
+  scale_pixels_per_unit: number | null;
+  scale_id: string | null;
+  version: number;
+}
+
+export interface ScaleValidationIssue {
+  rule: string;
+  severity: 'error' | 'warning';
+  page: number;
+  measurement_id: string | null;
+  message_key: string;
+  params: Record<string, unknown>;
+}
+
+export interface ScaleValidationResponse {
+  document_id: string;
+  issues: ScaleValidationIssue[];
+  ok: boolean;
 }
 
 /* ── Tier-1 scale detection from the PDF text layer ────────────────────────
@@ -136,6 +168,33 @@ export interface ScaleDetectionResponse {
   best: ScaleDetectionCandidate | null;
   candidates: ScaleDetectionCandidate[];
   source: string;
+  /** Agreement verdict across detectors; ``choices[].pages`` lists the pages
+   *  each printed scale was read on. */
+  decision?: ScaleDecision | null;
+  /** Vision-model reading of the requested page, when one ran or was cached. */
+  vision?: { scale_text?: string | null; ratio?: number | null; confidence?: number; cached?: boolean } | null;
+  /** Why a requested layer was skipped: no_ai_provider, cost_cap, ai_vision_unavailable. */
+  notes?: string[];
+}
+
+/** One printed scale the detectors agreed on, with the pages it appears on. */
+export interface ScaleChoice {
+  ratio: number;
+  label: string;
+  confidence: number;
+  kinds?: string[];
+  evidence?: string[];
+  regions?: string[];
+  pages?: number[];
+}
+
+export interface ScaleDecision {
+  decision: string;
+  reason: string;
+  ratio?: number | null;
+  label?: string | null;
+  confidence?: number;
+  choices?: ScaleChoice[];
 }
 
 /** One unconfirmed measurement proposed by offline vector recognition (#194). */
@@ -180,6 +239,56 @@ export interface SimilarSymbolsResult {
   note: string | null;
   /** Id of the single stored `count` row covering the whole hit set. */
   measurement_id?: string | null;
+  /** Hits on other pages when the search ran with `allPages`, one stored row each. */
+  other_pages?: { page: number; count: number; measurement_id: string | null }[];
+  /** True when the whole-document scan stopped at its time budget. */
+  truncated?: boolean;
+}
+
+export interface TagCountEntry {
+  tag: string;
+  count: number;
+  positions: { page: number; x: number; y: number }[];
+  /** Stored `proposed` count rows, one per page, when the call persisted. */
+  measurement_ids: string[];
+}
+
+export type ReconciliationStatus =
+  | 'match'
+  | 'over'
+  | 'under'
+  | 'not_on_drawing'
+  | 'not_in_schedule'
+  | 'no_schedule_qty';
+
+export interface ReconciliationRow {
+  code: string;
+  description: string;
+  drawing_count: number;
+  /** Decimal string; null when the schedule has no readable quantity. */
+  schedule_quantity: string | null;
+  difference: string | null;
+  status: ReconciliationStatus;
+}
+
+export interface TagCountsResult {
+  tags: TagCountEntry[];
+  total: number;
+  pages_searched: number[];
+  truncated: boolean;
+  schedule: { code: string; quantity: string | null; description: string }[];
+  reconciliation: ReconciliationRow[];
+}
+
+export interface TagCountsRequest {
+  /** Tag text, or a regular expression when `regex` is set; empty counts the schedule codes. */
+  pattern: string;
+  regex: boolean;
+  /** 1-indexed pages; empty searches the whole document. */
+  pages: number[];
+  schedulePage: number | null;
+  scheduleFile: File | null;
+  persist: boolean;
 }
 
 /** A review decision on one proposed measurement.
@@ -285,6 +394,13 @@ export interface TakeoffDocumentResponse {
   size_bytes: number;
   status: string;
   uploaded_at: string | null;
+  /** Live stage while the server parses (`queued`, `parsing`) and when it began (ISO). */
+  stage?: string | null;
+  processing_started_at?: string | null;
+  /** Parses ahead of this one in the server queue (0 = running or next). */
+  queue_ahead?: number | null;
+  /** Why a failed document failed: `interrupted` or `unreadable`. */
+  error_code?: string | null;
   /** How many pages came back with no text layer (likely scanned drawings
    *  that need OCR). 0 / absent for a fully text-based PDF (8.2.0). */
   pages_without_text?: number;
@@ -496,6 +612,10 @@ export const takeoffApi = {
   update: (id: string, data: Partial<MeasurementCreate>) =>
     apiPatch<MeasurementResponse>(`/v1/takeoff/measurements/${id}`, data),
 
+  /** Read one measurement (used to take the stored row after a 409). */
+  getMeasurement: (id: string) =>
+    apiGet<MeasurementResponse>(`/v1/takeoff/measurements/${id}`),
+
   /** Delete a measurement. */
   delete: (id: string) =>
     apiDelete(`/v1/takeoff/measurements/${id}`),
@@ -547,11 +667,33 @@ export const takeoffApi = {
    *  id comes back as `measurement_id`; its confidence is the weakest match in
    *  the set, not the average, so one poor hit cannot hide behind good ones.
    *  Needs `takeoff.create`, not read: the call writes a row. */
-  similarSymbols: (docId: string, page: number, seedX: number, seedY: number) =>
+  similarSymbols: (docId: string, page: number, seedX: number, seedY: number, allPages = false) =>
     apiPost<SimilarSymbolsResult>(
-      `/v1/takeoff/documents/${encodeURIComponent(docId)}/similar-symbols/?page=${page}&seed_x=${seedX}&seed_y=${seedY}`,
+      `/v1/takeoff/documents/${encodeURIComponent(docId)}/similar-symbols/?page=${page}&seed_x=${seedX}&seed_y=${seedY}${allPages ? '&all_pages=true' : ''}`,
       {},
     ),
+
+  /** Count text tags (plant, fixture or device codes) with per-tag subtotals and
+   *  reconcile them with a schedule read from a PDF page or an .xlsx/.csv file.
+   *  With `persist` each tag is stored as a proposed count row per page. */
+  tagCounts: async (docId: string, req: TagCountsRequest): Promise<TagCountsResult> => {
+    const form = new FormData();
+    form.append('pattern', req.pattern);
+    form.append('regex', String(req.regex));
+    form.append('pages', req.pages.join(','));
+    if (req.schedulePage) form.append('schedule_page', String(req.schedulePage));
+    form.append('persist', String(req.persist));
+    if (req.scheduleFile) form.append('schedule_file', req.scheduleFile);
+    const res = await fetchWithAuth(`/api/v1/takeoff/documents/${encodeURIComponent(docId)}/tag-counts/`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
+      throw new Error(typeof body?.detail === 'string' ? body.detail : `HTTP ${res.status}`);
+    }
+    return (await res.json()) as TagCountsResult;
+  },
 
   /** Accept or reject one proposed measurement.
    *
@@ -572,10 +714,17 @@ export const takeoffApi = {
    *  dialog can offer a one-click "Use this". Returns null when the optional
    *  `oe_takeoff` module is disabled so the caller can degrade silently;
    *  `best` is null in the payload when no explicit scale was found. */
-  detectScale: async (docId: string): Promise<ScaleDetectionResponse | null> => {
+  detectScale: async (
+    docId: string,
+    opts?: { page?: number; ai?: boolean },
+  ): Promise<ScaleDetectionResponse | null> => {
     if (!(await isModuleLoaded('oe_takeoff'))) return null;
+    const q = new URLSearchParams();
+    if (opts?.page) q.set('page', String(opts.page));
+    if (opts?.ai) q.set('ai', 'true');
+    const qs = q.toString();
     return apiGet<ScaleDetectionResponse>(
-      `/v1/takeoff/documents/${encodeURIComponent(docId)}/detect-scale/`,
+      `/v1/takeoff/documents/${encodeURIComponent(docId)}/detect-scale/${qs ? `?${qs}` : ''}`,
     );
   },
 
@@ -653,10 +802,15 @@ export const takeoffApi = {
    *  restores the exact per-sheet scales instead of losing them. ``pageScales``
    *  is sent verbatim in the frontend ``PageScales`` shape. */
   saveDocumentScales: (docId: string, pageScales: unknown) =>
-    apiPatch<{ id: string; page_scales: PageScalesDTO | null }>(
+    apiPatch<{ id: string; page_scales: PageScalesDTO | null; rescaled?: RescaledMeasurement[] }>(
       `/v1/takeoff/documents/${encodeURIComponent(docId)}/page-scales/`,
       { page_scales: pageScales },
     ),
+
+  /** Validation rules for a document's scales: uncalibrated pages and
+   *  measurements that disagree with the figure printed on the drawing. */
+  validateScales: (docId: string) =>
+    apiGet<ScaleValidationResponse>(`/v1/takeoff/documents/${encodeURIComponent(docId)}/scale-validation/`),
 
   /** Delete an uploaded takeoff document. */
   deleteDocument: (docId: string) =>

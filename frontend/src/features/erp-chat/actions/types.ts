@@ -148,6 +148,15 @@ export interface ChatAction {
   batch_id: string | null;
   /** `chat` for the in-app assistant, `mcp` for an external AI client. */
   source: string;
+  /** Origin record of an agent proposal (actor, method, evidence, grounding, review); absent for chat. */
+  provenance?: Record<string, unknown> | null;
+  /** `shapes` when the proposal carries geometry to draw on the document before it is accepted. */
+  preview_kind?: 'fields' | 'shapes' | 'assembly';
+  /** Proposed shapes (preview kind `shapes`): `{id, type, page, points, value, unit, confidence, excluded}`. */
+  shapes?: Record<string, unknown>[];
+  /** Provider and model that made the proposal, for the audit trail. */
+  ai_provider?: string | null;
+  ai_model?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -188,6 +197,12 @@ export interface ChatActionBatchError {
   message_key: string | null;
 }
 
+/** Body of POST reject-batch; one optional note is shared by every id. */
+export interface ChatActionBatchRejectRequest {
+  ids: string[];
+  note?: string;
+}
+
 export interface ChatActionBatchResponse {
   items: ChatAction[];
   errors: ChatActionBatchError[];
@@ -209,6 +224,14 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function str(v: unknown): string | null {
   return typeof v === 'string' && v.length > 0 ? v : null;
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" };
+
+/** Display text from the server: some sources arrive HTML-escaped ("Clearing &amp; Grubbing"). */
+export function plainText(v: unknown): string | null {
+  const s = str(v);
+  return s && s.replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e: string) => ENTITIES[e] ?? _);
 }
 
 function userRef(v: unknown): ActionUserRef | null {
@@ -324,10 +347,10 @@ export function normalizeChatAction(raw: ChatAction | Record<string, unknown>): 
     project_name: str(r.project_name),
     action_type: str(r.action_type) ?? 'unknown',
     status,
-    title: str(r.title) ?? str(r.action_type) ?? '',
+    title: plainText(r.title) ?? str(r.action_type) ?? '',
     title_key: str(r.title_key),
-    summary: str(r.summary),
-    subtitle: str(r.subtitle),
+    summary: plainText(r.summary),
+    subtitle: plainText(r.subtitle),
     fields: Array.isArray(r.fields)
       ? r.fields.map(normalizeField).filter((f): f is ActionField => f !== null)
       : [],
@@ -360,6 +383,11 @@ export function normalizeChatAction(raw: ChatAction | Record<string, unknown>): 
     revert_hint: str(r.revert_hint),
     batch_id: str(r.batch_id),
     source: str(r.source) ?? 'chat',
+    provenance: isRecord(r.provenance) ? r.provenance : null,
+    preview_kind: r.preview_kind === 'shapes' || r.preview_kind === 'assembly' ? r.preview_kind : 'fields',
+    shapes: Array.isArray(r.shapes) ? r.shapes.filter(isRecord) : [],
+    ai_provider: str(r.ai_provider),
+    ai_model: str(r.ai_model),
     created_at: str(r.created_at) ?? new Date(0).toISOString(),
     updated_at: str(r.updated_at) ?? str(r.created_at) ?? new Date(0).toISOString(),
   };

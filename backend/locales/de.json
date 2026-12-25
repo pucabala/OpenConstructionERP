@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Tabelle {table} hat eine Kopfzeile.",
   "document_tables.rules.header_fail": "Tabelle {table} hat keine Kopfzeile; ihre Spalten sind nummeriert.",
   "costs.catalog_name_unavailable": "Dieser Name kann nicht für einen neuen Katalog verwendet werden. Wählen Sie einen anderen Namen.",
+  "costs.region_outside_catalog": "Die Region eines Katalogeintrags muss die Region des Katalogs selbst sein.",
+  "takeoff.proposal_not_accepted": "Übernehmen Sie diese vorgeschlagene Messung, bevor Sie sie in ein Leistungsverzeichnis übernehmen.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Open-Source Baukalkulation"
@@ -187,7 +189,25 @@
         "empty": "Die beiden Kalkulationen sind identisch.",
         "total": "Summe"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Angebotsstufen: Kostenaufteilung nach Stufe",
+      "title_positions": "Angebotsstufen nach Position",
+      "tier_low": "Niedrige Stufe",
+      "tier_mid": "Mittlere Stufe",
+      "tier_high": "Hohe Stufe",
+      "cat_material_main": "Hauptmaterial",
+      "cat_material_auxiliary": "Hilfsmaterial",
+      "cat_labour": "Lohn",
+      "cat_equipment": "Geräte",
+      "cat_subcontract": "Nachunternehmer",
+      "cat_site_costs": "Baustellengemeinkosten",
+      "cat_markups": "Zuschläge und Steuern",
+      "cat_other": "Sonstiges und nicht zugeordnet",
+      "col_category": "Kostenart",
+      "empty": "Keine bepreisten Positionen in diesen Kalkulationen."
+    },
+    "markup_negative_percentage": "Ein negativer Prozentsatz ist nur bei einer Angebotsanpassung zulässig (ein Angebot unter dem Preisverzeichnis)."
   },
   "costs": {
     "title": "Preisdatenbank",
@@ -408,7 +428,11 @@
     "committed": "Gebunden",
     "actual": "Ist",
     "forecast": "Prognose",
-    "variance": "Abweichung"
+    "variance": "Abweichung",
+    "errors": {
+      "payment_settles_nothing": "Diese Zahlung würde nichts begleichen: Auf der Rechnung ist nichts mehr offen, oder Betrag und Einbehalt sind beide null.",
+      "claim_not_found": "Abschlagsrechnung nicht gefunden"
+    }
   },
   "procurement": {
     "title": "Beschaffung",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Nachunternehmer",
       "type_kickoff": "Auftakt",
       "type_closeout": "Abnahme",
-      "type_commercial": "Kaufmännisch"
+      "type_commercial": "Kaufmännisch",
+      "meeting_status": "Status:",
+      "col_name": "Name",
+      "col_company": "Firma",
+      "attendee_present": "Anwesend",
+      "attendee_absent": "Abwesend",
+      "attendee_excused": "Entschuldigt",
+      "meeting_status_draft": "Entwurf",
+      "meeting_status_scheduled": "Geplant",
+      "meeting_status_in_progress": "Läuft",
+      "meeting_status_completed": "Abgeschlossen",
+      "meeting_status_cancelled": "Abgesagt"
     }
   },
   "inspections": {
@@ -1239,7 +1274,9 @@
         "item_notes": "Anmerkungen",
         "sig_issued": "Ausgegeben",
         "sig_received": "Empfangen",
-        "register_filename": "transmittal-register"
+        "register_filename": "transmittal-register",
+        "item_document": "Dokument",
+        "item_revision": "Index"
       },
       "labels": {
         "status": {
@@ -1410,7 +1447,9 @@
         "offer_licence": "Lizenz-Nr.",
         "offer_subtotal": "Zwischensumme {name}",
         "offer_net_total": "Nettosumme",
+        "offer_rounding": "Rundung",
         "offer_tax_on": "{label} {rate}% auf {base}",
+        "offer_inclusions": "Leistungsumfang",
         "offer_exclusions": "Nicht enthalten",
         "offer_assumptions": "Annahmen",
         "offer_preliminaries": "Baustelleneinrichtung",
@@ -1421,6 +1460,10 @@
         "offer_signing": "Bei Auftragserteilung",
         "offer_completion": "Bei Fertigstellung",
         "offer_days_after": "{days} Tage nach {event}",
+        "offer_on_acceptance": "Bei Abnahme",
+        "offer_days_after_acceptance": "{days} Tage nach Abnahme",
+        "offer_on_activity": "Nach dem verknüpften Vorgang",
+        "offer_days_after_activity": "{days} Tage nach dem verknüpften Vorgang",
         "ai_generated": "KI-generiert",
         "drawing": "Zeichnung",
         "cost_estimate": "KOSTENSCHÄTZUNG",
@@ -1463,6 +1506,7 @@
         "tax_included_in_prices": "{tax} in den Preisen enthalten",
         "client": "Auftraggeber",
         "client_address": "Anschrift des Auftraggebers",
+        "client_tax_id": "Steuernummer des Auftraggebers",
         "project_number": "Projektnummer",
         "payment_terms": "Zahlungsbedingungen"
       }
@@ -1582,7 +1626,10 @@
         "footer": "Diese PDF-Datei enthält eine eingebettete E-Rechnung nach EN 16931 (Factur-X / ZUGFeRD). Maßgeblich ist das eingebettete XML.",
         "date_format": "%d.%m.%Y",
         "decimal_separator": ",",
-        "group_separator": "."
+        "group_separator": ".",
+        "doc_title_credit_note": "RECHNUNGSKORREKTUR",
+        "vat_group": "USt. {category} {rate} % auf {basis}",
+        "vat_exemption": "Grund der Steuerbefreiung: {value}"
       }
     },
     "furniture": {
@@ -1802,6 +1849,224 @@
           "none": "Keine"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Zahlungsantrag und Zahlungsbescheinigung",
+        "doc_title": "Zahlungsantrag (Zeilenfolge G702/G703)",
+        "notice": "Nummeriert in der Zeilenfolge G702/G703. Dies ist kein veröffentlichtes AIA-Formular.",
+        "contractor_statement": "Der Auftragnehmer bestätigt, dass dieser Antrag die ausgeführten Leistungen und die gelagerten Materialien zum Ende des oben genannten Zeitraums zu Vertragspreisen zeigt, dass Nachunternehmer und Lieferanten ihren Anteil an früheren Zahlungen erhalten haben, und beantragt die Zahlung nach Zeile 8.",
+        "certifier_statement": "Der Prüfer hat diesen Antrag mit dem Baufortschritt und den vorgelegten Unterlagen abgeglichen und empfiehlt die Zahlung des bescheinigten Betrags. Die Unterschrift ändert kein Recht und keine Pflicht aus dem Vertrag.",
+        "signature": "Unterschrift",
+        "name_and_title": "Name und Funktion",
+        "date": "Datum",
+        "notary_state": "Land / Bezirk",
+        "notary_sworn": "Vor mir beschworen am",
+        "notary_public": "Notar",
+        "notary_commission": "Amtszeit endet",
+        "change_previous": "In früheren Zeiträumen genehmigt",
+        "change_this_period": "In diesem Zeitraum genehmigt",
+        "change_later": "Nach Zeitraumende genehmigt",
+        "change_undated": "Ohne erfasstes Genehmigungsdatum",
+        "project": "Projekt",
+        "project_address": "Projektadresse",
+        "owner": "Auftraggeber",
+        "contractor": "Auftragnehmer",
+        "architect": "Architekt / Ingenieur",
+        "contract": "Vertrag",
+        "application_no": "Antrag Nr.",
+        "application_date": "Antragsdatum",
+        "period_from": "Zeitraum von",
+        "period_to": "Zeitraum bis",
+        "contract_date": "Vertragsdatum",
+        "currency": "Währung",
+        "line_1": "1. Ursprüngliche Vertragssumme",
+        "line_2": "2. Nettoänderung durch Änderungsaufträge",
+        "line_3": "3. Vertragssumme bis heute (1 + 2)",
+        "line_4": "4. Gesamt ausgeführt und gelagert bis heute",
+        "line_5": "5. Sicherheitseinbehalt",
+        "line_5a": "a. auf ausgeführte Leistungen",
+        "line_5b": "b. auf gelagertes Material",
+        "line_6": "6. Gesamtverdienst abzüglich Einbehalt (4 - 5)",
+        "line_7": "7. Abzüglich früherer Zahlungsbescheinigungen",
+        "line_8": "8. Aktuell fälliger Zahlbetrag",
+        "line_9": "9. Restbetrag einschließlich Einbehalt",
+        "change_orders": "Änderungsaufträge",
+        "additions": "Zusätze",
+        "deductions": "Abzüge",
+        "totals": "Summen",
+        "net_change_line2": "Nettoänderung (Zeile 2)",
+        "net_change": "Nettoänderung",
+        "schedule_note": "Das Leistungsverzeichnis summiert sich auf {total}, das sind {difference} Abweichung von Zeile 3.",
+        "certification": "Bescheinigung",
+        "notary": "Notar",
+        "certified_by": "Bescheinigt von",
+        "certified_on": "Bescheinigt am",
+        "architect_certified": "Vom Architekten bescheinigt",
+        "owner_certified": "Vom Auftraggeber bescheinigt",
+        "amount_certified": "Bescheinigter Betrag",
+        "continuation_sheet": "Fortsetzungsblatt",
+        "col_item": "Pos.",
+        "col_description": "Leistungsbeschreibung",
+        "col_scheduled": "Soll-Wert",
+        "col_previous": "Aus Vorperiode",
+        "col_this_period": "Diese Periode",
+        "col_stored": "Gelagert",
+        "col_total_completed": "Gesamt ausgeführt",
+        "col_balance": "Restbetrag",
+        "col_retainage": "Einbehalt",
+        "col_retainage_work": "I, auf ausgeführte Leistungen",
+        "col_retainage_stored": "I, auf gelagertes Material",
+        "grand_total": "Gesamtsumme",
+        "schedule_less_line3": "Leistungsverzeichnis abzüglich Zeile 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Abschlusspaket",
+        "default_title": "Digitale Übergabe und Abschlusspaket",
+        "default_project": "Projekt",
+        "project_type": "Projektart",
+        "built": "Erstellt",
+        "banner_ready": "BEREIT - {pct} % vollständig - alle erforderlichen Positionen geprüft",
+        "banner_open": "{pct} % vollständig - {missing} erforderliche Position(en) offen",
+        "required_items": "Erforderliche Positionen",
+        "delivered": "Geliefert",
+        "checklist": "Checkliste",
+        "col_item": "Position",
+        "col_status": "Status",
+        "col_evidence": "Nachweis",
+        "col_verified": "Geprüft",
+        "outstanding": "Offene erforderliche Positionen",
+        "name_punch": "Mängelabarbeitung",
+        "title_punch": "Nachweis der Mängelbeseitigung",
+        "name_inspection": "Abnahmebescheinigungen",
+        "title_inspection": "Abnahmebescheinigungen",
+        "name_commissioning": "Inbetriebnahmebescheinigungen",
+        "title_commissioning": "Prüf- und Inbetriebnahmebescheinigungen"
+      },
+      "labels": {
+        "status": {
+          "empty": "Leer",
+          "bound": "Zugeordnet",
+          "verified": "Geprüft"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Variantenbewertung",
+        "sheet_trade": "Nach Gewerk",
+        "title_appraisal": "Bewertung der Planungsvarianten - {name}",
+        "file_prefix": "Bewertung der Planungsvarianten",
+        "file_fallback": "Bewertung",
+        "meta_matrix": "Vergleichswährung: {ccy}    Basis: {baseline}    Varianten: {count}    Erstellt: {generated}",
+        "section_options": "Varianten",
+        "h_no": "Nr.",
+        "h_option": "Variante",
+        "h_direct": "Direkte Kosten",
+        "h_markups": "Zuschläge",
+        "h_total": "Gesamtsumme",
+        "h_delta": "Abweichung zur Basis",
+        "h_delta_pct": "Abweichung %",
+        "h_cost_m2": "Kosten je m2",
+        "h_gfa": "BGF (m2)",
+        "h_duration": "Dauer (Tage)",
+        "h_finish": "Fertigstellung",
+        "h_delta_days": "Abweichung in Tagen zur Basis",
+        "h_carbon": "Graue Emissionen A1-A5 (kgCO2e)",
+        "h_carbon_m2": "CO2 je m2 (kgCO2e/m2)",
+        "h_elements": "Elemente",
+        "h_positions": "Positionen",
+        "h_validation": "Prüfung",
+        "h_note": "Hinweis",
+        "role_baseline": "Basis",
+        "role_recommended": "Empfohlen",
+        "role_linked": "Verknüpfte Kalkulation",
+        "no_options": "Noch keine Varianten in diesem Satz.",
+        "section_recommendation": "Empfehlung",
+        "recommended_option": "Empfohlene Variante",
+        "none": "Keine",
+        "confidence": "Konfidenz (0-1)",
+        "basis": "Begründung",
+        "fairness_heading": "Fairness-Prüfung: {status}",
+        "h_severity": "Schweregrad",
+        "h_check": "Prüfpunkt",
+        "fairness_ok": "OK",
+        "fairness_none": "Es wurden keine Fairness-Bedenken festgestellt.",
+        "title_trade": "Kosten nach Gewerk - {name}",
+        "meta_trade": "Vergleichswährung: {ccy}    Gewerke: {count}    Erstellt: {generated}",
+        "section_trade": "Kosten nach Gewerk (eine Spalte je Variante)",
+        "h_trade": "Gewerk",
+        "h_classification": "Klassifikation",
+        "h_base_qty": "Menge Basis",
+        "h_base_unit": "Einheit Basis",
+        "total": "SUMME",
+        "no_trade_rows": "In keiner Variante gibt es bisher bepreiste Positionen.",
+        "unclassified": "Nicht klassifiziert",
+        "reason.lowestCostPerM2": "Niedrigste Kosten je m2 unter den bepreisten Varianten.",
+        "reason.lowestTotal": "Niedrigste Gesamtsumme unter den bepreisten Varianten.",
+        "reason.onlyOption": "Die einzige bepreiste Variante im Satz.",
+        "reason.none": "Keine Variante konnte bepreist werden, daher gibt es noch keine Empfehlung.",
+        "fairness.singleOption": "Der Satz enthält nur eine Variante, es gibt nichts zu vergleichen.",
+        "fairness.noBaseline": "Es wurde keine Basisvariante gewählt, daher werden keine Abweichungen gezeigt.",
+        "fairness.unpricedOptions": "{count} Variante(n) sind noch nicht bepreist und gelten als null.",
+        "fairness.mixedCurrencyOption": "{count} Variante(n) mischen Währungen in ihrem eigenen Leistungsverzeichnis; jede Summe wurde vor dem Addieren in die Vergleichswährung umgerechnet, nie gemischt.",
+        "fairness.comparisonCurrencyUnavailable": "Die gewünschte Vergleichswährung {requested} ließ sich nicht anwenden; die Werte erscheinen in {used}.",
+        "fairness.missingGfa": "Mindestens eine bepreiste Variante hat keine Bruttogrundfläche, daher sind ihre Kosten je m2 nicht aussagekräftig.",
+        "fairness.mixedGfa": "Die Varianten verwenden unterschiedliche Bruttogrundflächen, daher die Kosten je m2 mit Vorsicht lesen.",
+        "fairness.validationPending": "Noch keine Variante wurde geprüft.",
+        "fairness.partialProgramme": "{answered} von {total} Varianten verknüpfen einen Terminplan, daher reiht die Spalte Dauer nicht den ganzen Satz.",
+        "fairness.partialCarbon": "{answered} von {total} Varianten verknüpfen eine CO2-Bilanz, daher reiht die CO2-Spalte nicht den ganzen Satz."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Warnungen",
+          "error": "Handlungsbedarf",
+          "pending": "Ausstehend"
+        },
+        "severity": {
+          "error": "Fehler",
+          "warning": "Warnung",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Gewerk",
+          "none": "Nicht klassifiziert"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Übermittlung {number}",
+        "heading": "DECKBLATT DER ÜBERMITTLUNG",
+        "number": "Nummer",
+        "subject": "Betreff",
+        "reason": "Anlass",
+        "sent_at": "Gesendet am",
+        "status": "Status",
+        "notes": "Anmerkungen",
+        "items": "Positionen",
+        "recipients": "Empfänger",
+        "no_items": "Keine Positionen.",
+        "no_recipients": "Keine Empfänger.",
+        "col_kind": "Art",
+        "col_name": "Name",
+        "col_version": "Version",
+        "col_email": "E-Mail",
+        "col_role": "Rolle",
+        "generated_by": "Erstellt mit OpenConstructionERP - Dateiübermittlungen."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Erstellt {timestamp}",
+        "no_data": "(keine Daten)",
+        "no_rows": "(keine Zeilen)"
+      }
     }
   },
   "cost_control": {
@@ -1977,7 +2242,8 @@
       "link_help": "Über die Schaltfläche unten öffnen Sie das Leistungsverzeichnis. Tragen Sie Ihre Einheitspreise online ein, speichern Sie jederzeit einen Entwurf und geben Sie Ihr Angebot vor Ablauf der Frist ab. Ein Benutzerkonto ist nicht erforderlich.",
       "link_personal": "Dieser Link ist nur für Ihr Unternehmen bestimmt. Bitte leiten Sie ihn nicht weiter.",
       "cta": "Leistungsverzeichnis öffnen und Preise eintragen",
-      "no_link": "Bitte prüfen Sie die Unterlagen und senden Sie uns Ihr Angebot vor Ablauf der oben genannten Frist."
+      "no_link": "Bitte prüfen Sie die Unterlagen und senden Sie uns Ihr Angebot vor Ablauf der oben genannten Frist.",
+      "reminder": "Erinnerung: Die Angebotsfrist rückt näher und Ihr Angebot ist noch nicht eingegangen."
     },
     "notification_email": {
       "greeting": "Guten Tag {name},",
@@ -2542,6 +2808,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Der KI-API-Schlüssel ist ungültig oder abgelaufen. Öffnen Sie Einstellungen > KI und aktualisieren Sie den Schlüssel.",
       "model_outdated": "Der KI-Modellname ist veraltet oder nicht verfügbar. Öffnen Sie Einstellungen > KI und geben Sie einen aktuellen Modellnamen ein.",
       "not_configured": "KI nicht konfiguriert. Bitte fügen Sie Ihren API-Schlüssel in den Einstellungen hinzu."
     }
@@ -2883,6 +3150,7 @@
       "row": {
         "envelope": "Budgetrahmen",
         "demand": "Bedarf",
+        "restricted_demand": "davon in Projekten, die Sie nicht öffnen können",
         "gap": "Deckungslücke"
       }
     }
@@ -2917,5 +3185,71 @@
     "unassigned": "Vorgang '{title}' ist offen und niemandem zugewiesen",
     "stale": "Vorgang '{title}' wurde zu Revision {raised} erfasst; aktuell gilt {current}",
     "urgent_no_due": "Dringender Vorgang '{title}' hat keinen Fälligkeitstermin"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Dieser Lead wurde bereits umgewandelt.",
+    "portal_document_no_access": "Sie haben keinen Zugriff auf dieses Dokument.",
+    "portal_document_file_missing": "Diese Datei existiert nicht mehr.",
+    "portal_document_file_gone": "Diese Datei ist nicht mehr auf dem Server gespeichert.",
+    "crm_stage_not_found": "Pipeline-Phase nicht gefunden",
+    "crm_deal_created_closed": "Ein Geschäft wird offen angelegt. Schließen Sie es mit Gewonnen oder Verloren ab.",
+    "crm_closing_stage": "Ein offenes Geschäft kann nicht in einer Gewonnen- oder Verloren-Phase stehen. Verwenden Sie Gewonnen oder Verloren.",
+    "portal_user_suspended": "Dieser Portalbenutzer ist gesperrt. Aktivieren Sie ihn zuerst wieder.",
+    "portal_document_not_found": "Dokument nicht gefunden",
+    "portal_handover_item_not_found": "Übergabeelement nicht gefunden",
+    "po_number_locked": "Bestellung {number} hat den Status {status}; ihre Nummer lässt sich nur ändern, solange sie ein Entwurf ist.",
+    "po_number_taken": "Die Bestellnummer '{number}' existiert in diesem Projekt bereits.",
+    "po_invoice_already_created": "Die Rechnung {number} wurde bereits aus der Bestellung {po_number} erstellt. Öffnen Sie sie unter Finanzen, statt sie erneut zu erstellen.",
+    "position_not_found": "Position nicht gefunden",
+    "trade_template_unknown": "Unbekannte Gewerkvorlage",
+    "layout_not_found": "Layout nicht gefunden",
+    "document_kind_unknown": "Unbekannte Dokumentart",
+    "chat_session_not_found": "Chat-Sitzung nicht gefunden",
+    "chat_message_not_found": "Chat-Nachricht nicht gefunden",
+    "award_package_no_boq": "Das Paket hat kein verknüpftes LV, in das die Preise zurückgeschrieben werden können",
+    "award_package_status": "Ein Paket im Status {status} kann nicht vergeben werden",
+    "award_bid_status": "Ein Angebot im Status {status} kann nicht beauftragt werden",
+    "upload_lost": "Der Upload ist verloren gegangen. Bitte senden Sie die Datei erneut.",
+    "rfi_answer_via_respond": "Verwenden Sie die Aktion Beantworten, um eine Anfrage (RFI) zu beantworten.",
+    "rfi_close_needs_response": "Eine Anfrage (RFI) kann ohne offizielle Antwort nicht geschlossen werden.",
+    "rfi_close_bad_status": "Eine Anfrage (RFI) mit dem Status '{status}' kann nicht geschlossen werden.",
+    "ncr_close_via_action": "Schließen Sie eine Abweichungsmeldung (NCR) mit der Aktion Schließen, nicht durch Ändern des Status.",
+    "submittal_submit_via_action": "Reichen Sie eine Einreichung mit der Aktion Einreichen ein, nicht durch Ändern des Status.",
+    "diary_already_exists": "Das Bautagebuch für Projekt {project_id} am {diary_date} existiert bereits.",
+    "punch_reopen_reason_required": "Geben Sie an, warum dieser Punkt wieder geöffnet wird.",
+    "bid_status_fixed_after_award": "Dieses Ausschreibungspaket hat den Status {status}; der Status des Zuschlagsangebots kann nicht mehr geändert werden.",
+    "bid_has_no_price": "Dieses Angebot enthält keinen Preis und kann nicht beauftragt werden.",
+    "change_order_link_other_project": "Eine verknüpfte Bestellung oder RFI gehört zu einem anderen Projekt.",
+    "locale_unsupported": "Die Sprache '{locale_code}' ist nicht verfügbar. Wählen Sie eine der in den Einstellungen angebotenen Sprachen.",
+    "timezone_unknown": "Die Zeitzone '{zone}' ist unbekannt. Verwenden Sie einen IANA-Namen wie Europe/Berlin.",
+    "duplicate_record": "Dieser Datensatz existiert bereits. Ändern Sie den Wert, der eindeutig sein muss, oder bearbeiten Sie den vorhandenen Datensatz.",
+    "validation_rules_not_loaded": "Die Validierungsregeln '{rule_set}' sind in dieser Installation nicht geladen.",
+    "propdev_payment_on_cancelled_schedule": "Der Zahlungsplan ist storniert, daher können für seine Raten keine Zahlungen erfasst werden.",
+    "timesheet_changed_concurrently": "Dieser Stundenzettel wurde gerade von jemand anderem geändert. Laden Sie ihn neu, um den aktuellen Status zu sehen.",
+    "document_revision_archived": "Dieses Dokument ist archiviert. Archivierte Dokumente können keinen neuen Revisionsstand erhalten.",
+    "attachment_too_large": "Der Anhang ist zu groß (höchstens {max_mb} MB).",
+    "transmittal_item_outside_project": "Eine Position des Transmittals verweist auf ein Dokument oder einen Revisionsstand außerhalb dieses Projekts.",
+    "permit_window_ended": "Das Arbeitsfenster dieser Genehmigung ist abgelaufen. Stellen Sie für die Arbeiten eine neue Genehmigung aus.",
+    "permit_self_approval": "Eine Genehmigung kann nicht von der Person freigegeben werden, die sie beantragt hat.",
+    "permit_jsa_other_project": "Die verknüpfte Gefährdungsbeurteilung gehört zu einem anderen Projekt.",
+    "gaeb_file_type_unsupported": "Dateityp nicht unterstützt. Laden Sie eine GAEB-XML-Datei hoch (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Die hochgeladene Datei ist leer.",
+    "ai_agents_project_halted": "Alle Agenten sind in diesem Projekt gestoppt. Es kann kein Lauf starten.",
+    "ai_agents_run_already_applied": "Diese Vorschläge wurden bereits in dieses LV übernommen. Eine erneute Übernahme würde jede Position verdoppeln.",
+    "photo_too_large": "Foto zu groß (max. {max_mb} MB). Verkleinern Sie das Bild oder laden Sie es in geringerer Auflösung hoch.",
+    "user_not_found": "Benutzer nicht gefunden",
+    "form_template_archived": "Eine archivierte Vorlage kann nicht ausgefüllt werden.",
+    "calibration_tenant_write_required": "Das Ändern einer organisationsweiten Kalibrierung erfordert qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Spezifikationscode '{code}' ist bereits vorhanden",
+      "procured_no_delete": "Eine bestellte Spezifikation kann nicht gelöscht werden",
+      "positions_not_in_project": "Einige Positionen gehören nicht zu diesem Projekt",
+      "already_candidate": "Dieser Artikel ist bereits ein Kandidat",
+      "reject_approved_candidate": "Genehmigen Sie zuerst einen anderen Kandidaten, bevor Sie diesen ablehnen",
+      "attachment_not_of_item": "Der Anhang gehört nicht zu diesem Artikel",
+      "procure_needs_approval": "Nur eine genehmigte Spezifikation kann als bestellt markiert werden"
+    }
   }
 }

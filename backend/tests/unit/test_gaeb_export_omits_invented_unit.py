@@ -82,7 +82,7 @@ def test_a_guessed_unit_is_not_written_into_the_export() -> None:
         project_currency="EUR",
         gaeb_format="x83",
     )
-    assert _qu_by_ordinal(xml)["001"] is None
+    assert _qu_by_ordinal(xml)["001"] == ""
     assert "psch" not in xml
 
 
@@ -133,9 +133,9 @@ def test_the_two_shapes_are_told_apart_in_one_document() -> None:
         gaeb_format="x83",
     )
     got = _qu_by_ordinal(xml)
-    assert got["001"] is None
+    assert got["001"] == ""
     assert got["002"] == "m2"
-    assert got["003"] is None
+    assert got["003"] == ""
 
 
 @pytest.mark.asyncio
@@ -165,19 +165,20 @@ async def test_a_real_x84_round_trips_without_gaining_a_unit() -> None:
     ]
     xml = build_gaeb_xml(_boq(positions), project_name="P", project_currency="EUR", gaeb_format="x83")
 
-    assert all(qu is None for qu in _qu_by_ordinal(xml).values())
+    assert all(qu == "" for qu in _qu_by_ordinal(xml).values())
     assert "psch" not in xml
+
+    # The empty QU the schema demands reads back as the same recorded silence.
+    back = await GAEBXMLImporter.parse(xml.encode("utf-8"))
+    back_items = [p for p in back.positions if not p.is_section]
+    assert len(back_items) == 27
+    assert all(p.metadata.get("gaeb_unit_original") == "" for p in back_items)
 
 
 @pytest.mark.asyncio
 @pytest.mark.skipif(not _X84.exists(), reason="X84 conformance fixture not present")
-async def test_the_x84_export_writes_a_stated_unit_and_omits_an_invented_one() -> None:
-    """X84 follows the same rule as X83: a stated unit travels, a guessed one does not.
-
-    The bid returned to the issuer carries ``QU`` so a re-import, ours or the
-    issuer's, keeps the unit; a unit this program invented is still never
-    written as somebody else's fact.
-    """
+async def test_the_x84_export_has_no_unit_at_all_because_the_published_bid_schema_has_none() -> None:
+    """The published X84 has no ``QU``: the unit stays in the X83 the bid answers."""
     xml = build_gaeb_xml(
         _boq([_pos("001", "m2", {"gaeb_unit_original": "m2"}), _pos("002", "pcs", {"gaeb_unit_original": ""})]),
         project_name="P",
@@ -185,5 +186,5 @@ async def test_the_x84_export_writes_a_stated_unit_and_omits_an_invented_one() -
         gaeb_format="x84",
     )
     qu = _qu_by_ordinal(xml)
-    assert qu["001"] == "m2"
+    assert qu["001"] is None
     assert qu["002"] is None

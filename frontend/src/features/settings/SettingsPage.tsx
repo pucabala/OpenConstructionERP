@@ -1,5 +1,7 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
+import { AiAssistantSettings } from '../takeoff/ai/AiAssistantSettings';
+import { AiTenantSettingsCard } from '../takeoff/ai/AiTenantSettingsCard';
 import { PackagesSettings } from '@/features/solution_packages/PackagesSettings';
 import { ConverterReleaseNotice } from '@/shared/ui/ConverterReleaseNotice';
 import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
@@ -14,6 +16,7 @@ import { DataFeedsSettings } from './DataFeedsSettings';
 import { ModulesSettings } from './ModulesSettings';
 import { SettingsTeamPanel } from './SettingsTeamPanel';
 import { CompanyDocumentsSettings } from './CompanyDocumentsSettings';
+import { CompanyMenuCard } from '@/features/menu-studio/CompanyMenuCard';
 import { MarketSettings } from '@/features/market/MarketSettings';
 import { WebhookLeads } from './WebhookLeads';
 import { McpSettingsPanel } from '@/features/mcp';
@@ -83,8 +86,11 @@ import { apiGet, apiPatch, apiPost, apiPut, apiDelete } from '@/shared/lib/api';
 import { SUPPORTED_LANGUAGES } from '@/app/i18n';
 import { sortLanguagesByName } from '@/shared/lib/languageOrder';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { canViewAuditLog } from '@/features/admin/auditAccess';
+import { UploadLimitsCard } from '@/features/upload-limits/UploadLimitsCard';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { MfaCard, MfaPolicyPanel } from './MfaCard';
 import { ScimPanel } from './ScimPanel';
 import { SamlPanel } from './SamlPanel';
 import { AvatarEditor } from './AvatarEditor';
@@ -95,13 +101,16 @@ import {
   AI_TIMEOUT_MIN_S,
   type AIProvider,
   type AIConnectionStatus,
+  type AILastTest,
   type AISettings,
   type ToolCallingMode,
 } from '@/features/ai/api';
+import { aiConnectionStatus, safeReturnPath } from '@/features/ai/status';
 import { BIMConverterStatusBanner } from '@/features/bim/BIMConverterStatusBanner';
 import { converterName, converterVersionLabel } from '@/features/bim/converterText';
 import { DataSecurityPanel } from '@/features/data-security';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { MailNotConfiguredNotice } from './MailNotConfiguredNotice';
 import { DemoLeftoversPanel } from './DemoLeftoversPanel';
 import { ReferenceDataPanel } from './ReferenceDataPanel';
 import { invalidateProjectLists } from '@/features/projects/invalidateProjectLists';
@@ -344,6 +353,15 @@ function StatusIndicator({ status, lastTested }: { status: AIConnectionStatus; l
           )}
         </div>
       );
+    case 'configured':
+      return (
+        <div className="flex items-center gap-2 text-sm">
+          <AlertCircle size={16} className="text-semantic-info" />
+          <span className="text-content-secondary">
+            {t('settings.ai_key_saved_untested', { defaultValue: 'Key saved, not tested yet' })}
+          </span>
+        </div>
+      );
     case 'error':
       return (
         <div className="flex items-center gap-2 text-sm">
@@ -405,6 +423,10 @@ export function AIConfigurationCard() {
   // Per-provider timeout in seconds as typed; '' means the default.
   const [timeoutInput, setTimeoutInput] = useState('');
   const [timeoutTouched, setTimeoutTouched] = useState(false);
+
+  // Set when another page sent the person here to set up AI (the design editor).
+  const [searchParams] = useSearchParams();
+  const returnTo = safeReturnPath(searchParams.get('return'));
 
   // Fetch current settings
   const { data: settings } = useQuery({
@@ -483,6 +505,18 @@ export function AIConfigurationCard() {
   const defaultModel = settings?.default_models?.[selectedProvider] ?? '';
   const hasKeySet = isKeySetForProvider(settings, selectedProvider);
   const isSelfHosted = SELF_HOSTED_PROVIDERS.includes(selectedProvider);
+  const { data: providerModels } = useQuery({
+    queryKey: ['ai-models', selectedProvider, hasKeySet],
+    queryFn: () => aiApi.listModels(selectedProvider),
+    enabled: !isSelfHosted && (hasKeySet || selectedProvider === 'openrouter'),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  const lastTest = settings?.metadata_?.last_test as AILastTest | undefined;
+  const savedBaseUrl = selectedProvider === 'ollama' ? settings?.ollama_base_url : selectedProvider === 'vllm' ? settings?.vllm_base_url : null;
+  const connectionStatus = aiConnectionStatus({
+    provider: selectedProvider, lastTest, hasKey: hasKeySet, selfHosted: isSelfHosted, baseUrl: savedBaseUrl,
+  });
   // Ollama authenticates by server URL alone, so its key input is hidden and
   // no key is ever sent for it (issue #244: a key the schema does not know is
   // dropped and looks like it vanished). The OpenAI-compatible endpoint takes
@@ -569,6 +603,9 @@ export function AIConfigurationCard() {
               model: result.model,
             }),
           );
+        }
+        if (result.reply) {
+          parts.push(t('settings.ai_test_reply', { defaultValue: 'Reply: {{reply}}', reply: result.reply }));
         }
         if (result.latency_ms) {
           parts.push(
@@ -964,12 +1001,18 @@ export function AIConfigurationCard() {
               }
               spellCheck={false}
               autoComplete="off"
+              list={providerModels?.models.length ? 'ai-model-choices' : undefined}
               className="oe-input oe-input-lg font-mono"
             />
+            {providerModels?.models.length ? (
+              <datalist id="ai-model-choices" data-testid="ai-model-choices">
+                {providerModels.models.map((m) => <option key={m} value={m} />)}
+              </datalist>
+            ) : null}
             <p className="mt-1.5 text-xs text-content-tertiary">
               {t('settings.ai_model_hint', {
                 defaultValue:
-                  'AI providers rename and retire models over time. If a connection fails with a "model not found" error, set the exact current model id here (e.g. gemini-2.5-flash, anthropic/claude-sonnet-4). Leave blank to use the recommended default.',
+                  'AI providers rename and retire models over time. If a connection fails with a "model not found" error, set the exact current model id here (e.g. gemini-2.5-flash, anthropic/claude-sonnet-5.5). Leave blank to use the recommended default.',
               })}
             </p>
           </div>
@@ -977,14 +1020,19 @@ export function AIConfigurationCard() {
           {/* Status */}
           <div className="rounded-lg bg-surface-secondary/50 px-4 py-3">
             <StatusIndicator
-              status={settings?.status || 'not_configured'}
-              lastTested={settings?.last_tested_at || null}
+              status={connectionStatus}
+              lastTested={lastTest?.provider === selectedProvider ? lastTest.at : null}
             />
           </div>
         </div>
       </CardContent>
 
       <CardFooter>
+        {returnTo && (
+          <Link to={returnTo} data-testid="ai-settings-return" className="me-auto text-sm text-oe-blue-text underline">
+            {t('settings.ai_return', { defaultValue: 'Back to where you came from' })}
+          </Link>
+        )}
         <Button
           variant="secondary"
           onClick={() => testMutation.mutate()}
@@ -1517,9 +1565,7 @@ const TABS: readonly TabDef[] = [
   // admin-only inside the panel because `system.modules.enable/disable` is.
   { id: 'packages',     labelKey: 'settings.tab_packages',     defaultLabel: 'Packages & modules', icon: Boxes, descKey: 'settings.tab_packages_desc', descDefault: 'Installed solution packages, add a package, switch single modules' },
   { id: 'modules',      labelKey: 'settings.tab_modules',      defaultLabel: 'Modules',      icon: Package,  descKey: 'settings.tab_modules_desc',      descDefault: 'Install or remove modules and see what depends on what' },
-  // Audit log — moved here from the sidebar admin grid. Manager+ only; the
-  // page component enforces `audit.view` on the backend, and we role-gate the
-  // tab itself in the component so it never shows for viewers/editors.
+  // Audit log: admin only, as on the server; the component role-gates the tab.
   { id: 'governance',   labelKey: 'settings.tab_governance',   defaultLabel: 'Governance',   icon: Scale,    descKey: 'settings.tab_governance_desc',   descDefault: 'Permissions, approval routes, and validation rules' },
   // Single sign-on provisioning (SCIM). Admin only: it hands out a token that creates accounts.
   { id: 'identity',     labelKey: 'settings.tab_identity',     defaultLabel: 'Identity',     icon: KeyRound, descKey: 'settings.tab_identity_desc',     descDefault: 'Connect your identity provider: SCIM provisioning and group roles' },
@@ -1651,11 +1697,9 @@ export function SettingsPage() {
     // The Letters tab was folded into Documents & templates; its saved wording opens there.
     letters: 'company',
   };
-  // Audit log is Manager+ only. Hide the tab for everyone else so a viewer
-  // never lands on a section that 403s on load. The backend `audit.view`
-  // permission stays authoritative; this just keeps the strip tidy.
+  // Hide the audit tab from everyone the server refuses, so nobody lands on a 403.
   const userRole = useAuthStore((s) => s.userRole);
-  const canViewAudit = userRole === 'admin' || userRole === 'manager';
+  const canViewAudit = canViewAuditLog(userRole);
   // Seller identity and the bank account are Manager+ for the same reason:
   // saving them is `finance.einvoice_settings`, so the only action this panel
   // offers would 403 for anyone else, and a form that cannot be submitted is
@@ -2018,6 +2062,8 @@ export function SettingsPage() {
                 </CardContent>
               </Card>
 
+              <MfaCard />
+
               {/* Danger zone */}
               <Card className="lg:col-span-2 border-semantic-error/30 bg-semantic-error-bg/40">
                 <CardHeader
@@ -2066,6 +2112,10 @@ export function SettingsPage() {
                       </Button>
                     </div>
                   )}
+
+                  {profile?.role === 'admin' && <MailNotConfiguredNotice />}
+
+                  {profile?.role === 'admin' && <UploadLimitsCard />}
 
                   {profile?.role === 'admin' && <DemoLeftoversPanel />}
 
@@ -2125,7 +2175,8 @@ export function SettingsPage() {
 
           {/* ── COMPANY & DOCUMENTS ──────────────────────────────── */}
           {activeTab === 'company' && (
-            <div className="lg:col-span-2 min-w-0">
+            <div className="lg:col-span-2 min-w-0 space-y-5">
+              <CompanyMenuCard />
               <CompanyDocumentsSettings />
             </div>
           )}
@@ -2208,6 +2259,8 @@ export function SettingsPage() {
                 />
               </div>
               <AIConfigurationCard />
+              <AiTenantSettingsCard />
+              <AiAssistantSettings />
               <div className="lg:col-span-2">
                 <VectorStatusCard />
               </div>
@@ -2349,6 +2402,9 @@ export function SettingsPage() {
               <SamlPanel />
               <div className="mt-4">
                 <ScimPanel />
+              </div>
+              <div className="mt-4">
+                <MfaPolicyPanel />
               </div>
             </div>
           )}

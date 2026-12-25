@@ -13,6 +13,7 @@
  */
 
 import {
+  activeLanguageTag,
   apiGet,
   apiPost,
   apiPatch,
@@ -830,8 +831,9 @@ export function createClaimLine(data: {
   progress_claim_id: string;
   contract_line_id: string;
   period_completed_qty?: number;
-  period_completed_value?: number;
+  period_completed_value?: string;
   period_completed_pct?: number;
+  materials_stored_value?: string;
 }): Promise<ProgressClaimLine> {
   return apiPost<ProgressClaimLine>('/v1/contracts/progress-claim-lines/', data);
 }
@@ -840,9 +842,10 @@ export function updateClaimLine(
   lineId: string,
   data: {
     period_completed_qty?: number | string;
-    period_completed_value?: number;
+    period_completed_value?: string;
     period_completed_pct?: number;
     cumulative_completed_value?: number;
+    materials_stored_value?: string;
   },
 ): Promise<ProgressClaimLine> {
   return apiPatch<ProgressClaimLine>(
@@ -911,6 +914,7 @@ export interface ProgressClaimPopulatePreview {
   skipped_unlinked: number;
   skipped_no_progress: number;
   skipped_foreign_currency: number;
+  has_project_level_progress?: boolean;
   gross: number | string;
   retention: number | string;
   prior_claims_total: number | string;
@@ -1196,6 +1200,23 @@ export function cloneContract(
 ): Promise<ContractItem> {
   return apiPost<ContractItem>(
     `/v1/contracts/contracts/${contractId}/clone`,
+    data,
+  );
+}
+
+export interface ContractSplitPayload {
+  new_code: string;
+  new_title?: string | null;
+  line_ids: string[];
+}
+
+/** Carve a draft subcontract out of a client contract (needs contracts.split). */
+export function splitContract(
+  contractId: string,
+  data: ContractSplitPayload,
+): Promise<ContractItem> {
+  return apiPost<ContractItem>(
+    `/v1/contracts/contracts/${contractId}/split`,
     data,
   );
 }
@@ -1508,6 +1529,9 @@ export interface AIAG702Summary {
 }
 
 export interface AIACertification {
+  /** Who certified the claim and on which day. Null until it is certified. */
+  certified_at?: string | null;
+  certified_by?: string | null;
   architect_certified_at?: string | null;
   architect_certified_by?: string | null;
   owner_certified_at?: string | null;
@@ -1553,18 +1577,22 @@ export function getPaymentApplication(claimId: string): Promise<PaymentApplicati
 }
 
 /**
- * Download the AIA G702/G703 application as a PDF.
+ * Download the G702/G703 application as a PDF or as a workbook.
  *
  * Mirrors the blob-download pattern used by the BOQ / Daily-Diary exports:
  * fetch with the stored bearer token, then stream the response to a file.
  */
-export async function downloadAiaApplicationPdf(
+export async function downloadAiaApplication(
   claimId: string,
+  format: 'pdf' | 'xlsx',
   applicationNumber?: string,
 ): Promise<void> {
   const token = getAuthToken();
+  // A raw fetch carries the browser's language, not the interface's: ask for the interface's.
+  const lang = activeLanguageTag();
+  const query = lang ? `?locale=${encodeURIComponent(lang)}` : '';
   const res = await fetch(
-    `/api/v1/contracts/progress-claims/${encodeURIComponent(claimId)}/aia-application/pdf`,
+    `/api/v1/contracts/progress-claims/${encodeURIComponent(claimId)}/aia-application/${format}${query}`,
     { headers: token ? { Authorization: `Bearer ${token}` } : {} },
   );
   if (!res.ok) {
@@ -1578,7 +1606,7 @@ export async function downloadAiaApplicationPdf(
     throw new Error(message);
   }
   const blob = await res.blob();
-  triggerDownload(blob, `AIA_G702_${applicationNumber || claimId}.pdf`);
+  triggerDownload(blob, `AIA_G702_${applicationNumber || claimId}.${format}`);
 }
 
 /* ── Contract analytics (detail-view panels) ──────────────────────────── */
@@ -2289,6 +2317,48 @@ export interface ContractSignatory {
   name: string;
   role: string;
   required?: boolean;
+  /** ERP user who signs this entry in-app; absent when someone else attests. */
+  user_id?: string | null;
+}
+
+export interface SigningCertificate {
+  document_content_hash: string;
+  hash_algorithm: string;
+  hash_covers: string;
+  status: string;
+  locked: boolean;
+  signatures: {
+    signatory_name: string;
+    signatory_role: string;
+    typed_name: string | null;
+    method: string;
+    status: string;
+    signed_at: string | null;
+    content_hash: string;
+    valid: boolean;
+    signer_ip: string | null;
+  }[];
+}
+
+/** The named signer signs in-app: typed name plus explicit consent. */
+export function signContractDocument(
+  sessionId: string,
+  body: { typed_name: string; consent: boolean; role?: string; content_hash?: string },
+): Promise<unknown> {
+  return apiPost(`/v1/signing/sessions/${sessionId}/sign`, body);
+}
+
+/** Download the signature certificate as a PDF appendix. */
+export function downloadSigningCertificatePdf(sessionId: string): Promise<void> {
+  return downloadRecordPdf(
+    `/v1/signing/sessions/${encodeURIComponent(sessionId)}/certificate.pdf`,
+    'en',
+    'signature-certificate',
+  );
+}
+
+export function fetchSigningCertificate(sessionId: string): Promise<SigningCertificate> {
+  return apiGet<SigningCertificate>(`/v1/signing/sessions/${sessionId}/certificate`);
 }
 
 /**

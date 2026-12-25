@@ -101,38 +101,6 @@ class Divergence:
 #: Measured 2026 differences, one entry per bound country that has any. A
 #: country that agrees exactly is absent from this table and must stay that way.
 _DIVERGENCES: dict[str, Divergence] = {
-    "AE": Divergence(
-        side=UNADJUDICATED,
-        why=(
-            "four separate causes in one country. (a) Eid al-Fitr: the seed starts it on 19 March "
-            "and the engine on 20 March. The astronomical new moon is 2026-03-19 01:24 UTC, so a "
-            "civil 19 March would require the Shawwal crescent to have been sighted on the evening "
-            "of 18 March, about ten hours BEFORE conjunction, which no sighting criterion permits. "
-            "The seed's own India row says 20 March for the same event, and India never sights "
-            "earlier than the Gulf. This one looks like a seed defect and is reported, not fixed. "
-            "(b) Eid al-Adha: the engine runs a four-day span 27-30 May and no Arafat Day; the seed "
-            "runs Arafat on the 26th and three Eid days. Both yield four non-working days, shifted "
-            "by one. _GCC_EID_SPANS documents Eid length as annually announced policy. "
-            "(c) Islamic New Year and (d) the Prophet's Birthday: the seed is one day later than "
-            "the tabular converter, which is the ordinary direction for a sighted calendar. "
-            "Commemoration Day differs by one day and neither side was checked against the law."
-        ),
-        seed_only=frozenset({"2026-03-19", "2026-05-26", "2026-06-17", "2026-08-26", "2026-11-30"}),
-        engine_only=frozenset({"2026-03-22", "2026-05-30", "2026-06-16", "2026-08-25", "2026-12-01"}),
-    ),
-    "AT": Divergence(
-        side=SEED_IS_RIGHT,
-        why=(
-            "_HOLIDAY_FUNCS maps AT to _holidays_de under the comment that Austrian federal "
-            "holidays closely mirror Germany's. They do not mirror it closely enough: the engine "
-            "hands Austria two German holidays it does not observe, Good Friday and German Unity "
-            "Day on 3 October, and drops six that it does, including the Austrian National Day on "
-            "26 October. The seed is the better source for Austria and the engine is wrong here by "
-            "an approximation it declares in a comment."
-        ),
-        seed_only=frozenset({"2026-01-06", "2026-06-04", "2026-08-15", "2026-10-26", "2026-11-01", "2026-12-08"}),
-        engine_only=frozenset({"2026-04-03", "2026-10-03"}),
-    ),
     "BH": Divergence(
         side=UNADJUDICATED,
         why="the Gulf family described under AE: Eid al-Fitr anchor, Eid al-Adha span and Arafat, and two sighted dates.",
@@ -192,17 +160,6 @@ _DIVERGENCES: dict[str, Divergence] = {
             "follow the two national days that fall on a Sunday in 2026 and are also per community."
         ),
         seed_only=frozenset({"2026-01-06", "2026-04-02"}),
-    ),
-    "GB": Divergence(
-        side=UNADJUDICATED,
-        why=(
-            "Boxing Day 2026 falls on a Saturday. The engine reports the 26th itself and the seed "
-            "reports the substitute Monday on the 28th. Deliberately not adjudicated here: a "
-            "sibling finding about UK weekend substitution was refuted by its own probe, so this "
-            "records the observation without reopening that question."
-        ),
-        seed_only=frozenset({"2026-12-28"}),
-        engine_only=frozenset({"2026-12-26"}),
     ),
     "IN": Divergence(
         side=SEED_IS_RIGHT,
@@ -401,7 +358,32 @@ def test_the_countries_that_agree_are_named() -> None:
     """
     agreeing = sorted(c for c in BOUND if c not in _DIVERGENCES)
     print(f"seed equals engine exactly for {len(agreeing)} of {len(BOUND)} bound countries: {agreeing}")
-    assert agreeing == ["BG", "DE", "EG", "FR", "HU", "IT", "NG", "PL", "PT", "SA", "TR", "US"], (
+    assert agreeing == [
+        "AE",
+        "AT",
+        "BE",
+        "BG",
+        "DE",
+        "EG",
+        "FR",
+        "GB",
+        "GR",
+        "HK",
+        "HR",
+        "HU",
+        "ID",
+        "IE",
+        "IT",
+        "NG",
+        "PL",
+        "PT",
+        "RO",
+        "SA",
+        "SG",
+        "SN",
+        "TR",
+        "US",
+    ], (
         f"the set of countries whose two sources agree exactly has changed, now {agreeing}. "
         f"A country that LEFT this list started disagreeing with the engine, and belongs in "
         f"_DIVERGENCES only with a reason. A country that JOINED it either had its divergence "

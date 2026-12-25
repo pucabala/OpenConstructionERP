@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, inspect, or_, select
+from sqlalchemy import Integer, delete, inspect, or_, select
 
 from app.config import get_settings
 from app.database import async_session_factory
@@ -418,8 +418,10 @@ def serialize_row(row: Any) -> dict[str, Any]:
     relies on ``json.dumps(default=str)`` at write time.
     """
     out: dict[str, Any] = {}
-    for col in inspect(row.__class__).columns:
-        val = getattr(row, col.key, None)
+    # Attribute and column names can differ (``metadata_`` -> "metadata"); reading
+    # by column name returns None, or SQLAlchemy's ``Base.metadata``.
+    for attr, col in inspect(row.__class__).columns.items():
+        val = getattr(row, attr, None)
         if isinstance(val, uuid.UUID):
             val = str(val)
         elif isinstance(val, datetime):
@@ -799,17 +801,63 @@ def _parse_date(val: Any) -> Any:
     return val
 
 
+# What archives written before the attribute-name fix hold in place of metadata.
+_DAMAGED_METADATA = "MetaData()"
+
+
+def damaged_metadata_warning(table: str, records: list[dict[str, Any]]) -> str | None:
+    """One warning for the rows of ``table`` whose metadata the archive lost."""
+    count = sum(1 for record in records if record.get("metadata") == _DAMAGED_METADATA)
+    if not count:
+        return None
+    return f"{table}: metadata was not stored in this archive for {count} row(s); imported without it"
+
+
+def _fill_lost_order(
+    model_class: type, records: list[dict[str, Any]], table: str, warnings: list[str]
+) -> list[dict[str, Any]]:
+    """Number rows by their place in the archive where an old export lost a required number.
+
+    Archives written before the attribute-name fix hold null in such a column, and one
+    without a default would make the database refuse every row.
+    """
+    for attr, col in inspect(model_class).columns.items():
+        required = not (col.nullable or col.default is not None or col.server_default is not None)
+        if attr == col.key or not required or not isinstance(col.type, Integer):
+            continue
+        lost = sum(1 for r in records if col.key in r and r[col.key] is None)
+        if lost:
+            records = [
+                {**r, col.key: index} if col.key in r and r[col.key] is None else r for index, r in enumerate(records)
+            ]
+            warnings.append(f"{table}: {col.key} was not stored for {lost} row(s); numbered in archive order")
+    return records
+
+
 def deserialize_row(model_class: type, data: dict[str, Any]) -> Any:
     """Create a model instance from a dict, restoring UUID/datetime types."""
-    from sqlalchemy import DateTime
+    from datetime import date, time
+    from decimal import Decimal, InvalidOperation
+
+    from sqlalchemy import Date, DateTime, Numeric, Time
 
     from app.database import GUID
 
+    attr_names = {col.key: attr for attr, col in inspect(model_class).columns.items()}
     kwargs: dict[str, Any] = {}
     for col in model_class.__table__.columns:
         if col.key not in data:
             continue
         val = data[col.key]
+        attr = attr_names[col.key]
+        # Lost on export: leave the column to its default.
+        if col.key == "metadata" and val == _DAMAGED_METADATA:
+            continue
+        if attr != col.key and val is None and not col.nullable:
+            continue
+        # The archive is untrusted and this path is opened as it stands.
+        if col.key == "metadata":
+            val = _without_stored_paths(val)
         col_type = col.type
         if isinstance(col_type, GUID) and val is not None and isinstance(val, str):
             try:
@@ -818,8 +866,32 @@ def deserialize_row(model_class: type, data: dict[str, Any]) -> Any:
                 pass
         elif isinstance(col_type, DateTime) and val is not None and isinstance(val, str):
             val = _parse_date(val)
-        kwargs[col.key] = val
+        elif isinstance(col_type, Date) and isinstance(val, str):
+            # The archive holds dates as ISO strings; drivers refuse a str for DATE.
+            try:
+                val = date.fromisoformat(val[:10])
+            except ValueError:
+                pass
+        elif isinstance(col_type, Time) and isinstance(val, str):
+            try:
+                val = time.fromisoformat(val)
+            except ValueError:
+                pass
+        elif isinstance(col_type, Numeric) and col_type.asdecimal and isinstance(val, str):
+            try:
+                val = Decimal(val)
+            except InvalidOperation:
+                pass
+        kwargs[attr] = val
     return model_class(**kwargs)
+
+
+def _without_stored_paths(metadata: Any) -> Any:
+    """Drop the server file path a BOQ image keeps; the thumbnail is rebuilt without it."""
+    if not isinstance(metadata, dict) or not isinstance(metadata.get("boq_image"), dict):
+        return metadata
+    image = {k: v for k, v in metadata["boq_image"].items() if k != "thumb_path"}
+    return {**metadata, "boq_image": image}
 
 
 class RestoreError(Exception):
@@ -917,6 +989,11 @@ async def _import_table_rows(
     """
     if not records:
         return 0, 0
+
+    damaged = damaged_metadata_warning(backup_key, records)
+    if damaged:
+        warnings.append(damaged)
+    records = _fill_lost_order(model_cls, records, backup_key, warnings)
 
     # Fast path: the whole table in one SAVEPOINT.
     try:

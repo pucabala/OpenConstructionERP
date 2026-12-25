@@ -44,7 +44,6 @@ import {
   defaultSectionId,
   positionQuantityFor,
   positionUnitFor,
-  sectionOptions,
 } from '@/features/takeoff/lib/takeoff-create-position';
 
 function mk(partial: Partial<Measurement>): Measurement {
@@ -252,11 +251,7 @@ describe('create position form', () => {
     { id: 's2', ordinal: '02', description: 'Drywall', unit: '', sort_order: 3 },
   ];
 
-  it('lists sections and defaults to the last one, like the BOQ editor', () => {
-    expect(sectionOptions(positions)).toEqual([
-      { id: 's1', label: '01 Shell' },
-      { id: 's2', label: '02 Drywall' },
-    ]);
+  it('defaults to the last section, like the BOQ editor', () => {
     expect(defaultSectionId(positions)).toBe('s2');
     expect(defaultSectionId([])).toBe('');
   });
@@ -267,9 +262,14 @@ describe('create position form', () => {
     expect(positionQuantityFor(wall, 'metric')).toBe(23);
     expect(positionUnitFor(wall, 'imperial')).toBe('ft2');
     expect(positionQuantityFor(wall, 'imperial')).toBeCloseTo(23 * 10.7639, 3);
-    // A plain count stays in pcs in either system.
+    // A count is "each" on an imperial bill, pieces on a metric one.
     const count = mk({ type: 'count', value: 4, unit: 'pcs' });
-    expect(positionUnitFor(count, 'imperial')).toBe('pcs');
+    expect(positionUnitFor(count, 'metric')).toBe('pcs');
+    expect(positionUnitFor(count, 'imperial')).toBe('ea');
     expect(positionQuantityFor(count, 'imperial')).toBe(4);
+    // A volume is bought by the cubic yard: 7.0151 m3 = 9.1754 cu yd.
+    const volume = mk({ type: 'volume', value: 7.0151, unit: 'm\u00B3' });
+    expect(positionUnitFor(volume, 'imperial')).toBe('yd3');
+    expect(positionQuantityFor(volume, 'imperial')).toBeCloseTo(9.1754, 4);
   });
 });

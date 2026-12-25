@@ -42,7 +42,8 @@ import { useConfirm } from '@/shared/hooks/useConfirm';
 import { fetchProjectList } from '@/shared/lib/projectList';
 import { useToastStore } from '@/stores/useToastStore';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { useHasPermission } from '@/shared/lib/permissionGates';
+import { usePermissionReason } from '@/shared/lib/permissionReason';
 import {
   fetchSystems,
   createSystem,
@@ -162,14 +163,6 @@ const SEVERITY_VARIANT: Record<IssueSeverity, 'neutral' | 'blue' | 'warning' | '
 
 const inputCls =
   'h-9 w-full rounded-lg border border-border bg-surface-primary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-oe-blue/30 focus:border-oe-blue';
-
-/** App RBAC roles that may run the gated commission action (manager+). */
-function canCommissionRole(role: string | null | undefined): boolean {
-  const r = (role ?? 'viewer').trim().toLowerCase();
-  const admins = new Set(['admin', 'superuser', 'owner']);
-  const managers = new Set(['manager']);
-  return admins.has(r) || managers.has(r);
-}
 
 /* ── Readiness light ───────────────────────────────────────────────────── */
 
@@ -678,7 +671,7 @@ function IssuesPanel({ systemId, onAfterChange }: { systemId: string; onAfterCha
 
 /* ── System card ───────────────────────────────────────────────────────── */
 
-const SystemCard = React.memo(function SystemCard({
+export const SystemCard = React.memo(function SystemCard({
   system,
   projectName,
   canCommission,
@@ -699,8 +692,9 @@ const SystemCard = React.memo(function SystemCard({
   const [busy, setBusy] = useState<'cert' | 'csv' | null>(null);
   const statusCfg = STATUS_CONFIG[system.status] ?? STATUS_CONFIG.not_started;
   const readiness = system.readiness;
-  const commissionable =
-    canCommission && system.status !== 'commissioned' && !!readiness?.can_commission;
+  const commissionReason = usePermissionReason('commissioning.commission');
+  // A ready system shows the action to everyone; without the permission it is disabled with the reason.
+  const commissionable = system.status !== 'commissioned' && !!readiness?.can_commission;
 
   // Bridge react-i18next `t` to the certificate builder's small translate
   // signature (key, English fallback, optional interpolation vars).
@@ -812,7 +806,13 @@ const SystemCard = React.memo(function SystemCard({
                 })}
               </Badge>
             ) : commissionable ? (
-              <Button variant="primary" size="sm" onClick={() => onCommission(system)}>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!canCommission}
+                disabledReason={commissionReason}
+                onClick={() => onCommission(system)}
+              >
                 <ShieldCheck size={14} className="mr-1" />
                 {t('commissioning.commission', { defaultValue: 'Commission system' })}
               </Button>
@@ -1182,8 +1182,7 @@ export function CommissioningPage() {
   const qc = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
   const activeProjectId = useProjectContextStore((s) => s.activeProjectId);
-  const userRole = useAuthStore((s) => s.userRole);
-  const commissionAllowed = canCommissionRole(userRole);
+  const commissionAllowed = useHasPermission('commissioning.commission');
 
   const [showCreate, setShowCreate] = useState(false);
   const [statusFilter, setStatusFilter] = useState<CxSystemStatus | ''>('');

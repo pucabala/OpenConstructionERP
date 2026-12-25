@@ -187,6 +187,7 @@ const preloaders: Record<string, () => void> = {
   '/qms': () => void import('@/features/qms'),
   '/teams': () => void import('@/features/teams'),
   '/esg': () => void import('@/features/esg'),
+  '/product-specs': () => void import('@/features/product-specs'),
   '/jobs': () => void import('@/features/jobs'),
   '/portal': () => void import('@/features/portal'),
   '/credentials': () => void import('@/features/credentials/CredentialsPage'),
@@ -202,7 +203,7 @@ const preloaders: Record<string, () => void> = {
   '/validation': () => void import('@/features/validation'),
   '/workflows': () => void import('@/features/enterprise-workflows'),
   // ── AI & Tools ──
-  '/advisor': () => void import('@/features/ai/AdvisorPage'),
+  '/advisor': () => void import('@/features/erp-chat/full-page/ChatFullPage'),
   '/chat': () => void import('@/features/erp-chat/full-page/ChatFullPage'),
   '/module-builder': () => void import('@/features/module-builder/ModuleBuilderPage'),
   '/pipelines': () => void import('@/features/pipelines/PipelinesPage'),

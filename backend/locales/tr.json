@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "{table} tablosunda başlık satırı var.",
   "document_tables.rules.header_fail": "{table} tablosunda başlık satırı yok; sütunları numaralandırıldı.",
   "costs.catalog_name_unavailable": "Bu ad yeni bir katalog için kullanılamaz. Başka bir ad seçin.",
+  "costs.region_outside_catalog": "Bir katalogdaki kalemin bölgesi, kataloğun kendi bölgesi olmalıdır.",
+  "takeoff.proposal_not_accepted": "Bu önerilen ölçümü metraja eklemeden önce kabul edin.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Açık kaynak inşaat maliyet tahmini"
@@ -187,7 +189,25 @@
         "empty": "İki keşif aynıdır.",
         "total": "Toplam"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Teklif seviyeleri: seviyeye göre maliyet dağılımı",
+      "title_positions": "Kalem bazında teklif seviyeleri",
+      "tier_low": "Düşük seviye",
+      "tier_mid": "Orta seviye",
+      "tier_high": "Yüksek seviye",
+      "cat_material_main": "Ana malzemeler",
+      "cat_material_auxiliary": "Yardımcı malzemeler",
+      "cat_labour": "İşçilik",
+      "cat_equipment": "Ekipman",
+      "cat_subcontract": "Taşeron",
+      "cat_site_costs": "Şantiye giderleri",
+      "cat_markups": "Pay ve vergiler",
+      "cat_other": "Diğer ve dağıtılmayan",
+      "col_category": "Maliyet kategorisi",
+      "empty": "Bu keşiflerde fiyatlandırılmış kalem yok."
+    },
+    "markup_negative_percentage": "Negatif yüzdeye yalnızca teklif düzeltme satırında izin verilir (birim fiyat listesinin altında teklif)."
   },
   "costs": {
     "title": "Fiyat veritabanı",
@@ -408,7 +428,11 @@
     "committed": "Taahhüt edilen",
     "actual": "Gerçekleşen",
     "forecast": "Tahmin",
-    "variance": "Sapma"
+    "variance": "Sapma",
+    "errors": {
+      "payment_settles_nothing": "Bu ödeme hiçbir şeyi kapatmaz: faturada açık tutar kalmadı ya da tutar ve kesinti ikisi de sıfır.",
+      "claim_not_found": "Hakediş bulunamadı"
+    }
   },
   "procurement": {
     "title": "Satın alma",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Taşeron",
       "type_kickoff": "Başlangıç",
       "type_closeout": "Kesin kabul",
-      "type_commercial": "Ticari"
+      "type_commercial": "Ticari",
+      "meeting_status": "Durum:",
+      "col_name": "Ad",
+      "col_company": "Şirket",
+      "attendee_present": "Katıldı",
+      "attendee_absent": "Katılmadı",
+      "attendee_excused": "Mazeretli",
+      "meeting_status_draft": "Taslak",
+      "meeting_status_scheduled": "Planlandı",
+      "meeting_status_in_progress": "Devam ediyor",
+      "meeting_status_completed": "Tamamlandı",
+      "meeting_status_cancelled": "İptal edildi"
     }
   },
   "inspections": {
@@ -1132,7 +1167,9 @@
         "item_notes": "Notlar",
         "sig_issued": "Gönderen",
         "sig_received": "Teslim alan",
-        "register_filename": "iletim-yazilari-kayit-listesi"
+        "register_filename": "iletim-yazilari-kayit-listesi",
+        "item_document": "Belge",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1403,7 +1440,9 @@
         "offer_licence": "Lisans no.",
         "offer_subtotal": "Ara toplam {name}",
         "offer_net_total": "Net toplam",
+        "offer_rounding": "Yuvarlama",
         "offer_tax_on": "{base} üzerinden {label} %{rate}",
+        "offer_inclusions": "Dahil olanlar",
         "offer_exclusions": "Hariç tutulanlar",
         "offer_assumptions": "Varsayımlar",
         "offer_preliminaries": "Hazırlık işleri",
@@ -1414,6 +1453,10 @@
         "offer_signing": "İmzada",
         "offer_completion": "Tamamlanınca",
         "offer_days_after": "{event} sonrası {days} gün",
+        "offer_on_acceptance": "İş teslim alındığında",
+        "offer_days_after_acceptance": "İş teslim alındıktan {days} gün sonra",
+        "offer_on_activity": "Bağlı faaliyetten sonra",
+        "offer_days_after_activity": "Bağlı faaliyetten {days} gün sonra",
         "ai_generated": "Yapay zekâ ile üretildi",
         "drawing": "Çizim",
         "cost_estimate": "MALİYET TAHMİNİ",
@@ -1456,6 +1499,7 @@
         "tax_included_in_prices": "{tax} fiyatlara dahildir",
         "client": "Müşteri",
         "client_address": "Müşteri adresi",
+        "client_tax_id": "Müşteri vergi numarası",
         "project_number": "Proje numarası",
         "payment_terms": "Ödeme koşulları"
       }
@@ -1488,7 +1532,10 @@
         "footer": "Bu PDF, gömülü bir EN 16931 e-faturası (Factur-X / ZUGFeRD) içermektedir. Geçerli belge gömülü XML dosyasıdır.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ",",
-        "group_separator": "."
+        "group_separator": ".",
+        "doc_title_credit_note": "ALACAK DEKONTU",
+        "vat_group": "KDV {category} %{rate}, matrah {basis}",
+        "vat_exemption": "KDV istisna nedeni: {value}"
       }
     },
     "report": {
@@ -1942,6 +1989,224 @@
           "none": "Yok"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Ödeme Başvurusu ve Ödeme Belgesi",
+        "doc_title": "Ödeme Başvurusu (G702/G703 satır sırası)",
+        "notice": "G702/G703 satır sırasıyla numaralandırılmıştır. Bu, yayımlanmış bir AIA formu değildir.",
+        "contractor_statement": "Yüklenici, bu başvurunun yukarıdaki dönem sonuna kadar yapılan işleri ve depolanan malzemeleri sözleşme fiyatlarıyla gösterdiğini, alt yüklenicilerin ve tedarikçilerin önceki ödemelerden paylarını aldığını onaylar ve 8. satırın ödenmesini ister.",
+        "certifier_statement": "Belgeyi veren, bu başvuruyu sahadaki ilerleme ve sunulan kayıtlarla karşılaştırmış ve onaylanan tutarın ödenmesini önermiştir. İmza, sözleşmeden doğan hiçbir hak veya yükümlülüğü değiştirmez.",
+        "signature": "İmza",
+        "name_and_title": "Ad ve unvan",
+        "date": "Tarih",
+        "notary_state": "Eyalet / ilçe",
+        "notary_sworn": "Önümde yemin edilen tarih",
+        "notary_public": "Noter",
+        "notary_commission": "Yetki bitiş tarihi",
+        "change_previous": "Önceki dönemlerde onaylanan",
+        "change_this_period": "Bu dönemde onaylanan",
+        "change_later": "Dönem sonundan sonra onaylanan",
+        "change_undated": "Kayıtlı onay tarihi yok",
+        "project": "Proje",
+        "project_address": "Proje adresi",
+        "owner": "İşveren",
+        "contractor": "Yüklenici",
+        "architect": "Mimar / mühendis",
+        "contract": "Sözleşme",
+        "application_no": "Başvuru no.",
+        "application_date": "Başvuru tarihi",
+        "period_from": "Dönem başlangıcı",
+        "period_to": "Dönem sonu",
+        "contract_date": "Sözleşme tarihi",
+        "currency": "Para birimi",
+        "line_1": "1. İlk sözleşme bedeli",
+        "line_2": "2. Değişiklik emirleriyle net değişim",
+        "line_3": "3. Bugüne kadar sözleşme bedeli (1 + 2)",
+        "line_4": "4. Bugüne kadar toplam yapılan ve depolanan",
+        "line_5": "5. Teminat kesintisi",
+        "line_5a": "a. yapılan işten",
+        "line_5b": "b. depolanan malzemeden",
+        "line_6": "6. Teminat düşülmüş toplam hakediş (4 - 5)",
+        "line_7": "7. Önceki ödeme belgeleri düşülür",
+        "line_8": "8. Şu an ödenecek tutar",
+        "line_9": "9. Teminat dahil tamamlanacak bakiye",
+        "change_orders": "Değişiklik emirleri",
+        "additions": "Eklemeler",
+        "deductions": "Kesintiler",
+        "totals": "Toplamlar",
+        "net_change_line2": "Net değişim (satır 2)",
+        "net_change": "Net değişim",
+        "schedule_note": "Birim fiyat listesi toplamı {total}; 3. satırdan {difference} farklıdır.",
+        "certification": "Onay",
+        "notary": "Noter",
+        "certified_by": "Onaylayan",
+        "certified_on": "Onay tarihi",
+        "architect_certified": "Mimar onayı",
+        "owner_certified": "İşveren onayı",
+        "amount_certified": "Onaylanan tutar",
+        "continuation_sheet": "Devam sayfası",
+        "col_item": "Kalem",
+        "col_description": "İşin tanımı",
+        "col_scheduled": "Planlanan değer",
+        "col_previous": "Önceki",
+        "col_this_period": "Bu dönem",
+        "col_stored": "Depolanan",
+        "col_total_completed": "Toplam yapılan",
+        "col_balance": "Tamamlanacak bakiye",
+        "col_retainage": "Teminat",
+        "col_retainage_work": "I, yapılan işten",
+        "col_retainage_stored": "I, depolanan malzemeden",
+        "grand_total": "Genel toplam",
+        "schedule_less_line3": "Birim fiyat listesi eksi satır 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Kapanış paketi",
+        "default_title": "Dijital teslim ve kapanış paketi",
+        "default_project": "Proje",
+        "project_type": "Proje türü",
+        "built": "Oluşturuldu",
+        "banner_ready": "HAZIR - %{pct} tamamlandı - gerekli tüm kalemler doğrulandı",
+        "banner_open": "%{pct} tamamlandı - {missing} gerekli kalem açık",
+        "required_items": "Gerekli kalemler",
+        "delivered": "Teslim edilen",
+        "checklist": "Kontrol listesi",
+        "col_item": "Kalem",
+        "col_status": "Durum",
+        "col_evidence": "Kanıt",
+        "col_verified": "Doğrulandı",
+        "outstanding": "Açık gerekli kalemler",
+        "name_punch": "Eksik/kusur giderme",
+        "title_punch": "Eksik/kusur giderme kanıtı",
+        "name_inspection": "Nihai muayene belgeleri",
+        "title_inspection": "Nihai muayene belgeleri",
+        "name_commissioning": "Devreye alma belgeleri",
+        "title_commissioning": "Test ve devreye alma belgeleri"
+      },
+      "labels": {
+        "status": {
+          "empty": "Boş",
+          "bound": "Bağlı",
+          "verified": "Doğrulandı"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Seçenek değerlendirmesi",
+        "sheet_trade": "Mesleğe göre",
+        "title_appraisal": "Tasarım seçeneği değerlendirmesi - {name}",
+        "file_prefix": "Tasarım seçeneği değerlendirmesi",
+        "file_fallback": "degerlendirme",
+        "meta_matrix": "Karşılaştırma para birimi: {ccy}    Temel: {baseline}    Seçenekler: {count}    Oluşturuldu: {generated}",
+        "section_options": "Seçenekler",
+        "h_no": "No",
+        "h_option": "Seçenek",
+        "h_direct": "Doğrudan maliyet",
+        "h_markups": "Ek oranlar",
+        "h_total": "Genel toplam",
+        "h_delta": "Temele göre fark",
+        "h_delta_pct": "Fark %",
+        "h_cost_m2": "m2 başına maliyet",
+        "h_gfa": "Brüt alan (m2)",
+        "h_duration": "Süre (gün)",
+        "h_finish": "Bitiş",
+        "h_delta_days": "Temele göre gün farkı",
+        "h_carbon": "Gömülü karbon A1-A5 (kgCO2e)",
+        "h_carbon_m2": "m2 başına karbon (kgCO2e/m2)",
+        "h_elements": "Elemanlar",
+        "h_positions": "Pozlar",
+        "h_validation": "Doğrulama",
+        "h_note": "Not",
+        "role_baseline": "Temel",
+        "role_recommended": "Önerilen",
+        "role_linked": "Bağlı keşif",
+        "no_options": "Bu sette henüz seçenek yok.",
+        "section_recommendation": "Öneri",
+        "recommended_option": "Önerilen seçenek",
+        "none": "Yok",
+        "confidence": "Güven (0-1)",
+        "basis": "Gerekçe",
+        "fairness_heading": "Adillik kontrolü: {status}",
+        "h_severity": "Önem",
+        "h_check": "Kontrol",
+        "fairness_ok": "OK",
+        "fairness_none": "Adillikle ilgili bir sorun bildirilmedi.",
+        "title_trade": "Mesleğe göre maliyet - {name}",
+        "meta_trade": "Karşılaştırma para birimi: {ccy}    Meslekler: {count}    Oluşturuldu: {generated}",
+        "section_trade": "Mesleğe göre maliyet (seçenek başına bir sütun)",
+        "h_trade": "Meslek",
+        "h_classification": "Sınıflandırma",
+        "h_base_qty": "Temel miktar",
+        "h_base_unit": "Temel birim",
+        "total": "TOPLAM",
+        "no_trade_rows": "Hiçbir seçenekte henüz fiyatlandırılmış poz yok.",
+        "unclassified": "Sınıflandırılmamış",
+        "reason.lowestCostPerM2": "Fiyatlandırılan seçenekler arasında en düşük m2 maliyeti.",
+        "reason.lowestTotal": "Fiyatlandırılan seçenekler arasında en düşük genel toplam.",
+        "reason.onlyOption": "Sette fiyatlandırılan tek seçenek.",
+        "reason.none": "Hiçbir seçenek fiyatlandırılamadı, bu yüzden henüz öneri yok.",
+        "fairness.singleOption": "Sette yalnızca bir seçenek var, karşılaştıracak bir şey yok.",
+        "fairness.noBaseline": "Temel seçenek seçilmedi, bu yüzden farklar gösterilmiyor.",
+        "fairness.unpricedOptions": "{count} seçenek henüz fiyatlandırılmadı ve sıfır sayılıyor.",
+        "fairness.mixedCurrencyOption": "{count} seçenek kendi metrajında para birimlerini karıştırıyor; her toplam toplanmadan önce karşılaştırma para birimine çevrildi, hiç karıştırılmadı.",
+        "fairness.comparisonCurrencyUnavailable": "İstenen karşılaştırma para birimi {requested} uygulanamadı; tutarlar {used} cinsinden gösteriliyor.",
+        "fairness.missingGfa": "Fiyatlandırılan en az bir seçeneğin brüt alanı yok, bu yüzden m2 maliyeti anlamlı değil.",
+        "fairness.mixedGfa": "Seçenekler farklı brüt alanlar kullanıyor, m2 maliyetini dikkatle okuyun.",
+        "fairness.validationPending": "Henüz hiçbir seçenek doğrulanmadı.",
+        "fairness.partialProgramme": "{total} seçeneğin {answered} tanesi bir program bağlıyor, bu yüzden süre sütunu tüm seti sıralamaz.",
+        "fairness.partialCarbon": "{total} seçeneğin {answered} tanesi bir karbon envanteri bağlıyor, bu yüzden karbon sütunu tüm seti sıralamaz."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Uyarılar",
+          "error": "Dikkat gerekli",
+          "pending": "Beklemede"
+        },
+        "severity": {
+          "error": "Hata",
+          "warning": "Uyarı",
+          "info": "Bilgi"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Meslek",
+          "none": "Sınıflandırılmamış"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Gönderim {number}",
+        "heading": "GÖNDERİM KAPAK SAYFASI",
+        "number": "Numara",
+        "subject": "Konu",
+        "reason": "Neden",
+        "sent_at": "Gönderim tarihi",
+        "status": "Durum",
+        "notes": "Notlar",
+        "items": "Kalemler",
+        "recipients": "Alıcılar",
+        "no_items": "Kalem yok.",
+        "no_recipients": "Alıcı yok.",
+        "col_kind": "Tür",
+        "col_name": "Ad",
+        "col_version": "Sürüm",
+        "col_email": "E-posta",
+        "col_role": "Rol",
+        "generated_by": "OpenConstructionERP ile oluşturuldu - Dosya Gönderimleri."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Oluşturuldu {timestamp}",
+        "no_data": "(veri yok)",
+        "no_rows": "(satır yok)"
+      }
     }
   },
   "pdf_footer": {
@@ -1977,7 +2242,8 @@
       "link_help": "Aşağıdaki düğme keşif cetvelini açar. Birim fiyatlarınızı çevrimiçi girebilir, taslağı istediğiniz zaman kaydedebilir ve son tarihten önce teklifinizi sunabilirsiniz. Hesap gerekmez.",
       "link_personal": "Bu bağlantı firmanıza özeldir. Lütfen başkalarına iletmeyiniz.",
       "cta": "Cetveli aç ve fiyatları gir",
-      "no_link": "Lütfen paket ayrıntılarını inceleyiniz ve yukarıda belirtilen son tarihten önce teklifinizi iletiniz."
+      "no_link": "Lütfen paket ayrıntılarını inceleyiniz ve yukarıda belirtilen son tarihten önce teklifinizi iletiniz.",
+      "reminder": "Hatırlatma: teklif sunma son tarihi yaklaşmaktadır ve teklifinizi henüz almadık."
     },
     "notification_email": {
       "greeting": "Merhaba {name},",
@@ -2527,6 +2793,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Yapay zekâ API anahtarı geçersiz veya süresi dolmuş. Ayarlar > Yapay Zekâ bölümünü açıp anahtarı güncelleyin.",
       "model_outdated": "YZ model adı eski veya kullanılamıyor. Ayarlar > YZ bölümünü açın ve sağlayıcınız için geçerli bir model adı girin.",
       "not_configured": "YZ yapılandırılmamış. Lütfen Ayarlar'dan bir YZ sağlayıcısı ayarlayın."
     }
@@ -2868,6 +3135,7 @@
       "row": {
         "envelope": "Bütçe",
         "demand": "Talep",
+        "restricted_demand": "bunun açamadığınız projelerdeki kısmı",
         "gap": "Açık"
       }
     }
@@ -2902,5 +3170,71 @@
     "unassigned": "'{title}' sorunu açık ve kimseye atanmamış",
     "stale": "'{title}' sorunu {raised} tarihinde açıldı; güncel revizyon {current}",
     "urgent_no_due": "Acil '{title}' sorununun son tarihi yok"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Bu potansiyel müşteri zaten dönüştürüldü.",
+    "portal_document_no_access": "Bu belgeye erişiminiz yok.",
+    "portal_document_file_missing": "Bu dosya artık mevcut değil.",
+    "portal_document_file_gone": "Bu dosya artık sunucuda saklanmıyor.",
+    "crm_stage_not_found": "Satış hunisi aşaması bulunamadı",
+    "crm_deal_created_closed": "Fırsat açık olarak oluşturulur. Kapatmak için Kazanıldı veya Kaybedildi'yi kullanın.",
+    "crm_closing_stage": "Açık bir fırsat kazanıldı veya kaybedildi aşamasında olamaz. Kazanıldı veya Kaybedildi'yi kullanın.",
+    "portal_user_suspended": "Bu portal kullanıcısı askıya alındı. Önce yeniden etkinleştirin.",
+    "portal_document_not_found": "Belge bulunamadı",
+    "portal_handover_item_not_found": "Teslim öğesi bulunamadı",
+    "po_number_locked": "{number} numaralı sipariş {status} durumunda; numarası yalnızca taslakken değiştirilebilir.",
+    "po_number_taken": "'{number}' sipariş numarası bu projede zaten var.",
+    "po_invoice_already_created": "{number} numaralı fatura, {po_number} satın alma siparişinden zaten oluşturuldu. Yeniden oluşturmak yerine Finans bölümünde açın.",
+    "position_not_found": "Kalem bulunamadı",
+    "trade_template_unknown": "Bilinmeyen iş kalemi şablonu",
+    "layout_not_found": "Düzen bulunamadı",
+    "document_kind_unknown": "Bilinmeyen belge türü",
+    "chat_session_not_found": "Sohbet oturumu bulunamadı",
+    "chat_message_not_found": "Sohbet mesajı bulunamadı",
+    "award_package_no_boq": "Paketin fiyatların geri yazılacağı bağlı bir metraj cetveli (BOQ) yok",
+    "award_package_status": "{status} durumundaki bir paket ihale edilemez",
+    "award_bid_status": "{status} durumundaki bir teklif kabul edilemez",
+    "upload_lost": "Yüklenen dosya kayboldu. Lütfen dosyayı yeniden gönderin.",
+    "rfi_answer_via_respond": "Bir bilgi talebini (RFI) yanıtlamak için Yanıtla eylemini kullanın.",
+    "rfi_close_needs_response": "Resmi bir yanıt olmadan bilgi talebi (RFI) kapatılamaz.",
+    "rfi_close_bad_status": "Durumu '{status}' olan bilgi talebi (RFI) kapatılamaz.",
+    "ncr_close_via_action": "Uygunsuzluk raporunu (NCR) durumu düzenleyerek değil, Kapat eylemiyle kapatın.",
+    "submittal_submit_via_action": "Bir sunumu durumu düzenleyerek değil, Gönder eylemiyle gönderin.",
+    "diary_already_exists": "{project_id} projesinin {diary_date} tarihli günlüğü zaten var.",
+    "punch_reopen_reason_required": "Bu öğenin neden yeniden açıldığını belirtin.",
+    "bid_status_fixed_after_award": "Bu ihale paketinin durumu {status}; kazanan teklifin durumu artık değiştirilemez.",
+    "bid_has_no_price": "Bu teklifte fiyat yok ve ihale edilemez.",
+    "change_order_link_other_project": "Bağlı bir satın alma siparişi veya RFI başka bir projeye ait.",
+    "locale_unsupported": "'{locale_code}' dili kullanılamıyor. Ayarlar'da sunulan dillerden birini seçin.",
+    "timezone_unknown": "'{zone}' saat dilimi bilinmiyor. Europe/Berlin gibi bir IANA adı kullanın.",
+    "duplicate_record": "Bu kayıt zaten var. Benzersiz olması gereken değeri değiştirin veya mevcut kaydı düzenleyin.",
+    "validation_rules_not_loaded": "'{rule_set}' doğrulama kuralları bu kurulumda yüklü değil.",
+    "propdev_payment_on_cancelled_schedule": "Ödeme planı iptal edildi, bu nedenle taksitlerine ödeme kaydedilemez.",
+    "timesheet_changed_concurrently": "Bu puantaj az önce başka biri tarafından değiştirildi. Güncel durumunu görmek için yeniden yükleyin.",
+    "document_revision_archived": "Bu belge arşivlendi. Arşivlenmiş belgelere yeni revizyon eklenemez.",
+    "attachment_too_large": "Ek çok büyük (en fazla {max_mb} MB).",
+    "transmittal_item_outside_project": "İletim yazısındaki bir kalem bu projede olmayan bir belgeye veya revizyona işaret ediyor.",
+    "permit_window_ended": "Bu iznin çalışma süresi sona erdi. İş için yeni bir izin düzenleyin.",
+    "permit_self_approval": "Bir izin, onu talep eden kişi tarafından onaylanamaz.",
+    "permit_jsa_other_project": "Bağlı iş güvenliği analizi başka bir projeye ait.",
+    "gaeb_file_type_unsupported": "Desteklenmeyen dosya türü. Bir GAEB XML dosyası yükleyin (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Yüklenen dosya boş.",
+    "ai_agents_project_halted": "Bu projede tüm ajanlar durduruldu. Hiçbir çalıştırma başlatılamaz.",
+    "ai_agents_run_already_applied": "Bu öneriler bu keşif listesine zaten uygulandı. Yeniden uygulamak her satırı çoğaltır.",
+    "photo_too_large": "Fotoğraf çok büyük (en fazla {max_mb} MB). Görüntüyü küçültün veya daha düşük çözünürlükte yükleyin.",
+    "user_not_found": "Kullanıcı bulunamadı",
+    "form_template_archived": "Arşivlenmiş bir şablon doldurulamaz.",
+    "calibration_tenant_write_required": "Kuruluş genelindeki bir kalibrasyonu değiştirmek için qms.calibration.tenant_write (MANAGER+) gerekir."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "'{code}' şartname kodu zaten var",
+      "procured_no_delete": "Sipariş edilmiş bir şartname silinemez",
+      "positions_not_in_project": "Bazı pozisyonlar bu projeye ait değil",
+      "already_candidate": "Bu ürün zaten bir aday",
+      "reject_approved_candidate": "Bunu reddetmeden önce başka bir adayı onaylayın",
+      "attachment_not_of_item": "Ek bu ürüne ait değil",
+      "procure_needs_approval": "Yalnızca onaylanmış bir şartname sipariş edildi olarak işaretlenebilir"
+    }
   }
 }

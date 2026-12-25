@@ -5,7 +5,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.util import identity_key
@@ -30,15 +30,42 @@ class TakeoffRepository:
         project_id: uuid.UUID | None = None,
         offset: int = 0,
         limit: int = 50,
+        visible_project_ids: set[uuid.UUID] | None = None,
     ) -> list[TakeoffDocument]:
         # A project listing is shared by every project member (the caller has
-        # already passed the project access check); only the cross-project
-        # listing is scoped to the creator.
+        # already passed the project access check). The cross-project listing
+        # shows the caller's own uploads plus every document of a project they can reach.
         if project_id:
             stmt = select(TakeoffDocument).where(TakeoffDocument.project_id == project_id)
+        elif visible_project_ids:
+            stmt = select(TakeoffDocument).where(
+                or_(
+                    TakeoffDocument.owner_id == owner_id,
+                    TakeoffDocument.project_id.in_(visible_project_ids),
+                )
+            )
         else:
             stmt = select(TakeoffDocument).where(TakeoffDocument.owner_id == owner_id)
         stmt = stmt.order_by(TakeoffDocument.created_at.desc()).offset(offset).limit(limit)
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def list_processing(
+        self,
+        owner_id: uuid.UUID,
+        *,
+        project_id: uuid.UUID | None,
+        filename: str,
+        size_bytes: int,
+    ) -> list[TakeoffDocument]:
+        """Rows of this user and project still parsing the same file (duplicate-upload guard)."""
+        stmt = select(TakeoffDocument).where(
+            TakeoffDocument.owner_id == owner_id,
+            TakeoffDocument.status == "processing",
+            TakeoffDocument.filename == filename,
+            TakeoffDocument.size_bytes == size_bytes,
+            TakeoffDocument.project_id == project_id if project_id else TakeoffDocument.project_id.is_(None),
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
@@ -113,7 +140,11 @@ class MeasurementRepository:
         limit: int = 200,
     ) -> list[TakeoffMeasurement]:
         """List measurements for a project with optional filters."""
-        stmt = select(TakeoffMeasurement).where(TakeoffMeasurement.project_id == project_id)
+        # A rejected AI proposal is kept for the run's audit trail, never shown as a measurement.
+        stmt = select(TakeoffMeasurement).where(
+            TakeoffMeasurement.project_id == project_id,
+            TakeoffMeasurement.review_status != "rejected",
+        )
         if document_id is not None:
             stmt = stmt.where(TakeoffMeasurement.document_id == document_id)
         if page is not None:
@@ -317,6 +348,17 @@ class MeasurementRepository:
         result = await self.session.execute(stmt)
         return int(result.scalar_one_or_none() or 0)
 
+    async def count_unsure_confirmed_for_project(self, project_id: uuid.UUID) -> int:
+        """Count confirmed AI-pipeline quantities that were flagged unsure when accepted."""
+        stmt = select(func.count(TakeoffMeasurement.id)).where(
+            TakeoffMeasurement.project_id == project_id,
+            TakeoffMeasurement.review_status == "confirmed",
+            TakeoffMeasurement.source == "ai_takeoff",
+            TakeoffMeasurement.metadata_["unsure"].as_boolean().is_(True),
+        )
+        result = await self.session.execute(stmt)
+        return int(result.scalar_one_or_none() or 0)
+
     async def list_proposals_for_run(self, run_id: uuid.UUID) -> list[TakeoffMeasurement]:
         """Return all proposal rows minted by one plan-read run.
 
@@ -357,6 +399,23 @@ class MeasurementRepository:
             stmt = stmt.where(TakeoffMeasurement.page == page)
         result = await self.session.execute(stmt.order_by(TakeoffMeasurement.created_at.asc()))
         return list(result.scalars().all())
+
+    async def delete_open_proposals(self, document_id: str, page: int, *, source: str) -> int:
+        """Drop the still-unresolved proposals of one source on one page; accepted rows stay.
+
+        A new detector run replaces the previous run's open proposals instead of
+        stacking a second copy of every shape on the page.
+        """
+        stmt = (
+            delete(TakeoffMeasurement)
+            .where(TakeoffMeasurement.document_id == document_id)
+            .where(TakeoffMeasurement.page == page)
+            .where(TakeoffMeasurement.source == source)
+            .where(TakeoffMeasurement.review_status == "proposed")
+            .where(TakeoffMeasurement.linked_boq_position_id.is_(None))
+        )
+        result = await self.session.execute(stmt)
+        return int(result.rowcount or 0)
 
     async def count_by_review_status(self, document_id: str) -> dict[str, int]:
         """Return ``{review_status: count}`` for one document.

@@ -35,6 +35,8 @@ export interface Project {
   /** The company the project belongs to; null means the default company. */
   legal_entity_id?: string | null;
   legal_entity_branch_id?: string | null;
+  /** A contact-list company named as the project's company instead of an own one. */
+  company_contact_id?: string | null;
   name: string;
   description: string;
   region: string;
@@ -127,6 +129,8 @@ export interface CreateProjectData {
   budget_estimate?: string | null;
   planned_start_date?: string | null;
   planned_end_date?: string | null;
+  /** Omitted or null: the server stores the country's default. */
+  unit_system?: 'metric' | 'imperial' | null;
 }
 
 /** Patch payload — every field is optional; only included keys are updated. */
@@ -134,6 +138,8 @@ export interface UpdateProjectData extends Partial<CreateProjectData> {
   fx_rates?: ProjectFxRate[];
   default_vat_rate?: string | null;
   custom_units?: string[];
+  /** Merged into the stored metadata; ``unit_system`` is 'metric' or 'imperial'. */
+  metadata?: Record<string, unknown>;
   /** Free-form lifecycle status (<=50 chars), e.g. active/waiting/on_hold/finished. */
   status?: string;
 }
@@ -301,6 +307,22 @@ export interface DefaultVatApplyResult {
 }
 
 export const projectsApi = {
+  /** Metric or imperial, as the wizard pre-selects it for a country or region. */
+  unitSystemDefault: (params: { country_code?: string | null; region?: string | null }) => {
+    const q = new URLSearchParams();
+    if (params.country_code) q.set('country_code', params.country_code);
+    if (params.region) q.set('region', params.region);
+    return apiGet<{ unit_system: 'metric' | 'imperial' }>(`/v1/projects/unit-system-default?${q.toString()}`);
+  },
+  /** States or provinces (ISO 3166-2) of a country or region; empty when none are listed. */
+  subdivisions: (params: { country_code?: string | null; region?: string | null }) => {
+    const q = new URLSearchParams();
+    if (params.country_code) q.set('country_code', params.country_code);
+    if (params.region) q.set('region', params.region);
+    return apiGet<{ country_code: string | null; subdivisions: { code: string; name: string }[] }>(
+      `/v1/projects/subdivisions?${q.toString()}`,
+    );
+  },
   // NOTE: kept as a zero-arg fn so it can be passed straight as a
   // react-query `queryFn` (callers do `queryFn: projectsApi.list`). For a
   // server-side status filter use `listByStatus` instead. Both read every

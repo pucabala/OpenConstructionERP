@@ -119,6 +119,7 @@ from app.modules.schedule.schemas import (
     WorkOrderCreate,
     WorkOrderUpdate,
 )
+from app.modules.schedule.task_types import normalize_task_type
 from app.modules.schedule.wbs_numbering import (
     order_with_block_under,
     sort_order_changes,
@@ -1557,6 +1558,19 @@ class _BoqGenerationPlan:
     hours_source: str = "region"
 
 
+class _EditedActivity:
+    """An activity with pending field edits laid over it: reads see the edits, nothing is written."""
+
+    def __init__(self, base: Activity, edits: dict[str, object]) -> None:
+        self._base = base
+        self._edits = edits
+
+    def __getattr__(self, name: str) -> object:
+        if name in self._edits:
+            return self._edits[name]
+        return getattr(self._base, name)
+
+
 class ScheduleService:
     """Business logic for Schedule, Activity, and WorkOrder operations."""
 
@@ -2010,6 +2024,7 @@ class ScheduleService:
             progress_pct=str(data.progress_pct),
             status=data.status,
             activity_type=data.activity_type,
+            task_type=data.task_type,
             dependencies=dependencies_data,
             resources=resources_data,
             boq_position_ids=boq_ids,
@@ -2462,6 +2477,139 @@ class ScheduleService:
         )
         return {"edges_created": edges_created, "activities_resynced": activities_resynced}
 
+    async def preview_activity_edit(self, activity_id: uuid.UUID, data: ActivityUpdate) -> dict:
+        """What saving a date, duration or constraint edit would do, without saving it.
+
+        The dates settle through :meth:`derive_edit_dates`, the rule
+        :meth:`update_activity` applies, and the successors come from
+        :meth:`plan_reschedule`, the engine a reschedule uses: the plan with the
+        edit laid over the activity against the plan without it.
+
+        Raises:
+            HTTPException 404 for an unknown activity; 422 when the edit is not allowed.
+        """
+        activity = await self.get_activity(activity_id)
+        raw = data.model_dump(exclude_unset=True)
+        edit = {
+            k: raw[k]
+            for k in ("start_date", "end_date", "duration_days", "activity_type", "constraint_type", "constraint_date")
+            if k in raw
+        }
+        await self.derive_edit_dates(activity, edit)
+        schedule_id = activity.schedule_id
+        plan = {str(r["id"]): r for r in await self.plan_reschedule(schedule_id, {activity.id: edit})}
+        stored, _ = await self.list_activities_for_schedule(schedule_id, limit=10_000)
+        # Against the stored rows, so a schedule nobody has rescheduled lists every
+        # bar a reschedule after this save would move, not only the ones the edit reaches.
+        moved = []
+        for other in stored:
+            row = plan.get(str(other.id))
+            if other.id == activity.id or row is None:
+                continue
+            if (row["start_date"], row["end_date"]) == (other.start_date, other.end_date):
+                continue
+            moved.append(
+                {
+                    "id": other.id,
+                    "name": other.name,
+                    "wbs_code": other.wbs_code,
+                    "start_date": other.start_date,
+                    "end_date": other.end_date,
+                    "new_start_date": row["start_date"],
+                    "new_end_date": row["end_date"],
+                }
+            )
+
+        def finish(rows: list[tuple[str | None, str]]) -> str | None:
+            """The latest end, milestones counting only when nothing else is dated (as the schedule's own end)."""
+            ends = [end for end, kind in rows if end and kind != "milestone"] or [end for end, _ in rows if end]
+            return max(ends) if ends else None
+
+        end_before = finish([(o.end_date, o.activity_type) for o in stored])
+        end_after = finish(
+            [(plan[str(o.id)]["end_date"] if str(o.id) in plan else o.end_date, o.activity_type) for o in stored]
+        )
+        own = plan.get(str(activity.id))
+        edited_start = edit.get("start_date", activity.start_date)
+        edited_end = edit.get("end_date", activity.end_date)
+        pulled = own is not None and (own["start_date"], own["end_date"]) != (edited_start, edited_end)
+        return {
+            "start_date": edited_start,
+            "end_date": edited_end,
+            "duration_days": edit.get("duration_days", activity.duration_days),
+            "is_milestone": edit.get("activity_type", activity.activity_type) == "milestone",
+            "network_start_date": own["start_date"] if pulled and own else None,
+            "network_end_date": own["end_date"] if pulled and own else None,
+            "successors": moved,
+            "project_end_before": end_before,
+            "project_end_after": end_after,
+        }
+
+    async def derive_edit_dates(self, activity: Activity, fields: dict) -> tuple[bool, uuid.UUID | None]:
+        """Settle the date fields of an edit in place; the one rule behind every date, end or duration edit.
+
+        A typed duration moves the end date on the working week (an end date
+        sent with it wins; zero makes the activity a milestone) and a summary's
+        span comes from its children. Any edit of the dates recounts
+        ``duration_days`` on the activity's calendar.
+
+        Returns:
+            ``(dates_change, project_id)``; the project is None when no date changed.
+        """
+        schedule_id = activity.schedule_id
+        typed_milestone = False
+        if fields.get("duration_days") is not None and "end_date" not in fields:
+            if activity.activity_type == "summary":
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="A summary's duration comes from its children and cannot be typed",
+                )
+            typed_start = fields.get("start_date", activity.start_date)
+            if typed_start:
+                schedule = await self.get_schedule(schedule_id)
+                fields["end_date"] = await self.working_end_date(
+                    schedule.project_id,
+                    fields.get("calendar_id", getattr(activity, "calendar_id", None)),
+                    typed_start,
+                    fields["duration_days"],
+                )
+                if fields["duration_days"] == 0:
+                    fields["activity_type"] = "milestone"
+                    typed_milestone = True
+                elif activity.activity_type == "milestone" and "activity_type" not in fields:
+                    fields["activity_type"] = "task"
+
+        new_start = fields.get("start_date", activity.start_date)
+        effective_type = fields.get("activity_type", activity.activity_type)
+        # A milestone has no length: moving its start moves the whole point.
+        if (
+            effective_type == "milestone"
+            and "start_date" in fields
+            and "end_date" not in fields
+            and not typed_milestone
+        ):
+            fields["end_date"] = new_start
+        new_end = fields.get("end_date", activity.end_date)
+        if "start_date" not in fields and "end_date" not in fields:
+            return False, None
+        if new_start and new_end:
+            if new_end[:10] < new_start[:10]:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"end_date ({new_end[:10]}) must be on or after start_date ({new_start[:10]})",
+                )
+            if effective_type == "milestone" and new_end[:10] != new_start[:10]:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="A milestone has no duration: its end date must equal its start date",
+                )
+        schedule = await self.get_schedule(schedule_id)
+        if not typed_milestone:
+            fields["duration_days"] = await self.working_duration(
+                schedule.project_id, getattr(activity, "calendar_id", None), new_start, new_end
+            )
+        return True, schedule.project_id
+
     async def update_activity(
         self, activity_id: uuid.UUID, data: ActivityUpdate, actor_id: str | None = None
     ) -> Activity:
@@ -2591,43 +2739,10 @@ class ScheduleService:
                 else _incoming
             )
 
-        # A typed duration moves the end date on the working week; an end date
-        # sent with it wins, and a summary's span comes from its children.
-        typed_milestone = False
-        if fields.get("duration_days") is not None and "end_date" not in fields:
-            if activity.activity_type == "summary":
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                    detail="A summary's duration comes from its children and cannot be typed",
-                )
-            typed_start = fields.get("start_date", activity.start_date)
-            if typed_start:
-                schedule = await self.get_schedule(schedule_id)
-                fields["end_date"] = await self.working_end_date(
-                    schedule.project_id,
-                    fields.get("calendar_id", getattr(activity, "calendar_id", None)),
-                    typed_start,
-                    fields["duration_days"],
-                )
-                if fields["duration_days"] == 0:
-                    fields["activity_type"] = "milestone"
-                    typed_milestone = True
-
-        # Recalculate duration if dates changed. Use the activity's own
-        # calendar when assigned, falling back to the project's regional week.
-        new_start = fields.get("start_date", activity.start_date)
+        dates_change, slip_project_id = await self.derive_edit_dates(activity, fields)
         new_end = fields.get("end_date", activity.end_date)
-        dates_change = "start_date" in fields or "end_date" in fields
         previous_end = activity.end_date
         assignee_contact_id = fields.get("assignee_id", activity.assignee_id)
-        slip_project_id: uuid.UUID | None = None
-        if dates_change:
-            schedule = await self.get_schedule(schedule_id)
-            slip_project_id = schedule.project_id
-            if not typed_milestone:
-                fields["duration_days"] = await self.working_duration(
-                    schedule.project_id, getattr(activity, "calendar_id", None), new_start, new_end
-                )
 
         # Completion guard (mirrors tasks.complete_task): reject the transition
         # to completed while any canonical predecessor is still open. Skipped
@@ -3536,6 +3651,7 @@ class ScheduleService:
                     ),
                     assignee_text=act.assignee_text,
                     client_visible=bool(act.client_visible),
+                    task_type=normalize_task_type(act.task_type),
                     constraint_type=normalize_constraint(act.constraint_type),
                     constraint_date=act.constraint_date,
                     metadata=act.metadata_ or {},
@@ -3624,7 +3740,11 @@ class ScheduleService:
             reason = "has no date" if not raw else f"has an unreadable date {raw!r}"
             warnings.append(f"{label}: constraint {c_type} {reason}; it was ignored")
             return {}
-        return {"constraint_type": c_type, "constraint_offset": (day - project_start).days}
+        offset = (day - project_start).days
+        if c_type in ("finish_no_earlier", "finish_no_later", "must_finish_on"):
+            # The stored date is the last working day; the engine's finish is the day after it.
+            offset += 1
+        return {"constraint_type": c_type, "constraint_offset": offset}
 
     async def _resolve_activity_calendars(self, activities: list[Activity], project_id: uuid.UUID) -> dict[str, dict]:
         """Load each activity's per-activity work calendar as ``{work_days, exceptions}``.
@@ -3853,31 +3973,14 @@ class ScheduleService:
             week["week_fallback"] = week_fallback
         return week, week
 
-    async def reschedule(self, schedule_id: uuid.UUID) -> list[Activity]:
-        """Recompute activity dates from the dependency network via CPM.
+    async def plan_reschedule(
+        self, schedule_id: uuid.UUID, overrides: dict[uuid.UUID, dict[str, object]] | None = None
+    ) -> list[dict[str, object]]:
+        """The CPM-driven rows :meth:`reschedule` would write, without writing them.
 
-        Loads the schedule's activities and its canonical
-        :class:`ScheduleRelationship` edges, runs the core CPM engine on a
-        resolved work calendar, then projects each early-date day-offset back
-        onto a calendar date. Activities that have at least one predecessor are
-        CPM-driven: their ``start_date`` / ``end_date`` are rewritten from the
-        forward-pass early dates, so changing a link moves the successor's bar.
-        Root activities (no predecessor) keep their manually set dates - only
-        their critical-path flag, float columns and colour are refreshed.
-
-        Stored constraints (start no earlier, must finish on, as late as
-        possible ...) are honoured by the engine; roots anchor the network at
-        their manual start.
-
-        Args:
-            schedule_id: The schedule to reschedule.
-
-        Returns:
-            The activities after the write, re-fetched in sort order. Empty
-            when the schedule has no activities.
-
-        Raises:
-            HTTPException 404 if the schedule does not exist.
+        ``overrides`` lays pending field edits (dates, duration, constraint) over
+        activities as if they were saved, so an edit can be previewed against the
+        same network and engine that will schedule it.
         """
         from app.core.cpm import calculate_cpm, offset_to_iso
 
@@ -3885,6 +3988,8 @@ class ScheduleService:
         activities, _ = await self.list_activities_for_schedule(schedule_id, limit=10_000)
         if not activities:
             return []
+        if overrides:
+            activities = [_EditedActivity(a, overrides[a.id]) if a.id in overrides else a for a in activities]
 
         relationships = await self.relationship_repo.list_for_schedule(schedule_id)
         project_start = self._resolve_project_start(schedule, activities)
@@ -3970,6 +4075,37 @@ class ScheduleService:
                 }
             )
 
+        return updates
+
+    async def reschedule(self, schedule_id: uuid.UUID) -> list[Activity]:
+        """Recompute activity dates from the dependency network via CPM.
+
+        Loads the schedule's activities and its canonical
+        :class:`ScheduleRelationship` edges, runs the core CPM engine on a
+        resolved work calendar, then projects each early-date day-offset back
+        onto a calendar date. Activities that have at least one predecessor are
+        CPM-driven: their ``start_date`` / ``end_date`` are rewritten from the
+        forward-pass early dates, so changing a link moves the successor's bar.
+        Root activities (no predecessor) keep their manually set dates - only
+        their critical-path flag, float columns and colour are refreshed.
+
+        Stored constraints (start no earlier, must finish on, as late as
+        possible ...) are honoured by the engine; roots anchor the network at
+        their manual start.
+
+        Args:
+            schedule_id: The schedule to reschedule.
+
+        Returns:
+            The activities after the write, re-fetched in sort order. Empty
+            when the schedule has no activities.
+
+        Raises:
+            HTTPException 404 if the schedule does not exist.
+        """
+        updates = await self.plan_reschedule(schedule_id)
+        if not updates:
+            return []
         await self.activity_repo.bulk_update_fields(updates)
         await self.sync_schedule_end_date(schedule_id)
 

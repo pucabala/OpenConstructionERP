@@ -106,6 +106,10 @@ export interface LevelingMatrixCell {
   status: '' | 'matched' | 'scaled' | 'imputed';
   /** Money field - Decimal-as-string in JSON (v3 §10). */
   unit_rate: number | string;
+  /** Where an imputed rate came from: the median of the other bids, the estimate rate, or nothing. */
+  imputed_rule?: '' | 'median_of_bids' | 'reference_rate' | 'none';
+  /** How many other bids priced the line the median was taken over. */
+  imputed_from?: number;
 }
 
 export interface LevelingMatrixRow {
@@ -126,6 +130,8 @@ export interface LevelingMatrix {
   currency: string;
   /** Bids excluded because they were quoted in a different currency. */
   excluded_off_currency: number;
+  /** The rule unpriced lines are filled with, stated by the server. */
+  imputation_rule?: string;
   bid_summaries: BidLevelingSummary[];
   rows: LevelingMatrixRow[];
 }
@@ -874,6 +880,148 @@ export function sendRejections(packageId: string, bidIds: string[] = []): Promis
 export function fileAwardDocuments(packageId: string): Promise<{ package_id: string; documents: FiledDocument[] }> {
   return apiPost<{ package_id: string; documents: FiledDocument[] }>(
     `/v1/bid-management/tenders/main-contract/packages/${packageId}/award-documents/file/`,
+    {},
+  );
+}
+
+/* ── Procurement plan and price mirror ────────────────────────────────── */
+
+export type PlanSectionState = 'unpackaged' | 'partial' | 'out_to_tender' | 'awarded';
+
+export interface PlanSection {
+  section_id: string;
+  ordinal: string;
+  description: string;
+  line_count: number;
+  covered_line_count: number;
+  budget: string;
+  state: PlanSectionState;
+  package_ids: string[];
+}
+
+export interface PlanPackage {
+  package_id: string;
+  name: string;
+  status: string;
+  line_count: number;
+  budget: string;
+  awarded_total: string | null;
+  delta: string | null;
+  delta_pct: string | null;
+}
+
+export interface ProcurementPlan {
+  sections: PlanSection[];
+  packages: PlanPackage[];
+  overlaps: string[];
+  totals: {
+    budget: string;
+    unpackaged_budget: string;
+    awarded_total: string;
+    awarded_budget: string;
+    awarded_delta: string;
+    section_count: number;
+    unpackaged_section_count: number;
+  };
+}
+
+export interface RuleOutcome {
+  rule_id: string;
+  severity: string;
+  passed: boolean;
+  message: string;
+  element_ref: string;
+  suggestion: string | null;
+}
+
+export function getProcurementPlan(projectId: string, boqId: string): Promise<ProcurementPlan> {
+  return apiGet<ProcurementPlan>(
+    `/v1/bid-management/tenders/main-contract/boq/${boqId}/procurement-plan/?project_id=${projectId}`,
+  );
+}
+
+export function getProcurementPlanValidation(
+  projectId: string,
+  boqId: string,
+): Promise<{ passed: boolean; results: RuleOutcome[] }> {
+  return apiGet(`/v1/bid-management/tenders/main-contract/boq/${boqId}/procurement-plan/validation/?project_id=${projectId}`);
+}
+
+export function splitBoqIntoPackages(
+  projectId: string,
+  boqId: string,
+  sectionIds: string[] = [],
+): Promise<Array<{ id: string; name: string }>> {
+  return apiPost('/v1/bid-management/tenders/main-contract/packages/split-boq/', {
+    project_id: projectId,
+    boq_id: boqId,
+    section_ids: sectionIds,
+  });
+}
+
+export interface MirrorCell {
+  bid_id: string;
+  priced: boolean;
+  rate: string | null;
+  total: string | null;
+  flag: 'high' | 'low' | null;
+  lowest: boolean;
+}
+
+export interface MirrorRow {
+  position_id: string | null;
+  ordinal: string;
+  description: string;
+  unit: string;
+  quantity: number;
+  budget_rate: string;
+  min_rate: string | null;
+  median_rate: string | null;
+  missing: number;
+  bids: MirrorCell[];
+}
+
+export interface MirrorBidder {
+  bid_id: string;
+  company_name: string;
+  currency: string;
+  comparable: boolean;
+  total: string;
+  lines: number;
+  priced: number;
+  missing: number;
+  high: number;
+  low: number;
+}
+
+export interface PriceMirror {
+  package_id: string;
+  currency: string;
+  outlier_threshold_pct: number;
+  bidders: MirrorBidder[];
+  rows: MirrorRow[];
+  totals: { line_count: number; missing_prices: number; outliers: number };
+  validation?: RuleOutcome[];
+}
+
+export function getPriceMirror(packageId: string): Promise<PriceMirror> {
+  return apiGet<PriceMirror>(`/v1/bid-management/tenders/main-contract/packages/${packageId}/price-mirror/?validate=true`);
+}
+
+export interface AwardBudgetResult {
+  package_id: string;
+  cost_type: string;
+  created: number;
+  updated: number;
+  skipped_existing_budget: string[];
+  unmapped_lines: string[];
+  planned_total: string;
+}
+
+/** Writes the awarded lines as budget lines on their cost codes; running it again updates them. */
+export function createBudgetFromAward(packageId: string): Promise<AwardBudgetResult> {
+  return apiPost<AwardBudgetResult>(
+    `/v1/bid-management/tenders/main-contract/packages/${packageId}/create-budget/`,
     {},
   );
 }

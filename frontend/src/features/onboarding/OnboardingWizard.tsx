@@ -1,5 +1,6 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
+import { WizardMaturityBadge } from '@/features/modules/wizardMaturity';
 import { DesignOffer } from '@/modules/design/DesignOffer';
 import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,6 +61,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Logo, Button, CountryFlag, Badge } from '@/shared/ui';
+import { SendTestEmail } from './SendTestEmail';
 import { APP_VERSION } from '@/shared/lib/version';
 import {
   detectCountry,
@@ -169,6 +171,7 @@ import {
 import { SemanticModelCard } from './SemanticModelCard';
 import { StepLook } from './StepLook';
 import { SetupSummary } from './SetupSummary';
+import { MailCheckCard } from './MailCheckCard';
 import { onRadioGroupKeyDown, rovingTabIndex } from '@/shared/lib/rovingFocus';
 import { loadWizardProgress, saveWizardProgress, clearWizardProgress } from './wizardProgress';
 import { aiEstimatorApi } from '@/features/ai-estimator/api';
@@ -372,7 +375,7 @@ const DEFAULT_DEMO = 'office-london';
 
 // ── CWICR Database definitions ──────────────────────────────────────────────
 
-interface CWICRDatabase {
+export interface CWICRDatabase {
   id: string;
   name: string;
   city: string;
@@ -381,7 +384,7 @@ interface CWICRDatabase {
   flagId: string;
 }
 
-const CWICR_DATABASES: CWICRDatabase[] = [
+export const CWICR_DATABASES: CWICRDatabase[] = [
   // Anglosphere
   { id: 'USA_USD', name: 'United States', city: 'New York', lang: 'English', currency: 'USD', flagId: 'us' },
   { id: 'UK_GBP', name: 'United Kingdom', city: 'London', lang: 'English', currency: 'GBP', flagId: 'gb' },
@@ -769,12 +772,14 @@ function bgStepDetail(step: string, detail: Record<string, unknown>): string | u
  *   continue), or ``false`` if the install failed before language was applied
  *   (apply step errored) so the caller can fall back to the step-by-step flow.
  */
-function startBackgroundReadyPackInstall(
+export function startBackgroundReadyPackInstall(
   slug: string,
   country: string,
   opts: {
     onLanguageReady: (locale: string) => void;
     demoCount?: number;
+    /** Which of the pack's cost regions to load; omitted loads all of them. */
+    costRegions?: string[];
   },
 ): Promise<boolean> {
   const store = useBackgroundInstallStore.getState();
@@ -845,7 +850,7 @@ function startBackgroundReadyPackInstall(
           finishLanguage(!applyFailed && evt.ok);
         }
       },
-      { demoCount: opts.demoCount ?? 2 },
+      { demoCount: opts.demoCount ?? 2, ...(opts.costRegions ? { costRegions: opts.costRegions } : {}) },
     ).catch(() => {
       // Transport failure: mark any still-running rows as errored and release
       // the caller so onboarding does not hang.
@@ -1270,10 +1275,15 @@ function StepWelcome({
       <StepHeader
         as="h1"
         title={t('onboarding.welcome_title', { defaultValue: 'Welcome to OpenConstructionERP' })}
-        subtitle={t('onboarding.welcome_subtitle', {
-          defaultValue:
-            'The professional construction cost estimation platform. Set up your workspace in a few simple steps.',
-        })}
+        subtitle={
+          <>
+            {t('onboarding.welcome_subtitle', {
+              defaultValue:
+                'The professional construction cost estimation platform. Set up your workspace in a few simple steps.',
+            })}{' '}
+            <WizardMaturityBadge id="onboarding" />
+          </>
+        }
       />
 
       {/* Language grid: flag + native name on one line, no card frame; the
@@ -1871,7 +1881,7 @@ export function ReadyPackPicker({
           <Button
             onClick={() => handleInstallCountry(countryOffer.preset)}
             disabled={installing}
-            icon={<ArrowRight size={16} />}
+            icon={<ArrowRight size={16} className="rtl:rotate-180" />}
             iconPosition="right"
           >
             {t('onboarding.ready_pack_set_up_here', { defaultValue: 'Set this up for me' })}
@@ -4274,6 +4284,31 @@ export function StepDataSetup({
   // own search, so no local region filter is needed here.
   const { data: baseCatalog, error: baseCatalogError, refetch: refetchBaseCatalog } = useBaseCatalog();
 
+  // Cost bases and samples are installed by POST /onboarding/provision, which
+  // the server keeps for admins; anyone else would only meet a 403 here.
+  if (!canInstallPartnerPacks) {
+    return (
+      <div className="flex flex-col items-center">
+        <StepHeader
+          title={t('onboarding.data_setup_title', { defaultValue: 'Data setup' })}
+          subtitle={t('onboarding.data_setup_admin_only', {
+            defaultValue: 'Ask your administrator to install regional data: cost databases and sample projects.',
+          })}
+        />
+        <StepNav onBack={onBack}>
+          <Button
+            variant="primary"
+            onClick={onNext}
+            icon={<ArrowRight size={16} className="rtl:rotate-180" />}
+            iconPosition="right"
+          >
+            {t('common.continue', { defaultValue: 'Continue' })}
+          </Button>
+        </StepNav>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center">
       <StepHeader
@@ -4831,6 +4866,8 @@ export function StepFinish({
       </p>
       <DesignOffer variant="tour" />
 
+      <MailCheckCard />
+
       {onEdit && (
         <SetupSummary
           packInstalled={packInstalled}
@@ -4841,6 +4878,8 @@ export function StepFinish({
           onLeave={markOnboardingCompleted}
         />
       )}
+
+      <SendTestEmail />
 
       <StepNav onBack={onBack}>
         <Button
@@ -4872,7 +4911,7 @@ export function StepFinish({
             defaultValue: 'Explore all {{count}} modules',
             count: TOTAL_MODULE_COUNT,
           })}
-          <ArrowRight size={12} />
+          <ArrowRight size={12} className="rtl:rotate-180" />
         </Link>
       </div>
     </div>

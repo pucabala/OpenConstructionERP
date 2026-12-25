@@ -28,12 +28,12 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING
 
 from app.core.currency_registry import sentence_amount
 from app.core.money import minor_units
-from app.modules.einvoice.profiles import Profile, get_profile
+from app.modules.einvoice.profiles import SYNTAX_UBL, XRECHNUNG_PROFILES, Profile, get_profile
 
 if TYPE_CHECKING:  # pragma: no cover - annotations only, avoids an import cycle
     from app.modules.einvoice.cii import EInvoice
@@ -300,6 +300,35 @@ def _round(value: Decimal, currency_code: str) -> Decimal:
     return value.quantize(_quantum(currency_code), rounding=ROUND_HALF_UP)
 
 
+def _xpath_round(value: Decimal) -> Decimal:
+    """XPath ``round()``: the nearest integer, a half rounded towards positive infinity."""
+    return (value + Decimal("0.5")).to_integral_value(rounding=ROUND_FLOOR)
+
+
+def br_co_17_holds(tax: Decimal, basis: Decimal, rate: Decimal | None, *, inclusive: bool) -> bool:
+    """BR-CO-17 exactly as the CEN EN 16931 schematron (ConnectingEurope) tests it.
+
+    A group whose rate rounds to zero must carry a VAT amount that rounds to
+    zero. Otherwise |BT-117| may differ from |BT-116| x BT-119 / 100, rounded
+    to two decimals, by one currency unit: the CII binding allows exactly one
+    (``<=`` / ``>=``), the UBL binding less than one (``<`` / ``>``).
+
+    Args:
+        tax: BT-117 as written.
+        basis: BT-116 as written.
+        rate: BT-119, or None when the group states none.
+        inclusive: True for CII, False for UBL.
+
+    Returns:
+        True when a receiver's validator accepts the group.
+    """
+    if rate is None or _xpath_round(rate) == 0:
+        return _xpath_round(tax) == 0
+    expected = _xpath_round(abs(basis) * (rate / Decimal("100")) * 100) / 100
+    gap = abs(abs(tax) - expected)
+    return gap <= 1 if inclusive else gap < 1
+
+
 def violation_ids(violations: Iterable[RuleViolation]) -> set[str]:
     """The set of rule identifiers present, for assertions and de-duplication."""
     return {v.rule_id for v in violations}
@@ -359,12 +388,15 @@ def _check_parties(inv: EInvoice) -> list[RuleViolation]:
     ):
         if not party.country_code:
             out.append(RuleViolation(rule_id, FATAL, f"Add the {where}.", term))
-    if not (inv.seller.vat_id or inv.seller.tax_number or inv.seller.legal_id):
+    # BR-CO-26 as the CEN schematron tests it: BT-29, BT-30 or BT-31. A tax
+    # number (BT-32) does not count, in either syntax binding.
+    if not (inv.seller.vat_id or inv.seller.legal_id):
         out.append(
             RuleViolation(
                 "BR-CO-26",
                 FATAL,
-                "Add the seller VAT id (BT-31) or, if there is none, a tax number (BT-32) in the e-invoice settings.",
+                "Add the seller VAT id (BT-31) or, if there is none, the registration number (BT-30) in the "
+                "e-invoice settings. A tax number alone does not identify the seller.",
                 "BT-31",
             )
         )
@@ -466,6 +498,8 @@ def _check_vat_breakdown(inv: EInvoice) -> list[RuleViolation]:
     """The VAT breakdown and its per-category families (BR-45 .. BR-48, BR-CO-17, BR-x-1/5/8)."""
     out: list[RuleViolation] = []
     cur = inv.currency
+    profile = get_profile(inv.profile)
+    inclusive = profile is None or profile.syntax != SYNTAX_UBL
 
     for grp in inv.tax_subtotals:
         if not grp.category:
@@ -475,7 +509,7 @@ def _check_vat_breakdown(inv: EInvoice) -> list[RuleViolation]:
             out.append(RuleViolation("BR-48", FATAL, "Every VAT breakdown group needs a VAT rate.", "BT-119"))
             continue
         expected = _round(grp.basis * grp.rate / Decimal("100"), cur)
-        if _round(grp.tax_amount, cur) != expected:
+        if not br_co_17_holds(grp.tax_amount, grp.basis, grp.rate, inclusive=inclusive):
             out.append(
                 RuleViolation(
                     "BR-CO-17",
@@ -948,6 +982,63 @@ def _check_de_type_code(inv: EInvoice) -> list[RuleViolation]:
     ]
 
 
+def _check_de_iban(inv: EInvoice) -> list[RuleViolation]:
+    """BR-DE-19: an account that is written as an IBAN must pass the mod-97 check, advisory.
+
+    A mistyped IBAN is the commonest way a payment goes astray. Only a value that
+    has the shape of an IBAN is judged; a domestic account number is not.
+    """
+    from app.modules.einvoice.bank import _IBAN_SHAPE, is_iban
+
+    account = (inv.payee_iban or "").strip()
+    compact = "".join(account.split()).replace("-", "").upper()
+    if not compact or is_iban(compact) or not _IBAN_SHAPE.match(compact):
+        return []
+    return [
+        RuleViolation(
+            "BR-DE-19",
+            WARNING,
+            f"The account {account!r} looks like an IBAN but its check digits do not agree (BT-84). "
+            f"Check it for a typing error {_SELLER_PARTY_HOME}.",
+            "BT-84",
+            {"iban": account},
+        )
+    ]
+
+
+def _check_de_service_date(inv: EInvoice) -> list[RuleViolation]:
+    """BR-DE-TMP-32: the delivery or performance date (BT-72 or BG-14), advisory.
+
+    German VAT law requires the date or period of the supply on the invoice,
+    which for building work is the performance period.
+    """
+    if inv.delivery_date or inv.period_start or inv.period_end:
+        return []
+    return [
+        RuleViolation(
+            "BR-DE-TMP-32",
+            WARNING,
+            f"State the delivery date (BT-72) or the performance period (BG-14) {_INVOICE_HOME}; "
+            "German VAT law asks for it on every invoice.",
+            "BT-72",
+        )
+    ]
+
+
+def _check_de_preceding(inv: EInvoice) -> list[RuleViolation]:
+    """BR-DE-26: a corrected invoice (384) must say which invoice it corrects (BG-3)."""
+    if (inv.type_code or "").strip() == "384" and not inv.preceding_invoices:
+        return [
+            RuleViolation(
+                "BR-DE-26",
+                FATAL,
+                f"A corrected invoice must name the invoice it corrects (BG-3) {_INVOICE_HOME}.",
+                "BG-3",
+            )
+        ]
+    return []
+
+
 # Rules of the BR-DE family this evaluator deliberately does not carry, because
 # the document shapes they judge are ones the writer never produces. Recorded so
 # that a later change adding one of those shapes knows it also owes a rule, and
@@ -971,9 +1062,32 @@ def _check_de_type_code(inv: EInvoice) -> list[RuleViolation]:
 # Out of scope for a different reason: BR-DE-CVD-* apply only to a document
 # whose CustomizationID is the Clean Vehicles Directive one, which this platform
 # does not issue. BR-DE-12, BR-DE-13 and BR-DE-29 no longer exist in the
-# artefact. BR-DE-18 (Skonto notation in BT-20), BR-DE-19/20 (IBAN check digits),
-# BR-DE-26 (BG-3 behind a corrected invoice) and BR-DE-TMP-32 (delivery date)
+# artefact. BR-DE-18 (Skonto notation in BT-20), BR-DE-20 (direct-debit IBAN)
 # are real gaps, not vacuous ones, and are tracked separately.
+
+
+def _check_endpoints(inv: EInvoice) -> list[RuleViolation]:
+    """PEPPOL-EN16931-R020 / R010: both parties need an electronic address.
+
+    XRechnung inherits the network rules, so BT-34 (seller) and BT-49 (buyer)
+    are mandatory. Nothing is guessed from the contact email: the address is a
+    routing endpoint the party has to state.
+    """
+    out: list[RuleViolation] = []
+    for rule, term, party, who, home in (
+        ("PEPPOL-EN16931-R020", "BT-34", inv.seller, "seller", _SELLER_PARTY_HOME),
+        ("PEPPOL-EN16931-R010", "BT-49", inv.buyer, "buyer", _BUYER_PARTY_HOME),
+    ):
+        if not (party.electronic_address or "").strip():
+            out.append(
+                RuleViolation(
+                    rule,
+                    FATAL,
+                    f"Add the {who} electronic address ({term}) {home}; the format requires it.",
+                    term,
+                )
+            )
+    return out
 
 
 def check_profile(inv: EInvoice, profile: Profile) -> list[RuleViolation]:
@@ -982,13 +1096,17 @@ def check_profile(inv: EInvoice, profile: Profile) -> list[RuleViolation]:
     # The BR-DE family is the German national CIUS, so it applies to the German
     # profile and to nothing else: a receiver in another country validates
     # against its own specification and would never cite these identifiers.
-    if profile.name == "xrechnung":
+    if profile.name in XRECHNUNG_PROFILES:
         out += _check_de_postal_address(inv)
         out += _check_de_seller_contact(inv)
         out += _check_de_seller_tax_registration(inv)
         out += _check_de_payment_means(inv)
         out += _check_de_type_code(inv)
         out += _check_de_contact_shape(inv)
+        out += _check_endpoints(inv)
+        out += _check_de_iban(inv)
+        out += _check_de_service_date(inv)
+        out += _check_de_preceding(inv)
     if not profile.buyer_ref_required:
         return out
     has_buyer_ref = bool((inv.buyer_reference or "").strip())
@@ -996,7 +1114,7 @@ def check_profile(inv: EInvoice, profile: Profile) -> list[RuleViolation]:
     if has_buyer_ref or (profile.order_ref_alternative and has_order_ref):
         return out
     label = profile.label or profile.name
-    if profile.name == "xrechnung":
+    if profile.name in XRECHNUNG_PROFILES:
         out.append(
             RuleViolation(
                 "BR-DE-15",

@@ -399,6 +399,22 @@ class ContractLineBulkCreate(BaseModel):
     lines: list[ContractLineCreate] = Field(default_factory=list)
 
 
+class ContractSplitRequest(BaseModel):
+    """Carve a subcontract out of a client contract.
+
+    The new contract is a draft with the subcontractor as counterparty, linked
+    to the client contract through ``parent_contract_id``. It copies the chosen
+    schedule-of-values lines; the client contract is not changed.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    new_code: str = Field(..., min_length=1, max_length=80)
+    new_title: str | None = Field(default=None, max_length=500)
+    counterparty_id: UUID | None = None
+    line_ids: list[UUID] = Field(..., min_length=1, max_length=2000)
+
+
 class ContractCloneRequest(BaseModel):
     """Clone an existing contract into the same or a different project.
 
@@ -874,6 +890,8 @@ class ProgressClaimLineCreate(BaseModel):
     period_completed_value: Decimal18_4 = Field(default=Decimal("0"), gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
     period_completed_pct: Decimal7_4 = Field(default=Decimal("0"), ge=0, le=100)
     cumulative_completed_value: Decimal18_4 = Field(default=Decimal("0"), gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
+    # Materials on site and not yet built in, as a balance at the period end.
+    materials_stored_value: Decimal18_4 = Field(default=Decimal("0"), ge=0, lt=_MONEY_LIMIT)
     assessed_qty: Decimal18_4 = Field(default=Decimal("0"), gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
     certified_qty: Decimal18_4 = Field(default=Decimal("0"), gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
 
@@ -883,6 +901,7 @@ class ProgressClaimLineUpdate(BaseModel):
     period_completed_value: Decimal18_4 | None = Field(default=None, gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
     period_completed_pct: Decimal7_4 | None = Field(default=None, ge=0, le=100)
     cumulative_completed_value: Decimal18_4 | None = Field(default=None, gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
+    materials_stored_value: Decimal18_4 | None = Field(default=None, ge=0, lt=_MONEY_LIMIT)
     assessed_qty: Decimal18_4 | None = Field(default=None, gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
     certified_qty: Decimal18_4 | None = Field(default=None, gt=-_MONEY_LIMIT, lt=_MONEY_LIMIT)
 
@@ -1007,6 +1026,8 @@ class ProgressClaimPopulatePreviewResponse(BaseModel):
     skipped_unlinked: int = 0
     skipped_no_progress: int = 0
     skipped_foreign_currency: int = 0
+    # Progress exists only as whole-project readings, which never bill a line.
+    has_project_level_progress: bool = False
     gross: Decimal = Field(default=Decimal("0"))
     retention: Decimal = Field(default=Decimal("0"))
     prior_claims_total: Decimal = Field(default=Decimal("0"))
@@ -1205,11 +1226,57 @@ class AIAG702Summary(BaseModel):
     previous_certificates_basis: str | None = None
     current_payment_due: Decimal
     balance_to_finish: Decimal
+    # What the schedule of values adds up to, and how far that is from line 3.
+    # Printed whenever it is not zero; rounding never produces a difference.
+    schedule_of_values_total: Decimal = Decimal("0")
+    schedule_difference: Decimal = Decimal("0")
+
+
+class PayApplicationChangeRow(BaseModel):
+    """Approved changes of one bucket, additions and deductions apart."""
+
+    additions: Decimal18_4 = Decimal("0")
+    deductions: Decimal18_4 = Decimal("0")
+
+
+class PayApplicationChangeSummary(BaseModel):
+    """The approved changes behind line 2, by when they were approved."""
+
+    previous: PayApplicationChangeRow
+    this_period: PayApplicationChangeRow
+    # Approved after the period end; line 2 carries them all the same.
+    later: PayApplicationChangeRow
+    # In line 2 but without a change record or an approval date behind it.
+    undated: PayApplicationChangeRow
+    additions_total: Decimal
+    deductions_total: Decimal
+    net: Decimal
+
+
+class PayApplicationDocument(BaseModel):
+    """Who and what the application is for. An empty string is a blank to fill in."""
+
+    country_code: str = ""
+    project_name: str = ""
+    project_code: str = ""
+    project_address: str = ""
+    contract_code: str = ""
+    contract_title: str = ""
+    contract_date: str = ""
+    owner: str = ""
+    contractor: str = ""
+    architect: str = ""
 
 
 class AIACertification(BaseModel):
-    """Architect / owner certification block stamped on the application."""
+    """Certification recorded on the claim.
 
+    ``certified_*`` is what certifying the claim records. The architect and
+    owner pairs are only present on a claim whose metadata names them.
+    """
+
+    certified_at: str | None = None
+    certified_by: str | None = None
     architect_certified_at: str | None = None
     architect_certified_by: str | None = None
     owner_certified_at: str | None = None
@@ -1233,6 +1300,8 @@ class PaymentApplicationResponse(BaseModel):
     summary: AIAG702Summary
     lines: list[AIAG703Line]
     certification: AIACertification
+    document: PayApplicationDocument = Field(default_factory=PayApplicationDocument)
+    change_order_summary: PayApplicationChangeSummary | None = None
 
 
 class AIAApplicationResponse(PaymentApplicationResponse):

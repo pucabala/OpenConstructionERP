@@ -6,6 +6,8 @@ You do not have to read them in order. The order below follows one common path: 
 
 ## The workflows
 
+New here? Start with the [ten-minute walkthrough](./ten-minute-workflow.md) ([Deutsch](./ten-minute-workflow.de.md), [Русский](./ten-minute-workflow.ru.md)): one path from a demo project to an exported estimate.
+
 1. [Quantity takeoff from drawings and models](./quantity-takeoff.md)
    Start here. Measure from PDF drawings, 2D DWGs and 3D BIM models, then send the measured quantities straight into BOQ positions.
 
@@ -20,6 +22,9 @@ You do not have to read them in order. The order below follows one common path: 
 
 5. [World cost bases and multi-base comparison](./world-cost-bases.md)
    Price the same scope against national cost databases, keep each currency honest, and see how a rate moves from one region to another.
+
+6. [Where your files live](./where-files-live.md)
+   Where budgets, measurement sheets and drawings are stored, how to link a project folder, and how files relate to BOQ lines.
 
 6. [The validation pipeline](./validation.md)
    Run the traffic-light checks across imports and the estimate so problems surface early, with a quality score and a jump straight to the position that needs fixing.
@@ -62,6 +67,30 @@ You do not have to read them in order. The order below follows one common path: 
 
 19. [Monte Carlo confidence level and photo albums](./risk-confidence-and-photos.md)
    Choose the confidence level of a risk run and keep category and album in the photo drawer. Also in [German](./risk-confidence-and-photos.de.md) and [Russian](./risk-confidence-and-photos.ru.md).
+
+20. [First run: from a sample project to a report](./first-run-workflow.md)
+   The shortest path for a new user, and where the welcome tour is remembered. Also in [German](./first-run-workflow.de.md) and [Russian](./first-run-workflow.ru.md).
+
+21. [Two-factor sign-in and passkeys](./two-factor-sign-in.md)
+   Authenticator app, passkeys, recovery codes, and the settings an administrator needs. Also in [German](./two-factor-sign-in.de.md) and [Russian](./two-factor-sign-in.ru.md).
+
+22. [Solicitations, offers and bid bonds](./solicitations.md)
+   Bid decisions, awards by lot, pre-bid estimate and surety capacity. Also in [German](./solicitations.de.md) and [Russian](./solicitations.ru.md).
+
+23. [Lien waivers](./lien-waivers.md)
+   Keep the signed waiver with the pay application and hold payment until it is on file. Also in [German](./lien-waivers.de.md) and [Russian](./lien-waivers.ru.md).
+
+24. [Resource capacity and levelling](./resource-capacity.md)
+   Bookings across projects, over-allocation and a levelled plan you preview first. Also in [German](./resource-capacity.de.md) and [Russian](./resource-capacity.ru.md).
+
+25. [Field, supervision, dispatch and prefab rules](./site-record-rules.md)
+   Who may change site records, and how their status moves. Also in [German](./site-record-rules.de.md) and [Russian](./site-record-rules.ru.md).
+
+26. [Module maturity](./module-maturity.md)
+   What Stable, Beta and Experimental mean. Also in [German](./module-maturity.de.md) and [Russian](./module-maturity.ru.md).
+
+27. [Export and import a project](./project-bundles.md)
+   Project bundles, and why to export again after upgrading to 21.1.0. Also in [German](./project-bundles.de.md) and [Russian](./project-bundles.ru.md).
 
 ## A note on AI features
 

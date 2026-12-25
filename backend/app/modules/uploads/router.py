@@ -50,46 +50,17 @@ from app.core.storage import (
     _verify_local_upload_token,
     get_storage_backend,
 )
+from app.core.upload_limits import read_body_limited
 from app.modules.uploads.schemas import LocalUploadResponse
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Direct Uploads"])
 
-# Bodies up to this size are read in one shot via ``await request.body()``
-# (cheap, simple). Anything larger is streamed chunk-by-chunk so the
-# event loop never holds the full payload in memory at once.
-_INLINE_BODY_LIMIT_BYTES: int = 50 * 1024 * 1024  # 50 MiB
-
 
 async def _read_body(request: Request) -> bytes:
-    """Read the request body, streaming once the inline limit is exceeded.
-
-    Small bodies (<= 10 MiB) take the fast path: a single ``await
-    request.body()`` call. Larger bodies are pulled chunk-by-chunk via
-    ``request.stream()`` and assembled into a ``bytes`` buffer so the
-    LocalStorageBackend write API (which expects ``bytes``) can consume
-    them. The streaming path keeps Starlette from buffering the whole
-    request into a single ``bytes`` object before our handler ever runs.
-    """
-    content_length_header = request.headers.get("content-length")
-    if content_length_header is not None:
-        try:
-            content_length = int(content_length_header)
-        except ValueError:
-            content_length = None
-    else:
-        content_length = None
-
-    if content_length is not None and content_length <= _INLINE_BODY_LIMIT_BYTES:
-        return await request.body()
-
-    # Streaming path - also used when Content-Length is missing.
-    chunks: list[bytes] = []
-    async for chunk in request.stream():
-        if chunk:
-            chunks.append(chunk)
-    return b"".join(chunks)
+    """The request body, bounded: a signed token names a key but no size."""
+    return await read_body_limited(request, "direct")
 
 
 @router.put(

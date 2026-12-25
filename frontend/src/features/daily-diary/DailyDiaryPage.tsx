@@ -1,7 +1,7 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
 import { PhotoStrip } from '@/features/photos/components/PhotoStrip';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -56,6 +56,7 @@ import {
 } from '@/shared/ui';
 import { useConfirm } from '@/shared/hooks/useConfirm';
 import { useDisplayQuantity } from '@/shared/hooks/useDisplayQuantity';
+import { useWeatherUnits } from '@/shared/hooks/useWeatherUnits';
 import { RequiresProject } from '@/shared/auth/RequiresProject';
 import { DateDisplay } from '@/shared/ui/DateDisplay';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -64,6 +65,7 @@ import { RecordPdfButton } from '@/shared/ui/RegisterExport';
 import { DIARY_DOCUMENT_LOCALES } from '@/shared/lib/documentExport';
 import { useToastStore } from '@/stores/useToastStore';
 import { SyncStatusPill } from '@/features/field/SyncStatusPill';
+import { FieldAccessButton } from '@/features/field/FieldAccessButton';
 import { SavedOnDeviceBadge } from '@/features/field/OfflineRecordBits';
 import { createOrQueue, updateOrQueue } from '@/features/field/offlineWrite';
 import { overlayRecords } from '@/shared/lib/offline/recordSync';
@@ -120,7 +122,7 @@ import { dailyDiaryGuide } from './dailyDiaryGuide';
 import { VoiceEntry, getField } from '@/features/voice';
 import { Panorama360Viewer } from '@/shared/ui/panorama/Panorama360Viewer';
 import { is360Photo, panoramaImageUrl } from '@/shared/ui/panorama/panorama360';
-import { getNumberLocale, usePreferencesStore } from '@/stores/usePreferencesStore';
+import { getNumberLocale } from '@/stores/usePreferencesStore';
 // Real file upload + "choose from already-uploaded" picker reuse the
 // documents/photo APIs. A diary photo only stores a URL, so we upload the
 // binary through the photo endpoint first (which classifies it as a field
@@ -412,7 +414,7 @@ export function DailyDiaryPage() {
       />
 
       {/* Single semantic <h1> for the page. The module name + icon live in the
-          global top app bar, so this is sr-only (matches AdvisorPage). It is a
+          global top app bar, so this is sr-only. It is a
           direct, unconditional child of the page root - not nested inside
           PageHeader - so it is always present in the a11y tree. PageHeader
           therefore omits srTitle to avoid a duplicate h1. */}
@@ -429,7 +431,7 @@ export function DailyDiaryPage() {
             {/* Insights toggle - shows or hides this module's visualization
                 panel. Leads the cluster so charts are one obvious click away. */}
             <InsightsToggleButton open={insights.open} onClick={insights.toggle} />
-            <RunAgentButton agent="daily_reporter" inputs={{ date: new Date().toISOString().slice(0, 10) }} />
+            <RunAgentButton agent="daily_reporter" inputs={{ date: todayLocalISO() }} />
             <ModuleGuideButton content={dailyDiaryGuide} />
             <Button
               variant="secondary"
@@ -443,6 +445,7 @@ export function DailyDiaryPage() {
             >
               {t('daily_diary.open_field_report', { defaultValue: "Today's field report" })}
             </Button>
+            {projectId && <FieldAccessButton projectId={projectId} />}
             {projectId && (
               <Button
                 variant="secondary"
@@ -1796,7 +1799,7 @@ function WeatherCard({
   onAddManual: () => void;
 }) {
   const { t } = useTranslation();
-  const isImperial = usePreferencesStore((s) => s.measurementSystem) === 'imperial';
+  const wx = useWeatherUnits();
   return (
     <Card padding="md">
       <div className="flex items-center gap-2 mb-3">
@@ -1848,7 +1851,7 @@ function WeatherCard({
               {t('daily_diary.temp', { defaultValue: 'Temperature' })}
             </dt>
             <dd className="text-base font-semibold">
-              {weather.temperature_c != null ? (isImperial ? `${Math.round(Number(weather.temperature_c) * 9 / 5 + 32)}°F` : `${weather.temperature_c}°C`) : '—'}
+              {weather.temperature_c != null ? wx.format('temperature', weather.temperature_c) : '—'}
             </dd>
           </div>
           <div>
@@ -1864,7 +1867,7 @@ function WeatherCard({
               {t('daily_diary.wind', { defaultValue: 'Wind' })}
             </dt>
             <dd className="text-base font-semibold">
-              {weather.wind_speed_kmh != null ? (isImperial ? `${Math.round(Number(weather.wind_speed_kmh) * 0.621371)} mph` : `${weather.wind_speed_kmh} km/h`) : '—'}
+              {weather.wind_speed_kmh != null ? wx.format('wind', weather.wind_speed_kmh) : '—'}
             </dd>
           </div>
           <div>
@@ -1872,7 +1875,7 @@ function WeatherCard({
               {t('daily_diary.precip', { defaultValue: 'Precipitation' })}
             </dt>
             <dd className="text-base font-semibold">
-              {weather.precipitation_mm != null ? `${weather.precipitation_mm} mm` : '—'}
+              {weather.precipitation_mm != null ? wx.format('precipitation', weather.precipitation_mm) : '—'}
             </dd>
           </div>
           {weather.conditions_text && (
@@ -1902,7 +1905,7 @@ interface SourceRecord {
   label: string;
 }
 
-function EntriesTimeline({
+export function EntriesTimeline({
   projectId,
   diaryId,
   sealed,
@@ -1920,6 +1923,7 @@ function EntriesTimeline({
   const [description, setDescription] = useState('');
   const [sourceRef, setSourceRef] = useState('');
   const [busy, setBusy] = useState(false);
+  const sourceSelectId = useId();
 
   // Which upstream module (if any) the chosen entry type links back to.
   const sourceModule = SOURCE_ENTRY_MODULE[entryType];
@@ -2113,6 +2117,7 @@ function EntriesTimeline({
         <div className="space-y-2 mb-4">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
             <select
+              aria-label={t('daily_diary.entry_type', { defaultValue: 'Entry type' })}
               value={entryType}
               onChange={(e) => {
                 setEntryType(e.target.value as EntryType);
@@ -2141,6 +2146,7 @@ function EntriesTimeline({
             </select>
             <input
               type="text"
+              aria-label={t('daily_diary.entry_title', { defaultValue: 'Title' })}
               placeholder={t('daily_diary.entry_title', { defaultValue: 'Title' })}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -2158,6 +2164,7 @@ function EntriesTimeline({
             </Button>
           </div>
           <textarea
+            aria-label={t('daily_diary.entry_description', { defaultValue: 'Description (optional)' })}
             placeholder={t('daily_diary.entry_description', { defaultValue: 'Description (optional)' })}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -2166,12 +2173,13 @@ function EntriesTimeline({
           />
           {sourceModule && (
             <div>
-              <label className="oe-label">
+              <label className="oe-label" htmlFor={sourceSelectId}>
                 {sourceModule === 'safety'
                   ? t('daily_diary.link_incident', { defaultValue: 'Link a safety incident (optional)' })
                   : t('daily_diary.link_inspection', { defaultValue: 'Link a quality inspection (optional)' })}
               </label>
               <select
+                id={sourceSelectId}
                 value={sourceRef}
                 onChange={(e) => setSourceRef(e.target.value)}
                 className={`oe-select ${inputCls}`}
@@ -2570,7 +2578,10 @@ function RealitySection({
               </div>
               {c.point_count_estimate && (
                 <p className="mt-0.5 text-xs text-content-secondary">
-                  {c.point_count_estimate.toLocaleString(getNumberLocale())} pts
+                  {t('daily_diary.points_short', {
+                    defaultValue: '{{points}} pts',
+                    points: c.point_count_estimate.toLocaleString(getNumberLocale()),
+                  })}
                 </p>
               )}
             </li>
@@ -3417,7 +3428,7 @@ function ManualWeatherModal({
   const { t } = useTranslation();
   const qc = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
-  const isImperial = usePreferencesStore((s) => s.measurementSystem) === 'imperial';
+  const wx = useWeatherUnits();
   const [temperature, setTemperature] = useState('');
   const [humidity, setHumidity] = useState('');
   const [wind, setWind] = useState('');
@@ -3437,10 +3448,10 @@ function ManualWeatherModal({
         // Anchor the reading to the diary's local calendar day.
         captured_at: `${diaryDate}T${nowLocalISO().slice(11)}`,
         source: 'manual',
-        temperature_c: tempVal ? (isImperial ? String(Math.round(((parseFloat(tempVal) - 32) * 5 / 9) * 10) / 10) : tempVal) : undefined,
+        temperature_c: tempVal ? wx.toStored('temperature', tempVal) : undefined,
         humidity_pct: humidity.trim() || undefined,
-        wind_speed_kmh: windVal ? (isImperial ? String(Math.round((parseFloat(windVal) / 0.621371) * 10) / 10) : windVal) : undefined,
-        precipitation_mm: precipVal ? (isImperial ? String(Math.round((parseFloat(precipVal) * 25.4) * 10) / 10) : precipVal) : undefined,
+        wind_speed_kmh: windVal ? wx.toStored('wind', windVal) : undefined,
+        precipitation_mm: precipVal ? wx.toStored('precipitation', precipVal) : undefined,
         conditions_text: conditions.trim() || undefined,
       });
       qc.invalidateQueries({ queryKey: ['daily-diary', 'weather'] });
@@ -3482,7 +3493,7 @@ function ManualWeatherModal({
             step="0.1"
             value={temperature}
             onChange={(e) => setTemperature(e.target.value)}
-            placeholder={isImperial ? '°F' : '°C'}
+            placeholder={wx.label('temperature')}
             className={`oe-input ${inputCls}`}
           />
         </WideModalField>
@@ -3504,7 +3515,7 @@ function ManualWeatherModal({
             step="0.1"
             value={wind}
             onChange={(e) => setWind(e.target.value)}
-            placeholder={isImperial ? 'mph' : 'km/h'}
+            placeholder={wx.label('wind')}
             className={`oe-input ${inputCls}`}
           />
         </WideModalField>
@@ -3515,7 +3526,7 @@ function ManualWeatherModal({
             step="0.1"
             value={precip}
             onChange={(e) => setPrecip(e.target.value)}
-            placeholder={isImperial ? 'in' : 'mm'}
+            placeholder={wx.label('precipitation')}
             className={`oe-input ${inputCls}`}
           />
         </WideModalField>
@@ -3604,7 +3615,10 @@ function DroneSurveyModal({
             type="text"
             value={droneModel}
             onChange={(e) => setDroneModel(e.target.value)}
-            placeholder="e.g. DJI Mavic 3 Enterprise"
+            placeholder={t('daily_diary.drone_model_placeholder', {
+              defaultValue: 'e.g. {{model}}',
+              model: 'DJI Mavic 3 Enterprise',
+            })}
             className={`oe-input ${inputCls}`}
           />
         </WideModalField>

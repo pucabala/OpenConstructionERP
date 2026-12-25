@@ -45,7 +45,7 @@ from pathlib import Path
 from statistics import mean as _mean
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
@@ -82,12 +82,14 @@ from app.core.demo_heavy import require_heavy_allowed
 from app.core.host_disclosure import without_host_fields
 from app.core.i18n import get_locale
 from app.core.rate_limiter import ai_limiter, upload_limiter
+from app.core.upload_limits import read_upload_limited
 from app.core.validation.messages import translate
 from app.dependencies import (
     CurrentUserId,
     OptionalUserPayload,
     RequirePermission,
     SessionDep,
+    accessible_project_ids,
     verify_project_access,
 )
 from app.modules.takeoff.manifest_verifier import (
@@ -101,6 +103,7 @@ from app.modules.takeoff.manifest_verifier import (
     verify_downloaded_file,
 )
 from app.modules.takeoff.models import CadExtractionSession
+from app.modules.takeoff.ocr_router import router as ocr_router
 from app.modules.takeoff.schemas import (
     AiTakeoffRunResponse,
     CarryOverRequest,
@@ -121,9 +124,11 @@ from app.modules.takeoff.schemas import (
     PlanReadMetaResponse,
     PlanReadRequest,
     ProposalQueueResponse,
+    QuantityNotesResponse,
     RecognizeResponse,
     ScaleDetectionResponse,
     SimilarSymbolsResponse,
+    TagCountsResponse,
     TakeoffCompareResponse,
     TakeoffMeasurementBulkCreate,
     TakeoffMeasurementCreate,
@@ -131,7 +136,15 @@ from app.modules.takeoff.schemas import (
     TakeoffMeasurementSummary,
     TakeoffMeasurementUpdate,
 )
-from app.modules.takeoff.service import TakeoffService, _max_upload_bytes, no_text_layer_info
+from app.modules.takeoff.service import (
+    TakeoffService,
+    _max_upload_bytes,
+    _takeoff_documents_dir,
+    no_text_layer_info,
+    parse_queue_ahead,
+    processing_is_stale,
+    stage_upload_stream,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +154,12 @@ logger = logging.getLogger(__name__)
 maybe_warn_disabled()
 
 router = APIRouter(tags=["takeoff"])
+router.include_router(ocr_router)
+
+# AI takeoff pipeline (profiles, runs, review): own file, mounted here.
+from app.modules.takeoff.ai_pipeline_router import router as _ai_pipeline_router  # noqa: E402
+
+router.include_router(_ai_pipeline_router)
 
 
 # ── Converter status ─────────────────────────────────────────────────────
@@ -1406,7 +1425,6 @@ async def uninstall_converter(
 
 # ── CAD quantity extraction (no AI) ──────────────────────────────────────
 
-MAX_CAD_SIZE = 500 * 1024 * 1024  # 500 MB
 
 _SUPPORTED_CAD_EXTS = {"rvt", "ifc", "dwg", "rfa", "dxf"}
 
@@ -1484,7 +1502,7 @@ async def cad_extract(
         except ConverterUnavailableError as exc:
             raise HTTPException(status_code=400, detail=converter_error_detail(exc)) from exc
 
-    content = await file.read()
+    content = await read_upload_limited(file, "model", what="Drawing")
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
@@ -1751,7 +1769,7 @@ async def cad_columns(
         except ConverterUnavailableError as exc:
             raise HTTPException(status_code=400, detail=converter_error_detail(exc)) from exc
 
-    content = await file.read()
+    content = await read_upload_limited(file, "model", what="Drawing")
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
@@ -3689,38 +3707,30 @@ async def upload_document(
             detail=f"Only PDF files are supported, got .{ext}",
         )
 
-    # Bounded read: pull at most cap+1 bytes so a multi-GB upload can never be
-    # fully materialised in the API process. Reading cap+1 lets us detect an
-    # over-cap file (len > cap) while capping our in-memory footprint to the
-    # allowed maximum. The service re-checks the same cap (defence in depth).
-    cap = _max_upload_bytes()
-    content = await file.read(cap + 1)
-    if len(content) > cap:
-        raise HTTPException(
-            status_code=413,
-            detail=(
-                f"PDF file is too large (over {cap // 1024 // 1024} MB). This "
-                "deployment caps takeoff uploads; raise the limit by setting "
-                "OE_TAKEOFF_MAX_UPLOAD_MB on the server."
-            ),
-        )
+    # Stream to disk in bounded chunks: a large PDF is never one bytes object
+    # in the API process, and an over-cap upload is cut off while it arrives.
+    staged = await stage_upload_stream(file, _takeoff_documents_dir(), _max_upload_bytes())
+    try:
+        # Magic byte check - every legitimate PDF starts with "%PDF-".
+        # Block JPGs/HTML/other files that have been renamed to .pdf to bypass
+        # the extension check (security finding from QA report).
+        with staged.open("rb") as fh:
+            head = fh.read(5)
+        if head != b"%PDF-":
+            raise HTTPException(
+                status_code=400,
+                detail="File does not appear to be a valid PDF (missing %PDF- header)",
+            )
 
-    # Magic byte check - every legitimate PDF starts with "%PDF-".
-    # Block JPGs/HTML/other files that have been renamed to .pdf to bypass
-    # the extension check (security finding from QA report).
-    if not content.startswith(b"%PDF-"):
-        raise HTTPException(
-            status_code=400,
-            detail="File does not appear to be a valid PDF (missing %PDF- header)",
+        doc = await service.upload_document(
+            filename=file.filename,
+            size_bytes=staged.stat().st_size,
+            owner_id=user_id,
+            project_id=project_id,
+            staged_path=staged,
         )
-
-    doc = await service.upload_document(
-        filename=file.filename,
-        content=content,
-        size_bytes=len(content),
-        owner_id=user_id,
-        project_id=project_id,
-    )
+    finally:
+        staged.unlink(missing_ok=True)
 
     # Cross-link: create Document record so takeoff PDFs appear in
     # Documents hub.  Uses the ORM Document model directly so the row
@@ -3737,7 +3747,7 @@ async def upload_document(
                 name=file.filename,
                 description="Takeoff document",
                 category="drawing",
-                file_size=len(content),
+                file_size=doc.size_bytes,
                 mime_type="application/pdf",
                 file_path=doc.file_path or "",
                 version=1,
@@ -3755,6 +3765,7 @@ async def upload_document(
             logger.exception("Failed to cross-link takeoff document to Documents hub")
 
     no_text_count, no_text_pages = no_text_layer_info(doc)
+
     return {
         "id": str(doc.id),
         "filename": doc.filename,
@@ -3982,17 +3993,28 @@ async def list_documents(
                 detail="Invalid project_id (must be a UUID)",
             ) from exc
         await verify_project_access(pid, str(user_id), session)
-    docs = await service.list_documents(user_id, project_id=project_id)
+        visible = None
+    else:
+        visible = await accessible_project_ids(session, str(user_id), live_only=True)
+    docs = await service.list_documents(user_id, project_id=project_id, visible_project_ids=visible)
     rows: list[dict[str, Any]] = []
     for d in docs:
         no_text_count, no_text_pages = no_text_layer_info(d)
+        meta = d.metadata_ or {}
+        doc_status = "error" if processing_is_stale(d) else d.status
         rows.append(
             {
                 "id": str(d.id),
                 "filename": d.filename,
                 "pages": d.pages,
                 "size_bytes": d.size_bytes,
-                "status": d.status,
+                "status": doc_status,
+                # Live state of a document still parsing, or why it failed.
+                "stage": meta.get("stage"),
+                "processing_started_at": meta.get("parse_started_at") or meta.get("processing_started_at"),
+                # Parses before this one on a one-parse-at-a-time server ("queued, 2 ahead").
+                "queue_ahead": parse_queue_ahead(d.id) if doc_status == "processing" else None,
+                "error_code": "interrupted" if doc_status != d.status else meta.get("error_code"),
                 "uploaded_at": d.created_at.isoformat() if d.created_at else None,
                 # 8.2.0: how many pages have no text layer (likely scanned).
                 "pages_without_text": no_text_count,
@@ -4090,7 +4112,40 @@ async def update_document_page_scales(
     updated = await service.set_document_page_scales(doc_id, data.page_scales)
     if updated is None:
         raise HTTPException(status_code=404, detail=translate("errors.document_not_found", locale=get_locale()))
-    return {"id": str(updated.id), "page_scales": updated.page_scales}
+    # Rows re-derived by this calibration, so the viewer shows what is stored
+    # instead of keeping the values it computed before the change.
+    rescaled = [
+        {
+            "id": str(m.id),
+            "measurement_value": float(m.measurement_value) if m.measurement_value is not None else None,
+            "volume": float(m.volume) if m.volume is not None else None,
+            "perimeter": float(m.perimeter) if m.perimeter is not None else None,
+            "scale_pixels_per_unit": m.scale_pixels_per_unit,
+            "scale_id": m.scale_id,
+            "version": int(m.version or 1),
+        }
+        for m in getattr(service, "last_rescaled", [])
+    ]
+    return {"id": str(updated.id), "page_scales": updated.page_scales, "rescaled": rescaled}
+
+
+@router.get(
+    "/documents/{doc_id}/scale-validation/",
+    dependencies=[Depends(RequirePermission("takeoff.read"))],
+)
+async def validate_document_scales(
+    doc_id: str,
+    user_id: CurrentUserId = None,  # type: ignore[assignment]
+    service: TakeoffService = Depends(_get_service),
+    session: SessionDep = None,  # type: ignore[assignment]
+) -> dict[str, Any]:
+    """Validation rules for a document's scales: uncalibrated pages and annotation mismatches."""
+    doc = await service.get_document(doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail=translate("errors.document_not_found", locale=get_locale()))
+    await _verify_takeoff_doc_access(doc, str(user_id) if user_id else "", session)
+    issues = await service.validate_scales(doc_id)
+    return {"document_id": doc_id, "issues": issues, "ok": not any(i["severity"] == "error" for i in issues)}
 
 
 # ── Extract tables ────────────────────────────────────────────────────────
@@ -4524,6 +4579,7 @@ async def similar_symbols(
     seed_x: float = Query(..., description="X of the clicked point, in PDF points"),
     seed_y: float = Query(..., description="Y of the clicked point, in PDF points"),
     page: int = Query(1, ge=1, description="1-indexed page to search"),
+    all_pages: bool = Query(False, description="Also match the clicked symbol on every other page"),
     service: TakeoffService = Depends(_get_service),
 ) -> SimilarSymbolsResponse:
     """Find every symbol matching the one under the clicked point (count by example).
@@ -4541,8 +4597,92 @@ async def similar_symbols(
     # Same IDOR gate as recognize - a document's geometry is as sensitive as its text.
     await _verify_takeoff_doc_access(doc, str(user_id) if user_id else "", session)
 
-    result = await service.find_similar_symbols(doc_id, page, seed_x, seed_y, user_id=str(user_id) if user_id else "")
+    result = await service.find_similar_symbols(
+        doc_id, page, seed_x, seed_y, user_id=str(user_id) if user_id else "", all_pages=all_pages
+    )
     return SimilarSymbolsResponse(**result)
+
+
+_MAX_SCHEDULE_BYTES = 10 * 1024 * 1024
+
+
+def _schedule_rows_from_upload(filename: str, data: bytes) -> list[list[object]]:
+    """Rows of the first sheet of an .xlsx, or of a .csv schedule."""
+    name = filename.lower()
+    if name.endswith(".csv"):
+        import csv  # noqa: PLC0415
+        import io  # noqa: PLC0415
+
+        text = data.decode("utf-8-sig", errors="replace")
+        return [list(r) for r in csv.reader(io.StringIO(text))]
+    if name.endswith(".xlsx"):
+        import io  # noqa: PLC0415
+
+        from openpyxl import load_workbook  # noqa: PLC0415
+
+        wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        try:
+            ws = wb.worksheets[0]
+            return [list(r) for _, r in zip(range(5000), ws.iter_rows(values_only=True), strict=False)]
+        finally:
+            wb.close()
+    raise HTTPException(status_code=422, detail=translate("errors.takeoff_schedule_file_type", locale=get_locale()))
+
+
+@router.post(
+    "/documents/{doc_id}/tag-counts/",
+    response_model=TagCountsResponse,
+    # With persist=true each tag is stored as a proposal, so it is gated as a create.
+    dependencies=[Depends(RequirePermission("takeoff.create"))],
+)
+async def tag_counts(
+    doc_id: str,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    pattern: str = Form("", max_length=200, description="Tag text, or a regular expression when regex is true"),
+    regex: bool = Form(False),
+    pages: str = Form("", description="Comma-separated 1-indexed pages; empty searches every page"),
+    schedule_page: int | None = Form(None, ge=1, description="Page holding the schedule table"),
+    persist: bool = Form(False, description="Store each tag as a proposed count measurement"),
+    schedule_file: UploadFile | None = File(None, description="Schedule as .xlsx or .csv"),
+    service: TakeoffService = Depends(_get_service),
+) -> TagCountsResponse:
+    """Count text tags (e.g. plant or fixture codes) and reconcile them with a schedule.
+
+    Reads the PDF text layer, counts every tag with a per-tag subtotal, reads
+    the schedule from a page of the PDF or an uploaded spreadsheet and flags
+    every code whose drawing count differs from the scheduled quantity.
+    """
+    doc = await service.get_document(doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail=translate("errors.document_not_found", locale=get_locale()))
+    await _verify_takeoff_doc_access(doc, str(user_id) if user_id else "", session)
+
+    try:
+        page_list = sorted({int(p) for p in pages.split(",") if p.strip()}) or None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="pages must be comma-separated page numbers") from None
+
+    rows = None
+    if schedule_file is not None and schedule_file.filename:
+        data = await schedule_file.read(_MAX_SCHEDULE_BYTES + 1)
+        if len(data) > _MAX_SCHEDULE_BYTES:
+            raise HTTPException(
+                status_code=413, detail=translate("errors.takeoff_schedule_too_large", locale=get_locale())
+            )
+        rows = _schedule_rows_from_upload(schedule_file.filename, data)
+
+    result = await service.count_text_tags(
+        doc_id,
+        pattern=pattern,
+        regex=regex,
+        pages=page_list,
+        schedule_page=schedule_page,
+        schedule_rows=rows,
+        persist=persist,
+        user_id=str(user_id) if user_id else "",
+    )
+    return TagCountsResponse(**result)
 
 
 # ── Proposal review queue ──────────────────────────────────────────────────
@@ -4628,6 +4768,9 @@ async def detect_scale(
     user_id: CurrentUserId,
     session: SessionDep,
     service: TakeoffService = Depends(_get_service),
+    page: int | None = Query(None, ge=1, le=100_000, description="Decide for this 1-based page only"),
+    human_ratio: float | None = Query(None, gt=0, le=100_000, description="Ratio of an existing manual calibration"),
+    ai: bool = Query(False, description="Also ask the configured vision model for this page (explicit user action)"),
 ) -> ScaleDetectionResponse:
     """Detect an explicit drawing scale from the document's text layer.
 
@@ -4645,7 +4788,36 @@ async def detect_scale(
     # Audit B5 - IDOR: a document's text layer is as sensitive as its content.
     await _verify_takeoff_doc_access(doc, str(user_id) if user_id else "", session)
 
-    result = await service.detect_scale_from_text(doc_id)
+    vision_call = None
+    skip_note: str | None = None
+    if ai and page is not None:
+        from app.core.ai.pricing import estimate_cost_usd
+        from app.modules.ai import tenant_settings as _ai_settings
+        from app.modules.takeoff import scale_vision
+        from app.modules.takeoff.repository import AiTakeoffRunRepository
+        from app.modules.takeoff.service import _takeoff_ai_max_cost_usd
+
+        try:
+            resolved = await _ai_settings.resolve_for_user(session, str(user_id))
+        except Exception:  # noqa: BLE001 - no provider is a normal state; the vision layer is skipped
+            resolved = None
+        if resolved is not None:
+            # Same budget as AI takeoff runs: the provider cap, else the takeoff AI env cap.
+            cap = resolved.cost_cap_usd if resolved.cost_cap_usd is not None else _takeoff_ai_max_cost_usd()
+            spent = await AiTakeoffRunRepository(session).rolling_spend_usd(_uuid.UUID(str(user_id)))
+            est = float(estimate_cost_usd(resolved.model, scale_vision.PREFLIGHT_TOKENS))
+            if spent + est > cap:
+                skip_note = "cost_cap"
+            else:
+                vision_call = scale_vision.make_call(resolved)
+    result = await service.detect_scale_from_text(
+        doc_id,
+        page=page,
+        human_ratio=human_ratio,
+        vision_call=vision_call,
+        vision_requested=ai,
+        vision_skip_note=skip_note,
+    )
     return ScaleDetectionResponse(**result)
 
 
@@ -4864,12 +5036,19 @@ def _measurement_to_response(item: object) -> TakeoffMeasurementResponse:
         perimeter=item.perimeter,  # type: ignore[attr-defined]
         count_value=item.count_value,  # type: ignore[attr-defined]
         scale_pixels_per_unit=item.scale_pixels_per_unit,  # type: ignore[attr-defined]
+        scale_source=getattr(item, "scale_source", None),
+        scale_id=getattr(item, "scale_id", None),
+        version=int(getattr(item, "version", 1) or 1),
+        is_deduction=bool(getattr(item, "is_deduction", False)),
         linked_boq_position_id=item.linked_boq_position_id,  # type: ignore[attr-defined]
         drawing_document_id=getattr(item, "drawing_document_id", None),
         drawing_sheet_id=getattr(item, "drawing_sheet_id", None),
         drawing_number=getattr(item, "drawing_number", None),
         drawing_title=getattr(item, "drawing_title", None),
         drawing_revision=getattr(item, "drawing_revision", None),
+        source=getattr(item, "source", None),
+        review_status=getattr(item, "review_status", None),
+        confidence=getattr(item, "confidence", None),
         metadata=getattr(item, "metadata_", {}),  # type: ignore[attr-defined]
         created_by=item.created_by,  # type: ignore[attr-defined]
         created_at=item.created_at,  # type: ignore[attr-defined]
@@ -5032,6 +5211,7 @@ async def carry_over_measurements(
         measurement_ids=body.measurement_ids,
         align=body.align,
         page_map=body.page_map,
+        use_geometry=body.use_geometry,
     )
     return CarryOverResponse(**result)
 
@@ -5058,6 +5238,7 @@ async def preview_carry_over(
         body.to_document_id,
         align=body.align,
         page_map=body.page_map,
+        use_geometry=body.use_geometry,
     )
     return CarryPreviewResponse(**result)
 
@@ -5483,3 +5664,69 @@ async def create_boq_position_from_measurement(
         quantity=quantity,
         measurement=_measurement_to_response(existing),
     )
+
+
+# ── Quantities written on the drawing (read-only, nothing is stored) ───────
+
+
+@router.get(
+    "/documents/{doc_id}/quantity-notes/",
+    response_model=QuantityNotesResponse,
+    dependencies=[Depends(RequirePermission("takeoff.read"))],
+)
+async def quantity_notes(
+    doc_id: str,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    service: TakeoffService = Depends(_get_service),
+    max_pages: int | None = Query(None, ge=1, le=10_000),
+) -> QuantityNotesResponse:
+    """Quantities the designer printed on the sheets ("DRIVEWAY 375 SF"), for the estimator to confirm."""
+    import asyncio
+
+    from app.core.storage import is_within_safe_root
+    from app.modules.takeoff.quantity_notes import extract_quantity_notes
+    from app.modules.takeoff.service import _find_existing_takeoff_pdf
+
+    doc = await service.get_document(doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail=translate("errors.document_not_found", locale=get_locale()))
+    await _verify_takeoff_doc_access(doc, str(user_id) if user_id else "", session)
+
+    file_path = _find_existing_takeoff_pdf(doc_id)
+    if file_path is None and doc.file_path:
+        candidate = Path(doc.file_path).resolve()
+        if candidate.is_file() and not candidate.is_symlink():
+            file_path = candidate
+    if file_path is None or not is_within_safe_root(file_path):
+        raise HTTPException(status_code=404, detail="PDF file not found on disk")
+    try:
+        pages = await asyncio.to_thread(extract_quantity_notes, file_path, max_pages)
+    except Exception as exc:
+        logger.warning("takeoff.quantity_notes failed for %s: %s", doc_id, exc)
+        pages = []
+    return QuantityNotesResponse(document_id=doc_id, pages=pages)  # type: ignore[arg-type]
+
+
+from app.modules.takeoff.materials_router import router as _materials_router  # noqa: E402
+
+router.include_router(_materials_router, prefix="/materials")
+
+# Symbol search lives in its own router file; included last so the shared helpers above exist.
+from app.modules.takeoff.vector_router import router as _vector_router  # noqa: E402
+
+router.include_router(_vector_router)
+
+from app.modules.takeoff.revision_router import router as _revision_router  # noqa: E402
+
+router.include_router(_revision_router)
+
+# Import / export endpoints live in their own module; this is the single mount point.
+from app.modules.takeoff.io_router import io_router as _io_router  # noqa: E402
+
+router.include_router(_io_router)
+
+# Schedule reader routes live in their own file; mounted here so they share the module prefix.
+from app.modules.takeoff.schedules.router import router as _schedules_router  # noqa: E402
+
+router.include_router(_schedules_router)

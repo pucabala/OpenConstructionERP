@@ -20,19 +20,29 @@ export interface BoqColumnPrefs {
 export const BOQ_PICKER_COLUMNS = [
   { id: 'classification', labelKey: 'boq.classification', fallback: 'Code' },
   { id: 'unit', labelKey: 'boq.unit', fallback: 'Unit' },
+  { id: 'net_quantity', labelKey: 'boq.net_quantity', fallback: 'Net qty' },
+  { id: 'quantity_factor', labelKey: 'boq.quantity_factor', fallback: 'Factor' },
   { id: 'quantity', labelKey: 'boq.quantity', fallback: 'Qty' },
   { id: 'unit_rate', labelKey: 'boq.unit_rate', fallback: 'Unit Rate' },
   { id: 'net_cost_rate', labelKey: 'boq.net_cost_rate', fallback: 'Net Cost' },
   { id: 'target_rate', labelKey: 'boq.target_rate', fallback: 'Target' },
   { id: 'sale_rate', labelKey: 'boq.sale_rate', fallback: 'Sale Rate' },
   { id: 'total', labelKey: 'boq.total', fallback: 'Total' },
+  { id: 'thumbnail', labelKey: 'boq.thumbnail.column', fallback: 'Image' },
 ] as const;
 
 /** Columns a person must always be able to see: a bill without them is unreadable. */
 export const BOQ_ALWAYS_SHOWN = ['quantity', 'unit', 'total'] as const;
 
 /** Columns the grid hides until asked; every other picker column starts shown. */
-export const BOQ_HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set(['net_cost_rate', 'target_rate', 'sale_rate']);
+export const BOQ_HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([
+  'net_cost_rate',
+  'target_rate',
+  'sale_rate',
+  'thumbnail',
+  'net_quantity',
+  'quantity_factor',
+]);
 
 export interface PickerEntry {
   id: string;

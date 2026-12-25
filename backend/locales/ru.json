@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "В таблице {table} есть строка заголовка.",
   "document_tables.rules.header_fail": "В таблице {table} нет строки заголовка; столбцы пронумерованы.",
   "costs.catalog_name_unavailable": "Это имя нельзя использовать для нового каталога. Выберите другое имя.",
+  "costs.region_outside_catalog": "Регион позиции в каталоге должен совпадать с регионом самого каталога.",
+  "takeoff.proposal_not_accepted": "Примите это предложенное измерение, прежде чем вносить его в ведомость.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Open-source сметное дело"
@@ -187,7 +189,25 @@
         "empty": "Две сметы идентичны.",
         "total": "Итого"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Уровни КП: разбивка затрат по уровням",
+      "title_positions": "Уровни КП по позициям",
+      "tier_low": "Низкий уровень",
+      "tier_mid": "Средний уровень",
+      "tier_high": "Высокий уровень",
+      "cat_material_main": "Основные материалы",
+      "cat_material_auxiliary": "Вспомогательные материалы",
+      "cat_labour": "Труд",
+      "cat_equipment": "Механизмы",
+      "cat_subcontract": "Субподряд",
+      "cat_site_costs": "Расходы на площадке",
+      "cat_markups": "Наценки и налоги",
+      "cat_other": "Прочее и нераспределённое",
+      "col_category": "Категория затрат",
+      "empty": "В этих сметах нет позиций с расценками."
+    },
+    "markup_negative_percentage": "Отрицательный процент допустим только в строке корректировки предложения (предложение ниже расценок)."
   },
   "costs": {
     "title": "База расценок",
@@ -408,7 +428,11 @@
     "committed": "Обязательства",
     "actual": "Факт",
     "forecast": "Прогноз",
-    "variance": "Отклонение"
+    "variance": "Отклонение",
+    "errors": {
+      "payment_settles_nothing": "Этот платёж ничего не погасит: по счёту ничего не осталось к оплате, либо сумма и удержание равны нулю.",
+      "claim_not_found": "Промежуточный акт не найден"
+    }
   },
   "procurement": {
     "title": "Закупки",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Субподрядчик",
       "type_kickoff": "Стартовое",
       "type_closeout": "Сдача объекта",
-      "type_commercial": "Коммерческое"
+      "type_commercial": "Коммерческое",
+      "meeting_status": "Статус:",
+      "col_name": "Имя",
+      "col_company": "Компания",
+      "attendee_present": "Присутствует",
+      "attendee_absent": "Отсутствует",
+      "attendee_excused": "Уважительная причина",
+      "meeting_status_draft": "Черновик",
+      "meeting_status_scheduled": "Запланировано",
+      "meeting_status_in_progress": "Идёт",
+      "meeting_status_completed": "Завершено",
+      "meeting_status_cancelled": "Отменено"
     }
   },
   "inspections": {
@@ -1139,7 +1174,9 @@
         "item_notes": "Примечания",
         "sig_issued": "Выдано",
         "sig_received": "Получено",
-        "register_filename": "reestr-peredatochnyh-vedomostej"
+        "register_filename": "reestr-peredatochnyh-vedomostej",
+        "item_document": "Документ",
+        "item_revision": "Изм."
       },
       "labels": {
         "status": {
@@ -1410,7 +1447,9 @@
         "offer_licence": "№ лицензии",
         "offer_subtotal": "Промежуточный итог {name}",
         "offer_net_total": "Итого нетто",
+        "offer_rounding": "Округление",
         "offer_tax_on": "{label} {rate}% от {base}",
+        "offer_inclusions": "Включено в стоимость",
         "offer_exclusions": "Исключения",
         "offer_assumptions": "Допущения",
         "offer_preliminaries": "Подготовительные работы",
@@ -1421,6 +1460,10 @@
         "offer_signing": "При подписании",
         "offer_completion": "По завершении",
         "offer_days_after": "{days} дн. после {event}",
+        "offer_on_acceptance": "При приёмке работ",
+        "offer_days_after_acceptance": "Через {days} дн. после приёмки работ",
+        "offer_on_activity": "После связанной работы",
+        "offer_days_after_activity": "Через {days} дн. после связанной работы",
         "ai_generated": "Создано ИИ",
         "drawing": "Чертёж",
         "cost_estimate": "СМЕТНЫЙ РАСЧЁТ",
@@ -1463,6 +1506,7 @@
         "tax_included_in_prices": "{tax} включён в цены",
         "client": "Заказчик",
         "client_address": "Адрес заказчика",
+        "client_tax_id": "ИНН заказчика",
         "project_number": "Номер проекта",
         "payment_terms": "Условия оплаты"
       }
@@ -1582,7 +1626,10 @@
         "footer": "Этот PDF содержит встроенный электронный счёт по EN 16931 (Factur-X / ZUGFeRD). Действующим документом является встроенный XML.",
         "date_format": "%d.%m.%Y",
         "decimal_separator": ",",
-        "group_separator": " "
+        "group_separator": " ",
+        "doc_title_credit_note": "КРЕДИТ-НОТА",
+        "vat_group": "НДС {category} {rate}% с {basis}",
+        "vat_exemption": "Основание освобождения от НДС: {value}"
       }
     },
     "furniture": {
@@ -1802,6 +1849,224 @@
           "none": "Нет"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Заявка и свидетельство на оплату",
+        "doc_title": "Заявка на оплату (порядок строк G702/G703)",
+        "notice": "Нумерация в порядке строк G702/G703. Это не опубликованная форма AIA.",
+        "contractor_statement": "Подрядчик подтверждает, что в этой заявке показаны выполненные работы и хранимые материалы на конец указанного периода по договорным ценам, что субподрядчики и поставщики получили свою долю прежних платежей, и просит оплатить сумму по строке 8.",
+        "certifier_statement": "Проверяющий сверил эту заявку с ходом работ на площадке и представленными документами и рекомендует оплатить подтверждённую сумму. Подпись не меняет прав и обязанностей по договору.",
+        "signature": "Подпись",
+        "name_and_title": "Фамилия и должность",
+        "date": "Дата",
+        "notary_state": "Штат / округ",
+        "notary_sworn": "Заверено мной",
+        "notary_public": "Нотариус",
+        "notary_commission": "Срок полномочий истекает",
+        "change_previous": "Утверждено в прошлых периодах",
+        "change_this_period": "Утверждено в этом периоде",
+        "change_later": "Утверждено после конца периода",
+        "change_undated": "Без даты утверждения в учёте",
+        "project": "Проект",
+        "project_address": "Адрес проекта",
+        "owner": "Заказчик",
+        "contractor": "Подрядчик",
+        "architect": "Архитектор / инженер",
+        "contract": "Договор",
+        "application_no": "Заявка №",
+        "application_date": "Дата заявки",
+        "period_from": "Период с",
+        "period_to": "Период по",
+        "contract_date": "Дата договора",
+        "currency": "Валюта",
+        "line_1": "1. Первоначальная сумма договора",
+        "line_2": "2. Чистое изменение по заказам на изменение",
+        "line_3": "3. Сумма договора на дату (1 + 2)",
+        "line_4": "4. Всего выполнено и сохранено на дату",
+        "line_5": "5. Удержание",
+        "line_5a": "а. с выполненных работ",
+        "line_5b": "б. с хранимых материалов",
+        "line_6": "6. Всего заработано за вычетом удержания (4 - 5)",
+        "line_7": "7. За вычетом прежних свидетельств на оплату",
+        "line_8": "8. Текущая сумма к оплате",
+        "line_9": "9. Остаток к завершению с учётом удержания",
+        "change_orders": "Заказы на изменение",
+        "additions": "Добавления",
+        "deductions": "Вычеты",
+        "totals": "Итого",
+        "net_change_line2": "Чистое изменение (строка 2)",
+        "net_change": "Чистое изменение",
+        "schedule_note": "Ведомость объёмов работ в сумме даёт {total}, это {difference} от строки 3.",
+        "certification": "Свидетельство",
+        "notary": "Нотариус",
+        "certified_by": "Подтвердил",
+        "certified_on": "Подтверждено",
+        "architect_certified": "Подтверждено архитектором",
+        "owner_certified": "Подтверждено заказчиком",
+        "amount_certified": "Подтверждённая сумма",
+        "continuation_sheet": "Ведомость продолжения",
+        "col_item": "Поз.",
+        "col_description": "Описание работ",
+        "col_scheduled": "Плановая стоимость",
+        "col_previous": "Из прошлых периодов",
+        "col_this_period": "Этот период",
+        "col_stored": "Хранится",
+        "col_total_completed": "Всего выполнено",
+        "col_balance": "Остаток к завершению",
+        "col_retainage": "Удержание",
+        "col_retainage_work": "I, с выполненных работ",
+        "col_retainage_stored": "I, с хранимых материалов",
+        "grand_total": "Всего",
+        "schedule_less_line3": "Ведомость объёмов за вычетом строки 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Пакет закрытия",
+        "default_title": "Цифровая передача и пакет закрытия",
+        "default_project": "Проект",
+        "project_type": "Тип проекта",
+        "built": "Сформирован",
+        "banner_ready": "ГОТОВО - выполнено {pct}% - все обязательные позиции проверены",
+        "banner_open": "Выполнено {pct}% - не закрыто обязательных позиций: {missing}",
+        "required_items": "Обязательных позиций",
+        "delivered": "Передано",
+        "checklist": "Чек-лист",
+        "col_item": "Позиция",
+        "col_status": "Статус",
+        "col_evidence": "Подтверждение",
+        "col_verified": "Проверено",
+        "outstanding": "Не закрытые обязательные позиции",
+        "name_punch": "Устранение замечаний",
+        "title_punch": "Подтверждение устранения замечаний",
+        "name_inspection": "Акты итоговой приёмки",
+        "title_inspection": "Акты итоговой приёмки",
+        "name_commissioning": "Акты пусконаладки",
+        "title_commissioning": "Акты испытаний и пусконаладки"
+      },
+      "labels": {
+        "status": {
+          "empty": "Пусто",
+          "bound": "Привязано",
+          "verified": "Проверено"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Оценка вариантов",
+        "sheet_trade": "По видам работ",
+        "title_appraisal": "Оценка вариантов проекта - {name}",
+        "file_prefix": "Оценка вариантов проекта",
+        "file_fallback": "оценка",
+        "meta_matrix": "Валюта сравнения: {ccy}    Базовый вариант: {baseline}    Вариантов: {count}    Сформировано: {generated}",
+        "section_options": "Варианты",
+        "h_no": "№",
+        "h_option": "Вариант",
+        "h_direct": "Прямые затраты",
+        "h_markups": "Надбавки",
+        "h_total": "Итого",
+        "h_delta": "Отклонение от базы",
+        "h_delta_pct": "Отклонение %",
+        "h_cost_m2": "Стоимость за м2",
+        "h_gfa": "Общая площадь (м2)",
+        "h_duration": "Срок (дни)",
+        "h_finish": "Окончание",
+        "h_delta_days": "Отклонение по срокам от базы, дн.",
+        "h_carbon": "Воплощённый углерод A1-A5 (кгCO2e)",
+        "h_carbon_m2": "Углерод на м2 (кгCO2e/м2)",
+        "h_elements": "Элементы",
+        "h_positions": "Позиции",
+        "h_validation": "Проверка",
+        "h_note": "Примечание",
+        "role_baseline": "База",
+        "role_recommended": "Рекомендуется",
+        "role_linked": "Связанная смета",
+        "no_options": "В этом наборе пока нет вариантов.",
+        "section_recommendation": "Рекомендация",
+        "recommended_option": "Рекомендуемый вариант",
+        "none": "Нет",
+        "confidence": "Уверенность (0-1)",
+        "basis": "Основание",
+        "fairness_heading": "Проверка сопоставимости: {status}",
+        "h_severity": "Серьёзность",
+        "h_check": "Проверка",
+        "fairness_ok": "OK",
+        "fairness_none": "Замечаний по сопоставимости нет.",
+        "title_trade": "Стоимость по видам работ - {name}",
+        "meta_trade": "Валюта сравнения: {ccy}    Видов работ: {count}    Сформировано: {generated}",
+        "section_trade": "Стоимость по видам работ (колонка на вариант)",
+        "h_trade": "Вид работ",
+        "h_classification": "Классификация",
+        "h_base_qty": "Объём базы",
+        "h_base_unit": "Ед. изм. базы",
+        "total": "ИТОГО",
+        "no_trade_rows": "Пока нет оценённых позиций ни в одном варианте.",
+        "unclassified": "Не классифицировано",
+        "reason.lowestCostPerM2": "Самая низкая стоимость за м2 среди оценённых вариантов.",
+        "reason.lowestTotal": "Самая низкая итоговая сумма среди оценённых вариантов.",
+        "reason.onlyOption": "Единственный оценённый вариант в наборе.",
+        "reason.none": "Ни один вариант не удалось оценить, поэтому рекомендации пока нет.",
+        "fairness.singleOption": "В наборе один вариант, сравнивать не с чем.",
+        "fairness.noBaseline": "Базовый вариант не выбран, поэтому отклонения не показаны.",
+        "fairness.unpricedOptions": "Вариантов без оценки: {count}, они считаются нулевыми.",
+        "fairness.mixedCurrencyOption": "Вариантов со смешанными валютами в собственной смете: {count}; каждая сумма пересчитана в валюту сравнения до суммирования, без смешивания.",
+        "fairness.comparisonCurrencyUnavailable": "Запрошенную валюту сравнения {requested} применить не удалось; суммы показаны в {used}.",
+        "fairness.missingGfa": "Хотя бы у одного оценённого варианта нет общей площади, поэтому его стоимость за м2 не показательна.",
+        "fairness.mixedGfa": "У вариантов разная общая площадь, поэтому стоимость за м2 читайте осторожно.",
+        "fairness.validationPending": "Ни один вариант ещё не проверен.",
+        "fairness.partialProgramme": "График привязан у {answered} из {total} вариантов, поэтому столбец срока не ранжирует весь набор.",
+        "fairness.partialCarbon": "Углеродный расчёт привязан у {answered} из {total} вариантов, поэтому столбец углерода не ранжирует весь набор."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Предупреждения",
+          "error": "Требует внимания",
+          "pending": "Ожидает"
+        },
+        "severity": {
+          "error": "Ошибка",
+          "warning": "Предупреждение",
+          "info": "Информация"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Вид работ",
+          "none": "Не классифицировано"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Передача {number}",
+        "heading": "СОПРОВОДИТЕЛЬНЫЙ ЛИСТ ПЕРЕДАЧИ",
+        "number": "Номер",
+        "subject": "Тема",
+        "reason": "Основание",
+        "sent_at": "Отправлено",
+        "status": "Статус",
+        "notes": "Примечания",
+        "items": "Позиции",
+        "recipients": "Получатели",
+        "no_items": "Позиций нет.",
+        "no_recipients": "Получателей нет.",
+        "col_kind": "Вид",
+        "col_name": "Название",
+        "col_version": "Версия",
+        "col_email": "Эл. почта",
+        "col_role": "Роль",
+        "generated_by": "Сформировано в OpenConstructionERP - Передача файлов."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Сформировано {timestamp}",
+        "no_data": "(нет данных)",
+        "no_rows": "(нет строк)"
+      }
     }
   },
   "cost_control": {
@@ -1977,7 +2242,8 @@
       "link_help": "Кнопка ниже открывает ведомость объёмов работ. Укажите единичные расценки онлайн, сохраняйте черновик в любой момент и отправьте предложение до окончания срока. Учётная запись не нужна.",
       "link_personal": "Эта ссылка предназначена только для вашей компании. Пожалуйста, не пересылайте её.",
       "cta": "Открыть ведомость и указать цены",
-      "no_link": "Пожалуйста, ознакомьтесь с документацией и пришлите предложение до указанного срока."
+      "no_link": "Пожалуйста, ознакомьтесь с документацией и пришлите предложение до указанного срока.",
+      "reminder": "Напоминание: срок подачи предложений приближается, а вашего предложения мы ещё не получили."
     },
     "notification_email": {
       "greeting": "Здравствуйте, {name}!",
@@ -2537,6 +2803,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Ключ API ИИ недействителен или истёк. Откройте Настройки > ИИ и обновите ключ API.",
       "model_outdated": "Имя модели ИИ устарело или недоступно. Откройте Настройки > ИИ и укажите актуальное имя модели.",
       "not_configured": "ИИ не настроен. Пожалуйста, добавьте API-ключ в Настройках."
     }
@@ -2878,6 +3145,7 @@
       "row": {
         "envelope": "Лимит бюджета",
         "demand": "Потребность",
+        "restricted_demand": "в том числе в проектах, которые вам недоступны",
         "gap": "Разрыв"
       }
     }
@@ -2912,5 +3180,71 @@
     "unassigned": "Замечание '{title}' открыто, исполнитель не назначен",
     "stale": "Замечание '{title}' создано {raised}; текущая ревизия — {current}",
     "urgent_no_due": "У срочного замечания '{title}' нет срока"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Этот лид уже преобразован.",
+    "portal_document_no_access": "У вас нет доступа к этому документу.",
+    "portal_document_file_missing": "Этого файла больше нет.",
+    "portal_document_file_gone": "Этот файл больше не хранится на сервере.",
+    "crm_stage_not_found": "Этап воронки не найден",
+    "crm_deal_created_closed": "Сделка создаётся открытой. Закройте её через Выиграна или Проиграна.",
+    "crm_closing_stage": "Открытая сделка не может стоять на этапе выигрыша или проигрыша. Используйте Выиграна или Проиграна.",
+    "portal_user_suspended": "Этот пользователь портала заблокирован. Сначала активируйте его снова.",
+    "portal_document_not_found": "Документ не найден",
+    "portal_handover_item_not_found": "Элемент передачи не найден",
+    "po_number_locked": "Заказ {number} в статусе {status}; его номер можно менять только пока он черновик.",
+    "po_number_taken": "Номер заказа '{number}' уже существует в этом проекте.",
+    "po_invoice_already_created": "Счёт {number} уже создан по заказу на закупку {po_number}. Откройте его в разделе «Финансы», а не создавайте повторно.",
+    "position_not_found": "Позиция не найдена",
+    "trade_template_unknown": "Неизвестный шаблон вида работ",
+    "layout_not_found": "Макет не найден",
+    "document_kind_unknown": "Неизвестный тип документа",
+    "chat_session_not_found": "Сессия чата не найдена",
+    "chat_message_not_found": "Сообщение чата не найдено",
+    "award_package_no_boq": "У пакета нет связанной ведомости объёмов (BOQ), в которую можно записать цены",
+    "award_package_status": "Пакет в статусе {status} нельзя присудить",
+    "award_bid_status": "Предложение в статусе {status} нельзя присудить",
+    "upload_lost": "Загруженный файл потерян. Отправьте файл повторно.",
+    "rfi_answer_via_respond": "Чтобы ответить на запрос (RFI), используйте действие «Ответить».",
+    "rfi_close_needs_response": "Нельзя закрыть запрос (RFI) без официального ответа.",
+    "rfi_close_bad_status": "Нельзя закрыть запрос (RFI) со статусом «{status}».",
+    "ncr_close_via_action": "Закрывайте акт о несоответствии (NCR) действием «Закрыть», а не изменением статуса.",
+    "submittal_submit_via_action": "Отправляйте документ на согласование действием «Отправить», а не изменением статуса.",
+    "diary_already_exists": "Дневник работ по проекту {project_id} за {diary_date} уже существует.",
+    "punch_reopen_reason_required": "Укажите, почему этот пункт открывается повторно.",
+    "bid_status_fixed_after_award": "Пакет тендера имеет статус {status}, поэтому статус выигравшего предложения больше нельзя изменить.",
+    "bid_has_no_price": "В этом предложении нет цены, поэтому его нельзя выбрать победителем.",
+    "change_order_link_other_project": "Связанный заказ на закупку или RFI относится к другому проекту.",
+    "locale_unsupported": "Язык '{locale_code}' недоступен. Выберите один из языков, предложенных в настройках.",
+    "timezone_unknown": "Часовой пояс '{zone}' неизвестен. Укажите имя IANA, например Europe/Berlin.",
+    "duplicate_record": "Такая запись уже существует. Измените значение, которое должно быть уникальным, или отредактируйте существующую запись.",
+    "validation_rules_not_loaded": "Правила проверки '{rule_set}' не загружены в этой установке.",
+    "propdev_payment_on_cancelled_schedule": "График платежей отменён, поэтому по его взносам нельзя зарегистрировать оплату.",
+    "timesheet_changed_concurrently": "Этот табель только что изменил другой пользователь. Обновите его, чтобы увидеть текущий статус.",
+    "document_revision_archived": "Документ находится в архиве. К архивным документам нельзя добавить новую ревизию.",
+    "attachment_too_large": "Вложение слишком большое (не более {max_mb} МБ).",
+    "transmittal_item_outside_project": "Позиция трансмиттала ссылается на документ или ревизию не из этого проекта.",
+    "permit_window_ended": "Срок действия этого наряда-допуска истёк. Оформите новый наряд-допуск на работы.",
+    "permit_self_approval": "Наряд-допуск не может утвердить тот, кто его запросил.",
+    "permit_jsa_other_project": "Связанный анализ безопасности работ относится к другому проекту.",
+    "gaeb_file_type_unsupported": "Неподдерживаемый тип файла. Загрузите файл GAEB XML (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Загруженный файл пуст.",
+    "ai_agents_project_halted": "Все агенты остановлены в этом проекте. Запуск невозможен.",
+    "ai_agents_run_already_applied": "Эти предложения уже применены к этой смете. Повторное применение продублирует каждую позицию.",
+    "photo_too_large": "Фото слишком большое (макс. {max_mb} МБ). Уменьшите изображение или загрузите его в меньшем разрешении.",
+    "user_not_found": "Пользователь не найден",
+    "form_template_archived": "Архивный шаблон нельзя заполнять.",
+    "calibration_tenant_write_required": "Изменение калибровки уровня организации требует права qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Код спецификации '{code}' уже существует",
+      "procured_no_delete": "Заказанную спецификацию нельзя удалить",
+      "positions_not_in_project": "Некоторые позиции не относятся к этому проекту",
+      "already_candidate": "Этот товар уже является кандидатом",
+      "reject_approved_candidate": "Сначала утвердите другого кандидата, затем отклоните этого",
+      "attachment_not_of_item": "Вложение не относится к этому товару",
+      "procure_needs_approval": "Отметить как заказанную можно только утверждённую спецификацию"
+    }
   }
 }

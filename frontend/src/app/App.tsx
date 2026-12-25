@@ -3,6 +3,7 @@
 import { landingPath } from '@/shared/lib/workPrefs';
 import { Suspense, lazy, useState, useCallback, useEffect, useLayoutEffect, useContext, createContext } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation, useMatch, useParams } from 'react-router-dom';
+import { AdvisorRedirect } from '@/features/erp-chat/AdvisorRedirect';
 import { AppLayout } from './layout';
 import { DashboardPage } from '@/features/dashboard';
 import { LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, AuthedHome } from '@/features/auth';
@@ -130,11 +131,11 @@ const CatalogPage = lazy(() =>
 const ProjectCataloguePage = lazy(() =>
   import('@/features/project-catalogue').then((m) => ({ default: m.ProjectCataloguePage }))
 );
-const AdvisorPage = lazy(() =>
-  import('@/features/ai/AdvisorPage').then((m) => ({ default: m.AdvisorPage }))
-);
 const ERPChatPage = lazy(() =>
   import('@/features/erp-chat/full-page/ChatFullPage')
+);
+const AgentProposalsPage = lazy(() =>
+  import('@/features/agent-proposals/AgentProposalsPage')
 );
 const ERPChatAdminStatsPage = lazy(() =>
   import('@/features/erp-chat/AdminStatsPage')
@@ -224,6 +225,9 @@ const CredentialsPage = lazy(() =>
 );
 const ProjectStaffingPage = lazy(() =>
   import('@/features/staffing/ProjectStaffingPage').then((m) => ({ default: m.ProjectStaffingPage }))
+);
+const RequirementSpecPage = lazy(() =>
+  import('@/features/requirement_spec/RequirementSpecPage').then((m) => ({ default: m.RequirementSpecPage }))
 );
 const EngineeringBriefPage = lazy(() =>
   import('@/features/engineering_brief/EngineeringBriefPage').then((m) => ({ default: m.EngineeringBriefPage }))
@@ -429,7 +433,7 @@ const UserManagementPage = lazy(() =>
 const TimelinePage = lazy(() =>
   import('@/features/timeline').then((m) => ({ default: m.TimelinePage }))
 );
-// Admin: read-only audit-log timeline (`audit.view` Manager+).
+// Admin only: read-only audit-log timeline.
 const AuditLogPage = lazy(() =>
   import('@/features/admin/AuditLogPage').then((m) => ({ default: m.AuditLogPage }))
 );
@@ -702,6 +706,7 @@ const EstimateArchivePage = lazy(() =>
 );
 const SealPage = lazy(() => import('@/features/estimate-archive').then((m) => ({ default: m.SealPage })));
 const WinLossPage = lazy(() => import('@/features/win-loss').then((m) => ({ default: m.WinLossPage })));
+const SolicitationsPage = lazy(() => import('@/features/solicitations').then((m) => ({ default: m.SolicitationsPage })));
 const NormsRegistryPage = lazy(() => import('@/features/norms-registry').then((m) => ({ default: m.NormsRegistryPage })));
 const VariationsPage = lazy(() =>
   import('@/features/variations').then((m) => ({ default: m.VariationsPage }))
@@ -775,6 +780,12 @@ const AgentsPage = lazy(() =>
 const ProjectAgentsPage = lazy(() =>
   import('@/features/ai-agents/ProjectAgentsPage').then((m) => ({ default: m.ProjectAgentsPage }))
 );
+const AgentRulesPage = lazy(() =>
+  import('@/features/agent-rules/AgentRulesPage').then((m) => ({ default: m.AgentRulesPage }))
+);
+const DocumentAgentPage = lazy(() =>
+  import('@/features/document-agent/DocumentAgentPage').then((m) => ({ default: m.DocumentAgentPage }))
+);
 const DocAssistantPage = lazy(() =>
   import('@/features/doc-assistant/DocAssistantPage').then((m) => ({ default: m.DocAssistantPage }))
 );
@@ -824,8 +835,8 @@ const CreateAssemblyPage = lazy(() =>
 const ImportDatabasePage = lazy(() =>
   import('@/features/costs/ImportDatabasePage').then((m) => ({ default: m.ImportDatabasePage }))
 );
-const OnboardingWizard = lazy(() =>
-  import('@/features/onboarding/OnboardingWizard').then((m) => ({ default: m.OnboardingWizard }))
+const OnboardingEntry = lazy(() =>
+  import('@/features/menu-studio/OnboardingEntry').then((m) => ({ default: m.OnboardingEntry }))
 );
 const LoginPageNext = lazy(() =>
   import('@/features/auth/LoginPageNext').then((m) => ({ default: m.LoginPageNext }))
@@ -908,6 +919,9 @@ const SiteLogisticsPage = lazy(() =>
 const CommissioningPage = lazy(() =>
   import('@/features/commissioning').then((m) => ({ default: m.CommissioningPage }))
 );
+const ProductSpecsPage = lazy(() =>
+  import('@/features/product-specs').then((m) => ({ default: m.ProductSpecsPage }))
+);
 const EsgPage = lazy(() =>
   import('@/features/esg').then((m) => ({ default: m.EsgPage }))
 );
@@ -925,6 +939,9 @@ const IntegrationsPage = lazy(() =>
 );
 const AboutPage = lazy(() =>
   import('@/features/about/AboutPage').then((m) => ({ default: m.AboutPage }))
+);
+const AiTransparencyPage = lazy(() =>
+  import('@/features/about/AiTransparencyPage').then((m) => ({ default: m.AiTransparencyPage }))
 );
 const HowItWorksPage = lazy(() => import('@/features/help/HowItWorksPage'));
 // Cases (playbooks) - cross-module, end-to-end guided scenarios. Lazy so the
@@ -973,6 +990,9 @@ const TenderCardPage = lazy(() =>
 );
 const LegacyTenderRedirect = lazy(() =>
   import('@/features/tenders').then((m) => ({ default: m.LegacyTenderRedirect }))
+);
+const TenderEditRedirect = lazy(() =>
+  import('@/features/tenders').then((m) => ({ default: m.TenderEditRedirect }))
 );
 const SavedViewsPage = lazy(() =>
   import('@/features/saved-views').then((m) => ({ default: m.SavedViewsPage }))
@@ -1469,7 +1489,7 @@ export default function App() {
 
         {/* Onboarding — full-screen, no layout */}
         <Route path="/onboarding" element={
-          <RequireAuth><Suspense fallback={<LoadingScreen />}><OnboardingWizard /></Suspense></RequireAuth>
+          <RequireAuth><Suspense fallback={<LoadingScreen />}><OnboardingEntry /></Suspense></RequireAuth>
         } />
 
         {/* App — all protected, all real pages.  Every route below shares one
@@ -1494,9 +1514,12 @@ export default function App() {
         <Route path="/ai-estimator" element={<P title="AI Estimate Builder"><AiEstimatorPage /></P>} />
         <Route path="/ai-agents" element={<P title="AI Agents"><AgentsPage /></P>} />
         <Route path="/ai-agents/catalogue" element={<P title="Project Agents"><ProjectAgentsPage /></P>} />
+        <Route path="/ai-agents/rules" element={<P title="Agent rules"><AgentRulesPage /></P>} />
+        <Route path="/ai-agents/document" element={<P title="Document agent"><DocumentAgentPage /></P>} />
         <Route path="/document-assistant" element={<P title="Document Assistant"><DocAssistantPage /></P>} />
         <Route path="/project-skills" element={<P title="Project Skills"><ProjectSkillsPage /></P>} />
-        <Route path="/advisor" element={<P title="AI Cost Advisor"><AdvisorPage /></P>} />
+        <Route path="/advisor" element={<AdvisorRedirect />} />
+        <Route path="/ai-agents/proposals" element={<P title="Agent proposals"><AgentProposalsPage /></P>} />
         <Route path="/chat" element={<P title="AI Chat"><ERPChatPage /></P>} />
         <Route path="/chat/admin" element={<P title="Chat Observability"><ERPChatAdminStatsPage /></P>} />
         <Route path="/cad-takeoff" element={<Navigate to="/data-explorer" replace />} />
@@ -1626,6 +1649,8 @@ export default function App() {
         <Route path="/site-logistics" element={<P title="Site Logistics"><SiteLogisticsPage /></P>} />
         <Route path="/commissioning" element={<P title="Commissioning"><CommissioningPage /></P>} />
         <Route path="/esg" element={<P title="ESG Site Performance"><EsgPage /></P>} />
+        <Route path="/product-specs" element={<P title="Product specs"><ProductSpecsPage /></P>} />
+        <Route path="/product-specs/:specId" element={<P title="Product specs"><ProductSpecsPage /></P>} />
         <Route path="/forms" element={<P title="Forms & checklists"><FormsPage /></P>} />
 
         <Route path="/funding" element={<P title="Public Funding"><FundingPage /></P>} />
@@ -1634,7 +1659,9 @@ export default function App() {
         <Route path="/tenders/edit/tendering" element={<P title="Tendering"><TenderingPage /></P>} />
         <Route path="/tenders/edit/rfq" element={<P title="RFQ Bidding"><RFQBiddingPage /></P>} />
         <Route path="/projects/:projectId/tenders/edit/rfq" element={<P title="RFQ Bidding"><RFQBiddingPage /></P>} />
+        <Route path="/tenders/new" element={<Navigate to="/tenders/edit/tendering?new=1" replace />} />
         <Route path="/tenders/:tenderId" element={<P title="Tenders"><TenderCardPage /></P>} />
+        <Route path="/tenders/:tenderId/edit" element={<P title="Tenders"><TenderEditRedirect /></P>} />
         <Route path="/tendering" element={<P title="Tenders"><LegacyTenderRedirect source="tendering" /></P>} />
         <Route path="/tendering/:tenderId/bid-day" element={<P title="Bid day"><BidDayPage /></P>} />
         <Route path="/tendering/:tenderId/bid-no-bid" element={<P title="Bid / no-bid"><BidNoBidPage /></P>} />
@@ -1671,6 +1698,8 @@ export default function App() {
           path="/requirements/matrix"
           element={<P title="EIR Matrix"><RequirementsMatrixPage /></P>}
         />
+        <Route path="/requirement-spec" element={<P title="Requirement specification"><RequirementSpecPage /></P>} />
+        <Route path="/projects/:projectId/requirement-spec" element={<P title="Requirement specification"><RequirementSpecPage /></P>} />
 
         <Route path="/markups" element={<P title="Markups"><MarkupsPage /></P>} />
         <Route path="/markups/compare" element={<P title="Compare Revisions"><PdfComparePage /></P>} />
@@ -1789,7 +1818,14 @@ export default function App() {
             per-project and edited by the project owner, not deployment-wide
             policy set by an administrator. */}
         <Route path="/teams" element={<P title="Teams and Visibility"><TeamsPage /></P>} />
-        <Route path="/admin/audit-log" element={<P title="Audit Log"><AuditLogPage /></P>} />
+        <Route
+          path="/admin/audit-log"
+          element={
+            <AdminOnly redirectTo="/settings">
+              <P title="Audit Log"><AuditLogPage /></P>
+            </AdminOnly>
+          }
+        />
         {/* Governance — merged home for Permissions, Approval Routes and
             Validation Rules (three /modules-style top tabs). The active
             tab is driven by ?tab=permissions|approvals|validation. */}
@@ -1819,6 +1855,7 @@ export default function App() {
         <Route path="/saved-views" element={<P title="Saved Views"><SavedViewsPage /></P>} />
         <Route path="/projects/:projectId/saved-views" element={<P title="Saved Views"><SavedViewsPage /></P>} />
         <Route path="/about" element={<P title="About"><AboutPage /></P>} />
+        <Route path="/about/ai" element={<P title="AI in this product"><AiTransparencyPage /></P>} />
         <Route path="/how-it-works" element={<P title="How it works"><HowItWorksPage /></P>} />
         {/* Cases (playbooks) - list at /cases, the stepper at /cases/:playbookId
             (one component serves both so it stays a single lazy chunk).
@@ -1946,6 +1983,7 @@ export default function App() {
         <Route path="/projects/:projectId/bid-management" element={<P title="Bid Management"><BidManagementPage /></P>} />
         <Route path="/crm" element={<P title="CRM"><CRMPage /></P>} />
         <Route path="/win-loss" element={<P title="Bid outcomes"><WinLossPage /></P>} />
+        <Route path="/tendering/solicitations" element={<P title="Solicitations"><SolicitationsPage /></P>} />
         <Route path="/norms-registry" element={<P title="Codes & Norms"><NormsRegistryPage /></P>} />
         <Route path="/property-dev" element={<P title="Property Development"><PropertyDevPage /></P>} />
         <Route path="/property-dev/developments/:devId/geo" element={<P title="Development map"><DevelopmentGeoPage /></P>} />

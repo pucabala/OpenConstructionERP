@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, Flag, Gavel, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Flag, Award, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, EmptyState } from '@/shared/ui';
 import { useToastStore } from '@/stores/useToastStore';
 import { fmtCurrency, fmtDate } from '@/shared/lib/formatters';
@@ -31,6 +31,7 @@ import {
   ruleKey,
   saveAwardTerms,
   termsFromRound,
+  trimZeros,
   type AwardRule,
   type AwardTerms,
   type GateFinding,
@@ -71,6 +72,13 @@ function optional(raw: string): string | null {
   return text === '' ? null : text;
 }
 
+/** Stored terms with their decimals written the short way, so the fields open as "0", not "0.0000". */
+function tidyTerms(terms: AwardTerms): AwardTerms {
+  return Object.fromEntries(
+    Object.entries(terms).map(([k, v]) => [k, typeof v === 'string' ? trimZeros(v) : v]),
+  ) as unknown as AwardTerms;
+}
+
 export function AwardTermsPanel({ packageId, packageStatus, bids, onAward, awarding }: Props) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -93,7 +101,7 @@ export function AwardTermsPanel({ packageId, packageStatus, bids, onAward, award
     if (draft !== null || !stored.data) return;
     const accepted = bids.find((b) => b.status === 'accepted');
     const first = stored.data.terms?.bid_id ?? accepted?.id ?? candidates[0]?.id;
-    if (first) setDraft(stored.data.terms ?? emptyTerms(first));
+    if (first) setDraft(stored.data.terms ? tidyTerms(stored.data.terms) : emptyTerms(first));
   }, [stored.data, draft, bids, candidates]);
 
   const settled = useDebounced(draft, 350);
@@ -152,7 +160,7 @@ export function AwardTermsPanel({ packageId, packageStatus, bids, onAward, award
   if (candidates.length === 0) {
     return (
       <EmptyState
-        icon={<Gavel size={40} />}
+        icon={<Award size={20} />}
         title={t('tendering.award_panel.no_bids', { defaultValue: 'No bids to award yet' })}
         description={t('tendering.award_panel.no_bids_hint', {
           defaultValue: 'Once firms have priced the package, agree the award terms here.',
@@ -267,7 +275,7 @@ export function AwardTermsPanel({ packageId, packageStatus, bids, onAward, award
                           : t('tendering.award_panel.unit_prices_of', { defaultValue: 'Unit prices {{amount}}', amount: money(r.lines_total) })}
                         {r.note && <span className="block text-2xs text-content-tertiary">{r.note}</span>}
                       </td>
-                      <td className="text-right tabular-nums">{r.discount_percent} %</td>
+                      <td className="text-right tabular-nums">{trimZeros(String(r.discount_percent))} %</td>
                       <td className="text-right tabular-nums">{money(r.contract_sum)}</td>
                       <td>
                         {r.is_final && (
@@ -481,7 +489,7 @@ export function AwardTermsPanel({ packageId, packageStatus, bids, onAward, award
               {editable ? (
                 <Button
                   variant="primary"
-                  icon={<Gavel size={16} />}
+                  icon={<Award size={16} />}
                   disabled={!p.can_award || awarding || save.isPending}
                   loading={awarding}
                   onClick={async () => {

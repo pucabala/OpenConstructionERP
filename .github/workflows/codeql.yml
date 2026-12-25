@@ -1,12 +1,17 @@
 name: CodeQL
 
 on:
+  # Not a pull request check: main is analysed on every push and nightly.
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+    tags: ["v*"]
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -18,9 +23,13 @@ jobs:
       contents: read
       security-events: write
     name: Analyze (${{ matrix.language }})
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-${{ github.ref_type == 'tag' && fromJSON('[4, 4]')[strategy.job-index] || fromJSON('[3, 4]')[strategy.job-index] }}
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
+      max-parallel: 5
       fail-fast: false
       matrix:
         include:
@@ -34,7 +43,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@4bfa242aa49c5f7c6770b98670d354a7dfac05f8 # v3
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -45,6 +54,6 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@4bfa242aa49c5f7c6770b98670d354a7dfac05f8 # v3
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: "/language:${{ matrix.language }}"

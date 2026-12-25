@@ -35,8 +35,10 @@ from app.core.file_signature import (
 from app.core.file_signature import (
     require as require_signature,
 )
+from app.core.i18n import t
 from app.core.permissions import permission_registry
 from app.core.storage import module_uploads_dir
+from app.core.upload_limits import read_upload_limited
 from app.dependencies import (
     CurrentUserId,
     CurrentUserPayload,
@@ -111,7 +113,7 @@ from app.modules.qms.schemas import (
     PunchItemUpdate,
     SupplierAuditLink,
 )
-from app.modules.qms.service import QMSConflictError, QMSService
+from app.modules.qms.service import QMSConflictError, QMSNotFoundError, QMSService
 
 router = APIRouter(tags=["qms"])
 logger = logging.getLogger(__name__)
@@ -131,6 +133,15 @@ def _not_found(detail: str) -> HTTPException:
 
 def _conflict(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
+def _may_write_tenant_calibration(payload: dict) -> bool:
+    role = payload.get("role", "")
+    return (
+        role == "admin"
+        or "qms.calibration.tenant_write" in payload.get("permissions", [])
+        or permission_registry.role_has_permission(role, "qms.calibration.tenant_write")
+    )
 
 
 def _client_ip(request: Request) -> str | None:
@@ -234,6 +245,8 @@ async def add_itp_item(
     await verify_project_access(plan.project_id, user_id, session)
     try:
         item = await service.add_itp_item(plan_id, data)
+    except QMSNotFoundError as exc:
+        raise _not_found(str(exc)) from exc
     except ValueError as exc:
         raise _bad(str(exc)) from exc
     return ITPItemRead.model_validate(item)
@@ -266,6 +279,8 @@ async def link_itp_item_to_spec(
         raise _not_found("ITP item not found")
     try:
         item = await service.link_itp_item_to_spec(item_id, data)
+    except QMSNotFoundError as exc:
+        raise _not_found(str(exc)) from exc
     except ValueError as exc:
         raise _bad(str(exc)) from exc
     return ITPItemRead.model_validate(item)
@@ -334,6 +349,8 @@ async def schedule_inspection(
     await verify_project_access(data.project_id, user_id, session)
     try:
         inspection = await service.schedule_inspection(data, user_id=user_id)
+    except QMSNotFoundError as exc:
+        raise _not_found(str(exc)) from exc
     except ValueError as exc:
         raise _bad(str(exc)) from exc
     return InspectionRead.model_validate(inspection)
@@ -499,7 +516,9 @@ async def upload_inspection_attachment(
     await verify_project_access(inspection.project_id, user_id, session)
 
     try:
-        content = await file.read()
+        content = await read_upload_limited(file, "document", what="Attachment")
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.exception(
             "Unable to read attachment upload for inspection %s",
@@ -585,6 +604,8 @@ async def attach_inspection_evidence(
             data,
             uploaded_by_user_id=signer,
         )
+    except QMSNotFoundError as exc:
+        raise _not_found(str(exc)) from exc
     except ValueError as exc:
         raise _bad(str(exc)) from exc
     return InspectionAttachmentRead.model_validate(attachment)
@@ -913,6 +934,8 @@ async def raise_ncr(
     await verify_project_access(data.project_id, user_id, session)
     try:
         ncr = await service.raise_ncr(data, user_id=user_id)
+    except QMSNotFoundError as exc:
+        raise _not_found(str(exc)) from exc
     except ValueError as exc:
         raise _bad(str(exc)) from exc
     return NCRRead.model_validate(ncr)
@@ -933,6 +956,8 @@ async def update_ncr(
     await verify_project_access(ncr.project_id, user_id, session)
     try:
         ncr = await service.update_ncr(ncr_id, data)
+    except QMSNotFoundError as exc:
+        raise _not_found(str(exc)) from exc
     except ValueError as exc:
         raise _bad(str(exc)) from exc
     return NCRRead.model_validate(ncr)
@@ -1094,7 +1119,9 @@ async def upload_ncr_attachment(
     await verify_project_access(ncr.project_id, user_id, session)
 
     try:
-        content = await file.read()
+        content = await read_upload_limited(file, "document", what="Attachment")
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.exception(
             "Unable to read attachment upload for NCR %s",
@@ -1646,16 +1673,7 @@ async def create_calibration(
     if data.project_id is not None:
         await verify_project_access(data.project_id, user_id, session)
     else:
-        role = payload.get("role", "")
-        permissions = payload.get("permissions", [])
-        has_perm = (
-            role == "admin"
-            or "qms.calibration.tenant_write" in permissions
-            or permission_registry.role_has_permission(
-                role,
-                "qms.calibration.tenant_write",
-            )
-        )
+        has_perm = _may_write_tenant_calibration(payload)
         if not has_perm:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -1708,6 +1726,7 @@ async def update_calibration(
     data: CalibrationUpdate,
     user_id: CurrentUserId,
     session: SessionDep,
+    payload: CurrentUserPayload,
     _perm: None = Depends(RequirePermission("qms.calibration.write")),
     service: QMSService = Depends(_get_service),
 ) -> CalibrationRead:
@@ -1716,10 +1735,15 @@ async def update_calibration(
         raise _not_found("Calibration not found")
     if existing.project_id is not None:
         await verify_project_access(existing.project_id, user_id, session)
+    elif not _may_write_tenant_calibration(payload):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=t("api_errors.calibration_tenant_write_required"),
+        )
     try:
         cal = await service.update_calibration(cal_id, data)
     except ValueError as exc:
-        raise _not_found(str(exc)) from exc
+        raise (_not_found if "not found" in str(exc) else _bad)(str(exc)) from exc
     return CalibrationRead.model_validate(cal)
 
 
@@ -1728,6 +1752,7 @@ async def delete_calibration(
     cal_id: uuid.UUID,
     user_id: CurrentUserId,
     session: SessionDep,
+    payload: CurrentUserPayload,
     _perm: None = Depends(RequirePermission("qms.calibration.delete")),
     service: QMSService = Depends(_get_service),
 ) -> None:
@@ -1736,6 +1761,11 @@ async def delete_calibration(
         raise _not_found("Calibration not found")
     if existing.project_id is not None:
         await verify_project_access(existing.project_id, user_id, session)
+    elif not _may_write_tenant_calibration(payload):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=t("api_errors.calibration_tenant_write_required"),
+        )
     try:
         await service.delete_calibration(cal_id)
     except ValueError as exc:

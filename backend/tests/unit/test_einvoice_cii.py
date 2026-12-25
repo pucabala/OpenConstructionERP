@@ -45,12 +45,15 @@ def _invoice() -> dict:
                     "contact_name": "Anke Reimann",
                     "contact_phone": "+49 30 1234560",
                     "contact_email": "rechnung@baugmbh.example",
+                    "electronic_address": "rechnung@baugmbh.example",
                 },
                 "buyer": {
                     "name": "Stadt Beispiel",
                     "postcode": "12345",
                     "city": "Beispielstadt",
                     "country_code": "DE",
+                    "electronic_address": "04011000-1234512345-06",
+                    "electronic_address_scheme": "0204",
                 },
                 "buyer_reference": "04011000-1234512345-06",
             }
@@ -115,7 +118,7 @@ def test_totals_reconcile_and_no_validation_problems():
         ("facturx", "urn:cen.eu:en16931:2017"),
         (
             "xrechnung",
-            "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard:xrechnung_3.0",
+            "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0",
         ),
     ],
 )
@@ -208,3 +211,27 @@ def test_zero_tax_uses_category_z():
     assert ei.tax_subtotals[0].rate == Decimal("0")
     assert ei.grand_total == Decimal("1000.00")
     assert validate(ei) == []
+
+
+def test_buyer_tax_registration_is_only_ever_its_vat_id_under_scheme_va():
+    """BT-48 is the buyer's one tax term; a buyer tax number has no EN 16931 home."""
+    inv = _invoice()
+    buyer = inv["metadata"]["einvoice"]["buyer"]
+    buyer["tax_number"] = "201/113/40209"
+    _, _, xml = render_einvoice(invoice=inv, line_items=_lines(), profile="en16931")
+    party = _find(ET.fromstring(xml), ".//ram:BuyerTradeParty")
+    assert party.findall("ram:SpecifiedTaxRegistration", NS) == []
+    buyer["vat_id"] = "DE987654321"
+    _, _, xml = render_einvoice(invoice=inv, line_items=_lines(), profile="en16931")
+    party = _find(ET.fromstring(xml), ".//ram:BuyerTradeParty")
+    ids = party.findall("ram:SpecifiedTaxRegistration/ram:ID", NS)
+    assert [(el.text, el.attrib["schemeID"]) for el in ids] == [("DE987654321", "VA")]
+
+
+@pytest.mark.parametrize(("profile", "label"), [("zugferd", "ZUGFeRD 2.4"), ("facturx", "Factur-X 1.08")])
+def test_hybrid_profiles_are_labelled_zugferd_2_4_and_facturx_1_08(profile: str, label: str):
+    # ZUGFeRD 2.4 / Factur-X 1.08 (in force since 2026-01-15) is the target;
+    # the label must not promise the older 2.1 / 1.0.
+    from app.modules.einvoice.profiles import get_profile
+
+    assert get_profile(profile).label == label

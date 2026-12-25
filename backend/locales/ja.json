@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "テーブル{table}にはヘッダー行があります。",
   "document_tables.rules.header_fail": "テーブル{table}にはヘッダー行がありません。列には番号が付けられます。",
   "costs.catalog_name_unavailable": "この名前は新しいカタログに使用できません。別の名前を選んでください。",
+  "costs.region_outside_catalog": "カタログ内の項目の地域は、そのカタログ自体の地域でなければなりません。",
+  "takeoff.proposal_not_accepted": "この提案された計測を承認してから、内訳書に入れてください。",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "オープンソース建設コスト見積"
@@ -187,7 +189,25 @@
         "empty": "2つの見積は同一です。",
         "total": "合計"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "見積ティア：ティア別コスト内訳",
+      "title_positions": "見積ティア：項目別",
+      "tier_low": "低ティア",
+      "tier_mid": "中ティア",
+      "tier_high": "高ティア",
+      "cat_material_main": "主要材料",
+      "cat_material_auxiliary": "副資材",
+      "cat_labour": "労務費",
+      "cat_equipment": "機械・設備",
+      "cat_subcontract": "外注費",
+      "cat_site_costs": "現場経費",
+      "cat_markups": "諸経費および税金",
+      "cat_other": "その他・未配賦",
+      "col_category": "費用区分",
+      "empty": "これらの見積に単価設定済みの項目はありません。"
+    },
+    "markup_negative_percentage": "マイナスのパーセンテージは入札調整行でのみ使用できます（単価表を下回る入札）。"
   },
   "costs": {
     "title": "単価データベース",
@@ -408,7 +428,11 @@
     "committed": "契約済み",
     "actual": "実績",
     "forecast": "見通し",
-    "variance": "差異"
+    "variance": "差異",
+    "errors": {
+      "payment_settles_nothing": "この支払いでは何も精算されません。請求書に未決済の残高がないか、金額と留保額がともにゼロです。",
+      "claim_not_found": "出来高請求が見つかりません"
+    }
   },
   "procurement": {
     "title": "調達",
@@ -510,7 +534,18 @@
       "type_subcontractor": "下請業者",
       "type_kickoff": "着工",
       "type_closeout": "竣工",
-      "type_commercial": "契約・商務"
+      "type_commercial": "契約・商務",
+      "meeting_status": "状態:",
+      "col_name": "氏名",
+      "col_company": "会社",
+      "attendee_present": "出席",
+      "attendee_absent": "欠席",
+      "attendee_excused": "欠席(届出あり)",
+      "meeting_status_draft": "下書き",
+      "meeting_status_scheduled": "予定",
+      "meeting_status_in_progress": "進行中",
+      "meeting_status_completed": "完了",
+      "meeting_status_cancelled": "中止"
     }
   },
   "inspections": {
@@ -997,7 +1032,9 @@
         "action_required": "要対応事項",
         "no_cover_note": "添え状はありません。",
         "register_filename": "soufuhyou-ichiran",
-        "sig_received": "受領"
+        "sig_received": "受領",
+        "item_document": "文書",
+        "item_revision": "版"
       }
     },
     "furniture": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "許可番号",
         "offer_subtotal": "小計 {name}",
         "offer_net_total": "税抜合計",
+        "offer_rounding": "端数処理",
         "offer_tax_on": "{base}に対する{label} {rate}%",
+        "offer_inclusions": "含まれる作業",
         "offer_exclusions": "除外事項",
         "offer_assumptions": "前提条件",
         "offer_preliminaries": "準備工事",
@@ -1438,6 +1477,10 @@
         "offer_signing": "契約時",
         "offer_completion": "完成時",
         "offer_days_after": "{event}の{days}日後",
+        "offer_on_acceptance": "検収時",
+        "offer_days_after_acceptance": "検収後{days}日",
+        "offer_on_activity": "関連作業の完了後",
+        "offer_days_after_activity": "関連作業の完了から{days}日後",
         "ai_generated": "AI生成",
         "drawing": "図面",
         "cost_estimate": "コスト見積書",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "価格に{tax}を含む",
         "client": "発注者",
         "client_address": "発注者の住所",
+        "client_tax_id": "顧客の税務ID",
         "project_number": "プロジェクト番号",
         "payment_terms": "支払条件"
       }
@@ -1512,7 +1556,10 @@
         "footer": "本PDFには EN 16931 準拠の電子インボイス（Factur-X / ZUGFeRD）が埋め込まれています。正本は埋め込まれたXMLです。",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "貸方票",
+        "vat_group": "消費税 {category} {rate}%（課税標準 {basis}）",
+        "vat_exemption": "非課税の理由: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "なし"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "支払申請書および支払証明書",
+        "doc_title": "支払申請書(G702/G703の行順)",
+        "notice": "G702/G703の行順に番号付け。公開されているAIA書式ではありません。",
+        "contractor_statement": "請負者は、本申請書が上記期間末までの出来高および保管材料を契約単価で示していること、下請業者および納入業者が過去の支払の分配を受けていることを確認し、8行目の支払を請求します。",
+        "certifier_statement": "証明者は、本申請書を現場の進捗および提出された記録と照合し、証明額の支払を推奨します。署名は契約上の権利および義務を変更しません。",
+        "signature": "署名",
+        "name_and_title": "氏名・役職",
+        "date": "日付",
+        "notary_state": "州 / 郡",
+        "notary_sworn": "私の面前で宣誓した日",
+        "notary_public": "公証人",
+        "notary_commission": "任期満了日",
+        "change_previous": "過去の期間に承認",
+        "change_this_period": "当期に承認",
+        "change_later": "期間終了後に承認",
+        "change_undated": "承認日の記録なし",
+        "project": "プロジェクト",
+        "project_address": "プロジェクト所在地",
+        "owner": "発注者",
+        "contractor": "請負者",
+        "architect": "建築家 / 技術者",
+        "contract": "契約",
+        "application_no": "申請番号",
+        "application_date": "申請日",
+        "period_from": "期間開始",
+        "period_to": "期間終了",
+        "contract_date": "契約日",
+        "currency": "通貨",
+        "line_1": "1. 当初契約金額",
+        "line_2": "2. 変更指示による純増減",
+        "line_3": "3. 現在までの契約金額(1 + 2)",
+        "line_4": "4. 現在までの出来高・保管材料合計",
+        "line_5": "5. 留保金",
+        "line_5a": "a. 出来高分",
+        "line_5b": "b. 保管材料分",
+        "line_6": "6. 留保金控除後の獲得額合計(4 - 5)",
+        "line_7": "7. 過去の支払証明書を控除",
+        "line_8": "8. 今回支払額",
+        "line_9": "9. 留保金を含む残額",
+        "change_orders": "変更指示",
+        "additions": "増額",
+        "deductions": "減額",
+        "totals": "合計",
+        "net_change_line2": "純増減(2行目)",
+        "net_change": "純増減",
+        "schedule_note": "内訳書の合計は{total}で、3行目との差は{difference}です。",
+        "certification": "証明",
+        "notary": "公証人",
+        "certified_by": "証明者",
+        "certified_on": "証明日",
+        "architect_certified": "建築家による証明",
+        "owner_certified": "発注者による証明",
+        "amount_certified": "証明額",
+        "continuation_sheet": "継続シート",
+        "col_item": "項目",
+        "col_description": "工事内容",
+        "col_scheduled": "予定価額",
+        "col_previous": "前回まで",
+        "col_this_period": "今期",
+        "col_stored": "保管",
+        "col_total_completed": "出来高合計",
+        "col_balance": "残額",
+        "col_retainage": "留保金",
+        "col_retainage_work": "I、出来高分",
+        "col_retainage_stored": "I、保管材料分",
+        "grand_total": "総合計",
+        "schedule_less_line3": "内訳書から3行目を差し引いた額"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "引渡しパッケージ",
+        "default_title": "デジタル引渡しと引渡しパッケージ",
+        "default_project": "プロジェクト",
+        "project_type": "プロジェクト種別",
+        "built": "作成日時",
+        "banner_ready": "完了 - {pct}% 完了 - 必須項目はすべて確認済み",
+        "banner_open": "{pct}% 完了 - 未完了の必須項目 {missing} 件",
+        "required_items": "必須項目",
+        "delivered": "引渡し済み",
+        "checklist": "チェックリスト",
+        "col_item": "項目",
+        "col_status": "状態",
+        "col_evidence": "証跡",
+        "col_verified": "確認済み",
+        "outstanding": "未完了の必須項目",
+        "name_punch": "不具合の是正",
+        "title_punch": "不具合是正の証跡",
+        "name_inspection": "最終検査証明書",
+        "title_inspection": "最終検査証明書",
+        "name_commissioning": "試運転証明書",
+        "title_commissioning": "試験および試運転証明書"
+      },
+      "labels": {
+        "status": {
+          "empty": "未設定",
+          "bound": "紐付け済み",
+          "verified": "確認済み"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "案の評価",
+        "sheet_trade": "工種別",
+        "title_appraisal": "設計案の評価 - {name}",
+        "file_prefix": "設計案の評価",
+        "file_fallback": "hyoka",
+        "meta_matrix": "比較通貨: {ccy}    基準: {baseline}    案の数: {count}    作成日時: {generated}",
+        "section_options": "案",
+        "h_no": "番号",
+        "h_option": "案",
+        "h_direct": "直接費",
+        "h_markups": "諸経費",
+        "h_total": "総額",
+        "h_delta": "基準との差",
+        "h_delta_pct": "差 %",
+        "h_cost_m2": "m2あたり費用",
+        "h_gfa": "延床面積 (m2)",
+        "h_duration": "期間 (日)",
+        "h_finish": "完了",
+        "h_delta_days": "基準との日数差",
+        "h_carbon": "内包炭素 A1-A5 (kgCO2e)",
+        "h_carbon_m2": "m2あたり炭素 (kgCO2e/m2)",
+        "h_elements": "要素",
+        "h_positions": "明細",
+        "h_validation": "検証",
+        "h_note": "備考",
+        "role_baseline": "基準",
+        "role_recommended": "推奨",
+        "role_linked": "紐付けた見積",
+        "no_options": "このセットにはまだ案がありません。",
+        "section_recommendation": "推奨",
+        "recommended_option": "推奨案",
+        "none": "なし",
+        "confidence": "信頼度 (0-1)",
+        "basis": "根拠",
+        "fairness_heading": "公平性チェック: {status}",
+        "h_severity": "重大度",
+        "h_check": "チェック",
+        "fairness_ok": "OK",
+        "fairness_none": "公平性に関する懸念はありませんでした。",
+        "title_trade": "工種別費用 - {name}",
+        "meta_trade": "比較通貨: {ccy}    工種: {count}    作成日時: {generated}",
+        "section_trade": "工種別費用 (案ごとに1列)",
+        "h_trade": "工種",
+        "h_classification": "分類",
+        "h_base_qty": "基準数量",
+        "h_base_unit": "基準単位",
+        "total": "合計",
+        "no_trade_rows": "どの案にも単価付けされた明細がまだありません。",
+        "unclassified": "未分類",
+        "reason.lowestCostPerM2": "単価付けされた案の中で m2あたり費用が最も低い案です。",
+        "reason.lowestTotal": "単価付けされた案の中で総額が最も低い案です。",
+        "reason.onlyOption": "セット内で単価付けされた唯一の案です。",
+        "reason.none": "単価付けできた案がないため、まだ推奨はありません。",
+        "fairness.singleOption": "セットに案が1つしかないため、比較対象がありません。",
+        "fairness.noBaseline": "基準案が選ばれていないため、差は表示されません。",
+        "fairness.unpricedOptions": "{count} 件の案はまだ単価付けされておらず、0として扱われます。",
+        "fairness.mixedCurrencyOption": "{count} 件の案は自身の内訳で通貨が混在しています。各合計は加算前に比較通貨へ換算しており、混合はしていません。",
+        "fairness.comparisonCurrencyUnavailable": "指定された比較通貨 {requested} は適用できなかったため、金額は {used} で表示しています。",
+        "fairness.missingGfa": "単価付けされた案の少なくとも1つに延床面積がないため、m2あたり費用は意味を持ちません。",
+        "fairness.mixedGfa": "案ごとに延床面積が異なるため、m2あたり費用は注意して読んでください。",
+        "fairness.validationPending": "まだ検証された案はありません。",
+        "fairness.partialProgramme": "{total} 件中 {answered} 件の案だけが工程を紐付けているため、期間列はセット全体を順位付けしません。",
+        "fairness.partialCarbon": "{total} 件中 {answered} 件の案だけが炭素インベントリを紐付けているため、炭素列はセット全体を順位付けしません。"
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "警告",
+          "error": "要確認",
+          "pending": "保留中"
+        },
+        "severity": {
+          "error": "エラー",
+          "warning": "警告",
+          "info": "情報"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "工種",
+          "none": "未分類"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "送付 {number}",
+        "heading": "送付状",
+        "number": "番号",
+        "subject": "件名",
+        "reason": "理由",
+        "sent_at": "送付日時",
+        "status": "状態",
+        "notes": "メモ",
+        "items": "項目",
+        "recipients": "宛先",
+        "no_items": "項目なし。",
+        "no_recipients": "宛先なし。",
+        "col_kind": "種別",
+        "col_name": "名前",
+        "col_version": "バージョン",
+        "col_email": "メール",
+        "col_role": "役割",
+        "generated_by": "OpenConstructionERP で作成 - ファイル送付。"
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "作成日時 {timestamp}",
+        "no_data": "(データなし)",
+        "no_rows": "(行なし)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "下のボタンから数量内訳書をご覧いただけます。オンラインで単価を入力し、下書きはいつでも保存でき、期限までにご提出ください。アカウントは不要です。",
       "link_personal": "このリンクは貴社専用です。転送しないでください。",
       "cta": "内訳書を開いて単価を入力",
-      "no_link": "パッケージの内容をご確認のうえ、上記の期限までに見積をご提出ください。"
+      "no_link": "パッケージの内容をご確認のうえ、上記の期限までに見積をご提出ください。",
+      "reminder": "リマインドです。入札書の提出期限が近づいておりますが、まだ貴社の入札書を受領しておりません。"
     },
     "notification_email": {
       "greeting": "{name} 様",
@@ -2561,6 +2827,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "AI の API キーが無効または期限切れです。設定 > AI を開いて API キーを更新してください。",
       "model_outdated": "AI モデル名が古いか、利用できません。「設定 > AI」を開き、プロバイダーで現在有効なモデル名を指定してください。",
       "not_configured": "AI が設定されていません。設定で AI プロバイダーを設定してください。"
     }
@@ -2902,6 +3169,7 @@
       "row": {
         "envelope": "予算枠",
         "demand": "需要",
+        "restricted_demand": "うち、開く権限のないプロジェクト分",
         "gap": "過不足"
       }
     }
@@ -2936,5 +3204,71 @@
     "unassigned": "課題「{title}」は未完了で、担当者が割り当てられていません",
     "stale": "課題「{title}」は {raised} に提起されました。現在のリビジョンは {current} です",
     "urgent_no_due": "緊急課題「{title}」には期限が設定されていません"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "このリードは既に変換されています。",
+    "portal_document_no_access": "このドキュメントへのアクセス権がありません。",
+    "portal_document_file_missing": "このファイルは存在しません。",
+    "portal_document_file_gone": "このファイルはサーバーに保存されていません。",
+    "crm_stage_not_found": "パイプラインのステージが見つかりません",
+    "crm_deal_created_closed": "案件はオープン状態で作成されます。クローズするには受注または失注を使用してください。",
+    "crm_closing_stage": "オープンの案件を受注・失注ステージに置くことはできません。受注または失注を使用してください。",
+    "portal_user_suspended": "このポータルユーザーは停止されています。先に再有効化してください。",
+    "portal_document_not_found": "ドキュメントが見つかりません",
+    "portal_handover_item_not_found": "引き渡し項目が見つかりません",
+    "po_number_locked": "発注 {number} は {status} です。番号は下書きの間のみ変更できます。",
+    "po_number_taken": "発注番号 '{number}' はこのプロジェクトに既に存在します。",
+    "po_invoice_already_created": "請求書 {number} は発注書 {po_number} から既に作成されています。再作成せずに財務で開いてください。",
+    "position_not_found": "項目が見つかりません",
+    "trade_template_unknown": "不明な工種テンプレートです",
+    "layout_not_found": "レイアウトが見つかりません",
+    "document_kind_unknown": "不明な文書種別です",
+    "chat_session_not_found": "チャットセッションが見つかりません",
+    "chat_message_not_found": "チャットメッセージが見つかりません",
+    "award_package_no_boq": "パッケージに価格を書き戻す紐付き数量内訳書（BOQ）がありません",
+    "award_package_status": "ステータスが {status} のパッケージは発注できません",
+    "award_bid_status": "ステータスが {status} の入札は落札できません",
+    "upload_lost": "アップロードしたファイルが失われました。ファイルを再度送信してください。",
+    "rfi_answer_via_respond": "情報照会(RFI)に回答するには「回答」操作を使用してください。",
+    "rfi_close_needs_response": "正式な回答がない情報照会(RFI)は完了できません。",
+    "rfi_close_bad_status": "ステータスが「{status}」の情報照会(RFI)は完了できません。",
+    "ncr_close_via_action": "不適合報告(NCR)はステータスの編集ではなく「完了」操作で完了してください。",
+    "submittal_submit_via_action": "提出物はステータスの編集ではなく「提出」操作で提出してください。",
+    "diary_already_exists": "プロジェクト {project_id} の {diary_date} の作業日報は既に存在します。",
+    "punch_reopen_reason_required": "この項目を再オープンする理由を入力してください。",
+    "bid_status_fixed_after_award": "この入札パッケージの状態は {status} のため、落札した入札の状態はこれ以上変更できません。",
+    "bid_has_no_price": "この入札には価格がないため、落札できません。",
+    "change_order_link_other_project": "リンクされた発注書またはRFIが別のプロジェクトに属しています。",
+    "locale_unsupported": "言語「{locale_code}」は利用できません。設定で提供されている言語から選択してください。",
+    "timezone_unknown": "タイムゾーン「{zone}」は不明です。Europe/Berlin のような IANA 名を使用してください。",
+    "duplicate_record": "このレコードは既に存在します。一意である必要がある値を変更するか、既存のレコードを編集してください。",
+    "validation_rules_not_loaded": "検証ルール「{rule_set}」はこの環境に読み込まれていません。",
+    "propdev_payment_on_cancelled_schedule": "支払スケジュールは取り消されているため、その分割払いに入金を記録できません。",
+    "timesheet_changed_concurrently": "このタイムシートは他のユーザーによって変更されたところです。再読み込みして現在のステータスを確認してください。",
+    "document_revision_archived": "この文書はアーカイブ済みです。アーカイブ済みの文書に新しい版を追加することはできません。",
+    "attachment_too_large": "添付ファイルが大きすぎます(最大 {max_mb} MB)。",
+    "transmittal_item_outside_project": "送付状の項目が、このプロジェクトにない文書または版を指しています。",
+    "permit_window_ended": "この作業許可の作業期間は終了しています。作業のために新しい許可を発行してください。",
+    "permit_self_approval": "作業許可は申請者本人が承認することはできません。",
+    "permit_jsa_other_project": "リンクされた作業安全分析は別のプロジェクトに属しています。",
+    "gaeb_file_type_unsupported": "サポートされていないファイル形式です。GAEB XML ファイルをアップロードしてください (.x81, .x83, .x84, .x86, .xml)。",
+    "upload_empty": "アップロードされたファイルは空です。",
+    "ai_agents_project_halted": "このプロジェクトではすべてのエージェントが停止されています。実行を開始できません。",
+    "ai_agents_run_already_applied": "これらの提案はすでにこの数量明細書に適用されています。再度適用するとすべての行が重複します。",
+    "photo_too_large": "写真が大きすぎます（最大 {max_mb} MB）。画像を縮小するか、低い解像度でアップロードしてください。",
+    "user_not_found": "ユーザーが見つかりません",
+    "form_template_archived": "アーカイブ済みのテンプレートには入力できません。",
+    "calibration_tenant_write_required": "組織全体の校正を変更するには qms.calibration.tenant_write（MANAGER以上）が必要です。"
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "仕様コード '{code}' は既に存在します",
+      "procured_no_delete": "発注済みの仕様は削除できません",
+      "positions_not_in_project": "一部の項目はこのプロジェクトに属していません",
+      "already_candidate": "この品目は既に候補です",
+      "reject_approved_candidate": "この候補を却下する前に別の候補を承認してください",
+      "attachment_not_of_item": "添付ファイルはこの品目のものではありません",
+      "procure_needs_approval": "承認済みの仕様のみ発注済みにできます"
+    }
   }
 }

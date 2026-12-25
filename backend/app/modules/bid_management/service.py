@@ -26,6 +26,7 @@ from app.core.event_effects import bid_award_key
 from app.core.events import event_bus, publish_after_commit
 from app.core.i18n import get_locale
 from app.core.json_merge import merge_metadata
+from app.core.unit_conversion import display_unit_for
 from app.core.validation.engine import ValidationReport, validation_engine
 from app.core.validation.messages import translate
 from app.modules.bid_management.award_selection import select_awarded_submission
@@ -197,6 +198,14 @@ def _parse_iso(dt_str: str | None) -> datetime | None:
         return None
 
 
+def _parse_deadline(dt_str: str | None) -> datetime | None:
+    """A submission deadline as an instant; a date-only value (the form sends one) runs to the end of that day."""
+    parsed = _parse_iso(dt_str)
+    if parsed is not None and dt_str and "T" not in dt_str.upper() and ":" not in dt_str:
+        return parsed.replace(hour=23, minute=59, second=59, microsecond=999999)
+    return parsed
+
+
 def validate_submission_pre_open(
     submission: Any,
     package: Any,
@@ -215,7 +224,7 @@ def validate_submission_pre_open(
     """
     errors: list[str] = []
 
-    deadline = _parse_iso(getattr(package, "submission_deadline", None))
+    deadline = _parse_deadline(getattr(package, "submission_deadline", None))
     submitted_at = _parse_iso(getattr(submission, "submitted_at", None))
     if deadline is not None and submitted_at is not None and submitted_at > deadline:
         errors.append("submission_after_deadline")
@@ -247,7 +256,7 @@ def validate_submission_pre_open(
 
 def validate_late_submission(submission: Any, package: Any, *, grace_minutes: int = 0) -> bool:
     """Return True if the submission is late (beyond deadline + grace)."""
-    deadline = _parse_iso(getattr(package, "submission_deadline", None))
+    deadline = _parse_deadline(getattr(package, "submission_deadline", None))
     submitted_at = _parse_iso(getattr(submission, "submitted_at", None))
     if deadline is None or submitted_at is None:
         return False
@@ -430,16 +439,16 @@ def compute_bid_summary(submissions: list[Any]) -> dict[str, Any]:
     # runs over the valid bids only, so a rejected bid cannot decide the
     # currency label stamped on the bids that remain. completeness / late are
     # currency-agnostic so they stay over the full set.
-    totals_by_currency: dict[str, list[float]] = {}
+    totals_by_currency: dict[str, list[Decimal]] = {}
     for s in valid_subs:
         amt = _to_decimal(getattr(s, "total_amount", 0))
         if amt <= 0:
             continue
         cur = (getattr(s, "currency", "") or "").strip().upper()
-        totals_by_currency.setdefault(cur, []).append(float(amt))
+        totals_by_currency.setdefault(cur, []).append(amt)
 
     report_currency = ""
-    totals: list[float] = []
+    totals: list[Decimal] = []
     if totals_by_currency:
         # Dominant currency = the one with the most priced bids (max() returns
         # the first maximal key, i.e. stable over insertion order on ties).
@@ -451,12 +460,14 @@ def compute_bid_summary(submissions: list[Any]) -> dict[str, Any]:
     late_count = sum(1 for s in submissions if getattr(s, "open_after_deadline", False))
 
     if totals:
-        avg = statistics.mean(totals)
-        sd = statistics.pstdev(totals) if len(totals) > 1 else 0.0
-        result_min: Decimal | None = Decimal(str(min(totals))).quantize(Decimal("0.01"))
-        result_max: Decimal | None = Decimal(str(max(totals))).quantize(Decimal("0.01"))
-        result_avg: Decimal | None = Decimal(str(avg)).quantize(Decimal("0.01"))
-        result_sd: Decimal | None = Decimal(str(sd)).quantize(Decimal("0.01"))
+        count = Decimal(len(totals))
+        avg = sum(totals, Decimal("0")) / count
+        sd = (sum(((x - avg) ** 2 for x in totals), Decimal("0")) / count).sqrt() if len(totals) > 1 else Decimal("0")
+        cents = Decimal("0.01")
+        result_min: Decimal | None = min(totals).quantize(cents)
+        result_max: Decimal | None = max(totals).quantize(cents)
+        result_avg: Decimal | None = avg.quantize(cents)
+        result_sd: Decimal | None = sd.quantize(cents)
     else:
         result_min = result_max = result_avg = result_sd = None
 
@@ -1187,7 +1198,7 @@ class BidManagementService:
             )
 
         cutoff = now or datetime.now(UTC)
-        deadline = _parse_iso(package.submission_deadline)
+        deadline = _parse_deadline(package.submission_deadline)
 
         invitations = await self.invitation_repo.list_for_package(package_id)
         package_lines = await self.line_repo.list_for_package(package_id)
@@ -1463,7 +1474,7 @@ class BidManagementService:
         rows: list[BidPackageLineItem] = []
         for pid in dict.fromkeys(data.position_ids):
             pos = positions[pid]
-            if pid in already or _is_section(pos):
+            if pid in already or _is_section(pos) or (pos.unit or "").strip().lower() == "section":
                 continue
             rows.append(
                 BidPackageLineItem(
@@ -2794,6 +2805,7 @@ class BidManagementService:
                     "line_item_code": line.code,
                     "description": line.description,
                     "unit": line.unit,
+                    "unit_label": display_unit_for(line.unit),
                     "quantity": _to_decimal(line.quantity),
                     "is_mandatory": line.is_mandatory,
                     "cells": cells,

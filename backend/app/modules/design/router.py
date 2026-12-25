@@ -52,10 +52,10 @@ from .auth import (
 from .brief import current_brief
 from .brief import router as brief_router
 from .estimate import recompute_on_accept
-from .intake import Limits, PackageRejected, verify_package
+from .intake import Limits, PackageRejected, project_uid, verify_package
 from .models import DesignLinkCode, DesignLinkToken, DesignRevision
 from .procurement import recompute_on_accept as procurement_on_accept
-from .revisions import UPLOADING, VISIBLE
+from .revisions import UPLOADING, VISIBLE, bound_project_uid
 from .schedule import recompute_on_accept as schedule_on_accept
 from .schemas import (
     AcceptRequest,
@@ -106,6 +106,10 @@ router.include_router(brief_router)
 from .brief_api import router as brief_extract_router  # noqa: E402
 
 router.include_router(brief_extract_router)
+
+from .ai_chat_api import router as ai_chat_router  # noqa: E402
+
+router.include_router(ai_chat_router)
 
 CODE_TTL = timedelta(minutes=5)
 TOKEN_TTL = timedelta(days=30)
@@ -261,6 +265,8 @@ async def project_context(
 ) -> dict:
     from app.modules.projects.models import Project
 
+    from .imported import is_import_record
+
     await require_project(principal, project_id, session)
     project = await session.get(Project, project_id)
     latest = (
@@ -280,12 +286,14 @@ async def project_context(
     return {
         "schema": "ddc-context/1",
         "link_versions": list(LINK_VERSIONS),
+        "features": ["layers/1", "groups/1"],
         "project": {
             "id": str(project.id),
             "name": project.name,
             "country": (project.country_code or None),
             "currency": (project.currency or None),
             "locale": project.locale or "en",
+            "project_uid": await bound_project_uid(session, project_id),
         },
         "permissions": {
             "can_publish": await _can_publish(session, principal.user_id),
@@ -295,7 +303,12 @@ async def project_context(
         "lock": None if lock is None else lock.model_dump(mode="json"),
         "latest_revision": None
         if latest is None
-        else {"revision_id": str(latest.id), "number": latest.number, "status": latest.status},
+        else {
+            "revision_id": str(latest.id),
+            "number": latest.number,
+            "status": latest.status,
+            "imported": is_import_record(latest.manifest),
+        },
         "brief": brief,
         "ai": ai,
     }
@@ -431,6 +444,20 @@ async def _ingest(
                 "message": "parent_revision_id must be the newest revision that is neither rejected nor archived "
                 "nor an imported model",
                 "latest_published": str(latest.id) if latest else None,
+                "latest_number": latest.number if latest else None,
+                # What the editor offers the person: keep working on the draft, or open the newer revision.
+                "options": ["keep_draft", "open_new"],
+            },
+        )
+    uid = project_uid(pkg, 64 * 1024 * 1024)
+    bound = await bound_project_uid(session, project_id)
+    if uid and bound and uid != bound:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "project_uid_mismatch",
+                "message": "The model belongs to another editor project than this ERP project",
+                "project_uid": bound,
             },
         )
     project = await session.get(Project, project_id)
@@ -453,6 +480,7 @@ async def _ingest(
             storage_prefix=prefix,
             package_sha256=upload.sha256_hex,
             package_bytes=upload.size,
+            project_uid=uid,
             author_user_id=principal.user_id,
         )
     )
@@ -743,6 +771,10 @@ async def decide_accept(
     # Positions follow the accepted model in the same transaction: both change or neither.
     if model_id is not None:
         await recompute_on_accept(session, project_id, revision_id, model_id, user_id)
+        if latest is not None and latest.bim_model_id is not None:
+            from app.modules.bim_hub.service import rematch_links_between_models
+
+            await rematch_links_between_models(session, latest.bim_model_id, model_id, project_id)
         await schedule_on_accept(session, project_id, revision_id, model_id, user_id)
         await procurement_on_accept(session, project_id, revision_id, model_id, user_id)
         await integration._best_effort(session, "element links", lambda: links.sync(session, project_id))
@@ -906,3 +938,11 @@ web_release_api.register(router)
 from . import validation_api  # noqa: E402
 
 validation_api.register(router)
+
+from . import editor_api  # noqa: E402
+
+editor_api.register(router)
+
+from . import editor_erp  # noqa: E402
+
+editor_erp.register(router)

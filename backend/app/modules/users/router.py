@@ -35,7 +35,9 @@ Endpoints:
     PATCH /{id}                 - Update user (admin only)
 """
 
+import re
 import uuid
+import zoneinfo
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, UploadFile, status
@@ -44,7 +46,8 @@ from pydantic import BaseModel, Field
 
 from app.core.demo_accounts import DEMO_ACCOUNT_EMAILS
 from app.core.demo_privacy import redact_model
-from app.core.rate_limiter import client_identifier, login_limiter, registration_limiter
+from app.core.log_redaction import redact_url
+from app.core.rate_limiter import RateLimiter, client_identifier, login_limiter, registration_limiter
 from app.dependencies import (
     CurrentUserId,
     CurrentUserPayload,
@@ -54,6 +57,7 @@ from app.dependencies import (
     SettingsDep,
 )
 from app.modules.users import validators as key_rules
+from app.modules.users.models import User
 from app.modules.users.schemas import (
     AdminUserCreate,
     APIKeyCreate,
@@ -67,8 +71,25 @@ from app.modules.users.schemas import (
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
+    MfaChallengeResponse,
+    MfaCodeRequest,
+    MfaEnrolCompleteResponse,
+    MfaEnrolStartRequest,
+    MfaPolicy,
+    MfaRecoveryCodesResponse,
+    MfaSetupResponse,
+    MfaStatusResponse,
+    MfaStepUpRequest,
+    MfaVerifyRequest,
     OnboardingRequest,
     OnboardingResponse,
+    PasskeyListResponse,
+    PasskeyLoginOptionsRequest,
+    PasskeyLoginVerifyRequest,
+    PasskeyOptionsResponse,
+    PasskeyRegisterRequest,
+    PasskeyRegisterResponse,
+    PasskeyResponse,
     RefreshRequest,
     ResetPasswordRequest,
     ResetPasswordResponse,
@@ -84,6 +105,27 @@ from app.modules.users.schemas import (
     UserUpdate,
 )
 from app.modules.users.service import UserService
+
+_LOCALE_SHAPE = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
+
+
+def _check_locale_and_timezone(locale: str | None = None, timezone: str | None = None) -> None:
+    """422 in the reader's language for a locale the platform does not ship or an unknown IANA zone."""
+    from app.core.i18n import SUPPORTED_LOCALES, t
+
+    if locale is not None and (not _LOCALE_SHAPE.match(locale) or locale.split("-", 1)[0] not in SUPPORTED_LOCALES):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, detail=t("api_errors.locale_unsupported", locale_code=locale)
+        )
+    if timezone is not None:
+        try:
+            zoneinfo.ZoneInfo(timezone)
+        except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, detail=t("api_errors.timezone_unknown", zone=timezone)
+            ) from None
+
+
 from app.modules.users.sidebar_layouts import SidebarLayoutError, read_layouts, validate_layouts
 
 
@@ -242,7 +284,7 @@ async def register(
         data,
         client_ip=client_ip,
         user_agent=request.headers.get("user-agent", ""),
-        referrer=request.headers.get("referer", ""),
+        referrer=redact_url(request.headers.get("referer", "")),
     )
     return UserResponse.model_validate(user)
 
@@ -420,13 +462,13 @@ async def put_demo_login_setting(body: DemoLoginSettingUpdate) -> DemoLoginSetti
     return _demo_login_setting_state()
 
 
-@router.post("/auth/login/", response_model=TokenResponse)
-@router.post("/auth/login", response_model=TokenResponse, include_in_schema=False)
+@router.post("/auth/login/", response_model=TokenResponse | MfaChallengeResponse)
+@router.post("/auth/login", response_model=TokenResponse | MfaChallengeResponse, include_in_schema=False)
 async def login(
     data: LoginRequest,
     request: Request,
     service: UserService = Depends(_get_service),
-) -> TokenResponse:
+) -> TokenResponse | MfaChallengeResponse:
     """Authenticate and receive JWT tokens.
 
     Rate-limited per source IP to slow down credential stuffing attacks.
@@ -452,6 +494,318 @@ async def refresh(
     return await service.refresh_tokens(data.refresh_token)
 
 
+# ── Second factor (TOTP) ───────────────────────────────────────────────────
+
+
+def _limit_by_ip(request: Request) -> None:
+    allowed, _remaining = login_limiter.is_allowed(client_identifier(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "auth.too_many_attempts", "message": "Too many attempts. Wait a minute and try again."},
+            headers={"Retry-After": "60"},
+        )
+
+
+# Password guesses against one account from several addresses. Separate from the sign-in
+# lockout, so a borrowed session cannot lock the owner out of signing in.
+_step_up_limiter = RateLimiter(max_requests=10, window_seconds=900)
+
+
+def _limit_step_up(request: Request, user_id: str) -> None:
+    _limit_by_ip(request)
+    allowed, _remaining = _step_up_limiter.is_allowed(user_id)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "auth.too_many_attempts", "message": "Too many attempts. Try again later."},
+            headers={"Retry-After": str(_step_up_limiter.retry_after(user_id))},
+        )
+
+
+@router.post("/auth/mfa/verify/", response_model=TokenResponse)
+async def mfa_verify(
+    data: MfaVerifyRequest,
+    request: Request,
+    service: UserService = Depends(_get_service),
+) -> TokenResponse:
+    """Second sign-in step: a code from the authenticator app, or one unused recovery code."""
+    _limit_by_ip(request)
+    return await service.verify_mfa_login(data.mfa_token, data.code)
+
+
+@router.post("/auth/mfa/enrol/start/", response_model=MfaSetupResponse)
+async def mfa_enrol_start(
+    data: MfaEnrolStartRequest,
+    request: Request,
+    service: UserService = Depends(_get_service),
+) -> MfaSetupResponse:
+    """Sign-in for a role that must use MFA but has none yet: create the authenticator secret."""
+    _limit_by_ip(request)
+    return MfaSetupResponse(**await service.start_mfa_enrolment(data.mfa_token))
+
+
+@router.post("/auth/mfa/enrol/complete/", response_model=MfaEnrolCompleteResponse)
+async def mfa_enrol_complete(
+    data: MfaVerifyRequest,
+    request: Request,
+    service: UserService = Depends(_get_service),
+) -> MfaEnrolCompleteResponse:
+    """Confirm the first code, turn MFA on, sign in and hand out the recovery codes once."""
+    _limit_by_ip(request)
+    return await service.complete_mfa_enrolment(data.mfa_token, data.code)
+
+
+@router.post("/auth/mfa/webauthn/options/", response_model=PasskeyOptionsResponse)
+async def mfa_passkey_options(
+    data: PasskeyLoginOptionsRequest,
+    request: Request,
+    service: UserService = Depends(_get_service),
+) -> PasskeyOptionsResponse:
+    """Second sign-in step with a passkey: the challenge for the browser."""
+    _limit_by_ip(request)
+    return PasskeyOptionsResponse(**await service.passkey_login_options(data.mfa_token, request))
+
+
+@router.post("/auth/mfa/webauthn/verify/", response_model=TokenResponse)
+async def mfa_passkey_verify(
+    data: PasskeyLoginVerifyRequest,
+    request: Request,
+    service: UserService = Depends(_get_service),
+) -> TokenResponse:
+    _limit_by_ip(request)
+    return await service.verify_mfa_passkey(data.mfa_token, data.state, data.credential, request)
+
+
+@router.get("/me/mfa/passkeys/", response_model=PasskeyListResponse)
+async def my_passkeys(user_id: CurrentUserId, session: SessionDep) -> PasskeyListResponse:
+    """The caller's passkeys, all of them (at most ``webauthn.MAX_PASSKEYS``)."""
+    from app.modules.users import webauthn as _wa
+
+    items = [PasskeyResponse.model_validate(c) for c in await _wa.list_passkeys(session, uuid.UUID(user_id))]
+    return PasskeyListResponse(items=items, total=len(items))
+
+
+@router.post("/me/mfa/passkeys/options/", response_model=PasskeyOptionsResponse)
+async def my_passkey_options(
+    data: MfaStepUpRequest, request: Request, user_id: CurrentUserId, session: SessionDep, settings: SettingsDep
+) -> PasskeyOptionsResponse:
+    """Start adding a passkey: needs the password, and an existing factor when the account has one."""
+    from app.modules.users import webauthn as _wa
+
+    _limit_step_up(request, user_id)
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    return PasskeyOptionsResponse(**await _wa.registration_options(session, settings, request, user, data))
+
+
+@router.post("/me/mfa/step-up/options/", response_model=PasskeyOptionsResponse)
+async def my_step_up_options(
+    request: Request, user_id: CurrentUserId, session: SessionDep, settings: SettingsDep
+) -> PasskeyOptionsResponse:
+    """The challenge for confirming a factor change with an existing passkey."""
+    from app.modules.users import webauthn as _wa
+
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    return PasskeyOptionsResponse(
+        **await _wa.authentication_options(session, settings, request, user, purpose="step_up")
+    )
+
+
+@router.post("/me/mfa/passkeys/", response_model=PasskeyRegisterResponse)
+async def my_passkey_register(
+    data: PasskeyRegisterRequest,
+    request: Request,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> PasskeyRegisterResponse:
+    """Store a passkey; the first factor on an account also returns its recovery codes (shown once)."""
+    from app.modules.users import webauthn as _wa
+
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    codes = await _wa.register(
+        session, settings, request, user, state=data.state, credential=data.credential, name=data.name
+    )
+    await session.commit()
+    return PasskeyRegisterResponse(recovery_codes=codes or [])
+
+
+@router.post("/me/mfa/passkeys/{passkey_id}/delete/", status_code=status.HTTP_204_NO_CONTENT)
+async def my_passkey_delete(
+    passkey_id: uuid.UUID,
+    data: MfaStepUpRequest,
+    request: Request,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> Response:
+    """Remove a passkey; needs the password and any factor. Removing the last one also drops the recovery codes."""
+    from app.modules.users import webauthn as _wa
+
+    _limit_step_up(request, user_id)
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    await _wa.get_passkey(session, user.id, passkey_id)
+    await _wa.step_up(session, settings, request, user, data)
+    await _wa.delete_passkey(session, user.id, passkey_id)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/auth/mfa-policy/", response_model=MfaPolicy, dependencies=[Depends(RequireRole("admin"))])
+async def get_mfa_policy(settings: SettingsDep) -> MfaPolicy:
+    """Admin: which roles must use a second factor for password sign-in."""
+    from app.modules.users import mfa as _mfa
+
+    return MfaPolicy(required_roles=sorted(_mfa.required_roles(settings)))
+
+
+@router.put("/auth/mfa-policy/", response_model=MfaPolicy, dependencies=[Depends(RequireRole("admin"))])
+async def put_mfa_policy(body: MfaPolicy) -> MfaPolicy:
+    from app.modules.users import mfa as _mfa
+
+    return MfaPolicy(required_roles=sorted(_mfa.save_required_roles(list(body.required_roles))))
+
+
+@router.get("/me/mfa/", response_model=MfaStatusResponse)
+async def my_mfa_status(user_id: CurrentUserId, session: SessionDep, settings: SettingsDep) -> MfaStatusResponse:
+    from app.modules.users import mfa as _mfa
+
+    user = await session.get(User, uuid.UUID(user_id))
+    row = await _mfa.get_mfa(session, uuid.UUID(user_id))
+    locked = False
+    if row is not None:
+        try:
+            _mfa.assert_not_locked(row)
+        except HTTPException:
+            locked = True
+    from app.modules.users import webauthn as _wa
+
+    passkeys = await _wa.passkey_count(session, uuid.UUID(user_id))
+    return MfaStatusResponse(
+        totp_enabled=_mfa.is_enabled(row),
+        passkeys=passkeys,
+        recovery_codes_left=len(row.recovery_code_hashes or []) if row is not None else 0,
+        required=bool(user and user.role in _mfa.required_roles(settings)),
+        locked=locked,
+    )
+
+
+@router.post("/me/mfa/totp/setup/", response_model=MfaSetupResponse)
+async def my_mfa_setup(
+    data: MfaStepUpRequest, request: Request, user_id: CurrentUserId, session: SessionDep, settings: SettingsDep
+) -> MfaSetupResponse:
+    """Create a new authenticator secret; it takes effect only after a code confirms it.
+
+    Needs the password, and an existing factor when the account has one.
+    """
+    from app.modules.users import mfa as _mfa
+    from app.modules.users import webauthn as _wa
+
+    _limit_step_up(request, user_id)
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    if _mfa.is_enabled(await _mfa.get_mfa(session, user.id)):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "auth.mfa_already_enabled", "message": "Turn the authenticator off first."},
+        )
+    await _wa.step_up(session, settings, request, user, data)
+    out = await _mfa.begin_totp_setup(session, user)
+    await session.commit()
+    return MfaSetupResponse(**out)
+
+
+@router.post("/me/mfa/totp/enable/", response_model=MfaRecoveryCodesResponse)
+async def my_mfa_enable(data: MfaCodeRequest, user_id: CurrentUserId, session: SessionDep) -> MfaRecoveryCodesResponse:
+    """Confirm the first code. Recovery codes come back only when the account has none left to keep."""
+    from app.modules.users import mfa as _mfa
+    from app.modules.users import webauthn as _wa
+
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    keep = await _wa.passkey_count(session, user.id) > 0
+    try:
+        codes = await _mfa.confirm_totp_setup(session, user, data.code, keep_recovery=keep)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_401_UNAUTHORIZED:
+            # The web client reads a 401 as an ended session.
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=exc.detail) from exc
+        raise
+    await session.commit()
+    return MfaRecoveryCodesResponse(recovery_codes=codes)
+
+
+@router.post("/me/mfa/totp/disable/", status_code=status.HTTP_204_NO_CONTENT)
+async def my_mfa_disable(
+    data: MfaStepUpRequest, request: Request, user_id: CurrentUserId, session: SessionDep, settings: SettingsDep
+) -> Response:
+    """Turn the authenticator off; needs the password and a current code, recovery code or passkey."""
+    from app.modules.users import mfa as _mfa
+    from app.modules.users import webauthn as _wa
+
+    _limit_step_up(request, user_id)
+    user = await session.get(User, uuid.UUID(user_id))
+    row = await _mfa.get_mfa(session, uuid.UUID(user_id))
+    if user is None or not _mfa.is_enabled(row):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "auth.mfa_not_enabled"})
+    await _wa.step_up(session, settings, request, user, data)
+    row = await _mfa.lock_mfa(session, user.id)
+    await _mfa.disable(session, row, keep_recovery=await _wa.passkey_count(session, user.id) > 0)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/me/mfa/recovery-codes/", response_model=MfaRecoveryCodesResponse)
+async def my_mfa_recovery_codes(
+    data: MfaStepUpRequest, request: Request, user_id: CurrentUserId, session: SessionDep, settings: SettingsDep
+) -> MfaRecoveryCodesResponse:
+    """Replace every recovery code; needs the password and a current authenticator code or passkey."""
+    from app.modules.users import mfa as _mfa
+    from app.modules.users import webauthn as _wa
+
+    _limit_step_up(request, user_id)
+    user = await session.get(User, uuid.UUID(user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    if not await _wa.step_up(session, settings, request, user, data, allow_recovery=False):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "auth.mfa_not_enabled"})
+    row = await _mfa.lock_mfa(session, user.id)
+    codes = await _mfa.regenerate_recovery_codes(session, row)
+    await session.commit()
+    return MfaRecoveryCodesResponse(recovery_codes=codes)
+
+
+@router.post(
+    "/{target_user_id}/mfa/reset/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(RequireRole("admin"))],
+)
+async def admin_mfa_reset(target_user_id: uuid.UUID, session: SessionDep) -> Response:
+    """Admin: clear a user's second factor (lost phone and codes). Their next sign-in enrols again if required."""
+    from sqlalchemy import delete
+
+    from app.modules.users import mfa as _mfa
+    from app.modules.users.models import UserWebAuthnCredential
+
+    if await session.get(User, target_user_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "users.not_found"})
+    # Waits for a factor change in progress, so nothing it adds outlives the reset.
+    await _mfa.disable(session, await _mfa.lock_mfa(session, target_user_id))
+    await session.execute(delete(UserWebAuthnCredential).where(UserWebAuthnCredential.user_id == target_user_id))
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 # ── OIDC / Keycloak authentication ─────────────────────────────────────────
 
 
@@ -459,6 +813,22 @@ async def refresh(
 async def registration_status(service: UserService = Depends(_get_service)) -> dict[str, Any]:
     """Public: whether self-registration is open, so the login page can hide "Create account"."""
     return await service.registration_status()
+
+
+@router.get("/auth/email-status/", dependencies=[Depends(RequireRole("admin"))])
+async def email_status() -> dict[str, Any]:
+    """Admin only: can this server deliver e-mail, and if not, what to set."""
+    from app.config import get_settings
+    from app.core.email.service import EMAIL_SETUP_DOC, diagnose_email_config, email_delivery_enabled
+
+    settings = get_settings()
+    problem = diagnose_email_config(settings)
+    return {
+        "configured": email_delivery_enabled(settings) and problem is None,
+        "backend": settings.email_backend,
+        "problem": problem,
+        "setup_doc": EMAIL_SETUP_DOC,
+    }
 
 
 @router.get("/auth/oidc/config/")
@@ -566,6 +936,8 @@ async def oidc_callback(
 
     groups = oidc.extract_groups(s.oidc_role_claims, claims, userinfo)
     role_from_groups = oidc.resolve_role(groups, s.oidc_group_role_map)
+    raw_verified = claims.get("email_verified", userinfo.get("email_verified"))
+    email_verified = oidc.claim_flag(raw_verified)
 
     return await service.oidc_login(
         oidc_sub=sub,
@@ -575,6 +947,7 @@ async def oidc_callback(
         auto_create=s.oidc_auto_create_users,
         role_from_groups=role_from_groups,
         default_role=s.oidc_default_role,
+        email_verified=email_verified,
     )
 
 
@@ -767,6 +1140,7 @@ async def update_me(
     service: UserService = Depends(_get_service),
 ) -> UserResponse:
     """Update current user profile."""
+    _check_locale_and_timezone(data.locale, data.timezone)
     fields = data.model_dump(exclude_unset=True)
 
     # Map schema field 'metadata' to model column 'metadata_'. The
@@ -975,6 +1349,7 @@ async def update_my_preferences(
     service: UserService = Depends(_get_service),
 ) -> UserPreferencesResponse:
     """Update current user's regional preferences."""
+    _check_locale_and_timezone(timezone=data.timezone)
     user = await service.update_preferences(uuid.UUID(user_id), data)
     return UserPreferencesResponse.model_validate(user)
 
@@ -1272,6 +1647,7 @@ _KNOWN_TOUR_IDS: frozenset[str] = frozenset(
         "geo",
         "propdev",
         "dashboard",
+        "welcome",
     },
 )
 
@@ -1879,6 +2255,7 @@ async def update_user(
     service: UserService = Depends(_get_service),
 ) -> UserResponse:
     """Update user (admin only). The echoed record is redacted in demo mode."""
+    _check_locale_and_timezone(data.locale)
     fields = data.model_dump(exclude_unset=True)
     target = await service.get_user(user_id)
     _guard_admin_scope(payload, target.role, fields.get("role"))
@@ -2004,5 +2381,24 @@ async def set_user_module_access(
     metadata = _unblock_granted(metadata, granted)
     if data.custom_role_name is not None:
         metadata["custom_role_name"] = data.custom_role_name
+    previous_access = (user.metadata_ if hasattr(user, "metadata_") else (user.metadata or {})).get("module_access", {})
     await service.update_profile(user_id, metadata_=metadata)
+    if previous_access != access_data:
+        try:
+            from app.core.audit_log import log_activity
+
+            await log_activity(
+                service.session,
+                actor_id=None,
+                entity_type="user",
+                entity_id=str(user_id),
+                action="module_access_changed",
+                module="users",
+                before_state={"module_access": previous_access},
+                after_state={"module_access": access_data, "custom_role_name": metadata.get("custom_role_name")},
+            )
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).exception("Audit entry for module access change could not be written")
     return data

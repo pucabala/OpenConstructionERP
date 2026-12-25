@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
+from app.core.content_disposition import attachment_disposition
 from app.dependencies import (
     CurrentUserId,
     RequirePermission,
@@ -17,6 +18,7 @@ from app.dependencies import (
 )
 from app.modules.boq.pdf_export import pdf_language
 from app.modules.offers import pack as pack_mod
+from app.modules.offers.lifecycle_router import router as lifecycle_router
 from app.modules.offers.models import Offer
 from app.modules.offers.schemas import (
     AcceptRequest,
@@ -39,6 +41,8 @@ from app.modules.offers.schemas import (
 from app.modules.offers.service import OfferService
 
 router = APIRouter(tags=["offers"])
+# Static-prefixed lifecycle routes first: "/projects/..." must not be read as an offer id.
+router.include_router(lifecycle_router)
 
 _READ = Depends(RequirePermission("boq.read"))
 _WRITE = Depends(RequirePermission("boq.update"))
@@ -210,10 +214,19 @@ async def validate_offer(offer_id: uuid.UUID, session: SessionDep, user_id: Curr
     return await service.validate(offer)
 
 
-@router.get("/{offer_id}/preview", response_model=PreviewResponse, dependencies=[_READ])
-async def preview_offer(offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> PreviewResponse:
+@router.get("/{offer_id}/markup-preview", dependencies=[_READ])
+async def markup_preview(offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> dict[str, Any]:
+    """Line prices with markups folded in against markups as lines; the net is the same in both."""
     service, offer = await _load(session, user_id, offer_id)
-    pdf_bytes, pages = await service.render(offer)
+    return await service.markup_preview(offer)
+
+
+@router.get("/{offer_id}/preview", response_model=PreviewResponse, dependencies=[_READ])
+async def preview_offer(
+    offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId, include_images: bool = Query(True)
+) -> PreviewResponse:
+    service, offer = await _load(session, user_id, offer_id)
+    pdf_bytes, pages = await service.render(offer, include_images=include_images)
     return PreviewResponse(
         pdf_base64=base64.b64encode(pdf_bytes).decode("ascii"),
         page_count=pages,
@@ -222,14 +235,16 @@ async def preview_offer(offer_id: uuid.UUID, session: SessionDep, user_id: Curre
 
 
 @router.get("/{offer_id}/pdf", dependencies=[_READ])
-async def download_pdf(offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> Response:
+async def download_pdf(
+    offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId, include_images: bool = Query(True)
+) -> Response:
     service, offer = await _load(session, user_id, offer_id)
-    pdf_bytes, _ = await service.render(offer)
+    pdf_bytes, _ = await service.render(offer, include_images=include_images)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{offer.number}-{offer.revision}.pdf"',
+            "Content-Disposition": attachment_disposition(f"{offer.number}-{offer.revision}.pdf"),
             "Content-Language": pdf_language(offer.locale),
         },
     )

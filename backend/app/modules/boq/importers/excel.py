@@ -30,6 +30,7 @@ import math
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator
+from decimal import Decimal
 from typing import Any, ClassVar, Literal
 
 from app.core.file_signature import detect as detect_signature
@@ -723,6 +724,13 @@ def _build_column_aliases(
     aliases: dict[str, frozenset[str]] = {
         "position_id": ID_COLUMN_ALIASES,
         "row_version": ROW_VERSION_COLUMN_ALIASES,
+        # The two blobs our own exports write beside the readable columns.
+        "classification_json": frozenset({"classification json"}),
+        "metadata_json": frozenset({"metadata json"}),
+        "exported_source": frozenset({"source"}),
+        "exported_confidence": frozenset({"confidence"}),
+        "exported_wbs": frozenset({"wbs", "wbs code"}),
+        "cad_element_ids": frozenset({"cad element ids"}),
     }
     for canonical in _CANONICAL_COLUMNS:
         aliases[canonical] = frozenset(merged.pop(canonical, set()))
@@ -1062,7 +1070,8 @@ def _combine_split_columns(
         halves = [key for key, feeds in _SPLIT_COLUMNS.items() if feeds == target and key in row]
         if not halves or not _is_blank_value(row.get(target)):
             continue
-        amount = 0.0
+        # Added as Decimal: 12.10 + 7.20 in float is 19.299999999999997.
+        amount = Decimal("0")
         filled = False
         for key in halves:
             value = row[key]
@@ -1072,7 +1081,7 @@ def _combine_split_columns(
             if error is not None or parsed is None:
                 row[target] = value
                 break
-            amount += parsed
+            amount += Decimal(repr(parsed))
             filled = True
         else:
             if filled:
@@ -2134,6 +2143,14 @@ def _is_blank_cell(value: Any) -> bool:
     return value in (0, 0.0)
 
 
+def _is_exported_markup_row(row: dict[str, Any]) -> bool:
+    """A markup line of our own export ("VAT 19%" too): it carries its definition in Metadata JSON."""
+    raw = row.get("metadata_json")
+    return (
+        isinstance(raw, str) and raw.lstrip().startswith('{"markup"') and not str(row.get("ordinal", "") or "").strip()
+    )
+
+
 def partition_summary_rows(
     rows: list[dict[str, Any]],
     *,
@@ -2181,7 +2198,7 @@ def partition_summary_rows(
             and _is_blank_cell(row.get("quantity"))
             and _is_blank_cell(row.get("unit_rate"))
         )
-        if not description or not unpriced:
+        if not description or not unpriced or _is_exported_markup_row(row):
             if not unpriced:
                 in_recap = False
             kept.append((number, row))
@@ -2456,6 +2473,128 @@ _IMPORT_MAX_QUANTITY = 1e9
 _IMPORT_MAX_UNIT_RATE = 1e8
 
 
+# The values PositionCreate accepts for ``source``; a Source column holding
+# anything else (another tool's "Source" heading) is not ours and is left unread.
+EXPORTED_SOURCES: frozenset[str] = frozenset(
+    [
+        "manual",
+        "cad_import",
+        "ai_takeoff",
+        "gaeb_import",
+        "excel_import",
+        "bc3_import",
+        "xpwe_import",
+        "takeoff",
+        "smart_import",
+        "smart_import_ai",
+        "cad_import_ai",
+        "cost_database",
+        "assembly",
+        "cwicr",
+        "enriched",
+        "ai_match",
+        "formwork",
+    ]
+)
+
+
+def _exported_provenance(row: dict[str, Any], result: Any, row_idx: int, ordinal: str) -> dict[str, Any]:
+    """Source, confidence, CAD element ids and WBS code an export of this application wrote."""
+    found: dict[str, Any] = {}
+    source = str(row.get("exported_source") or "").strip()
+    if source in EXPORTED_SOURCES:
+        found["source"] = source
+    raw_confidence = row.get("exported_confidence")
+    if raw_confidence not in (None, ""):
+        try:
+            confidence = float(str(raw_confidence).strip().replace(",", "."))
+        except ValueError:
+            confidence = -1.0
+        if 0.0 <= confidence <= 1.0:
+            found["confidence"] = confidence
+        else:
+            result.warnings.append(
+                {
+                    "row": row_idx,
+                    "ordinal": ordinal,
+                    "severity": "warning",
+                    "message": f"Confidence '{raw_confidence}' is not a number from 0 to 1: left out.",
+                }
+            )
+    cad_ids = [part.strip() for part in str(row.get("cad_element_ids") or "").split(",") if part.strip()]
+    if cad_ids:
+        found["cad_element_ids"] = cad_ids
+    wbs = str(row.get("exported_wbs") or "").strip()
+    if wbs:
+        # A WBS node id of another project would dangle here: the code stays visible in metadata.
+        found["wbs_code"] = wbs
+    return found
+
+
+# One position's exported JSON blobs are a few kilobytes; this only stops a
+# hand-made cell from putting a megabyte into every row.
+_MAX_BLOB_CHARS = 200_000
+
+
+def _exported_blobs(
+    row: dict[str, Any], result: Any, row_idx: int, ordinal: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The classification and metadata an export of this application wrote on the row.
+
+    Resources, quantity breakdowns, notes and price components live in the
+    metadata blob; without it a re-import into another bill keeps the line and
+    loses what it was built from. A blob that is not a JSON object is reported
+    and left out, never guessed at.
+    """
+    out: list[dict[str, Any]] = []
+    for key, label in (("classification_json", "Classification JSON"), ("metadata_json", "Metadata JSON")):
+        raw = row.get(key)
+        text = str(raw).strip() if raw is not None else ""
+        blob: dict[str, Any] = {}
+        if text:
+            try:
+                parsed = json.loads(text) if len(text) <= _MAX_BLOB_CHARS else None
+            except ValueError:
+                parsed = None
+            if isinstance(parsed, dict):
+                blob = parsed
+            else:
+                result.warnings.append(
+                    {
+                        "row": row_idx,
+                        "ordinal": ordinal,
+                        "severity": "warning",
+                        "message": f"{label} is not a readable JSON object: left out.",
+                    }
+                )
+        out.append(blob)
+    return out[0], out[1]
+
+
+def _exported_markup(
+    row: dict[str, Any], name: str, dot_thousands: bool, comma_thousands: bool
+) -> dict[str, Any] | None:
+    """One markup line of our own export, read back as a markup to recreate.
+
+    The export states the amount in the Total column and, since this version,
+    the markup's definition in the Metadata JSON column; an older file gives the
+    amount only, which is recreated as a fixed amount.
+    """
+    amount, error = parse_numeric_cell(row.get("total"), dot_thousands=dot_thousands, comma_thousands=comma_thousands)
+    if error is not None or amount is None:
+        return None
+    spec: dict[str, Any] = {}
+    raw = row.get("metadata_json")
+    if isinstance(raw, str) and raw.strip().startswith("{") and len(raw) <= _MAX_BLOB_CHARS:
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict) and isinstance(parsed.get("markup"), dict):
+            spec = parsed["markup"]
+    return {"source": "sheet_export", "name": name[:255], "it": str(Decimal(repr(amount))), "markup": spec}
+
+
 def _rows_to_positions(
     rows: list[dict[str, Any]],
     *,
@@ -2526,6 +2665,10 @@ def _rows_to_positions(
     # and duplicate ordinals fail validation.
     explicit_ordinals = {fold_width(str(row.get("ordinal", ""))).strip() for _, row in kept_rows} - {""}
 
+    # Our own export closes the bill with "Direct Cost", one line per markup, the
+    # grand total, the FX appendix and a provenance line: none of them is work.
+    export_tail_sheet: object = None
+    in_fx_appendix = False  # the rows after "FX Rates (frozen at export)" are rates, not markups
     for row_idx, row in _naming_the_sheet(kept_rows, result):
         try:
             description = str(row.get("description", "")).strip()
@@ -2535,6 +2678,25 @@ def _rows_to_positions(
 
             desc_lower = description.lower()
             if desc_lower in _TOTAL_ROW_DESCRIPTIONS:
+                if desc_lower == "direct cost":
+                    export_tail_sheet = row.get("_sheet") or ""
+                    in_fx_appendix = False
+                result.skipped += 1
+                continue
+            if (
+                export_tail_sheet is not None
+                and export_tail_sheet == (row.get("_sheet") or "")
+                and not str(row.get("ordinal", "") or "").strip()
+                and _is_blank_value(row.get("unit"))
+                and _is_blank_value(row.get("quantity"))
+                and _is_blank_value(row.get("unit_rate"))
+            ):
+                if desc_lower.startswith("fx rates"):
+                    in_fx_appendix = True
+                elif not in_fx_appendix and not _is_blank_value(row.get("total")):
+                    markup = _exported_markup(row, description, dot_thousands, comma_thousands)
+                    if markup is not None:
+                        result.metadata.setdefault("markup_items", []).append(markup)
                 result.skipped += 1
                 continue
             if desc_lower.startswith("subtotal:") or desc_lower.startswith("zwischensumme:"):
@@ -2727,7 +2889,13 @@ def _rows_to_positions(
             if bank:
                 classification["banco"] = bank
 
-            metadata: dict[str, Any] = {"import_row_index": row_idx}
+            exported_classification, exported_metadata = _exported_blobs(row, result, row_idx, ordinal)
+            classification = {**classification, **exported_classification}
+            provenance = _exported_provenance(row, result, row_idx, ordinal)
+
+            metadata: dict[str, Any] = {**exported_metadata, "import_row_index": row_idx}
+            if "wbs_code" in provenance:
+                metadata["wbs_code"] = provenance["wbs_code"]
             if row.get("_sheet"):
                 metadata["import_sheet"] = row["_sheet"]
             if text_cells:
@@ -2746,10 +2914,12 @@ def _rows_to_positions(
                     quantity=quantity,
                     unit_rate=unit_rate,
                     classification=classification,
-                    source=source,
+                    source=provenance.get("source", source),
                     metadata=metadata,
                     position_id=position_id,
                     row_version=row_version,
+                    confidence=provenance.get("confidence"),
+                    cad_element_ids=provenance.get("cad_element_ids", []),
                 )
             )
 
@@ -2758,6 +2928,23 @@ def _rows_to_positions(
             logger.warning("Excel/CSV row %d error: %s", row_idx, exc)
 
     return result
+
+
+_GUARDED_TEXT_FIELDS: tuple[str, ...] = ("ordinal", "description", "unit", "classification")
+
+
+def _unguard_formula_text(rows: list[dict[str, Any]]) -> None:
+    """Drop the apostrophe our exports put before a text that starts like a formula.
+
+    ``neutralise_formula`` writes ``'- Bodenklasse 3`` for ``- Bodenklasse 3`` so a
+    spreadsheet does not evaluate it; read back, the apostrophe is not part of
+    the text. A text that merely starts with an apostrophe is left alone.
+    """
+    for row in rows:
+        for key in _GUARDED_TEXT_FIELDS:
+            value = row.get(key)
+            if isinstance(value, str) and len(value) > 1 and value[0] == "'" and value[1] in "=+-@\t\r":
+                row[key] = value[1:]
 
 
 class ExcelImporter:
@@ -2848,6 +3035,7 @@ class ExcelImporter:
                 "No data rows found. Check that the header row names the columns.", code="spreadsheet_no_rows"
             )
 
+        _unguard_formula_text(rows)
         language = import_meta.get("header_language")
         result = _rows_to_positions(
             rows,

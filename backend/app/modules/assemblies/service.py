@@ -1319,7 +1319,7 @@ class AssemblyService(AssemblyTaxMixin):
             HTTPException 404 if assembly or BOQ not found.
         """
         from app.modules.boq.schemas import PositionCreate
-        from app.modules.boq.service import BOQService
+        from app.modules.boq.service import BOQService, _is_section
 
         assembly, effective_rate, metadata = await self._price_for_boq(
             assembly_id,
@@ -1327,11 +1327,30 @@ class AssemblyService(AssemblyTaxMixin):
             region=data.region,
             parameter_values=dict(getattr(data, "parameter_values", None) or {}),
         )
-        ordinal = data.ordinal if data.ordinal else f"ASM-{assembly.code}"
+        boq_service = BOQService(self.session)
+        parent_id = getattr(data, "parent_id", None)
+        if parent_id is not None:
+            section = await boq_service.position_repo.get_by_id(parent_id)
+            if section is None or section.boq_id != data.boq_id or not _is_section(section):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="parent_id must be a section of the target BOQ",
+                )
+        anchor = None
+        if data.after_position_id is not None:
+            anchor = await boq_service.position_repo.get_by_id(data.after_position_id)
+            if anchor is None or anchor.boq_id != data.boq_id or anchor.parent_id != parent_id or _is_section(anchor):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="after_position_id must be a position directly inside the chosen section",
+                )
+        ordinal = data.ordinal or await boq_service.next_child_ordinal(data.boq_id, parent_id, after=anchor)
         position_data = PositionCreate(
             boq_id=data.boq_id,
+            parent_id=parent_id,
+            after_position_id=data.after_position_id,
             ordinal=ordinal,
-            description=f"{assembly.name} [{assembly.code}]",
+            description=assembly.name,
             unit=assembly.unit,
             quantity=data.quantity,
             unit_rate=float(effective_rate),
@@ -1340,7 +1359,6 @@ class AssemblyService(AssemblyTaxMixin):
             metadata=metadata,
         )
 
-        boq_service = BOQService(self.session)
         position = await boq_service.add_position(position_data)
 
         await _safe_publish(
@@ -1778,6 +1796,11 @@ class AssemblyService(AssemblyTaxMixin):
                 else {}
             ),
         }
+        # The position prints its rate at the currency's minor unit; the total multiplies that rate.
+        rate_currency = project_currency if currency_converted else (asm_currency or project_currency)
+        from app.modules.boq.service import _rate_at_minor_unit
+
+        effective_rate = Decimal(_rate_at_minor_unit(Decimal(effective_rate), rate_currency or None))
         return assembly, effective_rate, metadata
 
     async def apply_to_position(

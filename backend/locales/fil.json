@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "May hilera ng header ang talahanayang {table}.",
   "document_tables.rules.header_fail": "Walang hilera ng header ang talahanayang {table}; may numero ang mga hanay nito.",
   "costs.catalog_name_unavailable": "Hindi magagamit ang pangalang ito para sa bagong katalogo. Pumili ng ibang pangalan.",
+  "costs.region_outside_catalog": "Ang rehiyon ng isang aytem sa katalogo ay dapat ang mismong rehiyon ng katalogo.",
+  "takeoff.proposal_not_accepted": "Tanggapin ang iminungkahing sukat na ito bago ilagay sa bill.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Open-source na pagtantya ng gastos sa konstruksyon"
@@ -187,7 +189,25 @@
         "empty": "Magkapareho ang dalawang estimate.",
         "total": "Kabuuan"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Mga antas ng quote: hati ng gastos bawat antas",
+      "title_positions": "Mga antas ng quote bawat aytem",
+      "tier_low": "Mababang antas",
+      "tier_mid": "Katamtamang antas",
+      "tier_high": "Mataas na antas",
+      "cat_material_main": "Pangunahing materyales",
+      "cat_material_auxiliary": "Pantulong na materyales",
+      "cat_labour": "Paggawa",
+      "cat_equipment": "Kagamitan",
+      "cat_subcontract": "Subkontrata",
+      "cat_site_costs": "Gastos sa site",
+      "cat_markups": "Markup at buwis",
+      "cat_other": "Iba pa at hindi nailaan",
+      "col_category": "Kategorya ng gastos",
+      "empty": "Walang may presyong aytem sa mga estimate na ito."
+    },
+    "markup_negative_percentage": "Pinapayagan lang ang negatibong porsiyento sa linya ng pagsasaayos ng bid (bid na mas mababa sa listahan ng presyo)."
   },
   "costs": {
     "title": "Database ng Gastos",
@@ -408,7 +428,11 @@
     "committed": "Nakatakda na",
     "actual": "Aktwal",
     "forecast": "Pagtataya",
-    "variance": "Pagkakaiba"
+    "variance": "Pagkakaiba",
+    "errors": {
+      "payment_settles_nothing": "Walang mababayaran ang bayad na ito: wala nang natitirang bukas sa invoice, o parehong zero ang halaga at ang pinigil.",
+      "claim_not_found": "Hindi nahanap ang progress claim"
+    }
   },
   "procurement": {
     "title": "Panunustos",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Subkontraktor",
       "type_kickoff": "Simula",
       "type_closeout": "Pagsasara",
-      "type_commercial": "Komersyal"
+      "type_commercial": "Komersyal",
+      "meeting_status": "Katayuan:",
+      "col_name": "Pangalan",
+      "col_company": "Kumpanya",
+      "attendee_present": "Dumalo",
+      "attendee_absent": "Lumiban",
+      "attendee_excused": "May paalam",
+      "meeting_status_draft": "Draft",
+      "meeting_status_scheduled": "Nakaiskedyul",
+      "meeting_status_in_progress": "Isinasagawa",
+      "meeting_status_completed": "Nakumpleto",
+      "meeting_status_cancelled": "Kinansela"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Mga tala",
         "sig_issued": "Paglabas",
         "sig_received": "Pagtanggap",
-        "register_filename": "rehistro-ng-transmittal"
+        "register_filename": "rehistro-ng-transmittal",
+        "item_document": "Dokumento",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Blg. ng lisensya",
         "offer_subtotal": "Subtotal {name}",
         "offer_net_total": "Net na kabuuan",
+        "offer_rounding": "Pag-round",
         "offer_tax_on": "{label} {rate}% sa {base}",
+        "offer_inclusions": "Kasama sa presyo",
         "offer_exclusions": "Mga hindi kasama",
         "offer_assumptions": "Mga palagay",
         "offer_preliminaries": "Mga paunang gawain",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Sa paglagda",
         "offer_completion": "Sa pagkumpleto",
         "offer_days_after": "{days} araw pagkatapos ng {event}",
+        "offer_on_acceptance": "Sa pagtanggap ng gawa",
+        "offer_days_after_acceptance": "{days} araw pagkatapos tanggapin ang gawa",
+        "offer_on_activity": "Pagkatapos ng kaugnay na aktibidad",
+        "offer_days_after_activity": "{days} araw pagkatapos ng kaugnay na aktibidad",
         "ai_generated": "Nilikha ng AI",
         "drawing": "Guhit",
         "cost_estimate": "TANTYA NG GASTOS",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "Kasama ang {tax} sa mga presyo",
         "client": "Kliyente",
         "client_address": "Address ng kliyente",
+        "client_tax_id": "Tax ID ng kliyente",
         "project_number": "Numero ng proyekto",
         "payment_terms": "Mga tuntunin sa pagbabayad"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Ang PDF na ito ay may naka-embed na EN 16931 e-invoice (Factur-X / ZUGFeRD). Ang naka-embed na XML ang opisyal na dokumento.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "CREDIT NOTE",
+        "vat_group": "VAT {category} {rate}% sa {basis}",
+        "vat_exemption": "Dahilan ng VAT exemption: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Wala"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Aplikasyon at Sertipiko ng Bayad",
+        "doc_title": "Aplikasyon sa Bayad (pagkakasunod ng linya G702/G703)",
+        "notice": "Binilang ayon sa pagkakasunod ng linya G702/G703. Hindi ito nailathalang porma ng AIA.",
+        "contractor_statement": "Kinukumpirma ng kontratista na ipinapakita ng aplikasyong ito ang natapos na gawa at ang nakaimbak na materyales sa katapusan ng panahon sa itaas, sa presyo ng kontrata, na natanggap ng mga subkontratista at supplier ang kanilang bahagi sa mga naunang bayad, at humihiling ng bayad sa linya 8.",
+        "certifier_statement": "Sinuri ng nagpapatunay ang aplikasyong ito laban sa progreso sa site at sa mga ibinigay na tala, at inirerekomenda ang pagbabayad ng pinatunayang halaga. Walang karapatan o tungkulin sa kontrata ang nababago ng lagda.",
+        "signature": "Lagda",
+        "name_and_title": "Pangalan at titulo",
+        "date": "Petsa",
+        "notary_state": "Estado / county",
+        "notary_sworn": "Nanumpa sa harap ko noong",
+        "notary_public": "Notaryo publiko",
+        "notary_commission": "Mapapaso ang komisyon",
+        "change_previous": "Inaprubahan sa mga naunang panahon",
+        "change_this_period": "Inaprubahan sa panahong ito",
+        "change_later": "Inaprubahan pagkatapos ng katapusan ng panahon",
+        "change_undated": "Walang naitalang petsa ng pag-apruba",
+        "project": "Proyekto",
+        "project_address": "Address ng proyekto",
+        "owner": "May-ari",
+        "contractor": "Kontratista",
+        "architect": "Arkitekto / inhinyero",
+        "contract": "Kontrata",
+        "application_no": "Blg. ng aplikasyon",
+        "application_date": "Petsa ng aplikasyon",
+        "period_from": "Panahon mula",
+        "period_to": "Panahon hanggang",
+        "contract_date": "Petsa ng kontrata",
+        "currency": "Pera",
+        "line_1": "1. Orihinal na halaga ng kontrata",
+        "line_2": "2. Netong pagbabago dahil sa change order",
+        "line_3": "3. Halaga ng kontrata hanggang ngayon (1 + 2)",
+        "line_4": "4. Kabuuang natapos at nakaimbak hanggang ngayon",
+        "line_5": "5. Retainage",
+        "line_5a": "a. sa natapos na gawa",
+        "line_5b": "b. sa nakaimbak na materyales",
+        "line_6": "6. Kabuuang kinita bawas ang retainage (4 - 5)",
+        "line_7": "7. Bawas ang mga naunang sertipiko ng bayad",
+        "line_8": "8. Kasalukuyang dapat bayaran",
+        "line_9": "9. Balanseng tatapusin kasama ang retainage",
+        "change_orders": "Mga change order",
+        "additions": "Mga dagdag",
+        "deductions": "Mga bawas",
+        "totals": "Mga kabuuan",
+        "net_change_line2": "Netong pagbabago (linya 2)",
+        "net_change": "Netong pagbabago",
+        "schedule_note": "Ang schedule of values ay umaabot sa {total}, {difference} mula sa linya 3.",
+        "certification": "Sertipikasyon",
+        "notary": "Notaryo",
+        "certified_by": "Pinatunayan ni",
+        "certified_on": "Pinatunayan noong",
+        "architect_certified": "Pinatunayan ng arkitekto",
+        "owner_certified": "Pinatunayan ng may-ari",
+        "amount_certified": "Pinatunayang halaga",
+        "continuation_sheet": "Karugtong na sheet",
+        "col_item": "Aytem",
+        "col_description": "Paglalarawan ng gawa",
+        "col_scheduled": "Nakatakdang halaga",
+        "col_previous": "Mula sa nauna",
+        "col_this_period": "Ngayong panahon",
+        "col_stored": "Nakaimbak",
+        "col_total_completed": "Kabuuang natapos",
+        "col_balance": "Balanseng tatapusin",
+        "col_retainage": "Retainage",
+        "col_retainage_work": "I, sa natapos na gawa",
+        "col_retainage_stored": "I, sa nakaimbak na materyales",
+        "grand_total": "Pangkalahatang kabuuan",
+        "schedule_less_line3": "Schedule of values bawas ang linya 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Pakete ng pagsasara",
+        "default_title": "Digital na turnover at pakete ng pagsasara",
+        "default_project": "Proyekto",
+        "project_type": "Uri ng proyekto",
+        "built": "Nabuo",
+        "banner_ready": "HANDA - {pct}% kumpleto - lahat ng kinakailangang aytem ay na-verify",
+        "banner_open": "{pct}% kumpleto - {missing} kinakailangang aytem ang nakabinbin",
+        "required_items": "Mga kinakailangang aytem",
+        "delivered": "Naihatid",
+        "checklist": "Checklist",
+        "col_item": "Aytem",
+        "col_status": "Katayuan",
+        "col_evidence": "Patunay",
+        "col_verified": "Na-verify",
+        "outstanding": "Mga nakabinbing kinakailangang aytem",
+        "name_punch": "Pag-aayos ng mga depekto",
+        "title_punch": "Patunay ng pag-aayos ng mga depekto",
+        "name_inspection": "Mga sertipiko ng huling inspeksyon",
+        "title_inspection": "Mga sertipiko ng huling inspeksyon",
+        "name_commissioning": "Mga sertipiko ng commissioning",
+        "title_commissioning": "Mga sertipiko ng pagsubok at commissioning"
+      },
+      "labels": {
+        "status": {
+          "empty": "Walang laman",
+          "bound": "Nakaugnay",
+          "verified": "Na-verify"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Pagsusuri ng mga opsyon",
+        "sheet_trade": "Ayon sa trabaho",
+        "title_appraisal": "Pagsusuri ng mga opsyon sa disenyo - {name}",
+        "file_prefix": "Pagsusuri ng mga opsyon sa disenyo",
+        "file_fallback": "pagsusuri",
+        "meta_matrix": "Pera ng paghahambing: {ccy}    Batayan: {baseline}    Mga opsyon: {count}    Nabuo: {generated}",
+        "section_options": "Mga opsyon",
+        "h_no": "Blg.",
+        "h_option": "Opsyon",
+        "h_direct": "Direktang gastos",
+        "h_markups": "Mga dagdag",
+        "h_total": "Kabuuang halaga",
+        "h_delta": "Pagkakaiba sa batayan",
+        "h_delta_pct": "Pagkakaiba %",
+        "h_cost_m2": "Gastos kada m2",
+        "h_gfa": "Gross na lawak (m2)",
+        "h_duration": "Tagal (araw)",
+        "h_finish": "Tapos",
+        "h_delta_days": "Pagkakaiba sa araw mula sa batayan",
+        "h_carbon": "Embodied carbon A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Carbon kada m2 (kgCO2e/m2)",
+        "h_elements": "Mga elemento",
+        "h_positions": "Mga item",
+        "h_validation": "Pagpapatunay",
+        "h_note": "Tala",
+        "role_baseline": "Batayan",
+        "role_recommended": "Inirerekomenda",
+        "role_linked": "Nakaugnay na estimate",
+        "no_options": "Wala pang opsyon sa set na ito.",
+        "section_recommendation": "Rekomendasyon",
+        "recommended_option": "Inirerekomendang opsyon",
+        "none": "Wala",
+        "confidence": "Kumpiyansa (0-1)",
+        "basis": "Batayan ng rekomendasyon",
+        "fairness_heading": "Pagsusuri ng pagkakapantay: {status}",
+        "h_severity": "Bigat",
+        "h_check": "Pagsusuri",
+        "fairness_ok": "OK",
+        "fairness_none": "Walang naitalang alalahanin sa pagkakapantay.",
+        "title_trade": "Gastos ayon sa trabaho - {name}",
+        "meta_trade": "Pera ng paghahambing: {ccy}    Mga trabaho: {count}    Nabuo: {generated}",
+        "section_trade": "Gastos ayon sa trabaho (isang kolum kada opsyon)",
+        "h_trade": "Trabaho",
+        "h_classification": "Klasipikasyon",
+        "h_base_qty": "Batayang dami",
+        "h_base_unit": "Batayang yunit",
+        "total": "KABUUAN",
+        "no_trade_rows": "Wala pang napresyuhang item sa alinmang opsyon.",
+        "unclassified": "Hindi pa naklasipika",
+        "reason.lowestCostPerM2": "Pinakamababang gastos kada m2 sa mga napresyuhang opsyon.",
+        "reason.lowestTotal": "Pinakamababang kabuuang halaga sa mga napresyuhang opsyon.",
+        "reason.onlyOption": "Ang tanging napresyuhang opsyon sa set.",
+        "reason.none": "Walang opsyong napresyuhan, kaya wala pang inirerekomenda.",
+        "fairness.singleOption": "Iisa lang ang opsyon sa set, kaya walang ihahambing.",
+        "fairness.noBaseline": "Walang napiling batayang opsyon, kaya hindi ipinapakita ang mga pagkakaiba.",
+        "fairness.unpricedOptions": "{count} opsyon ang hindi pa napresyuhan at binibilang na zero.",
+        "fairness.mixedCurrencyOption": "{count} opsyon ang naghahalo ng pera sa sarili nilang bill; bawat kabuuan ay kinonvert sa pera ng paghahambing bago pagsamahin, hindi kailanman pinaghalo.",
+        "fairness.comparisonCurrencyUnavailable": "Hindi mailapat ang hiniling na pera ng paghahambing na {requested}; ipinapakita ang mga halaga sa {used}.",
+        "fairness.missingGfa": "Kahit isang napresyuhang opsyon ay walang gross na lawak, kaya hindi makabuluhan ang gastos nito kada m2.",
+        "fairness.mixedGfa": "Magkakaiba ang gross na lawak ng mga opsyon, kaya basahin nang maingat ang gastos kada m2.",
+        "fairness.validationPending": "Wala pang opsyong na-validate.",
+        "fairness.partialProgramme": "{answered} sa {total} opsyon ang may nakaugnay na iskedyul, kaya hindi nirarango ng kolum ng tagal ang buong set.",
+        "fairness.partialCarbon": "{answered} sa {total} opsyon ang may nakaugnay na imbentaryo ng carbon, kaya hindi nirarango ng kolum ng carbon ang buong set."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Mga babala",
+          "error": "Kailangang bigyang-pansin",
+          "pending": "Nakabinbin"
+        },
+        "severity": {
+          "error": "Error",
+          "warning": "Babala",
+          "info": "Impormasyon"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Trabaho",
+          "none": "Hindi pa naklasipika"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Transmittal {number}",
+        "heading": "PANGUNAHING PAHINA NG TRANSMITTAL",
+        "number": "Numero",
+        "subject": "Paksa",
+        "reason": "Dahilan",
+        "sent_at": "Ipinadala noong",
+        "status": "Katayuan",
+        "notes": "Mga tala",
+        "items": "Mga aytem",
+        "recipients": "Mga tatanggap",
+        "no_items": "Walang aytem.",
+        "no_recipients": "Walang tatanggap.",
+        "col_kind": "Uri",
+        "col_name": "Pangalan",
+        "col_version": "Bersyon",
+        "col_email": "Email",
+        "col_role": "Tungkulin",
+        "generated_by": "Binuo ng OpenConstructionERP - Mga File Transmittal."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Nabuo {timestamp}",
+        "no_data": "(walang datos)",
+        "no_rows": "(walang hanay)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Ang button sa ibaba ay magbubukas ng bill of quantities. Ilagay po online ang inyong unit price, mag-save ng draft anumang oras at isumite bago ang deadline. Hindi kailangan ng account.",
       "link_personal": "Ang link na ito ay para lamang sa inyong kumpanya. Pakiusap po, huwag itong ipasa sa iba.",
       "cta": "Buksan ang bill at ilagay ang mga presyo",
-      "no_link": "Pakirepaso po ang mga detalye ng package at ipadala ang inyong alok bago ang deadline sa itaas."
+      "no_link": "Pakirepaso po ang mga detalye ng package at ipadala ang inyong alok bago ang deadline sa itaas.",
+      "reminder": "Paalala: papalapit na ang deadline ng pagsusumite, at hindi pa po namin natatanggap ang inyong bid."
     },
     "notification_email": {
       "greeting": "Magandang araw po, {name},",
@@ -2577,6 +2843,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Hindi wasto o nag-expire na ang AI API key. Buksan ang Settings > AI at i-update ang iyong API key.",
       "model_outdated": "Luma na o hindi available ang pangalan ng AI model. Buksan ang Settings > AI at itakda ang kasalukuyang valid na pangalan ng model para sa iyong provider.",
       "not_configured": "Hindi pa naka-configure ang AI. Mangyaring mag-set up ng AI provider sa Settings."
     }
@@ -2918,6 +3185,7 @@
       "row": {
         "envelope": "Badyet",
         "demand": "Demand",
+        "restricted_demand": "Kung saan nasa mga proyektong hindi mo mabubuksan",
         "gap": "Gap"
       }
     }
@@ -2952,5 +3220,71 @@
     "unassigned": "Bukas ang isyung '{title}' at walang nakatalaga",
     "stale": "Naiulat ang isyung '{title}' noong {raised}; ang kasalukuyang rebisyon ay {current}",
     "urgent_no_due": "Ang agarang isyung '{title}' ay walang takdang petsa"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Na-convert na ang lead na ito.",
+    "portal_document_no_access": "Wala kang access sa dokumentong ito.",
+    "portal_document_file_missing": "Wala na ang file na ito.",
+    "portal_document_file_gone": "Hindi na nakaimbak sa server ang file na ito.",
+    "crm_stage_not_found": "Hindi nahanap ang yugto ng pipeline",
+    "crm_deal_created_closed": "Ginagawang bukas ang deal. Gamitin ang Panalo o Talo para isara ito.",
+    "crm_closing_stage": "Hindi maaaring nasa yugtong panalo o talo ang bukas na deal. Gamitin ang Panalo o Talo.",
+    "portal_user_suspended": "Suspendido ang user ng portal na ito. I-activate muna itong muli.",
+    "portal_document_not_found": "Hindi nahanap ang dokumento",
+    "portal_handover_item_not_found": "Hindi nahanap ang item ng turnover",
+    "po_number_locked": "Ang purchase order {number} ay nasa estadong {status}; mababago lang ang numero nito habang draft.",
+    "po_number_taken": "Ang numero ng purchase order na '{number}' ay mayroon na sa proyektong ito.",
+    "po_invoice_already_created": "Nagawa na ang invoice {number} mula sa purchase order {po_number}. Buksan ito sa Finance sa halip na gawin itong muli.",
+    "position_not_found": "Hindi nahanap ang posisyon",
+    "trade_template_unknown": "Hindi kilalang trade template",
+    "layout_not_found": "Hindi nahanap ang layout",
+    "document_kind_unknown": "Hindi kilalang uri ng dokumento",
+    "chat_session_not_found": "Hindi nahanap ang chat session",
+    "chat_message_not_found": "Hindi nahanap ang chat message",
+    "award_package_no_boq": "Walang naka-link na BOQ ang package kung saan maisusulat pabalik ang mga presyo",
+    "award_package_status": "Hindi maaaring i-award ang package na nasa status na {status}",
+    "award_bid_status": "Hindi maaaring i-award ang bid na nasa status na {status}",
+    "upload_lost": "Nawala ang na-upload. Pakipadala muli ang file.",
+    "rfi_answer_via_respond": "Gamitin ang aksyong Tumugon para sagutin ang isang kahilingan sa impormasyon (RFI).",
+    "rfi_close_needs_response": "Hindi maisasara ang isang kahilingan sa impormasyon (RFI) nang walang opisyal na tugon.",
+    "rfi_close_bad_status": "Hindi maisasara ang kahilingan sa impormasyon (RFI) na may katayuang '{status}'.",
+    "ncr_close_via_action": "Isara ang isang ulat ng hindi pagsunod (NCR) gamit ang aksyong Isara, hindi sa pag-edit ng katayuan.",
+    "submittal_submit_via_action": "Isumite ang isang dokumento gamit ang aksyong Isumite, hindi sa pag-edit ng katayuan.",
+    "diary_already_exists": "Mayroon nang talaarawan ng proyektong {project_id} para sa {diary_date}.",
+    "punch_reopen_reason_required": "Sabihin kung bakit muling binubuksan ang aytem na ito.",
+    "bid_status_fixed_after_award": "Ang status ng tender package na ito ay {status}, kaya hindi na mababago ang status ng nanalong bid.",
+    "bid_has_no_price": "Walang presyo ang bid na ito kaya hindi ito maaaring igawad.",
+    "change_order_link_other_project": "Ang naka-link na purchase order o RFI ay kabilang sa ibang proyekto.",
+    "locale_unsupported": "Hindi available ang wikang '{locale_code}'. Pumili ng isa sa mga wikang nasa Settings.",
+    "timezone_unknown": "Hindi kilala ang time zone na '{zone}'. Gumamit ng pangalang IANA tulad ng Europe/Berlin.",
+    "duplicate_record": "Umiiral na ang record na ito. Palitan ang value na dapat ay natatangi, o i-edit ang kasalukuyang record.",
+    "validation_rules_not_loaded": "Hindi naka-load sa installation na ito ang mga validation rule na '{rule_set}'.",
+    "propdev_payment_on_cancelled_schedule": "Kinansela ang iskedyul ng bayad, kaya hindi maitatala ang anumang bayad sa mga hulog nito.",
+    "timesheet_changed_concurrently": "Binago lang ng ibang tao ang timesheet na ito. I-reload ito para makita ang kasalukuyang status nito.",
+    "document_revision_archived": "Naka-archive ang dokumentong ito. Hindi maaaring magdagdag ng bagong rebisyon sa mga naka-archive na dokumento.",
+    "attachment_too_large": "Masyadong malaki ang attachment (hanggang {max_mb} MB lamang).",
+    "transmittal_item_outside_project": "Ang isang item ng transmittal ay tumutukoy sa dokumento o rebisyon na wala sa proyektong ito.",
+    "permit_window_ended": "Natapos na ang panahon ng trabaho ng permit na ito. Mag-isyu ng bagong permit para sa trabaho.",
+    "permit_self_approval": "Hindi maaaring aprubahan ang permit ng taong nag-apply para rito.",
+    "permit_jsa_other_project": "Ang naka-link na job safety analysis ay kabilang sa ibang proyekto.",
+    "gaeb_file_type_unsupported": "Hindi suportadong uri ng file. Mag-upload ng GAEB XML file (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Walang laman ang na-upload na file.",
+    "ai_agents_project_halted": "Lahat ng agent ay nakahinto sa proyektong ito. Walang run na maaaring magsimula.",
+    "ai_agents_run_already_applied": "Nailapat na ang mga mungkahing ito sa BOQ na ito. Kapag inilapat muli, madodoble ang bawat linya.",
+    "photo_too_large": "Masyadong malaki ang larawan (max {max_mb} MB). Paliitin ang larawan o i-upload ito sa mas mababang resolution.",
+    "user_not_found": "Hindi nahanap ang user",
+    "form_template_archived": "Hindi maaaring punan ang naka-archive na template.",
+    "calibration_tenant_write_required": "Ang pagbabago ng calibration na para sa buong organisasyon ay nangangailangan ng qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Mayroon nang spec code na '{code}'",
+      "procured_no_delete": "Hindi maaaring burahin ang spec na na-order na",
+      "positions_not_in_project": "May mga item na wala sa proyektong ito",
+      "already_candidate": "Kandidato na ang item na ito",
+      "reject_approved_candidate": "Mag-apruba muna ng ibang kandidato bago tanggihan ang isang ito",
+      "attachment_not_of_item": "Hindi kabilang sa item na ito ang attachment",
+      "procure_needs_approval": "Ang naaprubahang spec lamang ang maaaring markahan bilang na-order"
+    }
   }
 }

@@ -7,10 +7,10 @@
  * editor's intake). Editing needs a desktop browser and the project's edit right; otherwise look and select.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Check, CloudOff, FolderOpen, GitCommitVertical, Loader2, Monitor, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { Check, CircleHelp, CloudOff, FileInput, FolderOpen, GitCommitVertical, Loader2, Monitor, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Redo2, Search, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { Button, EmptyState, PageHeader } from '@/shared/ui';
 import { projectsApi } from '@/features/projects/api';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
@@ -18,13 +18,13 @@ import { useProjectFromUrl } from './useProjectFromUrl';
 import { selectionFromUrl } from './linksApi';
 import { fetchAiSettings, fetchBrief, fetchRevisions } from './api';
 import { bridgeError, connectBridge, framePort, modulePort, type BridgeHost, type BridgeState, type EditorModule } from './bridge/host';
-import { DRAFT_FILE, type SelectedElement } from './bridge/protocol';
+import { DRAFT_FILE, type HostCommand, type SelectedElement, type UndoState } from './bridge/protocol';
 import { aiConfigured, chainTip, deviceMode, draftHeader, importOnlyTip, openMessage } from './data/workspace';
 import { readConsent, type Payload } from './data/webEditor';
 import { currentPayload, forgetPayload, startBackgroundLoad, usePayloadGeneration } from './editorPayload';
 import { busy, fetchLocalWebEditorStatus, WEB_EDITOR_LOCAL_KEY } from './webEditorApi';
 import { statusLine } from './WebEditorPanel';
-import { fetchDraft, fetchRights, makeRevision, readDraftPackage, readRevisionFile, saveDraft, type DesignRights, type DraftView } from './draftApi';
+import { designAiChat, fetchAiChoice, fetchDraft, fetchEditorErp, fetchRights, makeRevision, queryEditorErp, readDraftPackage, readRevisionFile, saveDraft, type DesignRights, type DraftView } from './draftApi';
 import type { RevisionView } from './data/revisions';
 import { ACTIVE, ModelForm, useModelEditor } from './ModelPanel';
 import { ModelPreview } from './ModelPreview';
@@ -115,6 +115,16 @@ function Workspace({ projectId }: { projectId: string }) {
   const [draftState, setDraftState] = useState<DraftState>({ status: 'idle' });
   const [created, setCreated] = useState<RevisionView | null>(null);
   const link = useRef<BridgeHost | null>(null);
+  // set once the editor reports it: an older editor keeps its own title row and the ERP bar adds nothing
+  const [undo, setUndo] = useState<UndoState | null>(null);
+  // language and theme follow the ERP while the editor is open (bridge `settings`)
+  useEffect(() => {
+    const tell = () => link.current?.settings(i18n.language, theme());
+    tell();
+    const seen = new MutationObserver(tell);
+    seen.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => seen.disconnect();
+  }, [i18n.language]);
   const device = useDevice();
   const root = useRef<HTMLDivElement>(null);
   const height = useFillViewport(root);
@@ -288,12 +298,18 @@ function Workspace({ projectId }: { projectId: string }) {
         <>{header(null)}<div className="flex flex-1 items-center justify-center text-content-tertiary" aria-busy="true"><Loader2 className="animate-spin" aria-hidden /></div></>
       ) : editorOn ? (
         <>
-          {header(null)}
+          {header(undo && <EditorBar state={undo} run={(id) => link.current?.command(id)} />)}
           {banners}
           <EditorCanvas projectId={projectId} payload={payload} locale={i18n.language} mode={mode} rights={rights.data}
             starting={bridge?.status !== 'open'}
-            onLink={(l) => { link.current = l; }} onState={setBridge} onSelect={select} onDirty={setDirty}
-            onDraft={(d) => setDraftState(d)} selection={selection} draft={draft.data ?? null} />
+            onLink={(l) => { link.current = l; if (!l) setUndo(null); }} onState={setBridge} onUndo={setUndo} onSelect={select} onDirty={setDirty}
+            onDraft={(d) => setDraftState(d)} selection={selection} draft={draft.data ?? null}
+            onCreateRevision={() => {
+              // the chat's Create revision is the same step as the button above, under the same conditions
+              if (mode !== 'edit' || !draft.data || make.isPending || draftState.status === 'saving') return;
+              setCreated(null);
+              make.mutate();
+            }} />
         </>
       ) : (
         <EngineMode projectId={projectId} header={header} banners={banners} selection={selection} onSelect={select}
@@ -424,6 +440,32 @@ function EngineMode({ projectId, header, banners, selection, onSelect, canEdit, 
 
 /* ── The browser editor, over the bridge ─────────────────────────────── */
 
+const BAR: { id: HostCommand; icon: typeof Undo2; key: string }[] = [
+  { id: 'edit.undo', icon: Undo2, key: 'undo' }, { id: 'edit.redo', icon: Redo2, key: 'redo' },
+  { id: 'file.import', icon: FileInput, key: 'import' }, { id: 'app.palette', icon: Search, key: 'search' },
+  { id: 'mgr.settings', icon: SlidersHorizontal, key: 'settings' }, { id: 'app.help', icon: CircleHelp, key: 'help' },
+];
+
+/** The editor's title row, carried by the ERP bar: one bar above the canvas instead of two. */
+function EditorBar({ state, run }: { state: UndoState; run: (id: HostCommand) => void }) {
+  const { t } = useTranslation();
+  return (
+    <span role="toolbar" aria-label={tr(t, 'design.workspace.bar.label')} data-testid="editor-bar" className="flex items-center gap-0.5">
+      {BAR.map(({ id, icon: Icon, key }) => {
+        const off = (id === 'edit.undo' && !state.undo) || (id === 'edit.redo' && !state.redo);
+        const label = tr(t, `design.workspace.bar.${key}`);
+        return (
+          <button key={id} type="button" data-testid={`bar-${key}`} aria-label={label} title={label} disabled={off}
+            onClick={() => run(id)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-content-secondary hover:bg-surface-secondary hover:text-content-primary disabled:opacity-40 disabled:hover:bg-transparent">
+            <Icon size={16} aria-hidden />
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
 const SIDE_KEY = 'oe_design_editor_side_open';
 /** The selection and estimate panel starts open; folding it gives the canvas the full width, and the choice is kept. */
 function readSideOpen(): boolean {
@@ -433,15 +475,20 @@ function writeSideOpen(open: boolean) {
   try { globalThis.localStorage?.setItem(SIDE_KEY, open ? '1' : '0'); } catch { /* storage blocked */ }
 }
 
-function EditorCanvas({ projectId, payload, locale, mode, rights, starting, onLink, onState, onSelect, onDirty, onDraft, selection, draft }: {
+function EditorCanvas({ projectId, payload, locale, mode, rights, starting, onLink, onState, onUndo, onSelect, onDirty, onDraft, selection, draft, onCreateRevision }: {
   projectId: string; payload: Extract<Payload, { kind: 'editor' }>; locale: string; mode: 'edit' | 'view';
   /** Until the editor answers: its engine (tens of MB the first time) is still loading. */
   starting: boolean;
   rights: DesignRights | undefined; onLink: (l: BridgeHost | null) => void;
-  onState: (s: BridgeState) => void; onSelect: (s: SelectedElement[]) => void; onDirty: (d: boolean) => void;
+  onState: (s: BridgeState) => void; onUndo: (s: UndoState) => void; onSelect: (s: SelectedElement[]) => void; onDirty: (d: boolean) => void;
   onDraft: (d: DraftState) => void; selection: SelectedElement[]; draft: DraftView | null;
+  onCreateRevision: () => void;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  // the bridge lives as long as the bundle: it reaches the page's current step through this ref
+  const actions = useRef({ createRevision: onCreateRevision });
+  actions.current.createRevision = onCreateRevision;
   const qc = useQueryClient();
   const host = useRef<HTMLDivElement>(null);
   const [aiAsk, setAiAsk] = useState<{ text: string; resolve: (o: AiOutcome) => void } | null>(null);
@@ -456,15 +503,20 @@ function EditorCanvas({ projectId, payload, locale, mode, rights, starting, onLi
   live.current = { mode, rights, locale, label: tr(t, 'design.editor.title') };
 
   const open = useCallback(async () => {
-    const [project, revisions, doc, aiSettings, mine] = await Promise.all([
+    const [project, revisions, doc, aiSettings, mine, choice, erp] = await Promise.all([
       qc.fetchQuery({ queryKey: ['projects', projectId], queryFn: () => projectsApi.get(projectId) }),
       fetchRevisions(projectId), fetchBrief(projectId), fetchAiSettings(), fetchDraft(projectId),
+      fetchAiChoice().catch(() => null), fetchEditorErp(projectId).catch(() => null),
     ]);
     const p = project as { id: string; name: string };
     const { mode: md, rights: r, locale: lc } = live.current;
     return openMessage({
       project: { id: p.id ?? projectId, name: p.name ?? '' }, brief: doc, revisions, draft: mine,
-      locale: lc, theme: theme(), mode: md, canEdit: !!r?.can_edit, canAccept: !!r?.can_accept, ai: aiConfigured(aiSettings),
+      locale: lc, theme: theme(), mode: md, canEdit: !!r?.can_edit, canAccept: !!r?.can_accept,
+      // a server-side key (environment) counts too: the server names the model it would use
+      ai: aiConfigured(aiSettings) || !!choice?.model_in_use,
+      aiModel: choice?.model_in_use ?? null,
+      erpRead: erp?.read ?? null,
     });
   }, [projectId, qc]);
 
@@ -507,6 +559,7 @@ function EditorCanvas({ projectId, payload, locale, mode, rights, starting, onLi
             ...(o.brief ? { brief: o.brief as unknown as Record<string, unknown> } : {}),
             ...(o.confirmed ? { confirmed: o.confirmed } : {}),
           })),
+          aiChat: (request) => designAiChat(projectId, request),
           readFile: async (path) => {
             if (path === DRAFT_FILE) return readDraftPackage(projectId);
             const tip = chainTip(await fetchRevisions(projectId));
@@ -516,6 +569,10 @@ function EditorCanvas({ projectId, payload, locale, mode, rights, starting, onLi
           select: onSelect,
           dirty: onDirty,
           state: onState,
+          undo: onUndo,
+          erp: (q) => queryEditorErp(projectId, { ...q, locale: live.current.locale }),
+          createRevision: () => actions.current.createRevision(),
+          aiSetup: () => navigate('/settings?tab=ai'),
         }));
       } catch (e) {
         onState({ status: 'failed', reason: e instanceof Error ? e.message : String(e) });

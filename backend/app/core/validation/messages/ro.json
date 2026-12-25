@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} propuneri de extragere a cantităților așteaptă încă verificarea și nu sunt evaluate aici",
       "suggestion": "Parcurgeți lista de verificare pentru ca volumele confirmate să corespundă desenului"
+    },
+    "unsure_accepted": {
+      "fail": "{count} cantități AI au fost acceptate deși fuseseră marcate ca nesigure",
+      "suggestion": "Verificați fiecare cantitate pe desen înainte de evaluare"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "Lista de cantități nu a fost găsită",
     "session_not_found": "Sesiunea nu a fost găsită",
     "document_not_found": "Documentul nu a fost găsit",
+    "carbon_activity_not_found": "Activitatea nu a fost găsită",
+    "invalid_user": "Utilizator invalid",
+    "interface_not_found_in_project": "Interfața nu a fost găsită în acest proiect",
+    "interface_action_not_found": "Acțiunea interfeței nu a fost găsită în acest proiect",
+    "interface_reference_exists": "O interfață cu referința {reference} există deja în acest proiect",
+    "takeoff_invalid_project_id": "project_id invalid (trebuie să fie UUID)",
+    "takeoff_invalid_job_id": "job_id invalid (trebuie să fie UUID)",
+    "takeoff_too_many_uploads": "Prea multe încărcări. Așteptați un moment și încercați din nou.",
+    "takeoff_invalid_batch_id": "ID de lot invalid",
+    "ocr_too_many_requests": "Prea multe cereri OCR, încercați din nou peste un minut",
+    "takeoff_pick_two_revisions": "Alegeți două revizii diferite",
+    "takeoff_drawing_unanalysable": "Desenul nu a putut fi analizat",
+    "takeoff_analyse_first": "Analizați mai întâi documentul",
+    "takeoff_section_not_found": "Secțiunea nu a fost găsită în această listă de cantități",
+    "dwg_drawing_not_retryable": "Procesarea acestui desen nu poate fi reluată în starea sa actuală",
+    "dwg_stored_file_missing": "Fișierul stocat nu mai există - încărcați din nou desenul",
+    "takeoff_pdf_missing_reupload": "PDF-ul stocat al acestui document nu mai este pe disc. Încărcați-l din nou pentru a căuta.",
+    "takeoff_page_unreadable": "Această pagină nu a putut fi citită. PDF-ul poate fi corupt sau protejat prin parolă.",
+    "takeoff_document_not_found": "Documentul Takeoff nu a fost găsit",
+    "takeoff_pdf_unreadable": "Acest PDF nu a putut fi citit. Poate fi corupt sau protejat prin parolă.",
+    "takeoff_schedule_file_type": "Tabelul trebuie să fie un fișier .xlsx sau .csv",
+    "takeoff_schedule_too_large": "Fișierul tabelului este prea mare",
+    "tender_package_closed": "Pachetul este '{status}' și nu mai acceptă oferte noi",
+    "boq_variants_min_two": "Indicați cel puțin două dintre scăzut, mediu și ridicat.",
+    "boq_variants_same_project": "Toate variantele trebuie să aparțină aceluiași proiect.",
     "documents_batch_delete_referenced": "Alte înregistrări încă trimit la documente din acest lot. Verificați ce legături întrerupe ștergerea și confirmați cu acknowledge_references.",
     "invitation_not_found": "Invitația nu a fost găsită",
     "agreement_not_found": "Acordul nu a fost găsit",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "Lista de cantități nu are poziții: nimic de bugetat.",
     "boq_fix_unit_rate_required": "Este necesar un parametru 'unit_rate' nenegativ",
     "levy_code_taken": "Există deja în catalog o taxă cu acest cod.",
-    "role_required": "Această acțiune necesită rolul {role} sau superior"
+    "role_required": "Această acțiune necesită rolul {role} sau superior",
+    "file_type_not_allowed": "Tipul de fișier nu este permis.",
+    "unknown_role": "Rol necunoscut {role}.",
+    "menu_not_found": "Compania nu are încă un meniu.",
+    "menu_file_too_large": "Fișierul este prea mare pentru un meniu.",
+    "eot_decision_by_action": "Zilele acordate și decizia privind o cerere de prelungire a termenului se înregistrează prin acordarea sau respingerea ei, nu prin editarea cererii."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "Linia {line} este marcată drept lucrări eliminate, dar nu trimite la nicio linie a defalcării valorii contractuale, deci nu există o poziție contractată de eliminat",
       "modified_needs_contract_line": "Linia {line} este marcată drept lucrări modificate, dar nu trimite la nicio linie a defalcării valorii contractuale, deci nu există o poziție contractată de modificat",
       "suggestion": "Corectați tipul modificării sau cantitatea din legătura de trasabilitate a liniei ori indicați linia contractuală afectată"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Statusul nu poate fi schimbat din {current} în {requested} prin editare; folosiți acțiunea din înregistrare.",
+      "variation_amount_exceeds_the_high_value": "Suma modificării depășește pragul de aprobare pentru valori mari; este necesară permisiunea 'variations.approve_high_value'.",
+      "daywork_sheet_is_status_and_is": "Fișa de lucrări în regie are statusul {status} și nu mai poate fi editată",
+      "site_measurement_is_agreed_with_the": "Măsurătoarea de pe șantier este convenită cu beneficiarul și nu mai poate fi editată",
+      "disruption_claim_is_agreed_and_is": "Pretenția pentru perturbări este convenită și nu mai poate fi editată",
+      "extension_of_time_claim_is_granted": "Cererea de prelungire a termenului a fost acordată și nu mai poate fi editată",
+      "source_id_is_required_for_this": "source_id este obligatoriu pentru acest tip de sursă",
+      "field_event_not_found_in_this": "Evenimentul de șantier nu a fost găsit în acest proiect",
+      "notice_not_found": "Notificarea nu a fost găsită",
+      "cannot_transition_notice_from_status_to": "Notificarea nu poate trece din {status} în {to_status}",
+      "variation_request_not_found": "Cererea de modificare nu a fost găsită",
+      "variation_request_is_status_and_can": "Cererea de modificare are statusul {status} și nu mai poate fi editată; creați în schimb o cerere nouă",
+      "cannot_transition_vr_from_status_to": "CM nu poate trece din {status} în {to_status}",
+      "variation_request_is_status_and_is": "Cererea de modificare are statusul {status} și se păstrează ca înregistrare a acelei decizii",
+      "no_variation_boq": "Această cerere de modificare nu are încă un BOQ.",
+      "source_position_not_in_project": "Aceste poziții nu apar în niciun deviz de estimare al acestui proiect, deci o modificare din acest proiect nu poate prelua domeniu din ele. BOQ-ul propriu al altei modificări nu este domeniu de estimare.",
+      "contract_line_not_in_project": "Aceste linii din lista de valori nu aparțin niciunui contract din acest proiect, deci o modificare din acest proiect nu poate fi emisă pe ele.",
+      "variation_boq_exists": "Această cerere de modificare are deja un BOQ. Revizuiți acel BOQ în loc să deschideți un al doilea.",
+      "line_not_in_variation_boq": "Această linie nu face parte din BOQ-ul acestei cereri de modificare, deci proveniența ei nu poate fi înregistrată aici.",
+      "variation_request_decided": "Asupra acestei cereri de modificare s-a decis deja, deci valoarea pe baza căreia s-a decis nu poate fi înlocuită.",
+      "mixed_currency_boq": "Acest BOQ amestecă monede, deci totalul său nu este o valoare pe care cererea să o poată folosi. Aduceți mai întâi liniile la o singură monedă.",
+      "variation_order_not_found": "Ordinul de modificare nu a fost găsit",
+      "variation_order_is_status_and_is": "Ordinul de modificare are statusul {status} și nu mai poate fi editat",
+      "cannot_transition_vo_from_status_to": "OM nu poate trece din {status} în {to_status}",
+      "variation_order_is_status_and_is_2": "Ordinul de modificare are statusul {status} și se păstrează ca înregistrare închisă",
+      "only_approved_vrs_can_be_converted": "Pot fi convertite doar CM aprobate (actual: {status})",
+      "variation_request_was_concurrently_converted_current": "Cererea de modificare a fost convertită între timp (actual: {current_status}). Poate fi creat un singur OM pentru fiecare CM aprobată.",
+      "cannot_create_a_change_order_for": "Nu se poate crea un ordin de schimbare pentru un ordin de modificare anulat.",
+      "cost_impact_line_not_found": "Linia de impact asupra costurilor nu a fost găsită",
+      "bulk_payload_exceeds_bulk_lines_max": "Cererea în lot depășește {bulk_lines_max} linii",
+      "schedule_impact_line_not_found": "Linia de impact asupra graficului nu a fost găsită",
+      "daywork_sheet_not_found": "Fișa de lucrări în regie nu a fost găsită",
+      "cannot_sign_daywork_in_status_status": "Fișa de lucrări în regie cu statusul {status} nu poate fi semnată",
+      "cannot_transition_daywork_from_status_to": "Fișa de lucrări în regie nu poate trece din {status} în {to_status}",
+      "daywork_line_not_found": "Linia de lucrări în regie nu a fost găsită",
+      "disruption_claim_not_found": "Pretenția pentru perturbări nu a fost găsită",
+      "cannot_transition_disruption_claim_from_status": "Pretenția pentru perturbări nu poate trece din {status} în {to_status}",
+      "eot_claim_not_found": "Cererea de prelungire a termenului nu a fost găsită",
+      "cannot_transition_eot_claim_from_status": "Cererea de prelungire a termenului nu poate trece din {status} în {to_status}",
+      "final_account_already_exists_for_this": "Există deja un decont final pentru acest proiect",
+      "the_final_account_is_closed_and": "Decontul final este închis și rămâne la valoarea la care a fost închis.",
+      "cannot_close_final_account_from_status": "Decontul final nu poate fi închis din statusul {status}",
+      "the_amount_being_approved_differs_from": "Suma care se aprobă diferă de starea prețurilor trimise, deci aprobarea necesită o justificare. Trimiteți agreed_variance_note cu ce s-a negociat.",
+      "contracts_module_unavailable": "Liniile din lista de valori a contractelor nu pot fi citite: modulul contracte nu este instalat.",
+      "key_does_not_belong_to_this": "{field} nu aparține acestui proiect.",
+      "status_cannot_be_changed_by_editing": "Statusul nu poate fi schimbat prin editare; folosiți acțiunea de pornire, finalizare sau anulare.",
+      "a_reason_is_required_to_void": "Este necesar un motiv pentru a anula un ordin de modificare.",
+      "failed_to_mirror_variation_order_into": "Ordinul de modificare nu a putut fi reflectat în modulul ordine de schimbare; promovarea a fost anulată.",
+      "this_variation_order_already_has_a": "Acest ordin de modificare are deja un ordin de schimbare legat.",
+      "failed_to_create_linked_change_order": "Ordinul de schimbare legat nu a putut fi creat; operațiunea a fost anulată.",
+      "a_final_account_is_closed_through": "Un decont final se închide prin acțiunea de închidere, nu prin editarea statusului său.",
+      "cannot_move_a_final_account_from": "Un decont final nu poate trece din {status} în {target}. Permis: {detail}.",
+      "the_variation_request_belongs_to_another": "Cererea de modificare aparține unui alt proiect.",
+      "a_new_variation_order_starts_as": "Un nou ordin de modificare începe ca emis; folosiți acțiunea de pornire, finalizare sau anulare."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "Acordul de discount nu a fost găsit",
     "discount_basis": "Indicați fie un procent de discount, fie un preț net fix (prețul net fix necesită un articol)",
     "attachment_not_found": "Atașamentul nu a fost găsit",
-    "price_missing": "Nu există preț curent pentru linia \"{line}\": introduceți un preț unitar sau importați lista de prețuri a furnizorului"
+    "price_missing": "Nu există preț curent pentru linia \"{line}\": introduceți un preț unitar sau importați lista de prețuri a furnizorului",
+    "category_code_exists": "Există deja o categorie cu codul {code}",
+    "warehouse_code_exists": "Există deja un depozit cu codul {code}",
+    "price_list_item_twice": "Un articol apare de mai multe ori în lista de prețuri"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Sarcina {ref} \"{name}\": o a doua legătură de la predecesorul {predecessor} este omisă, se păstrează o legătură pe pereche.",
       "self_link": "Sarcina {ref} „{name}” este legată de ea însăși, legătura este omisă.",
       "unknown_link_type": "Sarcina {ref} „{name}”: tipul de legătură {type} este necunoscut și se citește ca sfârșit-început.",
-      "suggestion": "Verificați legăturile logice în graficul sursă."
+      "suggestion": "Verificați legăturile logice în graficul sursă.",
+      "dangling_assignment": "Sarcina {ref}: o alocare indică resursa {resource} sau o sarcină care nu este în fișier; este omisă."
     },
     "values_in_range": {
       "percent_out_of_range": "Sarcina {ref} „{name}”: {value}% finalizat este în afara intervalului 0-100 și este limitat.",
       "outline_gap": "Sarcina {ref} „{name}” sare un nivel de structură ({level}); este plasată sub cea mai apropiată sarcină rezumat de deasupra.",
-      "suggestion": "Verificați % finalizat și indentarea în graficul sursă."
+      "suggestion": "Verificați % finalizat și indentarea în graficul sursă.",
+      "unnamed_task": "Sarcina {ref} nu are nume; este importată ca „{name}” ca subsarcinile și legăturile ei să rămână la locul lor.",
+      "unnamed_resource": "Resursa {ref} nu are nume; este importată ca „{name}”."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Calendarul {calendar} nu are nicio zi lucrătoare.",
@@ -3156,5 +3252,138 @@
       "fail": "Containerul {name} are codul originatorului {originator}, dar aparține organizației {org_code}.",
       "suggestion": "Setați câmpul originator la codul organizației proprietare sau mutați containerul în organizația corectă."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "Asistentul AI nu este disponibil: pe acest server ERP nu este configurată nicio cheie AI. Cereți administratorului ERP să adauge una sau adăugați propria cheie în Setări > AI.",
+    "rate_limited": "Ați trimis prea multe cereri AI într-un timp scurt. Așteptați aproximativ un minut și încercați din nou.",
+    "provider_limit": "Serviciul AI și-a atins deocamdată limita de utilizare. Încercați din nou peste câteva minute; dacă problema persistă, anunțați administratorul ERP.",
+    "key_refused": "Furnizorul AI a respins cheia API salvată în setările dvs. Deschideți Setări > AI și verificați cheia."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Factura nu conține o linie TVA",
+      "suggestion": "Adăugați TVA ca linie separată după subtotal, 18 % pentru lucrări de construcții"
+    },
+    "tva_rate_known": {
+      "fail": "Linia TVA aplică {percent} %, care nu este nici cota standard de 18 %, nici cota redusă de 10 %",
+      "suggestion": "Setați linia TVA la 18 % sau la 10 % unde Code general des impots permite cota redusă"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: suma {amount} are parte zecimală, dar francul CFA nu are subunitate",
+      "suggestion": "Rotunjiți suma la un număr întreg de franci"
+    },
+    "dqe_item_numbering": {
+      "fail": "Poziția {ordinal} nu este numerotată capitol.poziție (de exemplu 1.1 sau 2.3.1)",
+      "suggestion": "Numerotați fiecare linie cu preț după capitol și poziție, cum își listează un DQE prețurile, de exemplu 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Poziția {ordinal} este evaluată prin deviz de resurse, dar niciun rând de resurse nu o evaluează",
+      "suggestion": "Adăugați rândurile de manoperă, utilaje sau materiale ori treceți poziția la preț unitar"
+    },
+    "unit_price_has_rate": {
+      "fail": "Poziția {ordinal} este evaluată la preț unitar, dar tariful este zero",
+      "suggestion": "Introduceți prețul unitar ofertat sau treceți poziția la deviz de resurse"
+    },
+    "mode_known": {
+      "fail": "Poziția {ordinal} are un mod de evaluare pe care devizul nu îl cunoaște",
+      "suggestion": "Setați modul de evaluare la preț unitar sau deviz de resurse"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Poziția {ordinal}: prețul unitar ofertat diferă de devizul de resurse salvat",
+      "suggestion": "Verificați oferta față de propriul deviz înainte de a o folosi sau reveniți la deviz"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Șablonul de lucrări {template} nu are secțiuni",
+      "suggestion": "Adăugați cel puțin o secțiune în șablon"
+    },
+    "section_described": {
+      "fail": "Șablonul de lucrări {template}: secțiunea {ordinal} nu are descriere",
+      "suggestion": "Adăugați o descriere pentru fiecare secțiune"
+    },
+    "ordinal_unique": {
+      "fail": "Șablonul de lucrări {template}: ordinalul {ordinal} este folosit de două ori",
+      "suggestion": "Numerotați secțiunile astfel încât niciun ordinal să nu se repete"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Macheta nu are nume",
+      "suggestion": "Denumiți macheta ca firma să o poată găsi"
+    },
+    "has_columns": {
+      "fail": "Macheta nu are coloane",
+      "suggestion": "Adăugați cel puțin o coloană personalizată sau nu salvați macheta"
+    },
+    "column_name_unique": {
+      "fail": "Coloana {column} apare de două ori în machetă",
+      "suggestion": "Redenumiți sau ștergeți coloana duplicată"
+    },
+    "column_name_not_reserved": {
+      "fail": "Coloana {column} folosește un nume pe care lista de cantități îl are deja",
+      "suggestion": "Alegeți alt nume de coloană"
+    },
+    "column_type_known": {
+      "fail": "Coloana {column} are un tip necunoscut listei de cantități",
+      "suggestion": "Folosiți text, număr, dată, selecție sau calculat"
+    },
+    "calculated_has_formula": {
+      "fail": "Coloana calculată {column} nu are formulă",
+      "suggestion": "Introduceți formula sau schimbați tipul coloanei"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Poziția {ordinal}: factorul de cantitate {factor} este în afara intervalului 0–10",
+      "suggestion": "Introduceți un factor mai mare decât 0 și cel mult 10"
+    },
+    "no_reason": {
+      "fail": "Poziția {ordinal}: factorul de cantitate {factor} nu are justificare",
+      "suggestion": "Adăugați o notă cu motivul: pierderi, afânare, suprapuneri sau supraexcavare"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Suma utilizată {drawn} depășește suma rezervată {held}.",
+      "suggestion": "Măriți suma rezervată dacă sfera lucrărilor a crescut cu adevărat sau treceți excedentul la altă rezervă ori la lucrări suplimentare."
+    },
+    "release_exceeds_drawn": {
+      "fail": "S-a returnat mai mult decât s-a utilizat: totalul utilizat este {drawn}.",
+      "suggestion": "Eliminați returul sau înregistrați mai întâi utilizarea pe care o returnează."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Linia dependentă de timp {label} este evaluată la zero: are nevoie atât de un tarif pe perioadă, cât și de un număr de perioade.",
+      "suggestion": "Introduceți tariful și numărul de perioade sau ștergeți linia dacă nu este necesară."
+    },
+    "fixed_ignores_rate": {
+      "fail": "Linia {label} este o sumă fixă, deci tariful și perioadele nu se iau în calcul.",
+      "suggestion": "Transformați-o în linie dependentă de timp sau goliți tariful și perioadele."
+    },
+    "time_ignores_fixed": {
+      "fail": "Linia {label} este dependentă de timp, deci suma fixă {amount} nu se ia în calcul.",
+      "suggestion": "Transformați-o în sumă fixă sau goliți suma fixă."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "Seria are deja o valoare pentru {period}.",
+      "suggestion": "Editați valoarea existentă pentru acea lună în loc să adăugați una a doua."
+    },
+    "period_gap": {
+      "fail": "Seriei îi lipsește valoarea pentru {periods}; actualizarea prețurilor către sau dinspre aceste luni nu poate fi calculată.",
+      "suggestion": "Adăugați valoarea publicată a indicelui pentru fiecare lună lipsă."
+    },
+    "factor_jump": {
+      "fail": "Indicele trece de la {previous} în {previous_period} la {factor} în {period}, o variație de {change} %.",
+      "suggestion": "Verificați valoarea față de indicele publicat; cauza obișnuită este o virgulă zecimală mutată."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "Această linie de credit există deja"
   }
 }

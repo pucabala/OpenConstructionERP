@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} hajm hisoblash taklifi hali koʻrib chiqishni kutmoqda va bu yerda narxlanmagan",
       "suggestion": "Tasdiqlangan miqdorlar chizmaga mos kelishi uchun koʻrib chiqish navbatini yakunlang"
+    },
+    "unsure_accepted": {
+      "fail": "Noaniq deb belgilangan {count} ta SI hajmi qabul qilindi",
+      "suggestion": "Narxlashdan oldin har birini chizma bilan solishtiring"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "Ish hajmlari qaydnomasi topilmadi",
     "session_not_found": "Seans topilmadi",
     "document_not_found": "Hujjat topilmadi",
+    "carbon_activity_not_found": "Faoliyat topilmadi",
+    "invalid_user": "Yaroqsiz foydalanuvchi",
+    "interface_not_found_in_project": "Interfeys bu loyihada topilmadi",
+    "interface_action_not_found": "Interfeys amali bu loyihada topilmadi",
+    "interface_reference_exists": "Bu loyihada {reference} havolali interfeys allaqachon mavjud",
+    "takeoff_invalid_project_id": "Yaroqsiz project_id (UUID boʻlishi kerak)",
+    "takeoff_invalid_job_id": "Yaroqsiz job_id (UUID boʻlishi kerak)",
+    "takeoff_too_many_uploads": "Yuklashlar juda koʻp. Biroz kuting va qaytadan urinib koʻring.",
+    "takeoff_invalid_batch_id": "Yaroqsiz paket identifikatori",
+    "ocr_too_many_requests": "OCR soʻrovlari juda koʻp, bir daqiqadan soʻng qayta urinib koʻring",
+    "takeoff_pick_two_revisions": "Ikkita turli tahrirni tanlang",
+    "takeoff_drawing_unanalysable": "Chizmani tahlil qilib boʻlmadi",
+    "takeoff_analyse_first": "Avval hujjatni tahlil qiling",
+    "takeoff_section_not_found": "Boʻlim ushbu bajariladigan ishlar hajmi qaydnomasida topilmadi",
+    "dwg_drawing_not_retryable": "Bu chizmani joriy holatida qayta ishlab boʻlmaydi",
+    "dwg_stored_file_missing": "Saqlangan fayl endi mavjud emas - chizmani qayta yuklang",
+    "takeoff_pdf_missing_reupload": "Ushbu hujjatning saqlangan PDF fayli diskda yoʻq. Qidirish uchun uni qayta yuklang.",
+    "takeoff_page_unreadable": "Bu sahifani oʻqib boʻlmadi. PDF buzilgan yoki parol bilan himoyalangan boʻlishi mumkin.",
+    "takeoff_document_not_found": "Takeoff hujjati topilmadi",
+    "takeoff_pdf_unreadable": "Bu PDF'ni o'qib bo'lmadi. U buzilgan yoki parol bilan himoyalangan bo'lishi mumkin.",
+    "takeoff_schedule_file_type": "Jadval .xlsx yoki .csv fayl bo'lishi kerak",
+    "takeoff_schedule_too_large": "Jadval fayli juda katta",
+    "tender_package_closed": "Paket holati '{status}' va u endi yangi takliflarni qabul qilmaydi",
+    "boq_variants_min_two": "Past, oʻrta va yuqoridan kamida ikkitasini kiriting.",
+    "boq_variants_same_project": "Barcha variantlar bir xil loyihaga tegishli boʻlishi kerak.",
     "documents_batch_delete_referenced": "Boshqa yozuvlar ushbu guruhdagi hujjatlarga hali ham havola qilmoqda. Oʻchirish qaysi bogʻlanishlarni uzishini tekshiring va acknowledge_references bilan tasdiqlang.",
     "invitation_not_found": "Taklifnoma topilmadi",
     "agreement_not_found": "Kelishuv topilmadi",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "Hajmlar qaydnomasida pozitsiyalar yo'q: byudjetlaydigan narsa yo'q.",
     "boq_fix_unit_rate_required": "Manfiy bo'lmagan 'unit_rate' parametri kerak",
     "levy_code_taken": "Bu kodli yigʻim katalogda allaqachon bor.",
-    "role_required": "Bu amal uchun {role} yoki undan yuqori rol kerak"
+    "role_required": "Bu amal uchun {role} yoki undan yuqori rol kerak",
+    "file_type_not_allowed": "Bu fayl turiga ruxsat berilmagan.",
+    "unknown_role": "Nomaʼlum rol {role}.",
+    "menu_not_found": "Kompaniyada hali menyu yoʻq.",
+    "menu_file_too_large": "Fayl menyu boʻlishi uchun juda katta.",
+    "eot_decision_by_action": "Muddatni uzaytirish talabi bo'yicha berilgan kunlar va qaror talabni tahrirlash orqali emas, uni qondirish yoki rad etish orqali qayd etiladi."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "{line} satri chiqarib tashlangan ish deb belgilangan, ammo shartnoma qiymatlari jadvalidagi hech bir satrga bogʻlanmagan, shu sababli chiqarib tashlanadigan shartnoma bandi yoʻq",
       "modified_needs_contract_line": "{line} satri oʻzgartirilgan ish deb belgilangan, ammo shartnoma qiymatlari jadvalidagi hech bir satrga bogʻlanmagan, shu sababli oʻzgartiriladigan shartnoma bandi yoʻq",
       "suggestion": "Satrning manba bogʻlanishidagi oʻzgartirish turini yoki miqdorini tuzating yoxud ushbu oʻzgartirish taʼsir qiladigan shartnoma satrini koʻrsating"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Holatni {current} dan {requested} ga tahrirlash orqali o'zgartirib bo'lmaydi; yozuvning amalidan foydalaning.",
+      "variation_amount_exceeds_the_high_value": "O'zgarish summasi yirik summalar uchun tasdiqlash chegarasidan oshadi; 'variations.approve_high_value' huquqi kerak.",
+      "daywork_sheet_is_status_and_is": "Kunlik ishlar varag'i {status} holatida va endi tahrirlanmaydi",
+      "site_measurement_is_agreed_with_the": "Obyektdagi o'lchov buyurtmachi bilan kelishilgan va endi tahrirlanmaydi",
+      "disruption_claim_is_agreed_and_is": "Ish jarayonining buzilishi bo'yicha da'vo kelishilgan va endi tahrirlanmaydi",
+      "extension_of_time_claim_is_granted": "Muddatni uzaytirish so'rovi qanoatlantirilgan va endi tahrirlanmaydi",
+      "source_id_is_required_for_this": "Bu manba turi uchun source_id majburiy",
+      "field_event_not_found_in_this": "Bu loyihada dala hodisasi topilmadi",
+      "notice_not_found": "Xabarnoma topilmadi",
+      "cannot_transition_notice_from_status_to": "Xabarnomani {status} holatidan {to_status} holatiga o'tkazib bo'lmaydi",
+      "variation_request_not_found": "O'zgarish so'rovi topilmadi",
+      "variation_request_is_status_and_can": "O'zgarish so'rovi {status} holatida va endi tahrirlanmaydi; o'rniga yangi so'rov yarating",
+      "cannot_transition_vr_from_status_to": "VR ni {status} holatidan {to_status} holatiga o'tkazib bo'lmaydi",
+      "variation_request_is_status_and_is": "O'zgarish so'rovi {status} holatida va shu qarorning yozuvi sifatida saqlanadi",
+      "no_variation_boq": "Bu o'zgarish so'rovida hali hajmlar ro'yxati (BOQ) yo'q.",
+      "source_position_not_in_project": "Bu pozitsiyalar loyihaning hech bir smeta ro'yxatiga kirmaydi, shu sababli bu loyihadagi o'zgarish ulardan hajm ola olmaydi. Boshqa o'zgarishning o'z ro'yxati smeta hajmi hisoblanmaydi.",
+      "contract_line_not_in_project": "Bu hajmlar va narxlar jadvali satrlari bu loyihaning hech bir shartnomasiga tegishli emas, shu sababli ular bo'yicha o'zgarish rasmiylashtirib bo'lmaydi.",
+      "variation_boq_exists": "Bu o'zgarish so'rovida hajmlar ro'yxati (BOQ) allaqachon bor. Ikkinchisini ochish o'rniga uni qayta ko'rib chiqing.",
+      "line_not_in_variation_boq": "Bu satr ushbu o'zgarish so'rovining hajmlar ro'yxatiga kirmaydi, shu sababli uning kelib chiqishini bu yerda qayd etib bo'lmaydi.",
+      "variation_request_decided": "Bu o'zgarish so'rovi bo'yicha qaror allaqachon qabul qilingan, shu sababli qaror asosida belgilangan summani almashtirib bo'lmaydi.",
+      "mixed_currency_boq": "Bu ro'yxatda valyutalar aralashgan, shu sababli uning jami summasini so'rovga o'tkazib bo'lmaydi. Avval satrlarni bitta valyutaga keltiring.",
+      "variation_order_not_found": "O'zgartirish buyrug'i (variatsiya) topilmadi",
+      "variation_order_is_status_and_is": "O'zgartirish buyrug'i {status} holatida va endi tahrirlanmaydi",
+      "cannot_transition_vo_from_status_to": "VO ni {status} holatidan {to_status} holatiga o'tkazib bo'lmaydi",
+      "variation_order_is_status_and_is_2": "O'zgartirish buyrug'i {status} holatida va yopilgan yozuv sifatida saqlanadi",
+      "only_approved_vrs_can_be_converted": "Faqat tasdiqlangan VR larni aylantirish mumkin (hozir: {status})",
+      "variation_request_was_concurrently_converted_current": "O'zgarish so'rovi bir vaqtda aylantirildi (hozir: {current_status}). Har bir tasdiqlangan VR uchun faqat bitta VO yaratilishi mumkin.",
+      "cannot_create_a_change_order_for": "Bekor qilingan o'zgartirish buyrug'i (variatsiya) uchun o'zgartirish buyrug'i yaratib bo'lmaydi.",
+      "cost_impact_line_not_found": "Narxga ta'sir satri topilmadi",
+      "bulk_payload_exceeds_bulk_lines_max": "Paket {bulk_lines_max} satrdan oshadi",
+      "schedule_impact_line_not_found": "Jadvalga ta'sir satri topilmadi",
+      "daywork_sheet_not_found": "Kunlik ishlar varag'i topilmadi",
+      "cannot_sign_daywork_in_status_status": "{status} holatidagi kunlik ishlarni imzolab bo'lmaydi",
+      "cannot_transition_daywork_from_status_to": "Kunlik ishlarni {status} holatidan {to_status} holatiga o'tkazib bo'lmaydi",
+      "daywork_line_not_found": "Kunlik ish satri topilmadi",
+      "disruption_claim_not_found": "Ish jarayonining buzilishi bo'yicha da'vo topilmadi",
+      "cannot_transition_disruption_claim_from_status": "Buzilish bo'yicha da'voni {status} holatidan {to_status} holatiga o'tkazib bo'lmaydi",
+      "eot_claim_not_found": "Muddatni uzaytirish so'rovi (EOT) topilmadi",
+      "cannot_transition_eot_claim_from_status": "EOT so'rovini {status} holatidan {to_status} holatiga o'tkazib bo'lmaydi",
+      "final_account_already_exists_for_this": "Bu loyiha uchun yakuniy hisob-kitob allaqachon mavjud",
+      "the_final_account_is_closed_and": "Yakuniy hisob-kitob yopilgan va yopilgan qiymatida saqlanadi.",
+      "cannot_close_final_account_from_status": "Yakuniy hisob-kitobni {status} holatidan yopib bo'lmaydi",
+      "the_amount_being_approved_differs_from": "Tasdiqlanayotgan summa yuborilgan narxlar holatidan farq qiladi, shu sababli tasdiqlash uchun sabab kerak. Kelishilgan narsani tavsiflovchi agreed_variance_note yuboring.",
+      "contracts_module_unavailable": "Shartnomalarning hajmlar va narxlar jadvali satrlarini o'qib bo'lmaydi: shartnomalar moduli o'rnatilmagan.",
+      "key_does_not_belong_to_this": "{field} bu loyihaga tegishli emas.",
+      "status_cannot_be_changed_by_editing": "Holatni tahrirlash orqali o'zgartirib bo'lmaydi; boshlash, yakunlash yoki bekor qilish amalidan foydalaning.",
+      "a_reason_is_required_to_void": "O'zgartirish buyrug'ini (variatsiya) bekor qilish uchun sabab ko'rsatilishi shart.",
+      "failed_to_mirror_variation_order_into": "O'zgartirish buyrug'ini (variatsiya) shartnoma o'zgarishlari moduliga ko'chirib bo'lmadi; yuqori darajaga ko'tarish bekor qilindi.",
+      "this_variation_order_already_has_a": "Bu o'zgartirish buyrug'ining (variatsiya) allaqachon bog'langan shartnoma o'zgarishi bor.",
+      "failed_to_create_linked_change_order": "Bog'langan shartnoma o'zgarishini yaratib bo'lmadi; amal bekor qilindi.",
+      "a_final_account_is_closed_through": "Yakuniy hisob-kitob holatini tahrirlash orqali emas, yopish amali orqali yopiladi.",
+      "cannot_move_a_final_account_from": "Yakuniy hisob-kitobni {status} holatidan {target} holatiga o'tkazib bo'lmaydi. Ruxsat etilgan: {detail}.",
+      "the_variation_request_belongs_to_another": "O'zgarish so'rovi boshqa loyihaga tegishli.",
+      "a_new_variation_order_starts_as": "Yangi o'zgartirish buyrug'i berilgan holatda boshlanadi; boshlash, yakunlash yoki bekor qilish amalidan foydalaning."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "Chegirma kelishuvi topilmadi",
     "discount_basis": "Chegirma foizini yoki qat'iy netto narxni ko'rsating (qat'iy netto narx uchun pozitsiya kerak)",
     "attachment_not_found": "Biriktirma topilmadi",
-    "price_missing": "\"{line}\" qatori uchun amaldagi narx yo'q: birlik narxini kiriting yoki yetkazib beruvchining narxnomasini import qiling"
+    "price_missing": "\"{line}\" qatori uchun amaldagi narx yo'q: birlik narxini kiriting yoki yetkazib beruvchining narxnomasini import qiling",
+    "category_code_exists": "{code} kodli toifa allaqachon mavjud",
+    "warehouse_code_exists": "{code} kodli ombor allaqachon mavjud",
+    "price_list_item_twice": "Narxlar ro‘yxatida bir mahsulot bir necha marta uchraydi"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Vazifa {ref} \"{name}\": {predecessor} oldingi vazifadan ikkinchi bogʻlanish oʻtkazib yuborildi, har bir juftga bitta bogʻlanish qoldiriladi.",
       "self_link": "{ref} «{name}» vazifasi oʻziga bogʻlangan, bogʻlanish oʻtkazib yuboriladi.",
       "unknown_link_type": "{ref} «{name}» vazifasi: {type} bogʻlanish turi nomaʼlum va tugash-boshlanish sifatida oʻqiladi.",
-      "suggestion": "Manba jadvalidagi mantiqiy bogʻlanishlarni tekshiring."
+      "suggestion": "Manba jadvalidagi mantiqiy bogʻlanishlarni tekshiring.",
+      "dangling_assignment": "{ref} vazifasi: tayinlash faylda mavjud bo‘lmagan {resource} resursiga yoki vazifaga ishora qiladi; u o‘tkazib yuboriladi."
     },
     "values_in_range": {
       "percent_out_of_range": "{ref} «{name}» vazifasi: {value}% bajarilish 0-100 oraligʻidan tashqarida va cheklanadi.",
       "outline_gap": "{ref} «{name}» vazifasi tuzilma darajasini oʻtkazib yuboradi ({level}); u yuqoridagi eng yaqin umumlashtiruvchi vazifa ostiga qoʻyiladi.",
-      "suggestion": "Manba jadvalidagi bajarilish foizi va chekinishlarni tekshiring."
+      "suggestion": "Manba jadvalidagi bajarilish foizi va chekinishlarni tekshiring.",
+      "unnamed_task": "{ref} vazifasining nomi yo‘q; uning kichik vazifalari va bog‘lanishlari joyida qolishi uchun u «{name}» nomi bilan import qilinadi.",
+      "unnamed_resource": "{ref} resursining nomi yo‘q; u «{name}» nomi bilan import qilinadi."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "{calendar} taqvimida ish kuni yoʻq.",
@@ -3156,5 +3252,138 @@
       "fail": "{name} konteynerining muallif kodi {originator}, lekin u {org_code} tashkilotiga tegishli.",
       "suggestion": "Originator maydonini egalik qiluvchi tashkilot kodiga oʻrnating yoki konteynerni toʻgʻri tashkilotga oʻtkazing."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "SI yordamchisi mavjud emas: ushbu ERP serverida SI kaliti sozlanmagan. ERP administratoridan kalit qo'shishni so'rang yoki o'z kalitingizni Sozlamalar > SI bo'limida kiriting.",
+    "rate_limited": "Siz qisqa vaqt ichida SIga juda ko'p so'rov yubordingiz. Taxminan bir daqiqa kutib, qayta urinib ko'ring.",
+    "provider_limit": "SI xizmati hozircha foydalanish chegarasiga yetdi. Bir necha daqiqadan so'ng qayta urinib ko'ring; agar bu takrorlansa, ERP administratoriga xabar bering.",
+    "key_refused": "SI provayderi sozlamalaringizda saqlangan API kalitini rad etdi. Sozlamalar > SI bo'limini oching va kalitni tekshiring."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Hisob-fakturada TVA qatori yo'q",
+      "suggestion": "TVA'ni oraliq summadan keyin alohida qator sifatida qo'shing, qurilish ishlari uchun 18 %"
+    },
+    "tva_rate_known": {
+      "fail": "TVA qatori {percent} % hisoblamoqda, bu 18 % asosiy stavka ham, 10 % kamaytirilgan stavka ham emas",
+      "suggestion": "TVA qatorini 18 % qilib belgilang yoki Code general des impots kamaytirilgan stavkaga ruxsat bergan joyda 10 % qiling"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: {amount} summasida kasr qismi bor, CFA franki esa mayda birlikka ega emas",
+      "suggestion": "Summani franklarning butun soniga yaxlitlang"
+    },
+    "dqe_item_numbering": {
+      "fail": "{ordinal}-pozitsiya bob.pozitsiya ko'rinishida raqamlanmagan (masalan, 1.1 yoki 2.3.1)",
+      "suggestion": "Har bir narxlangan qatorni DQE narxlarini keltirgandek bob va pozitsiya bilan raqamlang, masalan 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "{ordinal}-pozitsiya resurs yig’masi bo’yicha narxlangan, ammo hech bir resurs qatori uni narxlamaydi",
+      "suggestion": "Ish haqi, texnika yoki material qatorlarini qo’shing yoki pozitsiyani birlik narxga o’tkazing"
+    },
+    "unit_price_has_rate": {
+      "fail": "{ordinal}-pozitsiya birlik narx bo’yicha narxlangan, ammo stavka nolga teng",
+      "suggestion": "Taklif qilingan birlik narxni kiriting yoki pozitsiyani resurs yig’masiga o’tkazing"
+    },
+    "mode_known": {
+      "fail": "{ordinal}-pozitsiyada smeta tanimaydigan narxlash rejimi bor",
+      "suggestion": "Narxlash rejimini birlik narx yoki resurs yig’masi qilib belgilang"
+    },
+    "parked_buildup_diverges": {
+      "fail": "{ordinal}-pozitsiya: taklif qilingan birlik narx saqlangan resurs yig’masidan farq qiladi",
+      "suggestion": "Taklifga ishonishdan oldin uni o’z yig’mangiz bilan solishtiring yoki yig’maga qayting"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Savdo shabloni {template} da bo’limlar yo’q",
+      "suggestion": "Shablonga kamida bitta bo’lim qo’shing"
+    },
+    "section_described": {
+      "fail": "Savdo shabloni {template}: {ordinal}-bo’limning tavsifi yo’q",
+      "suggestion": "Har bir bo’limga tavsif bering"
+    },
+    "ordinal_unique": {
+      "fail": "Savdo shabloni {template}: {ordinal} tartib raqami ikki marta ishlatilgan",
+      "suggestion": "Bo’limlarni shunday raqamlangki, hech bir tartib raqam takrorlanmasin"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Maketning nomi yo’q",
+      "suggestion": "Kompaniya topishi uchun maketga nom bering"
+    },
+    "has_columns": {
+      "fail": "Maketda ustunlar yo’q",
+      "suggestion": "Kamida bitta maxsus ustun qo’shing yoki maketni saqlamang"
+    },
+    "column_name_unique": {
+      "fail": "{column} ustuni maketda ikki marta uchraydi",
+      "suggestion": "Takroriy ustunni qayta nomlang yoki o’chiring"
+    },
+    "column_name_not_reserved": {
+      "fail": "{column} ustuni hisob-kitobda allaqachon bor nomni ishlatadi",
+      "suggestion": "Boshqa ustun nomini tanlang"
+    },
+    "column_type_known": {
+      "fail": "{column} ustunining hisob-kitob tanimaydigan turi bor",
+      "suggestion": "Matn, raqam, sana, tanlov yoki hisoblanadigan turni ishlating"
+    },
+    "calculated_has_formula": {
+      "fail": "{column} hisoblanadigan ustunida formula yo’q",
+      "suggestion": "Formulani kiriting yoki ustun turini o’zgartiring"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "{ordinal}-pozitsiya: {factor} miqdor koeffitsienti 0 dan 10 gacha oraliqdan tashqarida",
+      "suggestion": "0 dan katta va ko'pi bilan 10 bo'lgan koeffitsient kiriting"
+    },
+    "no_reason": {
+      "fail": "{ordinal}-pozitsiya: {factor} miqdor koeffitsientining asosi yo'q",
+      "suggestion": "Sababini ko'rsatuvchi izoh qo'shing: chiqindi, yumshash, ustma-ust qo'yish yoki ortiqcha qazish"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Ishlatilgan {drawn} zaxiralangan {held} summadan ko'p.",
+      "suggestion": "Ish hajmi haqiqatan oshgan bo'lsa, zaxirani oshiring yoki ortig'ini boshqa zaxiraga yoki qo'shimcha kelishuvga o'tkazing."
+    },
+    "release_exceeds_drawn": {
+      "fail": "Ishlatilganidan ko'p qaytarilgan: ishlatilgan summa jami {drawn}.",
+      "suggestion": "Qaytarishni olib tashlang yoki avval u qaytaradigan sarfni kiriting."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Vaqtga bog'liq {label} qatori nolga baholangan: davr uchun stavka ham, davrlar soni ham kerak.",
+      "suggestion": "Stavka va davrlar sonini kiriting yoki kerak bo'lmasa qatorni o'chiring."
+    },
+    "fixed_ignores_rate": {
+      "fail": "{label} qatori qat'iy summa, shuning uchun uning stavkasi va davrlari hisobga olinmaydi.",
+      "suggestion": "Uni vaqtga bog'liq qator qiling yoki stavka va davrlarni tozalang."
+    },
+    "time_ignores_fixed": {
+      "fail": "{label} qatori vaqtga bog'liq, shuning uchun uning qat'iy summasi {amount} hisobga olinmaydi.",
+      "suggestion": "Uni qat'iy summa qiling yoki qat'iy summani tozalang."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "Qatorda {period} uchun qiymat allaqachon bor.",
+      "suggestion": "Ikkinchisini qo'shish o'rniga o'sha oyning mavjud qiymatini tahrirlang."
+    },
+    "period_gap": {
+      "fail": "Qatorda {periods} uchun qiymat yo'q; bu oylarga yoki bu oylardan narxni qayta hisoblash mumkin emas.",
+      "suggestion": "Har bir yetishmayotgan oy uchun e'lon qilingan indeks qiymatini qo'shing."
+    },
+    "factor_jump": {
+      "fail": "Indeks {previous_period} davridagi {previous} qiymatidan {period} davridagi {factor} qiymatiga o'zgaradi, o'zgarish {change} %.",
+      "suggestion": "Qiymatni e'lon qilingan indeks bilan solishtiring; odatda sababi siljigan verguldir."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "Bu kredit liniyasi allaqachon mavjud"
   }
 }

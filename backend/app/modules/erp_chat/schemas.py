@@ -16,6 +16,178 @@ MAX_ROUTE_LENGTH = 200
 #: Palette action ids the browser can run, e.g. "boq.new" or "nav./finance".
 _ACTION_ID = re.compile(r"[a-z0-9][a-z0-9._/:-]{0,63}")
 MAX_CLIENT_ACTIONS = 120
+#: Module slug a page registers with the chat, e.g. "pdf_takeoff".
+_MODULE_SLUG = re.compile(r"[a-z][a-z0-9_]{0,39}")
+#: Live page state: key count, list length and text length are capped, nested values dropped.
+MAX_STATE_KEYS = 16
+MAX_STATE_LIST = 25
+MAX_STATE_TEXT = 200
+
+#: The kinds of document a chat can be bound to; each has a context provider.
+DOCUMENT_KINDS: tuple[str, ...] = ("pdf", "dwg", "bim", "boq", "document", "bid_package", "change_order")
+MAX_DOCUMENT_ID_LENGTH = 64
+MAX_SELECTION = 50
+
+
+class ChatDocumentContext(BaseModel):
+    """The document open next to the chat: what it is, where the person is in it, what is selected.
+
+    Like the rest of the client context this is a hint, never a reason to refuse a
+    message: an unknown kind or a malformed value drops the whole block. The server
+    checks the person's access to the document before the model sees any of it.
+    """
+
+    kind: str
+    id: str = Field(..., min_length=1, max_length=MAX_DOCUMENT_ID_LENGTH)
+    version: str | None = Field(default=None, max_length=32)
+    page: int | None = Field(default=None, ge=1, le=100000)
+    selection: list[str] = Field(default_factory=list, description="Ids of the selected elements, shapes or rows.")
+    calibration: dict[str, Any] | None = Field(
+        default=None, description="Scale state of the drawing: {scale, unit, source, calibrated}."
+    )
+
+    @field_validator("kind")
+    @classmethod
+    def _known_kind(cls, value: str) -> str:
+        if value not in DOCUMENT_KINDS:
+            raise ValueError("unknown document kind")
+        return value
+
+    @field_validator("selection", mode="before")
+    @classmethod
+    def _cut_selection(cls, value: Any) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        ids = [str(v)[:MAX_DOCUMENT_ID_LENGTH] for v in value if isinstance(v, str | int) and not isinstance(v, bool)]
+        return ids[:MAX_SELECTION]
+
+    @field_validator("calibration", mode="before")
+    @classmethod
+    def _small_calibration(cls, value: Any) -> dict[str, Any] | None:
+        if not isinstance(value, dict):
+            return None
+        keep = {k: v for k, v in value.items() if k in {"scale", "unit", "source", "calibrated"}}
+        return {k: v for k, v in keep.items() if isinstance(v, str | int | float | bool)} or None
+
+
+#: A selected region: kinds, coordinate spaces and caps (polygon points, snapshot size, text).
+REGION_KINDS: tuple[str, ...] = ("pdf", "dwg", "bim", "screen")
+#: A BIM region is drawn on the screen; what it means is the element set picked in the viewer.
+REGION_SPACES: dict[str, str] = {"pdf": "pdf_pt", "dwg": "dwg_world", "bim": "css_px", "screen": "css_px"}
+MAX_REGION_POINTS = 200
+MAX_REGION_ELEMENTS = 5000
+MAX_SNAPSHOT_B64 = 820_000  # about 600 KB of image
+MAX_REGION_TEXT = 4000
+_B64 = re.compile(r"[A-Za-z0-9+/=]+")
+
+
+class ChatRegion(BaseModel):
+    """The part of a drawing or screen the person selected; the turn's answer is about it only.
+
+    Coordinates are in the space of ``kind``: PDF points of one page, DWG world units, or CSS
+    pixels of the screen. A malformed region drops, it never refuses the message.
+    """
+
+    kind: str
+    doc_id: str | None = Field(default=None, max_length=MAX_DOCUMENT_ID_LENGTH)
+    page: int | None = Field(default=None, ge=1, le=100000)
+    space: str
+    bbox: tuple[float, float, float, float]
+    polygon: list[tuple[float, float]] | None = None
+    snapshot_png: str | None = None
+    snapshot_mime: Literal["image/png", "image/jpeg"] = "image/png"
+    text: str | None = None
+    #: BIM elements inside the region, as the viewer picked them; capped, duplicates dropped.
+    element_ids: list[str] | None = None
+
+    @field_validator("kind")
+    @classmethod
+    def _known_kind(cls, value: str) -> str:
+        if value not in REGION_KINDS:
+            raise ValueError("unknown region kind")
+        return value
+
+    @field_validator("bbox", mode="after")
+    @classmethod
+    def _ordered_bbox(cls, value: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+        x0, y0, x1, y1 = value
+        if not all(v == v and abs(v) < 1e12 for v in value):
+            raise ValueError("bbox must be finite")
+        if x1 - x0 <= 0 or y1 - y0 <= 0:
+            raise ValueError("empty bbox")
+        return value
+
+    @field_validator("polygon", mode="before")
+    @classmethod
+    def _cap_polygon(cls, value: Any) -> Any:
+        if not isinstance(value, list):
+            return None
+        pts = []
+        for p in value:
+            if isinstance(p, dict):
+                p = (p.get("x"), p.get("y"))
+            if isinstance(p, list | tuple) and len(p) == 2 and all(isinstance(v, int | float) for v in p):
+                pts.append((float(p[0]), float(p[1])))
+        if len(pts) < 3:
+            return None
+        if len(pts) > MAX_REGION_POINTS:
+            step = len(pts) / MAX_REGION_POINTS
+            pts = [pts[int(i * step)] for i in range(MAX_REGION_POINTS)]
+        return pts
+
+    @field_validator("snapshot_png", mode="before")
+    @classmethod
+    def _small_snapshot(cls, value: Any) -> str | None:
+        if not isinstance(value, str) or not value:
+            return None
+        data = value.split(",", 1)[1] if value.startswith("data:") else value
+        if len(data) > MAX_SNAPSHOT_B64 or not _B64.fullmatch(data):
+            return None
+        return data
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def _cut_text(cls, value: Any) -> str | None:
+        return value.strip()[:MAX_REGION_TEXT] or None if isinstance(value, str) else None
+
+    @field_validator("element_ids", mode="before")
+    @classmethod
+    def _cap_elements(cls, value: Any) -> list[str] | None:
+        if not isinstance(value, list):
+            return None
+        ids = [v.strip() for v in value if isinstance(v, str) and 0 < len(v.strip()) <= MAX_DOCUMENT_ID_LENGTH]
+        return list(dict.fromkeys(ids))[:MAX_REGION_ELEMENTS] or None
+
+    def model_post_init(self, _ctx: Any) -> None:
+        # The space follows the kind; a mismatch would make every coordinate wrong.
+        if REGION_SPACES[self.kind] != self.space:
+            raise ValueError("region space does not match its kind")
+        # A BIM region is its element set; without one there is nothing to answer about.
+        if self.kind == "bim" and not self.element_ids:
+            raise ValueError("a model region needs its elements")
+
+
+def page_state(value: Any) -> dict[str, Any]:
+    """A page's live state cut to small scalars and short string lists; anything else is dropped."""
+    if not isinstance(value, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for key, item in value.items():
+        if len(out) >= MAX_STATE_KEYS:
+            break
+        if not isinstance(key, str) or not _MODULE_SLUG.fullmatch(key):
+            continue
+        if isinstance(item, bool) or (isinstance(item, int | float) and item == item and abs(item) != float("inf")):
+            out[key] = item
+        elif isinstance(item, str) and item.strip():
+            out[key] = item.strip()[:MAX_STATE_TEXT]
+        elif isinstance(item, list):
+            items = [
+                str(v)[:MAX_STATE_TEXT] for v in item if isinstance(v, str | int | float) and not isinstance(v, bool)
+            ][:MAX_STATE_LIST]
+            if items:
+                out[key] = items
+    return out
 
 
 class ChatClientContext(BaseModel):
@@ -33,6 +205,54 @@ class ChatClientContext(BaseModel):
         default_factory=list,
         description="Ids of the palette actions this browser can run; the assistant may propose one.",
     )
+
+    document: ChatDocumentContext | None = Field(
+        default=None, description="The document open beside the chat, when there is one."
+    )
+    module: str | None = Field(default=None, description="Module page the chat is open on, e.g. 'pdf_takeoff'.")
+    state: dict[str, Any] = Field(
+        default_factory=dict,
+        description="What the page shows now (layers, selection, totals): scalars and short lists only.",
+    )
+    region: ChatRegion | None = Field(
+        default=None, description="The selected part of a drawing or the screen; this turn only."
+    )
+
+    @field_validator("region", mode="before")
+    @classmethod
+    def _drop_malformed_region(cls, value: Any) -> Any:
+        if isinstance(value, ChatRegion):
+            return value
+        if not isinstance(value, dict):
+            return None
+        try:
+            return ChatRegion.model_validate(value)
+        except ValueError:
+            return None
+
+    @field_validator("module", mode="before")
+    @classmethod
+    def _module_slug(cls, value: Any) -> str | None:
+        if not isinstance(value, str) or not _MODULE_SLUG.fullmatch(value.strip()):
+            return None
+        return value.strip()
+
+    @field_validator("state", mode="before")
+    @classmethod
+    def _small_state(cls, value: Any) -> dict[str, Any]:
+        return page_state(value)
+
+    @field_validator("document", mode="before")
+    @classmethod
+    def _drop_malformed_document(cls, value: Any) -> Any:
+        if isinstance(value, ChatDocumentContext):
+            return value
+        if not isinstance(value, dict):
+            return None
+        try:
+            return ChatDocumentContext.model_validate(value)
+        except ValueError:
+            return None
 
     @field_validator("actions", mode="before")
     @classmethod
@@ -102,6 +322,10 @@ class ChatSessionResponse(BaseModel):
     user_id: UUID
     project_id: UUID | None = None
     title: str
+    document_kind: str | None = None
+    document_id: str | None = None
+    document_version: str | None = None
+    message_count: int | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -113,6 +337,9 @@ class ChatSessionCreate(BaseModel):
 
     project_id: UUID | None = None
     title: str = "New Chat"
+    document_kind: str | None = Field(default=None, max_length=32)
+    document_id: str | None = Field(default=None, max_length=MAX_DOCUMENT_ID_LENGTH)
+    document_version: str | None = Field(default=None, max_length=32)
 
 
 class ChatMessageResponse(BaseModel):
@@ -317,6 +544,9 @@ class ChatActionResponse(BaseModel):
     subtitle: str | None = None
     fields: list[ActionField] = Field(default_factory=list)
     notes: list[ActionNote] = Field(default_factory=list)
+    # "shapes" when the proposal carries geometry to draw on the document before it is accepted.
+    preview_kind: str = "fields"
+    shapes: list[dict[str, Any]] = Field(default_factory=list)
     payload: dict[str, Any] = Field(default_factory=dict)
     original_payload: dict[str, Any] = Field(default_factory=dict)
     edited: bool = False
@@ -343,6 +573,12 @@ class ChatActionResponse(BaseModel):
     revert_hint: str | None = None
     batch_id: str | None = None
     source: str = "chat"
+    # Origin record of an agent proposal (actor, method, evidence with links, grounding, review); None for chat.
+    provenance: dict[str, Any] | None = None
+    idempotency_key: str | None = None
+    ai_provider: str | None = None
+    ai_model: str | None = None
+    prompt_message_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -373,6 +609,13 @@ class ChatActionBatchRequest(BaseModel):
     ids: list[UUID] = Field(..., min_length=1, max_length=50)
 
 
+class ChatActionBatchRejectRequest(BaseModel):
+    """Decline several pending proposals with one shared note."""
+
+    ids: list[UUID] = Field(..., min_length=1, max_length=50)
+    note: str | None = Field(default=None, max_length=2000)
+
+
 class ChatActionBatchError(BaseModel):
     """Why one id of a batch was not applied (the others are unaffected)."""
 
@@ -388,3 +631,53 @@ class ChatActionBatchResponse(BaseModel):
 
     items: list[ChatActionResponse]
     errors: list[ChatActionBatchError] = Field(default_factory=list)
+
+
+# ── Document chat: citations, undo of a whole turn, export ──────────────────
+
+CitationKind = Literal["page", "element", "cell", "layer", "shape"]
+
+
+class Citation(BaseModel):
+    """Where an answer comes from: one page, element or cell of one document.
+
+    ``ref`` names the source document (id or ``kind:id``); exactly one of ``page``,
+    ``element_id`` or ``cell`` locates the place in it, and ``quote`` is the
+    passage the answer rests on, so the person can check it and the viewer can highlight it.
+    """
+
+    kind: CitationKind
+    ref: str
+    page: int | None = None
+    element_id: str | None = None
+    cell: str | None = None
+    quote: str = ""
+    title: str | None = None
+    deep_link: str | None = None
+
+
+class BatchRevertRequest(BaseModel):
+    """Undo every applied action of one assistant turn, each on its own."""
+
+    batch_id: str | None = Field(default=None, max_length=64)
+    ids: list[UUID] = Field(default_factory=list, max_length=100)
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class BatchRevertError(BaseModel):
+    """One action the undo refused, with the reason."""
+
+    id: UUID
+    status_code: int
+    code: str
+    message: str
+    message_key: str | None = None
+
+
+class DocumentChatExport(BaseModel):
+    """A document chat as one portable record: session, messages and the changes it made."""
+
+    session: ChatSessionResponse
+    messages: list[ChatMessageResponse]
+    actions: list[dict[str, Any]]
+    exported_at: datetime

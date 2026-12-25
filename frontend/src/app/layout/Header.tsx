@@ -5,12 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation, useMatch } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { openAiPanel } from '@/shared/lib/actions/askAi';
-import { Search, ChevronDown, ChevronRight, LogOut, User, Settings, Menu, MessageSquarePlus, FolderOpen, CheckCircle2, XCircle, Bug, BookOpen, Loader2, Upload, HelpCircle, GraduationCap, Mail, ExternalLink, Github, Sun, Moon, Monitor, Globe, Sparkles, Clock } from 'lucide-react';
+import { Search, ChevronDown, ChevronRight, LogOut, User, Settings, Menu, MessageSquarePlus, FolderOpen, CheckCircle2, XCircle, Bug, BookOpen, Loader2, Upload, HelpCircle, GraduationCap, Mail, ExternalLink, Github, Sun, Moon, Monitor, Globe, Sparkles, Clock, SlidersHorizontal } from 'lucide-react';
+import { useMenuStudioStore } from '@/features/menu-studio/useMenuStudioStore';
+import { normalizeRole } from '@/shared/lib/roles';
 import clsx from 'clsx';
 import { SUPPORTED_LANGUAGES, getLanguageByCode, changeLanguage } from '../i18n';
 import { sortLanguagesByName } from '@/shared/lib/languageOrder';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useUploadQueueStore } from '@/stores/useUploadQueueStore';
+import { QueueTaskProgress } from '@/shared/ui/QueueTaskProgress';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { useThemeStore } from '@/stores/useThemeStore';
 import { AcademyMark, ActivePackChip, CountryFlag, ModuleInfoButton, PartnerLogoBadge } from '@/shared/ui';
@@ -48,6 +51,7 @@ import { getRouteIcon } from './routeIcons';
 import { useIconOverridesVersion } from './menuIcons';
 import { resolveStaleProject } from './staleProject';
 import { isModuleI18nKey } from '@/modules/_i18n';
+import { useHeaderFit } from './useHeaderFit';
 import { EstimateCrumb } from '@/shared/ui/EstimateCrumb';
 
 type HeaderProjectRow = { id: string; name: string; color?: string | null; phase?: string | null; project_type?: string | null };
@@ -126,17 +130,22 @@ export const TITLE_I18N_MAP: Record<string, string> = {
   'Clash Detection': 'nav.clash_detection',
   'Model Coordination': 'nav.coordination_hub',
   'EIR Matrix': 'nav.eir_matrix',
+  'Requirement specification': 'requirementSpec.title',
   'Geo Hub': 'sidebar.geo_hub',
   // AI
   'AI Agents': 'nav.ai_agents',
   'Project Agents': 'nav.project_agents',
   'Document Assistant': 'nav.doc_assistant',
+  'Agent rules': 'agent_rules.title',
+  'Document agent': 'document_agent.title',
   'Project Skills': 'nav.project_skills',
   'AI Cost Advisor': 'nav.ai_advisor',
   'AI Chat': 'nav.erp_chat',
+  'Agent proposals': 'agent_proposals.title',
   // Commercial
   'CRM': 'nav.crm',
   'Bid outcomes': 'winloss.title',
+  'Solicitations': 'solicitations.title',
   'Codes & Norms': 'nav.norms_registry',
   'Contracts': 'nav.contracts',
   'Framework Agreements': 'framework.title',
@@ -227,6 +236,7 @@ export const TITLE_I18N_MAP: Record<string, string> = {
   'E-invoice Clearance': 'nav.einvoice_clearance',
   'Settings': 'nav.settings',
   'About': 'nav.about',
+  'AI in this product': 'ai_transparency.title',
   'Not Found': 'error.not_found',
 
   /* The map had grown to cover about half the routes, and the half it missed
@@ -323,6 +333,7 @@ export const TITLE_I18N_MAP: Record<string, string> = {
   'Handover & Closeout': 'closeout.title',
   'Defects Liability': 'defects_liability.title',
   'ESG Site Performance': 'nav.esg',
+  'Product specs': 'product_specs.title',
   // Communication & documentation
   'Inbox': 'inbox.title',
   'Timeline': 'nav.timeline',
@@ -438,6 +449,8 @@ export function Header({ title, onMenuClick }: HeaderProps) {
   // renders and the layout is unchanged).
   useIconOverridesVersion();
   const RouteIcon = getRouteIcon(location.pathname);
+  // Next to the docked chat the bar follows its own width, not the viewport.
+  const fitRef = useHeaderFit();
   const currentLang = getLanguageByCode(i18n.language) ?? { code: 'en', name: 'English (International)', flag: '', country: 'xx' };
   const openCommandPalette = useCallback(() => {
     // Dispatch Ctrl+K to open the CommandPalette managed by App.tsx
@@ -446,8 +459,9 @@ export function Header({ title, onMenuClick }: HeaderProps) {
 
   return (
     <header
+      ref={fitRef}
       className={clsx(
-        'sticky z-header',
+        'group/bar sticky z-header',
         'oe-app-header flex h-header items-center justify-between gap-3 px-4 sm:px-6 lg:px-8',
         'bg-surface-primary/80 backdrop-blur-xl',
       )}
@@ -494,13 +508,13 @@ export function Header({ title, onMenuClick }: HeaderProps) {
             <ChevronRight
               size={14}
               strokeWidth={1.75}
-              className="hidden lg:block shrink-0 text-content-quaternary/60"
+              className="hidden lg:block shrink-0 text-content-quaternary/60 group-data-[fit~=title]/bar:hidden"
               aria-hidden
             />
             {/* text-base until xl: at lg widths the right cluster + project
                 pill left too little room and module names truncated to
                 "Estima..." (uniformity sweep S5 follow-up). */}
-            <h1 className="hidden lg:flex items-center gap-2 min-w-[7rem] text-base font-semibold text-content-primary xl:text-lg">
+            <h1 className="hidden lg:flex items-center gap-2 min-w-[7rem] text-base font-semibold text-content-primary xl:text-lg group-data-[fit~=pack]/bar:min-w-0 group-data-[fit~=pack]/bar:overflow-hidden group-data-[fit~=extras]/bar:text-base group-data-[fit~=title]/bar:hidden">
               {/* Module icon — mirrors the active route's sidebar icon so the
                   top title is visually tied to the module. Decorative
                   (aria-hidden); absent (no layout shift) when the route has
@@ -545,7 +559,7 @@ export function Header({ title, onMenuClick }: HeaderProps) {
           overflowing. Below lg the co-brand still shows in the dashboard
           banner. */}
       <div
-        className="hidden lg:flex flex-1 min-w-[2.5rem] items-center justify-center gap-2 overflow-hidden px-2"
+        className="hidden lg:flex flex-1 min-w-[2.5rem] items-center justify-center gap-2 overflow-hidden px-2 group-data-[fit~=pack]/bar:hidden"
         data-testid="header-pack-column"
       >
         {/* min-w-0 on the chip and overflow-hidden on the column: at 125% and
@@ -576,8 +590,8 @@ export function Header({ title, onMenuClick }: HeaderProps) {
             opens the whole-platform journey map. First in the cluster so it
             reads as "where am I" ahead of the action buttons. */}
         {!bar.journey && <ProjectJourneyButton />}
-        <PresenceAvatarStack />
-        <div className="hidden sm:block h-4 w-px bg-border-light/70" aria-hidden />
+        <span className="contents group-data-[fit~=title]/bar:hidden"><PresenceAvatarStack /></span>
+        <div className="hidden sm:block h-4 w-px bg-border-light/70 group-data-[fit~=mini]/bar:hidden" aria-hidden />
 
         {/* ── Zone 2 (Search) ──────────────────────────────────────── */}
         {!bar.search && (
@@ -585,7 +599,7 @@ export function Header({ title, onMenuClick }: HeaderProps) {
         <button
           onClick={openCommandPalette}
           className={clsx(
-            'hidden sm:flex',
+            'hidden sm:flex group-data-[fit~=search]/bar:hidden',
             'h-8 items-center gap-2 rounded-lg px-3',
             // Solid-ish white background so the field doesn't dissolve into
             // the translucent header background; falls back to a dark tint
@@ -597,7 +611,7 @@ export function Header({ title, onMenuClick }: HeaderProps) {
             'hover:border-content-quaternary/40 hover:bg-white dark:hover:bg-surface-primary hover:text-content-secondary',
             // w-56 only at 2xl: below that the wide search box squeezed the left
             // workspace zone and truncated the module title.
-            'w-40 md:w-44 2xl:w-56',
+            'w-40 md:w-44 2xl:w-56 group-data-[fit~=extras]/bar:w-44',
           )}
         >
           <Search size={14} strokeWidth={1.75} className="shrink-0" />
@@ -612,7 +626,7 @@ export function Header({ title, onMenuClick }: HeaderProps) {
           onClick={openCommandPalette}
           aria-label={t('header.search_palette', { defaultValue: 'Find a module or command…' })}
           className={clsx(
-            'flex sm:hidden',
+            'flex sm:hidden group-data-[fit~=search]/bar:flex',
             'h-8 w-8 items-center justify-center rounded-lg text-content-secondary hover:bg-surface-secondary transition-colors',
           )}
         >
@@ -635,12 +649,12 @@ export function Header({ title, onMenuClick }: HeaderProps) {
           )}
         >
           <Sparkles size={16} strokeWidth={1.75} />
-          <span className="hidden 2xl:inline text-sm">{t('header.ask_ai', { defaultValue: 'Ask AI' })}</span>
+          <span className="hidden 2xl:inline text-sm group-data-[fit~=extras]/bar:hidden">{t('header.ask_ai', { defaultValue: 'Ask AI' })}</span>
         </button>
         )}
 
         {/* Hairline divider between Zone 2 and Zone 3. */}
-        <div className="hidden sm:block h-4 w-px bg-border-light/70" aria-hidden />
+        <div className="hidden sm:block h-4 w-px bg-border-light/70 group-data-[fit~=mini]/bar:hidden" aria-hidden />
 
         {/* ── Zone 3 (Notifications + Subscribe + Bug + Help) ──────
             Order: NotificationBell · What's new · SupportUs · Subscribe · BugReport · Help.
@@ -662,14 +676,14 @@ export function Header({ title, onMenuClick }: HeaderProps) {
         {/* Shown from 2xl only: at 125% and 150% text size a 1280-1440px bar
             had no room for these three next to the project picker, and the
             right cluster ran off screen. */}
-        {!bar.moduleBuilder && <div className="hidden 2xl:block"><ModuleBuilderButton /></div>}
-        {!bar.supportUs && <div className="hidden 2xl:block"><SupportUsButton /></div>}
-        {!bar.subscribe && <div className="hidden 2xl:block"><SubscribeButton /></div>}
+        {!bar.moduleBuilder && <div className="hidden 2xl:block group-data-[fit~=extras]/bar:hidden"><ModuleBuilderButton /></div>}
+        {!bar.supportUs && <div className="hidden 2xl:block group-data-[fit~=extras]/bar:hidden"><SupportUsButton /></div>}
+        {!bar.subscribe && <div className="hidden 2xl:block group-data-[fit~=extras]/bar:hidden"><SubscribeButton /></div>}
         {!bar.bugReport && <BugReportMenu />}
         <HelpMenu />
 
         {/* Hairline divider between Zone 3 and Zone 4. */}
-        <div className="hidden sm:block h-4 w-px bg-border-light/70" aria-hidden />
+        <div className="hidden sm:block h-4 w-px bg-border-light/70 group-data-[fit~=mini]/bar:hidden" aria-hidden />
 
         {/* ── Zone 4 (Account) ─────────────────────────────────────── */}
         <UploadQueueIndicator />
@@ -723,7 +737,7 @@ function ThemeToggle() {
       title={label}
       data-testid="theme-toggle"
       data-theme={theme}
-      className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg text-content-tertiary hover:bg-surface-secondary hover:text-content-secondary transition-colors"
+      className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg text-content-tertiary hover:bg-surface-secondary hover:text-content-secondary transition-colors group-data-[fit~=mini]/bar:hidden"
     >
       <Icon size={16} strokeWidth={1.75} />
     </button>
@@ -943,7 +957,7 @@ export function BugReportMenu() {
   ];
 
   return (
-    <div className="relative hidden sm:block" ref={ref}>
+    <div className="relative hidden sm:block group-data-[fit~=mini]/bar:hidden" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -1166,7 +1180,7 @@ function HelpMenu() {
   };
 
   return (
-    <div className="relative hidden sm:block" ref={ref} data-testid="header-help-menu">
+    <div className="relative hidden sm:block group-data-[fit~=mini]/bar:hidden" ref={ref} data-testid="header-help-menu">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -1497,12 +1511,16 @@ const ROUTE_COMPONENT_MAP: ReadonlyArray<readonly [string, string]> = [
   ['/full-evm', 'Earned Value'],
   ['/fx', 'Currencies'],
   ['/ai-estimate', 'AI Quick Estimate'],
+  ['/ai-agents/proposals', 'Agent proposals'],
+  ['/ai-agents/rules', 'Agent rules'],
+  ['/ai-agents/document', 'Document agent'],
   ['/ai-agents/catalogue', 'Project Agents'],
   ['/ai-agents', 'AI Agents'],
   ['/document-assistant', 'Document Assistant'],
   ['/project-skills', 'Project Skills'],
   ['/advisor', 'AI Cost Advisor'],
   ['/chat', 'AI Chat'],
+  ['/agent-proposals', 'Agent proposals'],
   ['/projects', 'Projects'],
 ];
 
@@ -1651,6 +1669,8 @@ function UserMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
+  const isAdminRole = normalizeRole(useAuthStore((s) => s.userRole)) === 'admin';
+  const openMenuStudio = useMenuStudioStore((s) => s.openStudio);
   const userEmail = useAuthStore((s) => s.userEmail);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1747,6 +1767,15 @@ function UserMenu() {
           >
             <Settings size={14} className="text-content-tertiary" />
             {t('nav.settings', 'Settings')}
+          </button>
+          <button
+            role="menuitem"
+            data-testid="profile-customize-menu"
+            onClick={() => { setOpen(false); openMenuStudio(isAdminRole ? 'company' : 'mine'); }}
+            className="flex w-full items-center gap-2 px-3 py-2 text-sm text-content-primary hover:bg-surface-secondary transition-colors"
+          >
+            <SlidersHorizontal size={14} className="text-content-tertiary" />
+            {t('menu_studio.customize', 'Customize menu')}
           </button>
           <div className="my-1 border-t border-border-light" role="separator" />
           <button
@@ -1967,7 +1996,7 @@ function ProjectSwitcher() {
           // at 1280-1440px; the pill gets its full 260px back on xl+.
           // OC-12: widened lg to 220px so names like "Landshut" stay readable
           // at 125% zoom (180px rendered as ~144px, cutting anything > 10 chars).
-          'flex items-stretch rounded-lg border transition-all max-w-[200px] 2xl:max-w-[280px] overflow-hidden',
+          'flex items-stretch rounded-lg border transition-all max-w-[200px] 2xl:max-w-[280px] group-data-[fit~=extras]/bar:max-w-[200px] overflow-hidden',
           activeProjectId
             ? 'bg-oe-blue-subtle border-oe-blue/30 hover:bg-oe-blue/10 hover:border-oe-blue/50 shadow-[0_1px_2px_rgba(0,122,255,0.05)]'
             : 'border-dashed border-oe-blue/40 bg-oe-blue/[0.04] hover:bg-oe-blue/[0.08] hover:border-oe-blue/60',
@@ -2248,7 +2277,11 @@ function UploadQueueIndicator() {
                 {t('queue.empty', { defaultValue: 'No tasks' })}
               </p>
             ) : (
-              tasks.map((task) => (
+              tasks.map((task) => task.fingerprint ? (
+                <div key={task.id} className="px-4 py-2.5 border-b border-border-light last:border-0">
+                  <QueueTaskProgress task={task} onDismiss={() => removeTask(task.id)} />
+                </div>
+              ) : (
                 <div key={task.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-border-light last:border-0 hover:bg-surface-secondary/30">
                   <div className="shrink-0">
                     {task.status === 'processing' && <Loader2 size={14} className="text-oe-blue animate-spin" />}

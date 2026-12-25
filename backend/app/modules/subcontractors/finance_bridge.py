@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.finance.models import Invoice, InvoiceLineItem, Payment
@@ -80,7 +80,10 @@ async def settle_payable(
             ),
             actor_id=actor_id,
         )
-        invoice = await finance.pay_invoice(invoice_id, actor_id=actor_id, reason="Subcontract payment")
+        # A payment that settles the invoice marks it paid itself.
+        invoice = await finance.get_invoice(invoice_id)
+        if invoice.status != "paid":
+            invoice = await finance.pay_invoice(invoice_id, actor_id=actor_id, reason="Subcontract payment")
     return invoice
 
 
@@ -168,6 +171,11 @@ async def raise_payable_for_pay_app(
     )
     md["payable_invoice_id"] = str(invoice.id)
     payment.metadata_ = md
+    from app.modules.subcontractors.models import LienWaiver  # noqa: PLC0415
+
+    await session.execute(
+        update(LienWaiver).where(LienWaiver.payment_application_id == payment.id).values(invoice_id=invoice.id)
+    )
     await session.flush()
     await FinanceService(session).sync_project_budget(agreement.project_id)
     return invoice

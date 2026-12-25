@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} mahumõõtmise ettepanekut ootavad veel ülevaatust ega ole siin hinnastatud",
       "suggestion": "Vaadake ülevaatusjärjekord läbi, et kinnitatud kogused vastaksid joonisele"
+    },
+    "unsure_accepted": {
+      "fail": "Vastu võeti {count} tehisintellekti kogust, mis oli märgitud ebakindlaks",
+      "suggestion": "Kontrollige igaüht joonisel enne hindamist"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "Mahuloendit ei leitud",
     "session_not_found": "Seanssi ei leitud",
     "document_not_found": "Dokumenti ei leitud",
+    "carbon_activity_not_found": "Tegevust ei leitud",
+    "invalid_user": "Kehtetu kasutaja",
+    "interface_not_found_in_project": "Liidest ei leitud selles projektis",
+    "interface_action_not_found": "Liidese toimingut ei leitud selles projektis",
+    "interface_reference_exists": "Viitega {reference} liides on selles projektis juba olemas",
+    "takeoff_invalid_project_id": "Kehtetu project_id (peab olema UUID)",
+    "takeoff_invalid_job_id": "Kehtetu job_id (peab olema UUID)",
+    "takeoff_too_many_uploads": "Liiga palju üleslaadimisi. Oodake hetk ja proovige uuesti.",
+    "takeoff_invalid_batch_id": "Kehtetu partii ID",
+    "ocr_too_many_requests": "Liiga palju OCR-päringuid, proovige minuti pärast uuesti",
+    "takeoff_pick_two_revisions": "Valige kaks erinevat redaktsiooni",
+    "takeoff_drawing_unanalysable": "Joonist ei õnnestunud analüüsida",
+    "takeoff_analyse_first": "Analüüsige esmalt dokumenti",
+    "takeoff_section_not_found": "Jaotist ei leitud sellest mahutabelist",
+    "dwg_drawing_not_retryable": "Selle joonise töötlemist ei saa praeguses olekus korrata",
+    "dwg_stored_file_missing": "Salvestatud faili enam ei ole - laadige joonis uuesti üles",
+    "takeoff_pdf_missing_reupload": "Selle dokumendi salvestatud PDF-i pole enam kettal. Otsimiseks laadige see uuesti üles.",
+    "takeoff_page_unreadable": "Seda lehekülge ei õnnestunud lugeda. PDF võib olla rikutud või parooliga kaitstud.",
+    "takeoff_document_not_found": "Takeoff dokumenti ei leitud",
+    "takeoff_pdf_unreadable": "Seda PDF-i ei õnnestunud lugeda. See võib olla rikutud või parooliga kaitstud.",
+    "takeoff_schedule_file_type": "Tabel peab olema .xlsx- või .csv-fail",
+    "takeoff_schedule_too_large": "Tabelifail on liiga suur",
+    "tender_package_closed": "Pakett on olekus '{status}' ega võta enam pakkumisi vastu",
+    "boq_variants_min_two": "Esitage vähemalt kaks järgmisest: madal, keskmine ja kõrge.",
+    "boq_variants_same_project": "Kõik variandid peavad kuuluma samasse projekti.",
     "documents_batch_delete_referenced": "Muud kirjed viitavad endiselt selle kogumi dokumentidele. Vaadake üle, millised seosed kustutamine katkestab, ja kinnitage parameetriga acknowledge_references.",
     "invitation_not_found": "Kutset ei leitud",
     "agreement_not_found": "Lepingut ei leitud",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "Mahuloendis pole positsioone: pole mida eelarvestada.",
     "boq_fix_unit_rate_required": "Vajalik on mittenegatiivne parameeter 'unit_rate'",
     "levy_code_taken": "Selle koodiga tasu on kataloogis juba olemas.",
-    "role_required": "See toiming nõuab rolli {role} või kõrgemat"
+    "role_required": "See toiming nõuab rolli {role} või kõrgemat",
+    "file_type_not_allowed": "Failitüüp pole lubatud.",
+    "unknown_role": "Tundmatu roll {role}.",
+    "menu_not_found": "Ettevõttel pole veel menüüd.",
+    "menu_file_too_large": "Fail on menüü jaoks liiga suur.",
+    "eot_decision_by_action": "Antud päevad ja otsus tähtaja pikendamise nõude kohta salvestatakse selle rahuldamise või tagasilükkamisega, mitte nõude muutmisega."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "Rida {line} on märgitud eemaldatava töömahuna, kuid ei viita lepinguväärtuste jaotuse reale, seega puudub eemaldatav lepinguline töö",
       "modified_needs_contract_line": "Rida {line} on märgitud muudetava töömahuna, kuid ei viita lepinguväärtuste jaotuse reale, seega puudub muudetav lepinguline töö",
       "suggestion": "Parandage muutuse liik või kogus rea lähteviites või määrake lepingurida, mida muudatus mõjutab"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Staatust ei saa muuta staatusest {current} staatusesse {requested} muutmise teel; kasuta kirje toimingut.",
+      "variation_amount_exceeds_the_high_value": "Muudatuse summa ületab suurte summade kinnitamise piiri; nõutav on õigus 'variations.approve_high_value'.",
+      "daywork_sheet_is_status_and_is": "Tööpäevikuleht on staatusega {status} ega ole enam muudetav",
+      "site_measurement_is_agreed_with_the": "Objekti mõõdistus on tellijaga kokku lepitud ega ole enam muudetav",
+      "disruption_claim_is_agreed_and_is": "Töö häirimise nõue on kokku lepitud ega ole enam muudetav",
+      "extension_of_time_claim_is_granted": "Tähtaja pikendamise nõue on rahuldatud ega ole enam muudetav",
+      "source_id_is_required_for_this": "Selle allikatüübi jaoks on vaja source_id",
+      "field_event_not_found_in_this": "Seda sündmust ei leitud sellest projektist",
+      "notice_not_found": "Teadet ei leitud",
+      "cannot_transition_notice_from_status_to": "Teadet ei saa viia staatusest {status} staatusesse {to_status}",
+      "variation_request_not_found": "Muudatustaotlust ei leitud",
+      "variation_request_is_status_and_can": "Muudatustaotlus on staatusega {status} ega ole enam muudetav; loo selle asemel uus taotlus",
+      "cannot_transition_vr_from_status_to": "VR-i ei saa viia staatusest {status} staatusesse {to_status}",
+      "variation_request_is_status_and_is": "Muudatustaotlus on staatusega {status} ja jääb selle otsuse kirjeks",
+      "no_variation_boq": "Sellel muudatustaotlusel ei ole veel mahtude loendit.",
+      "source_position_not_in_project": "Need positsioonid ei ole projekti üheski hinnangulises loendis, seega selle projekti muudatus ei saa neist ulatust võtta. Teise muudatuse enda loend ei ole hinnanguline ulatus.",
+      "contract_line_not_in_project": "Need mahtude ja hindade loendi read ei kuulu selle projekti ühessegi lepingusse, seega nende alusel ei saa muudatust luua.",
+      "variation_boq_exists": "Sellel muudatustaotlusel on juba mahtude loend. Muuda seda, selle asemel et avada teine.",
+      "line_not_in_variation_boq": "See rida ei kuulu selle muudatustaotluse mahtude loendisse, seega selle päritolu ei saa siin salvestada.",
+      "variation_request_decided": "Sellele muudatustaotlusele on juba otsus tehtud, seega seda summat, millele otsus põhineb, ei saa asendada.",
+      "mixed_currency_boq": "See loend segab valuutasid, seega selle kogusummat ei saa taotlusele kanda. Vii esmalt read ühte valuutasse.",
+      "variation_order_not_found": "Muudatustöö käsku ei leitud",
+      "variation_order_is_status_and_is": "Muudatustöö käsk on staatusega {status} ega ole enam muudetav",
+      "cannot_transition_vo_from_status_to": "VO-d ei saa viia staatusest {status} staatusesse {to_status}",
+      "variation_order_is_status_and_is_2": "Muudatustöö käsk on staatusega {status} ja jääb suletud kirjeks",
+      "only_approved_vrs_can_be_converted": "Teisendada saab ainult kinnitatud VR-e (praegu: {status})",
+      "variation_request_was_concurrently_converted_current": "Muudatustaotlus teisendati samaaegselt (praegu: {current_status}). Iga kinnitatud VR kohta saab luua ainult ühe VO.",
+      "cannot_create_a_change_order_for": "Tühistatud muudatustöö käsu alusel ei saa luua muudatustöö käsku.",
+      "cost_impact_line_not_found": "Kuluga seotud mõju rida ei leitud",
+      "bulk_payload_exceeds_bulk_lines_max": "Massandmed ületavad {bulk_lines_max} rida",
+      "schedule_impact_line_not_found": "Graafikumõju rida ei leitud",
+      "daywork_sheet_not_found": "Tööpäevikulehte ei leitud",
+      "cannot_sign_daywork_in_status_status": "Tööpäevikut ei saa allkirjastada staatusega {status}",
+      "cannot_transition_daywork_from_status_to": "Tööpäeviku ei saa viia staatusest {status} staatusesse {to_status}",
+      "daywork_line_not_found": "Tööpäeviku rida ei leitud",
+      "disruption_claim_not_found": "Töö häirimise nõuet ei leitud",
+      "cannot_transition_disruption_claim_from_status": "Häirimise nõuet ei saa viia staatusest {status} staatusesse {to_status}",
+      "eot_claim_not_found": "Tähtaja pikendamise nõuet (EOT) ei leitud",
+      "cannot_transition_eot_claim_from_status": "EOT-nõuet ei saa viia staatusest {status} staatusesse {to_status}",
+      "final_account_already_exists_for_this": "Sellel projektil on juba lõpparveldus",
+      "the_final_account_is_closed_and": "Lõpparveldus on suletud ja jääb selle väärtuse juurde, millele see suleti.",
+      "cannot_close_final_account_from_status": "Lõpparveldust ei saa sulgeda staatusest {status}",
+      "the_amount_being_approved_differs_from": "Kinnitatav summa erineb esitatud hinnaseisust, seega kinnitamine nõuab põhjendust. Saada agreed_variance_note, milles kirjeldatakse läbirääkimiste tulemust.",
+      "contracts_module_unavailable": "Lepingute mahtude ja hindade loendi ridu ei saa lugeda: lepingute moodul ei ole installitud.",
+      "key_does_not_belong_to_this": "{field} ei kuulu sellesse projekti.",
+      "status_cannot_be_changed_by_editing": "Staatust ei saa muuta muutmise teel; kasuta toimingut alusta, lõpeta või tühista.",
+      "a_reason_is_required_to_void": "Muudatustöö käsu tühistamiseks on vaja põhjendust.",
+      "failed_to_mirror_variation_order_into": "Muudatustöö käsu kandmine lepingumuudatuste moodulisse ebaõnnestus; ülendamine tagasi võetud.",
+      "this_variation_order_already_has_a": "Sellel muudatustöö käsul on juba seotud lepingumuudatus.",
+      "failed_to_create_linked_change_order": "Seotud lepingumuudatuse loomine ebaõnnestus; toiming tagasi võetud.",
+      "a_final_account_is_closed_through": "Lõpparveldus suletakse toiminguga sulge, mitte staatust muutes.",
+      "cannot_move_a_final_account_from": "Lõpparveldust ei saa viia staatusest {status} staatusesse {target}. Lubatud: {detail}.",
+      "the_variation_request_belongs_to_another": "Muudatustaotlus kuulub teise projekti.",
+      "a_new_variation_order_starts_as": "Uus muudatustöö käsk algab staatusega väljastatud; kasuta toimingut alusta, lõpeta või tühista."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "Allahindluslepingut ei leitud",
     "discount_basis": "Sisestage kas allahindluse protsent või kindel netohind (kindel netohind nõuab toodet)",
     "attachment_not_found": "Manust ei leitud",
-    "price_missing": "Real \"{line}\" puudub kehtiv hind: sisestage ühikuhind või importige tarnija hinnakiri"
+    "price_missing": "Real \"{line}\" puudub kehtiv hind: sisestage ühikuhind või importige tarnija hinnakiri",
+    "category_code_exists": "Kood {code} ga kategooria on juba olemas",
+    "warehouse_code_exists": "Kood {code} ga ladu on juba olemas",
+    "price_list_item_twice": "Hinnakirjas esineb üks toode mitu korda"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Töö {ref} \"{name}\": teine seos eelkäijast {predecessor} jäetakse vahele, paari kohta jääb üks seos.",
       "self_link": "Töö {ref} \"{name}\" on seotud iseendaga, seos jäetakse vahele.",
       "unknown_link_type": "Töö {ref} \"{name}\": seose tüüp {type} on tundmatu ja seda loetakse lõpp-algus seoseks.",
-      "suggestion": "Kontrollige lähtegraafiku loogilisi seoseid."
+      "suggestion": "Kontrollige lähtegraafiku loogilisi seoseid.",
+      "dangling_assignment": "Töö {ref}: määramine viitab ressursile {resource} või tööle, mida failis ei ole; see jäetakse vahele."
     },
     "values_in_range": {
       "percent_out_of_range": "Töö {ref} \"{name}\": valmidus {value}% on väljaspool vahemikku 0-100 ja seda piiratakse.",
       "outline_gap": "Töö {ref} \"{name}\" jätab struktuuritaseme vahele ({level}); see paigutatakse lähima ülemise koondtöö alla.",
-      "suggestion": "Kontrollige valmidusprotsenti ja taandeid lähtegraafikus."
+      "suggestion": "Kontrollige valmidusprotsenti ja taandeid lähtegraafikus.",
+      "unnamed_task": "Töö {ref} on nimetu; see imporditakse nimega \"{name}\", et selle alamtööd ja seosed jääksid paika.",
+      "unnamed_resource": "Ressurss {ref} on nimetu; see imporditakse nimega \"{name}\"."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Kalendris {calendar} pole ühtegi tööpäeva.",
@@ -3156,5 +3252,138 @@
       "fail": "Konteineril {name} on algataja kood {originator}, kuid see kuulub organisatsioonile {org_code}.",
       "suggestion": "Määrake algataja väljale omanikuorganisatsiooni kood või teisaldage konteiner õigesse organisatsiooni."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "Tehisintellekti assistent pole saadaval: selles ERP-serveris pole AI-võtit seadistatud. Palu ERP-administraatoril see lisada või lisa oma võti jaotises Seaded > AI.",
+    "rate_limited": "Saatsid lühikese aja jooksul liiga palju AI-päringuid. Oota umbes minut ja proovi uuesti.",
+    "provider_limit": "AI-teenus on praegu jõudnud oma kasutuspiirini. Proovi mõne minuti pärast uuesti; kui see kordub, teavita ERP-administraatorit.",
+    "key_refused": "AI-teenuse pakkuja lükkas tagasi seadetes salvestatud API-võtme. Avage Seaded > AI ja kontrollige võtit."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Arvel puudub TVA rida",
+      "suggestion": "Lisage TVA eraldi reana vahesumma järele, ehitustöödel 18 %"
+    },
+    "tva_rate_known": {
+      "fail": "TVA rida arvestab {percent} %, mis ei ole ei tavamäär 18 % ega vähendatud määr 10 %",
+      "suggestion": "Määrake TVA rea väärtuseks 18 % või 10 %, kui Code general des impots lubab vähendatud määra"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: summal {amount} on murdosa, kuid CFA frangil puudub väiksem ühik",
+      "suggestion": "Ümardage summa täisfrankideks"
+    },
+    "dqe_item_numbering": {
+      "fail": "Positsioon {ordinal} ei ole nummerdatud kujul peatükk.positsioon (nt 1.1 või 2.3.1)",
+      "suggestion": "Nummerdage iga hinnastatud rida peatüki ja positsiooniga, nagu DQE oma hindu loetleb, nt 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Positsioon {ordinal} on hinnatud ressursikoostise järgi, kuid ükski ressursirida seda ei hinda",
+      "suggestion": "Lisage tööjõu-, tehnika- või materjaliread või muutke positsioon ühikuhinnaks"
+    },
+    "unit_price_has_rate": {
+      "fail": "Positsioon {ordinal} on hinnatud ühikuhinnaga, kuid hind on null",
+      "suggestion": "Sisestage pakutud ühikuhind või muutke positsioon ressursikoostiseks"
+    },
+    "mode_known": {
+      "fail": "Positsioonil {ordinal} on hinnastusviis, mida eelarvearvutus ei tunne",
+      "suggestion": "Määrake hinnastusviisiks ühikuhind või ressursikoostis"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Positsioon {ordinal}: pakutud ühikuhind erineb salvestatud ressursikoostisest",
+      "suggestion": "Kontrollige pakkumist enda koostise vastu enne selle usaldamist või naasge koostise juurde"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Alltöövõtu mall {template} ei sisalda jaotisi",
+      "suggestion": "Lisage mallile vähemalt üks jaotis"
+    },
+    "section_described": {
+      "fail": "Alltöövõtu mall {template}: jaotisel {ordinal} puudub kirjeldus",
+      "suggestion": "Andke igale jaotisele kirjeldus"
+    },
+    "ordinal_unique": {
+      "fail": "Alltöövõtu mall {template}: järjenumber {ordinal} on kasutusel kaks korda",
+      "suggestion": "Nummerdage jaotised nii, et ükski number ei korduks"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Paigutusel puudub nimi",
+      "suggestion": "Nimetage paigutus, et ettevõte selle üles leiaks"
+    },
+    "has_columns": {
+      "fail": "Paigutusel puuduvad veerud",
+      "suggestion": "Lisage vähemalt üks kohandatud veerg või ärge paigutust salvestage"
+    },
+    "column_name_unique": {
+      "fail": "Veerg {column} esineb paigutuses kaks korda",
+      "suggestion": "Nimetage kordusveerg ümber või eemaldage see"
+    },
+    "column_name_not_reserved": {
+      "fail": "Veerg {column} kasutab nime, mis arvel juba on",
+      "suggestion": "Valige teine veeru nimi"
+    },
+    "column_type_known": {
+      "fail": "Veerul {column} on tüüp, mida arve ei tunne",
+      "suggestion": "Kasutage teksti, arvu, kuupäeva, valikut või arvutatud väärtust"
+    },
+    "calculated_has_formula": {
+      "fail": "Arvutatud veerul {column} puudub valem",
+      "suggestion": "Sisestage valem või muutke veeru tüüpi"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Rida {ordinal}: koguse koefitsient {factor} on väljaspool vahemikku 0 kuni 10",
+      "suggestion": "Sisestage koefitsient, mis on suurem kui 0 ja kuni 10"
+    },
+    "no_reason": {
+      "fail": "Rida {ordinal}: koguse koefitsiendil {factor} puudub põhjendus",
+      "suggestion": "Lisage märkus põhjusega: jäägid, kobestumine, ülekatted või ülemurdmine"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Kasutatud {drawn} on suurem kui reserveeritud summa {held}.",
+      "suggestion": "Suurendage reserveeritud summat, kui maht on tõesti kasvanud, või kandke ülejääk teisele reservile või lisatööle."
+    },
+    "release_exceeds_drawn": {
+      "fail": "Tagastatud on rohkem kui kasutatud: kasutatud summa kokku on {drawn}.",
+      "suggestion": "Eemaldage tagastus või sisestage kõigepealt kasutus, mille see tagastab."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Ajapõhine rida {label} on hinnastatud nulliga: vaja on nii perioodi määra kui perioodide arvu.",
+      "suggestion": "Sisestage määr ja perioodide arv või kustutage rida, kui seda pole vaja."
+    },
+    "fixed_ignores_rate": {
+      "fail": "Rida {label} on kindel summa, seega selle määra ja perioode ei arvestata.",
+      "suggestion": "Muutke see ajapõhiseks reaks või tühjendage määr ja perioodid."
+    },
+    "time_ignores_fixed": {
+      "fail": "Rida {label} on ajapõhine, seega selle kindlat summat {amount} ei arvestata.",
+      "suggestion": "Muutke see kindlaks summaks või tühjendage kindel summa."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "Reas on perioodi {period} väärtus juba olemas.",
+      "suggestion": "Muutke selle kuu olemasolevat väärtust teise lisamise asemel."
+    },
+    "period_gap": {
+      "fail": "Reast puudub väärtus perioodidel {periods}; hinnakorrektsiooni nendele kuudele või nendelt kuudelt ei saa arvutada.",
+      "suggestion": "Lisage iga puuduva kuu avaldatud indeksi väärtus."
+    },
+    "factor_jump": {
+      "fail": "Indeks muutub väärtusest {previous} perioodil {previous_period} väärtuseks {factor} perioodil {period}, muutus {change} %.",
+      "suggestion": "Kontrollige väärtust avaldatud indeksiga; tavaline põhjus on nihkunud koma."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "See krediidiliin on juba olemas"
   }
 }

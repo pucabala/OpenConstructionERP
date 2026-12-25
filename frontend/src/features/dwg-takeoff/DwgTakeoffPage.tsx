@@ -33,10 +33,11 @@ import {
 } from './lib/measurement';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useApplyProjectUnits } from '@/shared/hooks/useWeatherUnits';
+import { DrawingFilmstrip } from './components/DrawingFilmstrip';
 import { useHasPermission } from '@/shared/lib/permissionGates';
+import { usePermissionReason } from '@/shared/lib/permissionReason';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { formatDistanceToNow } from 'date-fns';
-import { getDateFnsLocale } from '@/shared/lib/dateFnsLocale';
 import clsx from 'clsx';
 import {
   Upload,
@@ -44,7 +45,6 @@ import {
   Trash2,
   Loader2,
   FileText,
-  Layers,
   Zap,
   MessageSquare,
   Info,
@@ -69,9 +69,11 @@ import {
   RotateCcw,
   GitCompare,
   FileStack,
-  Hash,
   FolderOpen,
+  Layers,
 } from 'lucide-react';
+import { linkConversion } from '../takeoff/lib/link-units';
+import { useTakeoffLinkGuard } from '../takeoff/components/useTakeoffLinkGuard';
 import { Badge, Button, ConfirmDialog, DismissibleInfo, ElementInfoPopover, ModuleGuideButton, PageHeader, ProjectFilePicker, pickedProjectFileToFile, type DWGElementPayload, type PickedProjectFile } from '@/shared/ui';
 import { DWG_TAKEOFF_FORMATS } from '@/shared/lib/projectFileFormats';
 import type { FileKind } from '@/features/file-manager/types';
@@ -84,6 +86,9 @@ import { useDisplayQuantity } from '@/shared/hooks/useDisplayQuantity';
 import { useDwgUploadStore } from '@/stores/useDwgUploadStore';
 import { apiGet } from '@/shared/lib/api';
 import { boqApi, normalizePositions, type Position } from '@/features/boq/api';
+import { BillRowPicker } from '@/features/boq/BillRowPicker';
+import { nextPositionOrdinal } from '@/features/boq/nextOrdinal';
+import { isSectionHeader, rememberSection, rememberedSection, sectionOptions } from '@/features/boq/sectionChoice';
 import { projectsApi } from '@/features/projects/api';
 import { installBIMConverter } from '@/features/bim/api';
 import { converterPlatformMessage } from '@/features/bim/converterText';
@@ -97,10 +102,13 @@ import {
   fetchDrawings,
   deleteDrawing,
   fetchEntities,
+  retryDrawingConversion,
   fetchAnnotations,
   createAnnotation,
   deleteAnnotation,
+  updateAnnotation,
   linkAnnotationToBoq,
+  linkGroupToBoq,
   createEntityGroup,
   fetchOfflineReadiness,
   updateDrawingScale,
@@ -108,8 +116,15 @@ import {
   uploadDrawingRevision,
   USER_MARKUP_LAYER,
 } from './api';
+import { layersOfNewMarks, layersToRequest, seedVisibleLayerNames } from './lib/layer-seed';
+import { groupBookingQuantity } from './lib/group-quantity';
+import { linkQuantity, linkUnitSystem } from './lib/link-quantity';
+import { linkedElsewhere, pinOfEntity } from './lib/linked-marks';
+import { takeoffUpdateToast } from '../boq/updateFromTakeoff';
+import { projectUnitSystem } from '@/features/projects/ProjectUnitSystemCard';
 import { AnnotationLinkedBadge } from './AnnotationLinkedBadge';
-import { Undo2, Redo2, Target, Search, ChevronUp, ChevronDown, PanelRightOpen, PanelRightClose } from 'lucide-react';
+import { Undo2, Redo2, Magnet, Search, ChevronUp, ChevronDown, PanelRightOpen, PanelRightClose, BotMessageSquare, ListPlus, FileSpreadsheet } from 'lucide-react';
+import { MEASURE_ICON } from '@/shared/ui/icons/conceptIcons';
 import type {
   DxfEntity,
   DxfLayer,
@@ -125,7 +140,7 @@ import {
 } from './components/DxfViewer';
 import { aggregateEntities } from './lib/group-aggregation';
 import { getNumberLocale } from '@/stores/usePreferencesStore';
-import { effectiveLayout, layoutNames, sceneEntities } from './lib/dxf-renderer';
+import { effectiveLayout, layoutNames, normalizeSheets, sceneEntities } from './lib/dxf-renderer';
 import { expandBlockReferences, groupBlockDefinitions } from './lib/blocks';
 import { findTextMatches, type DwgTextMatch } from './lib/dwg-textsearch';
 import {
@@ -137,12 +152,30 @@ import {
 } from './lib/auto-quantify';
 import { exportQuantifyToExcel } from './lib/dwg-quantify-export';
 import { annotationRealValue, annotationTotals, exportUnitLabel, quantifyTotals } from './lib/takeoff-totals';
+import { DocumentChatPanel } from '@/features/erp-chat/DocumentChat/DocumentChatPanel';
+import {
+  bboxOf,
+  decimatePolygon,
+  outlineOf,
+  polygonArea,
+  useChatRegionStore,
+  storeRegionHost,
+  type RegionMode,
+} from '@/features/erp-chat/DocumentChat/useChatRegionStore';
+import { formatQuantity as formatDisplayQuantity } from '@/features/takeoff/lib/takeoff-display-units';
+import { regionOutlineOn } from '@/features/erp-chat/DocumentChat/regionOutline';
+import { countEntitiesInRegion } from './lib/region-select';
+import { useDocumentChatStore, useDocumentPreviewShapes } from '@/features/erp-chat/DocumentChat/useDocumentChatStore';
+import { ghostKey } from '@/features/erp-chat/DocumentChat/ghostShapes';
+import { DWG_CHAT_OPEN_KEY, dwgChatDock, dwgChatState, readDwgChatOpen } from './lib/dwgChatDock';
 import { conversionErrorText } from './lib/conversion-error';
+import { ViewerLoadProgress } from './components/ViewerLoadProgress';
+import type { EntityLoadProgress } from './lib/entity-load-progress';
 import { ConverterReleaseNotice } from '@/shared/ui/ConverterReleaseNotice';
 import { ConversionStages } from '@/shared/ui/ConversionStages';
 import { DWG_STAGES, stageFromServer, type ConversionStageId } from '@/shared/lib/conversionStages';
 import { exportCanvasToPdf } from './lib/pdf-export';
-import { ToolPalette, dwgToolLabel, type DwgTool } from './components/ToolPalette';
+import { ToolPalette, DWG_NAVIGATE_TOOLS, dwgToolLabel, type DwgTool } from './components/ToolPalette';
 import { CalibrationDialog, type CalibrationStep } from './components/CalibrationDialog';
 import { SheetStrip } from './components/SheetStrip';
 import {
@@ -367,6 +400,11 @@ function computeEntityCentroid(entity: DxfEntity): { x: number; y: number } {
  * scale. Callers must pass this so the value that gets pushed to BOQ
  * matches what the user sees on the canvas.
  */
+/** A linked quantity as text: grouped, at most the two decimals it was rounded to. */
+function formatLinkQuantity(value: number): string {
+  return value.toLocaleString(getNumberLocale(), { maximumFractionDigits: 2 });
+}
+
 function extractEntityMeasurement(
   entity: DxfEntity,
   effectiveScale: number,
@@ -378,22 +416,22 @@ function extractEntityMeasurement(
     if (closed) {
       const area = calculateArea(entity.vertices) * s2;
       if (area > 0) {
-        return { value: Math.round(area * 100) / 100, unit: 'm2', kind: 'area' };
+        return { value: area, unit: 'm2', kind: 'area' };
       }
     }
     const perimeter = calculatePerimeter(entity.vertices, closed) * s;
-    return { value: Math.round(perimeter * 100) / 100, unit: 'm', kind: 'length' };
+    return { value: perimeter, unit: 'm', kind: 'length' };
   }
   if (entity.type === 'LINE' && entity.start && entity.end) {
     const len = calculateDistance(entity.start, entity.end) * s;
-    return { value: Math.round(len * 100) / 100, unit: 'm', kind: 'length' };
+    return { value: len, unit: 'm', kind: 'length' };
   }
   if (entity.type === 'CIRCLE' && entity.radius != null) {
     const area = Math.PI * (entity.radius * s) ** 2;
-    return { value: Math.round(area * 100) / 100, unit: 'm2', kind: 'area' };
+    return { value: area, unit: 'm2', kind: 'area' };
   }
   if (entity.type === 'ARC' && entity.radius != null) {
-    return { value: Math.round(entity.radius * s * 100) / 100, unit: 'm', kind: 'radius' };
+    return { value: entity.radius * s, unit: 'm', kind: 'radius' };
   }
   return null;
 }
@@ -676,6 +714,14 @@ export function DwgTakeoffPage() {
     staleTime: 5 * 60_000,
   });
   const projectId = activeProjectId || projects[0]?.id || '';
+  useApplyProjectUnits(projectId);
+  // Same cache entry as useApplyProjectUnits; the link dialog follows the project's units.
+  const { data: activeProject } = useQuery({
+    queryKey: ['project', projectId],
+    queryFn: () => projectsApi.get(projectId),
+    enabled: !!projectId,
+    staleTime: 60_000,
+  });
   // The default above turns a failed request into an empty array, so this must
   // require the query to have SUCCEEDED before it calls the account empty.
   // Otherwise an unreachable backend renders "Create a project first" to
@@ -944,6 +990,31 @@ export function DwgTakeoffPage() {
   const [showUpload, setShowUpload] = useState(false);
   // Below md the side panel would take most of the screen, so it opens on demand.
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  /** Document chat docked beside the side panel, persisted like the PDF takeoff. */
+  const [showChat, setShowChat] = useState<boolean>(readDwgChatOpen);
+  useEffect(() => {
+    try { localStorage.setItem(DWG_CHAT_OPEN_KEY, String(showChat)); } catch { /* ignore */ }
+  }, [showChat]);
+  /** Width of the row that holds drawing, side panel and chat; drives dwgChatDock. */
+  const [workspaceWidth, setWorkspaceWidth] = useState(0);
+  const workspaceObserver = useRef<ResizeObserver | null>(null);
+  const measureWorkspace = useCallback((row: HTMLDivElement | null) => {
+    workspaceObserver.current?.disconnect();
+    workspaceObserver.current = null;
+    if (!row || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setWorkspaceWidth(row.clientWidth));
+    ro.observe(row);
+    setWorkspaceWidth(row.clientWidth);
+    workspaceObserver.current = ro;
+  }, []);
+  // The global chat docks beside the page and the row shrinks with it, so the chat takes
+  // no width inside the row: the layers panel still gives way below 60% for the drawing.
+  const chatDock = dwgChatDock({
+    workspace: workspaceWidth,
+    chat: 0,
+    panelOpen: true,
+    chatOpen: showChat,
+  });
   const [uploadName, setUploadName] = useState('');
   const [uploadDiscipline, setUploadDiscipline] = useState('architectural');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -978,6 +1049,7 @@ export function DwgTakeoffPage() {
   const [linkingEntityId, setLinkingEntityId] = useState<string | null>(null);
   const [linkPickerProjectId, setLinkPickerProjectId] = useState('');
   const [linkPickerBoqId, setLinkPickerBoqId] = useState('');
+  const { plan: planLink, dialogs: linkDialogs } = useTakeoffLinkGuard();
   const [linkPickerProjects, setLinkPickerProjects] = useState<{ id: string; name: string }[]>([]);
   const [linkPickerBoqs, setLinkPickerBoqs] = useState<{ id: string; name: string }[]>([]);
   const [linkBoqPositions, setLinkBoqPositions] = useState<Position[]>([]);
@@ -986,6 +1058,8 @@ export function DwgTakeoffPage() {
   const [linkingInProgress, setLinkingInProgress] = useState(false);
   const [linkPickerSearch, setLinkPickerSearch] = useState('');
   const [linkPickerMode, setLinkPickerMode] = useState<'pick' | 'create'>('pick');
+  /** Section a created position goes under; '' is the top level. */
+  const [linkPickerSectionId, setLinkPickerSectionId] = useState('');
 
   // Queries
   const { data: drawings = [], isLoading: loadingDrawings } = useQuery({
@@ -1004,18 +1078,28 @@ export function DwgTakeoffPage() {
    * the array is a stable React Query cache key (toggling A then B yields
    * the same key as B then A).
    */
+  // Which drawing `visibleLayers` was seeded for; see `layersToRequest`.
+  const [layersSeededFor, setLayersSeededFor] = useState<string | null>(null);
   const requestedLayers = useMemo(
-    () => Array.from(visibleLayers).sort(),
-    [visibleLayers],
+    () => layersToRequest(visibleLayers, layersSeededFor, selectedDrawingId),
+    [visibleLayers, layersSeededFor, selectedDrawingId],
   );
 
-  const { data: entities = [], isLoading: loadingEntities } = useQuery({
+  const [entityLoad, setEntityLoad] = useState<EntityLoadProgress | null>(null);
+  const {
+    data: entities = [],
+    isLoading: loadingEntities,
+    isSuccess: entitiesLoaded,
+    isFetching: entitiesFetching,
+  } = useQuery({
     queryKey: ['dwg-entities', selectedDrawingId, requestedLayers],
     queryFn: () =>
       fetchEntities(
         selectedDrawingId!,
         requestedLayers.length > 0 ? requestedLayers : undefined,
+        setEntityLoad,
       ),
+    select: normalizeSheets,
     enabled: !!selectedDrawingId,
   });
 
@@ -1089,6 +1173,7 @@ export function DwgTakeoffPage() {
     liveDrawing?.latest_version?.units ??
     selectedDrawingFromList?.units ??
     null;
+  const linkSystem = linkUnitSystem(projectUnitSystem(activeProject), knownUnits, q.system);
   /** Largest extent of the loaded entities, in raw drawing units. Used only
    *  for the units guess; ``0`` while entities are still loading. */
   const entitiesMaxDim = useMemo(() => {
@@ -1127,6 +1212,18 @@ export function DwgTakeoffPage() {
     return unitFactorToMetres(knownUnits);
   }, [knownUnits, entitiesMaxDim]);
   const effectiveScale = drawingScale * unitFactor;
+  // What the chat shows on this drawing: proposals waiting for a decision and the objects an answer names.
+  const allChatGhosts = useDocumentPreviewShapes(null, 'dwg_world');
+  const chatGhosts = useMemo(
+    () => allChatGhosts.filter((g) => !g.documentId || g.documentId === selectedDrawingId),
+    [allChatGhosts, selectedDrawingId],
+  );
+  const focusedGhost = useDocumentChatStore((s) => s.focusedPreview);
+  const chatHighlight = useDocumentChatStore((s) => s.highlightEntities);
+  const chatHighlightIds = useMemo(
+    () => (chatHighlight && chatHighlight.drawingId === selectedDrawingId ? new Set(chatHighlight.ids) : undefined),
+    [chatHighlight, selectedDrawingId],
+  );
   /** Width and height of the placed geometry in metres at the current scale,
    *  so a wrong declared unit (a 14 cm "floor plan") is visible, not silent. */
   const drawingSpanMetres = useMemo(() => {
@@ -1368,17 +1465,6 @@ export function DwgTakeoffPage() {
     [layouts, pickedLayout],
   );
 
-  // Per-layout entity counts for the SheetStrip. Memoised so a hover on
-  // the strip doesn't re-walk the entity list.
-  const entityCountByLayout = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const e of entities) {
-      const key = e.layout ?? '__default__';
-      out[key] = (out[key] ?? 0) + 1;
-    }
-    return out;
-  }, [entities]);
-
   /**
    * Load the persisted two-click calibration whenever the drawing or
    * layout changes. The key combines projectId + filename + layout so
@@ -1534,11 +1620,43 @@ export function DwgTakeoffPage() {
     [annotatedEntities, layouts, pickedLayout],
   );
 
+  // Block content as drawn: every INSERT on every sheet, placed in the world.
+  // A survey's trees, walls and property lines often live only inside blocks,
+  // so layer rows, sheet counts and quantities read these copies, not the
+  // definitions, which are counted once however often they are placed.
+  const placedAll = useMemo(
+    () => (blockDefs.size > 0 ? expandBlockReferences(annotatedEntities, blockDefs) : []),
+    [annotatedEntities, blockDefs],
+  );
+  const drawnEntities = useMemo(
+    () => annotatedEntities.filter((e) => !e.block).concat(placedAll),
+    [annotatedEntities, placedAll],
+  );
+  // This sheet's entities plus the block geometry placed on it: what the
+  // summary and auto-quantify measure.
+  const quantifiedEntities = useMemo(
+    () => (placedAll.length > 0 ? filteredEntities.concat(sceneEntities(placedAll, layouts, pickedLayout)) : filteredEntities),
+    [filteredEntities, placedAll, layouts, pickedLayout],
+  );
+
+  // Per-layout entity counts for the SheetStrip. Memoised so a hover on
+  // the strip doesn't re-walk the entity list.
+  const entityCountByLayout = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const e of drawnEntities) {
+      const key = e.layout ?? '__default__';
+      out[key] = (out[key] ?? 0) + 1;
+    }
+    return out;
+  }, [drawnEntities]);
+
   // Layers present in THIS (possibly server-filtered) fetch + the virtual
   // USER_MARKUP layer so it gets a LayerPanel row once users start drawing.
+  // Read from every sheet, not the picked one: seeding the roster from one
+  // sheet's 1-2 layers would make the server filter the whole drawing to them.
   const fetchedLayers = useMemo(
-    () => extractLayers(filteredEntities, annotations),
-    [filteredEntities, annotations],
+    () => extractLayers(drawnEntities, annotations),
+    [drawnEntities, annotations],
   );
 
   // Merge the layers from the latest fetch into the persistent full roster.
@@ -1583,11 +1701,18 @@ export function DwgTakeoffPage() {
     if (annotations.length === 0) return annotations;
     return annotations.filter((ann) => {
       const name = ann.layer_name || USER_MARKUP_LAYER;
-      // If no layers are tracked yet (initial load) - show everything.
-      if (visibleLayers.size === 0 && layers.length === 0) return true;
+      // Until the layers are seeded for this drawing - show everything.
+      if (layersSeededFor !== selectedDrawingId) return true;
       return visibleLayers.has(name);
     });
-  }, [annotations, visibleLayers, layers]);
+  }, [annotations, visibleLayers, layersSeededFor, selectedDrawingId]);
+
+  // What the canvas shows: the seeded set, or every fetched layer until this
+  // drawing is seeded, so a reopen never paints with another drawing's set.
+  const canvasVisibleLayers = useMemo(
+    () => (layersSeededFor === selectedDrawingId ? visibleLayers : new Set(fetchedLayers.map((l) => l.name))),
+    [layersSeededFor, selectedDrawingId, visibleLayers, fetchedLayers],
+  );
 
   // Seed visible layers from the full roster the FIRST time it is known for
   // the current drawing. A per-drawing latch (not a `visibleLayers.size === 0`
@@ -1597,10 +1722,28 @@ export function DwgTakeoffPage() {
   useEffect(() => {
     if (!selectedDrawingId) return;
     if (seededLayersForDrawingRef.current === selectedDrawingId) return;
-    if (layers.length === 0) return;
+    const seed = seedVisibleLayerNames(
+      { settled: entitiesLoaded && !entitiesFetching, drawingEntities: entities.length },
+      layers,
+      fetchedLayers,
+    );
+    if (!seed) return;
     seededLayersForDrawingRef.current = selectedDrawingId;
-    setVisibleLayers(new Set(layers.map((l) => l.name)));
-  }, [layers, selectedDrawingId]);
+    setVisibleLayers(seed);
+    setLayersSeededFor(selectedDrawingId);
+  }, [layers, fetchedLayers, entitiesLoaded, entitiesFetching, entities.length, selectedDrawingId]);
+
+  // A mark added from outside the canvas tools (an accepted chat drawing) sits on a virtual layer
+  // the seeded set may not know; show its layer, as the canvas does for a hand-drawn one.
+  const knownMarksRef = useRef<{ drawing: string; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    if (!selectedDrawingId || layersSeededFor !== selectedDrawingId) return;
+    const known = knownMarksRef.current?.drawing === selectedDrawingId ? knownMarksRef.current.ids : null;
+    knownMarksRef.current = { drawing: selectedDrawingId, ids: new Set(annotations.map((a) => a.id)) };
+    if (!known) return;
+    const added = layersOfNewMarks(known, annotations);
+    if (added.length) setVisibleLayers((prev) => (added.every((l) => prev.has(l)) ? prev : new Set([...prev, ...added])));
+  }, [annotations, layersSeededFor, selectedDrawingId]);
 
   // Initialize visible entity names when entities/layout change
   useEffect(() => {
@@ -1673,6 +1816,8 @@ export function DwgTakeoffPage() {
   // drawing selection, so without this gate simply opening a drawing as a
   // viewer sent a refused PATCH.
   const canPersistScale = useHasPermission('dwg_takeoff.create');
+  const uploadReason = usePermissionReason('dwg_takeoff.create');
+  const canDelete = useHasPermission('dwg_takeoff.delete');
 
   // Persist drawing scale + mode to the backend so a page reload on another
   // device restores exactly what the estimator picked. Kept separate from
@@ -1747,6 +1892,8 @@ export function DwgTakeoffPage() {
   >({
     mutationFn: ({ id }) => deleteAnnotation(id),
     onSuccess: (_res, vars) => {
+      // A linked mark takes its share out of the bill.
+      queryClient.invalidateQueries({ queryKey: ['boq'] });
       queryClient.invalidateQueries({ queryKey: ['dwg-annotations', selectedDrawingId] });
       queryClient.invalidateQueries({ queryKey: ['unified-markups'] });
       setSelectedAnnotationId(null);
@@ -1927,6 +2074,21 @@ export function DwgTakeoffPage() {
   }, []);
 
   // Entities filtered by both layer AND name visibility
+  // Chat area selection: the person drags a rectangle or a loop on the drawing and the chat answers about that part.
+  const chatRegionArmed = useChatRegionStore((st) => st.armed);
+  const chatRegionHost = storeRegionHost;
+  const chatRegion = useChatRegionStore((st) => st.region);
+  const chatRegionOutline = useMemo(
+    () => regionOutlineOn(chatRegion, { kind: 'dwg', docId: selectedDrawingId }),
+    [chatRegion, selectedDrawingId],
+  );
+  const cancelChatRegion = useCallback(() => useChatRegionStore.getState().cancel(), []);
+  // A region belongs to one drawing and one of its layouts.
+  useEffect(() => {
+    const st = useChatRegionStore.getState();
+    if (st.region?.kind === 'dwg' || st.armed) st.clear();
+  }, [selectedDrawingId, selectedLayout]);
+
   const viewerEntities = useMemo(() => {
     // If all names are visible (or no names extracted yet), skip the name check
     const allNames = new Set<string>();
@@ -1938,6 +2100,33 @@ export function DwgTakeoffPage() {
     if (!nameFilterActive) return filteredEntities;
     return filteredEntities.filter((e) => visibleNames.has(entityDisplayName(e)));
   }, [filteredEntities, visibleNames]);
+
+  const finishChatRegion = useCallback(
+    (world: { x: number; y: number }[], mode: RegionMode) => {
+      if (!selectedDrawingId) return;
+      const outline = outlineOf(world, mode);
+      // World Y points up, so the box is the min/max of the converted points.
+      const bbox = bboxOf(outline);
+      const count = countEntitiesInRegion(viewerEntities, visibleLayers, hiddenEntityIds, outline);
+      const area = formatDisplayQuantity(polygonArea(outline) * effectiveScale * effectiveScale, 'm2', measurementSystem);
+      const round = (n: number) => Math.round(n * 1000) / 1000;
+      useChatRegionStore.getState().setRegion(
+        {
+          kind: 'dwg',
+          doc_id: selectedDrawingId,
+          space: 'dwg_world',
+          bbox: bbox.map(round) as [number, number, number, number],
+          ...(mode === 'lasso' ? { polygon: decimatePolygon(outline).map((p) => ({ x: round(p.x), y: round(p.y) })) } : {}),
+        },
+        t('chat.region.chip_dwg', {
+          defaultValue: '{{count}} objects · {{area}}',
+          count,
+          area,
+        }),
+      );
+    },
+    [selectedDrawingId, viewerEntities, visibleLayers, hiddenEntityIds, effectiveScale, measurementSystem, t],
+  );
 
   /* ── Find text on drawing ───────────────────────────────────────────
    * Parity with the PDF takeoff "find on sheet". Searches the TEXT/MTEXT
@@ -2080,7 +2269,11 @@ export function DwgTakeoffPage() {
       // leaving the user staring at a canvas where nothing appears. Add the
       // target layer to the visible set up front so the mark is never hidden
       // by its own brand-new layer.
-      setVisibleLayers((prev) => (prev.has(layerName) ? prev : new Set(prev).add(layerName)));
+      // Before the roster is seeded the set is empty and means "fetch every layer";
+      // adding the markup layer then would filter the drawing down to it.
+      if (seededLayersForDrawingRef.current === selectedDrawingId) {
+        setVisibleLayers((prev) => (prev.has(layerName) ? prev : new Set(prev).add(layerName)));
+      }
       createAnnotationMutation.mutate({
         project_id: effectiveProjectId,
         drawing_id: selectedDrawingId,
@@ -2170,6 +2363,7 @@ export function DwgTakeoffPage() {
     setVisibleNames(new Set());
     setAllLayers([]);
     seededLayersForDrawingRef.current = null;
+    setLayersSeededFor(null);
     setSelectedEntityIds(new Set());
     setHiddenEntityIds(new Set());
     setSelectedAnnotationId(null);
@@ -2226,8 +2420,8 @@ export function DwgTakeoffPage() {
    * 12 m² to the drawing totals.
    */
   const summaryAggregate = useMemo(
-    () => aggregateEntities(filteredEntities, effectiveScale),
-    [filteredEntities, effectiveScale],
+    () => aggregateEntities(quantifiedEntities, effectiveScale),
+    [quantifiedEntities, effectiveScale],
   );
 
   /** Breakdown by DXF entity type, already computed by ``aggregateEntities``. */
@@ -2268,8 +2462,8 @@ export function DwgTakeoffPage() {
    * with zero manual tracing - so it leads the Summary tab.
    */
   const layerQuantities = useMemo(
-    () => quantifyByLayer(filteredEntities, effectiveScale),
-    [filteredEntities, effectiveScale],
+    () => quantifyByLayer(quantifiedEntities, effectiveScale),
+    [quantifiedEntities, effectiveScale],
   );
 
   /** Drawing totals: the sum of the per-layer rows, printed identically by
@@ -2626,7 +2820,7 @@ export function DwgTakeoffPage() {
   /* ── BOQ-link picker handlers ──────────────────────────────────────
    * Mirror the PDF-takeoff pattern: self-contained picker loads projects,
    * BOQs, and positions on demand.  "Pick existing" pushes quantity onto
-   * the chosen position.  "Create new" mints a DW.NNN ordinal. */
+   * the chosen position.  "Create new" numbers it like the BOQ editor. */
 
   /** Canonical unit normalization - maps display glyph → canonical backend unit. */
   const normalizeUnit = useCallback((unit: string) => {
@@ -2652,15 +2846,24 @@ export function DwgTakeoffPage() {
     setLinkPositionsLoading(true);
     try {
       const boqData = await boqApi.get(boqId);
-      setLinkBoqPositions(normalizePositions(boqData.positions || []));
+      const positions = normalizePositions(boqData.positions || []);
+      setLinkBoqPositions(positions);
+      setLinkPickerSectionId(rememberedSection(boqId, positions));
     } catch {
       setLinkBoqPositions([]);
+      setLinkPickerSectionId('');
     } finally {
       setLinkPositionsLoading(false);
     }
   }, []);
 
   const activeBoqIdFromStore = useProjectContextStore((s) => s.activeBOQId);
+
+  /** An entity's quantity as the link dialog shows it and the BOQ stores it. */
+  const linkMeasurementFor = useCallback((entity: DxfEntity) => {
+    const m = extractEntityMeasurement(entity, effectiveScale);
+    return m ? linkQuantity(m.value, m.unit, m.kind, linkSystem) : null;
+  }, [effectiveScale, linkSystem]);
 
   /** Open the picker for the currently-selected DWG entity. */
   const handleOpenLinkToBoq = useCallback(async (entityId: string) => {
@@ -2695,6 +2898,7 @@ export function DwgTakeoffPage() {
   const handlePickerProjectChange = useCallback(async (pid: string) => {
     setLinkPickerProjectId(pid);
     setLinkPickerBoqId('');
+    setLinkPickerSectionId('');
     setLinkBoqPositions([]);
     await loadPickerBoqs(pid);
   }, [loadPickerBoqs]);
@@ -2719,11 +2923,14 @@ export function DwgTakeoffPage() {
     if (!effectiveProjectId) return null;
 
     // Reuse an existing text_pin annotation anchored to this entity, if any.
-    const existing = annotations.find(
-      (a) => a.type === 'text_pin'
-        && (a.metadata as Record<string, unknown> | undefined)?.['dwg_entity_id'] === entity.id,
-    );
-    if (existing) return existing.id;
+    const existing = pinOfEntity(annotations, entity.id);
+    if (existing) {
+      // The server sums the stored value, so it must be the one shown now (a new scale, say).
+      if (measurement) {
+        await updateAnnotation(existing.id, { measurement_value: measurement.value, measurement_unit: measurement.unit });
+      }
+      return existing.id;
+    }
 
     const centroid = computeEntityCentroid(entity);
     try {
@@ -2750,11 +2957,28 @@ export function DwgTakeoffPage() {
     if (!entity || !selectedDrawingId) return;
     setLinkingInProgress(true);
     try {
-      const measurement = extractEntityMeasurement(entity, effectiveScale);
-      const annotationId = await ensureAnnotationForEntity(entity, measurement);
+      const measurement = linkMeasurementFor(entity);
+      const others = measurement ? await linkedElsewhere(position, pinOfEntity(annotations, entity.id)?.id) : null;
+      if (others && !others.ok) {
+        throw new Error(takeoffUpdateToast(t, { outcome: others.outcome, unit: position.unit ?? '' }).title);
+      }
+      const plan = measurement
+        ? await planLink(
+            position,
+            { value: measurement.stored, unit: measurement.storedUnit },
+            { shown: measurement, others: others?.quantity },
+          )
+        : null;
+      if (plan?.status === 'create') setLinkPickerMode('create');
+      if (plan && plan.status !== 'ok') return;
+      const annotationId = await ensureAnnotationForEntity(
+        entity,
+        measurement ? { value: measurement.stored, unit: measurement.storedUnit } : null,
+      );
 
       if (annotationId) {
-        try { await linkAnnotationToBoq(annotationId, position.id); } catch { /* non-critical */ }
+        // The server applies the same unit rule; its refusal must reach the reader.
+        await linkAnnotationToBoq(annotationId, position.id, { pushQuantity: !!plan });
       }
 
       const existingMeta = (position.metadata ?? {}) as Record<string, unknown>;
@@ -2765,61 +2989,31 @@ export function DwgTakeoffPage() {
           dwg_entity_id: entity.id,
           dwg_entity_type: entity.type,
           linked_annotation_id: annotationId ?? undefined,
+          // Marks a measured (net) quantity, so a line factor is applied to it.
+          dwg_annotation_source: `DWG: ${entity.layer}`,
         },
       };
 
-      // Unit-safety: linking a measured entity to an EXISTING position must
-      // not silently change its unit of measure. An area measurement (m\u00b2)
-      // pushed onto a position priced per metre or per piece would corrupt
-      // the estimate. We only adopt the measurement's unit when the
-      // existing position has none or the two already agree; otherwise we
-      // keep the position's unit and push the quantity only, and tell the
-      // user about the kept unit so the mismatch is never invisible.
-      const existingUnit = (position.unit ?? '').trim();
-      const measuredUnit = measurement ? measurement.unit.trim() : '';
-      const unitsMatch =
-        !existingUnit || existingUnit.toLowerCase() === measuredUnit.toLowerCase();
-      let unitKept = false;
-      if (measurement) {
-        patch['quantity'] = measurement.value;
-        if (unitsMatch) {
-          patch['unit'] = measurement.unit;
-        } else {
-          // Keep position.unit; only the quantity is updated.
-          unitKept = true;
-        }
+      // With a mark on the server the link above already wrote the sum.
+      if (plan && !annotationId) {
+        patch['quantity'] = plan.quantity;
+        if (plan.adoptsUnit) patch['unit'] = plan.unit;
       }
       await boqApi.updatePosition(position.id, patch);
 
       queryClient.invalidateQueries({ queryKey: ['dwg-annotations', selectedDrawingId] });
       queryClient.invalidateQueries({ queryKey: ['boq', position.boq_id] });
 
-      let message: string;
-      if (!measurement) {
-        message = position.ordinal;
-      } else if (unitKept) {
-        // Surface the old\u2192new unit difference so the user knows we kept
-        // their unit and pushed only the quantity. Plain-template head
-        // (value \u2192 ordinal) plus a translated "kept unit" explanation with
-        // two interpolated units.
-        const note = t('dwg_takeoff.linked_unit_kept_note', {
-          defaultValue: 'kept unit {{kept}} (measured {{measured}})',
-          kept: existingUnit,
-          measured: measuredUnit,
-        });
-        message = `${measurement.value} \u2192 ${position.ordinal} \u00b7 ${note}`;
-      } else {
-        message = `${measurement.value} ${measurement.unit} \u2192 ${position.ordinal}`;
-      }
-
+      const own = plan ? { quantity: plan.quantity - (others?.quantity ?? 0), unit: plan.unit } : null;
+      const conversion = measurement && own ? linkConversion(measurement, own) : null;
       addToast({
-        type: unitKept ? 'warning' : 'success',
-        title: unitKept
-          ? t('dwg_takeoff.linked_unit_mismatch', {
-              defaultValue: 'Linked \u00b7 unit kept',
-            })
-          : t('dwg_takeoff.linked_to_boq', { defaultValue: 'Linked to BOQ' }),
-        message,
+        type: 'success',
+        title: t('dwg_takeoff.linked_to_boq', { defaultValue: 'Linked to BOQ' }),
+        message: !measurement
+          ? position.ordinal
+          : conversion
+            ? `${conversion.from} = ${conversion.to} \u2192 ${position.ordinal}`
+            : `${formatLinkQuantity(measurement.value)} ${measurement.unit} \u2192 ${position.ordinal}`,
       });
       setLinkingEntityId(null);
       setEntityPopup(null);
@@ -2832,7 +3026,7 @@ export function DwgTakeoffPage() {
     } finally {
       setLinkingInProgress(false);
     }
-  }, [entities, selectedDrawingId, effectiveScale, ensureAnnotationForEntity, queryClient, addToast, t]);
+  }, [entities, annotations, selectedDrawingId, linkMeasurementFor, ensureAnnotationForEntity, queryClient, addToast, t, planLink]);
 
   const handleCreateAndLink = useCallback(async (entityId: string) => {
     const entity = entities.find((e) => e.id === entityId);
@@ -2846,19 +3040,11 @@ export function DwgTakeoffPage() {
     }
     setLinkingInProgress(true);
     try {
-      // Derive next DW.NNN ordinal from existing positions.
-      const dwgOrdinals = linkBoqPositions
-        .map((p) => {
-          const match = /^DW\.(\d+)$/.exec(p.ordinal || '');
-          return match ? parseInt(match[1]!, 10) : 0;
-        })
-        .filter((n) => n > 0);
-      const nextNum = (dwgOrdinals.length ? Math.max(...dwgOrdinals) : 0) + 1;
-      const ordinal = `DW.${String(nextNum).padStart(3, '0')}`;
+      const ordinal = nextPositionOrdinal(linkBoqPositions, linkPickerSectionId);
 
-      const measurement = extractEntityMeasurement(entity, effectiveScale);
-      const qty = measurement?.value ?? 0;
-      const unit = measurement?.unit ?? 'pcs';
+      const measurement = linkMeasurementFor(entity);
+      const qty = measurement?.stored ?? 0;
+      const unit = measurement?.storedUnit ?? 'pcs';
       const description = t('dwg_takeoff.position_default_desc', {
         defaultValue: 'From DWG: {{layer}}',
         layer: entity.layer,
@@ -2871,9 +3057,14 @@ export function DwgTakeoffPage() {
         unit,
         quantity: qty,
         unit_rate: 0,
+        ...(linkPickerSectionId ? { parent_id: linkPickerSectionId } : {}),
       });
+      rememberSection(linkPickerBoqId, linkPickerSectionId);
 
-      const annotationId = await ensureAnnotationForEntity(entity, measurement);
+      const annotationId = await ensureAnnotationForEntity(
+        entity,
+        measurement ? { value: measurement.stored, unit: measurement.storedUnit } : null,
+      );
       if (annotationId) {
         try { await linkAnnotationToBoq(annotationId, newPos.id); } catch { /* non-critical */ }
       }
@@ -2896,7 +3087,9 @@ export function DwgTakeoffPage() {
       addToast({
         type: 'success',
         title: t('dwg_takeoff.linked_created', { defaultValue: 'Position created & linked' }),
-        message: `${ordinal} \u2014 ${qty} ${unit}`,
+        message: measurement
+          ? `${ordinal} \u2014 ${formatLinkQuantity(measurement.value)} ${measurement.unit}`
+          : `${ordinal} \u2014 0 ${unit}`,
       });
       setLinkingEntityId(null);
       setEntityPopup(null);
@@ -2909,7 +3102,7 @@ export function DwgTakeoffPage() {
     } finally {
       setLinkingInProgress(false);
     }
-  }, [entities, linkPickerBoqId, linkBoqPositions, effectiveScale, ensureAnnotationForEntity, selectedDrawingId, queryClient, addToast, t]);
+  }, [entities, linkPickerBoqId, linkPickerSectionId, linkBoqPositions, linkMeasurementFor, ensureAnnotationForEntity, selectedDrawingId, queryClient, addToast, t]);
 
   /**
    * One-click "group -> BOQ": roll the whole multi-entity selection up into a
@@ -2920,20 +3113,12 @@ export function DwgTakeoffPage() {
    * are surfaced in the toast (never a silent write), and the per-entity picker
    * stays available for precise single-element linking.
    */
-  const handleCreateBoqFromGroup = useCallback(async () => {
+  const handleCreateBoqFromGroup = useCallback(async (target?: { boqId: string; sectionId: string }) => {
     const ids = Array.from(selectedEntityIds);
     if (ids.length === 0) return;
     const sel = entities.filter((e) => ids.includes(e.id));
     const agg = aggregateEntities(sel, effectiveScale);
-    let quantity = ids.length;
-    let unit = 'pcs';
-    if (agg.area > 0) {
-      quantity = agg.area;
-      unit = 'm2';
-    } else if (agg.length > 0) {
-      quantity = agg.length;
-      unit = 'm';
-    }
+    const { quantity, unit } = groupBookingQuantity(agg, ids.length);
 
     const drawing = drawings.find((d) => d.id === selectedDrawingId);
     const effectiveProjectId = drawing?.project_id || projectId;
@@ -2951,7 +3136,7 @@ export function DwgTakeoffPage() {
     setLinkingInProgress(true);
     try {
       // Resolve a destination BOQ without forcing the user through a picker.
-      let boqId = activeBoqIdFromStore || '';
+      let boqId = target?.boqId || activeBoqIdFromStore || '';
       if (!boqId) {
         const boqs = await apiGet<{ id: string; name: string }[]>(
           `/v1/boq/boqs/?project_id=${effectiveProjectId}`,
@@ -2969,14 +3154,8 @@ export function DwgTakeoffPage() {
 
       const boqData = await boqApi.get(boqId);
       const positions = boqData.positions || [];
-      const dwgNums = positions
-        .map((p) => {
-          const m = /^DW\.(\d+)$/.exec(p.ordinal || '');
-          return m ? parseInt(m[1]!, 10) : 0;
-        })
-        .filter((n) => n > 0);
-      const nextNum = (dwgNums.length ? Math.max(...dwgNums) : 0) + 1;
-      const ordinal = `DW.${String(nextNum).padStart(3, '0')}`;
+      const sectionId = target?.sectionId ?? '';
+      const ordinal = nextPositionOrdinal(positions, sectionId);
       const layersInSel = Array.from(new Set(sel.map((e) => e.layer)));
       const description =
         layersInSel.length === 1
@@ -2998,7 +3177,9 @@ export function DwgTakeoffPage() {
         unit,
         quantity: roundedQty,
         unit_rate: 0,
+        ...(sectionId ? { parent_id: sectionId } : {}),
       });
+      if (target) rememberSection(boqId, sectionId);
       try {
         await boqApi.updatePosition(newPos.id, {
           metadata: {
@@ -3019,6 +3200,7 @@ export function DwgTakeoffPage() {
       });
       setSelectedEntityIds(new Set());
       setEntityPopup(null);
+      setLinkingEntityId(null);
     } catch (err) {
       addToast({
         type: 'error',
@@ -3128,6 +3310,16 @@ export function DwgTakeoffPage() {
     setLinkingInProgress(true);
     try {
       const ids = Array.from(selectedEntityIds);
+      const agg = aggregateEntities(selectedEntities, effectiveScale);
+      const prefersArea = agg.area > 0 && agg.length === 0;
+      const total = prefersArea ? agg.area : agg.length > 0 ? agg.length : agg.perimeter;
+      const measured =
+        total > 0 ? linkQuantity(total, prefersArea ? 'm2' : 'm', prefersArea ? 'area' : 'length', linkSystem) : null;
+      const plan = measured
+        ? await planLink(position, { value: measured.stored, unit: measured.storedUnit }, { shown: measured })
+        : null;
+      if (plan?.status === 'create') setLinkPickerMode('create');
+      if (plan && plan.status !== 'ok') return;
       const groupName = t('dwg_takeoff.group_default_name', {
         defaultValue: 'Group of {{count}}',
         count: ids.length,
@@ -3138,10 +3330,9 @@ export function DwgTakeoffPage() {
         name: groupName,
       });
 
-      const agg = aggregateEntities(selectedEntities, effectiveScale);
-      const prefersArea = agg.area > 0 && agg.length === 0;
-      const quantity = prefersArea ? agg.area : agg.length > 0 ? agg.length : agg.perimeter;
-      const unit = prefersArea ? 'm2' : 'm';
+      if (measured) {
+        await linkGroupToBoq(group.id, { positionId: position.id, quantity: measured.stored, unit: measured.storedUnit });
+      }
 
       const existingMeta = (position.metadata ?? {}) as Record<string, unknown>;
       const patch: Record<string, unknown> = {
@@ -3150,11 +3341,12 @@ export function DwgTakeoffPage() {
           dwg_drawing_id: selectedDrawingId,
           dwg_group_id: group.id,
           dwg_entity_ids: ids,
+          dwg_annotation_source: `DWG: ${groupName}`,
         },
       };
-      if (quantity > 0) {
-        patch['quantity'] = Math.round(quantity * 100) / 100;
-        patch['unit'] = unit;
+      if (plan) {
+        patch['quantity'] = plan.quantity;
+        if (plan.adoptsUnit) patch['unit'] = plan.unit;
       }
       await boqApi.updatePosition(position.id, patch);
 
@@ -3179,9 +3371,11 @@ export function DwgTakeoffPage() {
     selectedEntityIds,
     selectedEntities,
     effectiveScale,
+    linkSystem,
     queryClient,
     addToast,
     t,
+    planLink,
   ]);
 
   // Global keyboard shortcuts for the page (Q1 UX #1 + #2).
@@ -3224,6 +3418,10 @@ export function DwgTakeoffPage() {
         return;
       }
 
+      const setTool = (tool: DwgTool) => {
+        if (uploadReason && !DWG_NAVIGATE_TOOLS.includes(tool)) return;
+        setActiveTool(tool);
+      };
       switch (e.key) {
         case 'Escape':
           if (findOpenRef.current) {
@@ -3239,50 +3437,45 @@ export function DwgTakeoffPage() {
           }
           break;
         case 'v': case 'V':
-          setActiveTool('select');
+          setTool('select');
           break;
         case 'h': case 'H':
-          setActiveTool('pan');
+          setTool('pan');
           break;
         case 'd': case 'D':
-          setActiveTool('distance');
+          setTool('distance');
           break;
         case 'l': case 'L':
-          setActiveTool('line');
+          setTool('line');
           break;
         case 'p': case 'P':
-          setActiveTool('polyline');
+          setTool('polyline');
           break;
         case 'a': case 'A':
-          setActiveTool('area');
+          setTool('area');
           break;
         case 'r': case 'R':
-          setActiveTool('rectangle');
+          setTool('rectangle');
           break;
         case 'c': case 'C':
-          setActiveTool('circle');
+          setTool('circle');
           break;
         case 'n': case 'N':
-          setActiveTool('count');
+          setTool('count');
           break;
         case 't': case 'T':
-          setActiveTool('text_pin');
+          setTool('text_pin');
           break;
         case 'k': case 'K':
-          setActiveTool('calibrate');
+          setTool('calibrate');
           break;
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [selectedEntityIds, selectedAnnotationId, contextMenu, handleUndo, handleRedo]);
+  }, [selectedEntityIds, selectedAnnotationId, contextMenu, handleUndo, handleRedo, uploadReason]);
 
   /* ── Render ──────────────────────────────────────────────────────── */
-  // WAVE-FOLLOWUP: BetaBanner cannot mount here because the page renders a
-  // full-screen drafting canvas (negative margins + 100vh-56px). A drafting
-  // surface absorbs the whole viewport; adding a banner row would crop the
-  // canvas. Surface beta status via the page header chip instead.
-
   const isViewerReady =
     !!selectedDrawingId && !isNeedsConversion && !isConverting && !isErrorStatus && !isEmptyStatus && !loadingEntities;
   const activeSnapLabels = [
@@ -3308,6 +3501,7 @@ export function DwgTakeoffPage() {
                 variant="primary"
                 icon={<Upload size={16} />}
                 onClick={() => setShowUpload(true)}
+                disabledReason={uploadReason}
                 data-testid="dwg-header-upload"
               >
                 {t('dwg_takeoff.upload_drawing', { defaultValue: 'Upload drawing' })}
@@ -3345,6 +3539,7 @@ export function DwgTakeoffPage() {
           <ToolPalette
             activeTool={activeTool}
             onToolChange={setActiveTool}
+            readOnlyReason={uploadReason}
             activeColor={activeColor}
             onColorChange={setActiveColor}
           />
@@ -3396,7 +3591,7 @@ export function DwgTakeoffPage() {
                 : 'text-content-secondary hover:bg-surface-secondary hover:text-content-primary',
             )}
           >
-            <Target size={16} />
+            <Magnet size={16} aria-hidden />
             <span className="hidden xl:inline">{t('dwg_takeoff.snap_label', { defaultValue: 'Snap' })}</span>
             <ChevronDown size={14} className="text-content-tertiary" />
           </button>
@@ -3442,8 +3637,8 @@ export function DwgTakeoffPage() {
           <button
             type="button"
             onClick={() => revisionInputRef.current?.click()}
-            disabled={revisionUploadMutation.isPending}
-            title={t('dwg_takeoff.upload_revision_title', {
+            disabled={revisionUploadMutation.isPending || !!uploadReason}
+            title={uploadReason ?? t('dwg_takeoff.upload_revision_title', {
               defaultValue: 'Upload a new revision of this drawing (adds a version)',
             })}
             className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-content-secondary transition-colors hover:bg-surface-secondary hover:text-content-primary disabled:pointer-events-none disabled:opacity-40"
@@ -3464,6 +3659,24 @@ export function DwgTakeoffPage() {
             <FileDown size={16} />
             <span className="hidden 2xl:inline">{t('dwg_takeoff.download_pdf_short', { defaultValue: 'PDF' })}</span>
           </button>
+          {selectedDrawingId && (
+            <button
+              type="button"
+              onClick={() => setShowChat((v) => !v)}
+              aria-pressed={showChat}
+              aria-keyshortcuts="Alt+A"
+              title={`${t('takeoff_viewer.toggle_chat', { defaultValue: 'Chat with this drawing' })} (Alt+A)`}
+              aria-label={t('takeoff_viewer.toggle_chat', { defaultValue: 'Chat with this drawing' })}
+              data-testid="dwg-chat-toggle"
+              className={clsx(
+                'ms-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-gradient-to-r from-violet-600 to-fuchsia-500 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110',
+                showChat && 'ring-2 ring-violet-300 ring-offset-1',
+              )}
+            >
+              <BotMessageSquare size={14} aria-hidden />
+              <span>{t('takeoff_viewer.chat_short_ai', { defaultValue: 'AI Chat' })}</span>
+            </button>
+          )}
         </div>
       )}
       {/* Snap menu: fixed to the toggle so the scrolling toolbar cannot clip it. */}
@@ -3503,21 +3716,10 @@ export function DwgTakeoffPage() {
               defaultValue: 'Midpoint snap',
             })}
           </label>
-          <label className="flex h-8 cursor-not-allowed items-center gap-2 rounded-lg px-2 text-sm text-content-quaternary">
-            <input
-              type="checkbox"
-              data-testid="dwg-snap-intersection"
-              checked={!!snapModes.intersection}
-              disabled
-            />
-            {t('dwg_takeoff.snap_intersection', {
-              defaultValue: 'Intersection snap (soon)',
-            })}
-          </label>
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div ref={measureWorkspace} className="flex min-h-0 flex-1 overflow-hidden" data-testid="dwg-workspace">
         {/* ── Center: DXF Viewer ──────────────────────────────────── */}
         <div className="flex flex-1 flex-col min-h-0 min-w-0">
           {importingDocId && !selectedDrawingId ? (
@@ -3684,8 +3886,8 @@ export function DwgTakeoffPage() {
                 // version of the drawing, which only the confirmed Delete may do.
                 setShowUpload(true);
               }}
-              onUploadAnother={() => setShowUpload(true)}
-              onDelete={() => setConfirmDeleteId(selectedDrawingId)}
+              onUploadAnother={uploadReason ? undefined : () => setShowUpload(true)}
+              onDelete={canDelete ? () => setConfirmDeleteId(selectedDrawingId) : undefined}
             />
           ) : isConverting ? (
             <ConversionProgressCard
@@ -3693,8 +3895,10 @@ export function DwgTakeoffPage() {
               filename={selectedDrawingFromList?.filename || ''}
               status={drawingStatus}
               startedAt={dwgConversionStartedAt}
-              stageId={stageFromServer(selectedDrawingFromList?.metadata?.conversion_stage as string | undefined)}
+              stageId={stageFromServer((liveDrawing?.metadata ?? selectedDrawingFromList?.metadata)?.conversion_stage as string | undefined)}
               limitS={(selectedDrawingFromList?.metadata?.conversion_timeout_s as number | undefined) ?? null}
+              drawingId={selectedDrawingId}
+              sizeBytes={selectedDrawingFromList?.size_bytes ?? liveDrawing?.size_bytes ?? null}
               onCancel={() => setConfirmDeleteId(selectedDrawingId)}
             />
           ) : isErrorStatus ? (
@@ -3704,19 +3908,26 @@ export function DwgTakeoffPage() {
               errorCode={drawingErrorCode}
               converterError={drawingConverterError}
               onRetry={() => {
-                // Backend has no reconvert endpoint; "retry" reopens the upload
-                // modal. The failed row is kept: deleting it would also delete
-                // every earlier version of the drawing without asking.
-                setShowUpload(true);
+                // Re-runs the conversion from the stored file. When the server
+                // cannot (file gone, row no longer failed) the upload modal
+                // opens instead. The failed row is kept: deleting it would also
+                // delete every earlier version of the drawing without asking.
+                const id = selectedDrawingId!;
+                retryDrawingConversion(id)
+                  .then(() => {
+                    queryClient.invalidateQueries({ queryKey: ['dwg-drawing', id] });
+                    queryClient.invalidateQueries({ queryKey: ['dwg-drawings', projectId] });
+                  })
+                  .catch(() => setShowUpload(true));
               }}
-              onDelete={() => setConfirmDeleteId(selectedDrawingId)}
+              onDelete={canDelete ? () => setConfirmDeleteId(selectedDrawingId) : undefined}
             />
           ) : isEmptyStatus ? (
             <ConversionEmptyCard
               drawingName={selectedDrawingFromList?.name || selectedDrawingFromList?.filename || ''}
               message={drawingErrorMessage}
-              onDelete={() => setConfirmDeleteId(selectedDrawingId)}
-              onUploadAnother={() => setShowUpload(true)}
+              onDelete={canDelete ? () => setConfirmDeleteId(selectedDrawingId) : undefined}
+              onUploadAnother={uploadReason ? undefined : () => setShowUpload(true)}
             />
           ) : loadingEntities ? (
             <div className="flex flex-1 items-center justify-center bg-surface-secondary" role="status" aria-live="polite">
@@ -3725,6 +3936,7 @@ export function DwgTakeoffPage() {
                 <p className="text-sm text-content-secondary">
                   {t('dwg_takeoff.loading_drawing', { defaultValue: 'Loading drawing…' })}
                 </p>
+                <ViewerLoadProgress progress={entityLoad} />
                 <UploadProgressInline />
               </div>
             </div>
@@ -3760,7 +3972,7 @@ export function DwgTakeoffPage() {
                 entities={viewerEntities}
                 blockDefs={blockDefs}
                 annotations={visibleAnnotations}
-                visibleLayers={visibleLayers}
+                visibleLayers={canvasVisibleLayers}
                 activeTool={activeTool}
                 activeColor={activeColor}
                 selectedEntityIds={selectedEntityIds}
@@ -3795,8 +4007,16 @@ export function DwgTakeoffPage() {
                 searchBoxes={searchBoxes}
                 activeSearchBox={activeMatch ? activeMatch.box : null}
                 focusTarget={findFocusTarget}
+                regionMode={chatRegionArmed}
+                onRegionSelected={finishChatRegion}
+                onRegionCancel={cancelChatRegion}
+                regionOutline={chatRegionOutline}
                 textDisplay={textDisplay}
                 showLineWeights={showLineWeights}
+                ghostShapes={chatGhosts}
+                focusedGhostKey={focusedGhost}
+                onGhostClick={(g) => useDocumentChatStore.getState().focusPreview(ghostKey(g))}
+                highlightEntityIds={chatHighlightIds}
               />
 
               {/* Onion-skin overlay (Item 17) - a dim wash over the current
@@ -3860,6 +4080,7 @@ export function DwgTakeoffPage() {
                       disabled={textMatches.length === 0}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-content-secondary hover:bg-surface-secondary disabled:opacity-40"
                       title={t('dwg_takeoff.find_prev', { defaultValue: 'Previous (Shift+Enter)' })}
+                      aria-label={t('dwg_takeoff.find_prev', { defaultValue: 'Previous (Shift+Enter)' })}
                       data-testid="dwg-find-prev"
                     >
                       <ChevronUp size={14} />
@@ -3870,6 +4091,7 @@ export function DwgTakeoffPage() {
                       disabled={textMatches.length === 0}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-content-secondary hover:bg-surface-secondary disabled:opacity-40"
                       title={t('dwg_takeoff.find_next', { defaultValue: 'Next (Enter)' })}
+                      aria-label={t('dwg_takeoff.find_next', { defaultValue: 'Next (Enter)' })}
                       data-testid="dwg-find-next"
                     >
                       <ChevronDown size={14} />
@@ -3882,6 +4104,7 @@ export function DwgTakeoffPage() {
                       }}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-content-secondary hover:bg-surface-secondary"
                       title={t('common.close', { defaultValue: 'Close' })}
+                      aria-label={t('common.close', { defaultValue: 'Close' })}
                       data-testid="dwg-find-close"
                     >
                       <X size={14} />
@@ -4017,7 +4240,11 @@ export function DwgTakeoffPage() {
                   picker pattern but slides in from the right edge of the
                   canvas. */}
               {linkingEntityId && selectedEntity && (() => {
-                const measurement = extractEntityMeasurement(selectedEntity, effectiveScale);
+                const measurement = linkMeasurementFor(selectedEntity);
+                const groupBooking =
+                  selectedEntityIds.size > 1
+                    ? groupBookingQuantity(aggregateEntities(selectedEntities, effectiveScale), selectedEntityIds.size)
+                    : null;
                 const alreadyLinked = annotations.find(
                   (a) => a.type === 'text_pin'
                     && (a.metadata as Record<string, unknown> | undefined)?.['dwg_entity_id']
@@ -4075,7 +4302,7 @@ export function DwgTakeoffPage() {
                                   : t('dwg_takeoff.length', { defaultValue: 'Length' })}
                             </span>
                             <span className="font-mono font-semibold text-oe-blue">
-                              {measurement.value} {measurement.unit}
+                              {formatLinkQuantity(measurement.value)} {measurement.unit}
                             </span>
                           </div>
                         )}
@@ -4155,7 +4382,7 @@ export function DwgTakeoffPage() {
                               {t('common.loading', 'Loading...')}
                             </span>
                           </div>
-                        ) : linkBoqPositions.filter((p) => p.unit).length === 0 ? (
+                        ) : linkBoqPositions.every(isSectionHeader) ? (
                           <p className="text-2xs text-content-secondary py-2 text-center">
                             {t('dwg_takeoff.link_boq_empty', {
                               defaultValue: 'BOQ is empty - switch to "Create new".',
@@ -4174,7 +4401,7 @@ export function DwgTakeoffPage() {
                             />
                             <div className="max-h-56 overflow-y-auto space-y-0.5">
                               {linkBoqPositions
-                                .filter((p) => p.unit)
+                                .filter((p) => !isSectionHeader(p))
                                 .filter((p) => {
                                   if (!linkPickerSearch) return true;
                                   const q = linkPickerSearch.toLowerCase();
@@ -4229,14 +4456,35 @@ export function DwgTakeoffPage() {
                               {t('dwg_takeoff.quantity', { defaultValue: 'Quantity' })}:
                             </span>
                             <span className="text-content-secondary font-mono">
-                              {measurement
-                                ? `${measurement.value} ${measurement.unit}`
+                              {groupBooking
+                                ? `${formatLinkQuantity(groupBooking.quantity)} ${groupBooking.unit}`
+                                : measurement
+                                ? `${formatLinkQuantity(measurement.value)} ${measurement.unit}`
                                 : `0 ${normalizeUnit('pcs')}`}
                             </span>
                           </div>
+                          <div className="text-2xs">
+                            <span className="text-content-secondary">
+                              {t('boq.section', { defaultValue: 'Section' })}:
+                            </span>
+                            <BillRowPicker
+                              options={sectionOptions(linkBoqPositions)}
+                              value={linkPickerSectionId}
+                              onChange={setLinkPickerSectionId}
+                              noneLabel={t('boq.no_section', { defaultValue: 'No section (top level)' })}
+                              ariaLabel={t('boq.section', { defaultValue: 'Section' })}
+                              testId="dwg-link-section"
+                              inlineList
+                              className="mt-0.5"
+                            />
+                          </div>
                           <button
                             type="button"
-                            onClick={() => handleCreateAndLink(selectedEntity.id)}
+                            onClick={() =>
+                              selectedEntityIds.size > 1
+                                ? handleCreateBoqFromGroup({ boqId: linkPickerBoqId, sectionId: linkPickerSectionId })
+                                : handleCreateAndLink(selectedEntity.id)
+                            }
                             disabled={linkingInProgress || !linkPickerBoqId}
                             className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-sm text-2xs font-semibold bg-oe-blue text-white hover:bg-oe-blue-hover disabled:opacity-50 transition-colors"
                           >
@@ -4287,7 +4535,7 @@ export function DwgTakeoffPage() {
               'w-72 lg:w-80 flex-shrink-0 flex-col border-l border-border-light bg-surface-primary text-content-primary',
               mobilePanelOpen
                 ? 'flex fixed inset-y-0 right-0 z-drawer w-[85vw] max-w-xs md:static md:z-auto md:w-72'
-                : 'hidden md:flex',
+                : chatDock.showLedger ? 'hidden md:flex' : 'hidden',
             )}
           >
             {mobilePanelOpen && (
@@ -4321,6 +4569,7 @@ export function DwgTakeoffPage() {
                     onClick={() => { setSelectedEntityIds(new Set()); setEntityPopup(null); }}
                     className="text-content-tertiary hover:text-content-primary"
                     title={t('dwg_takeoff.clear_selection', { defaultValue: 'Clear selection' })}
+                    aria-label={t('dwg_takeoff.clear_selection', { defaultValue: 'Clear selection' })}
                   >
                     <X size={12} />
                   </button>
@@ -4368,7 +4617,7 @@ export function DwgTakeoffPage() {
                 </div>
                 <div className="flex items-center gap-1.5 mt-2">
                   <button
-                    onClick={handleCreateBoqFromGroup}
+                    onClick={() => handleCreateBoqFromGroup()}
                     disabled={linkingInProgress}
                     className="flex-1 flex items-center justify-center gap-1 rounded-md bg-oe-blue text-white text-2xs font-semibold px-2 py-1 hover:bg-oe-blue-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="dwg-group-create-boq"
@@ -4376,7 +4625,7 @@ export function DwgTakeoffPage() {
                       defaultValue: 'Book the group total as one BOQ position',
                     })}
                   >
-                    <Link2 size={12} />
+                    <ListPlus size={12} aria-hidden />
                     {t('dwg_takeoff.add_n_to_boq', {
                       defaultValue: 'Add {{count}} to BOQ',
                       count: selectedEntityIds.size,
@@ -4386,6 +4635,7 @@ export function DwgTakeoffPage() {
                     onClick={handleSaveSelectionAsGroup}
                     className="flex items-center justify-center rounded-md border border-border-medium bg-surface-secondary text-content-primary text-2xs px-2 py-1 hover:bg-surface-tertiary transition-colors"
                     title={t('dwg_takeoff.save_as_group', { defaultValue: 'Save as group' })}
+                    aria-label={t('dwg_takeoff.save_as_group', { defaultValue: 'Save as group' })}
                     data-testid="dwg-group-save"
                   >
                     <FolderPlus size={12} />
@@ -4574,12 +4824,19 @@ export function DwgTakeoffPage() {
                             : 'text-foreground hover:bg-surface-secondary',
                         )}
                       >
-                        <span
-                          className="h-2.5 w-2.5 rounded-full flex-shrink-0"
-                          style={{ backgroundColor: ann.color }}
-                        />
+                        {(() => {
+                          const AnnIcon = MEASURE_ICON[ann.type];
+                          return AnnIcon ? (
+                            <AnnIcon size={12} className="shrink-0" style={{ color: ann.color }} aria-hidden />
+                          ) : (
+                            <span
+                              className="h-2.5 w-2.5 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: ann.color }}
+                            />
+                          );
+                        })()}
                         <div className="flex-1 truncate">
-                          <span className="font-medium capitalize">{ann.type.replace('_', ' ')}</span>
+                          <span className="font-medium">{dwgToolLabel(t, ann.type as DwgTool)}</span>
                           {ann.text && <span className="ml-1 text-content-tertiary">- {ann.text}</span>}
                           {ann.measurement_value != null && (() => {
                             // The real-world value the canvas label shows,
@@ -4927,6 +5184,30 @@ export function DwgTakeoffPage() {
             </div>
           </div>
         )}
+        {selectedDrawingId && (
+          <DocumentChatPanel
+            document={{
+              kind: 'dwg',
+              id: selectedDrawingId,
+              title: selectedDrawingFromList?.name || selectedDrawingFromList?.filename || undefined,
+              selection: [...selectedEntityIds].slice(0, 50),
+            }}
+            open={showChat}
+            onOpenChange={setShowChat}
+            getState={() =>
+              dwgChatState({
+                units: knownUnits,
+                metresPerUnit: effectiveScale,
+                displayUnits: measurementSystem,
+                layers: layers.map((l) => l.name),
+                visibleLayers,
+                selected: selectedEntities,
+                annotations,
+              })
+            }
+            regionHost={chatRegionHost}
+          />
+        )}
       </div>
 
       {/* Status bar: what is open and how it is being measured. */}
@@ -4962,7 +5243,7 @@ export function DwgTakeoffPage() {
               <span className="tabular-nums text-content-secondary">{layers.length}</span>
             </span>
             <span className="ms-auto inline-flex items-center gap-1">
-              <Target size={12} />
+              <Magnet size={12} aria-hidden />
               {activeSnapLabels.length > 0 ? activeSnapLabels.join(' · ') : '—'}
             </span>
             <span>
@@ -4989,8 +5270,9 @@ export function DwgTakeoffPage() {
           activeDrawingId={selectedDrawingId}
           entities={entities}
           onSelectDrawing={handleSelectDrawing}
-          onDeleteDrawing={(id) => setConfirmDeleteId(id)}
+          onDeleteDrawing={canDelete ? (id) => setConfirmDeleteId(id) : undefined}
           onUpload={() => setShowUpload(true)}
+          uploadDisabledReason={uploadReason}
         />
       )}
 
@@ -5076,7 +5358,7 @@ export function DwgTakeoffPage() {
                 }
               }}
               className={clsx(
-                'w-full flex flex-col items-center gap-2 border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all',
+                'w-full min-w-0 flex flex-col items-center gap-2 border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all',
                 isDragActive && !uploadFile && 'border-oe-blue bg-oe-blue/10 scale-[1.01] shadow-md',
                 uploadFile && !isDragActive && 'border-oe-blue bg-oe-blue/5',
                 !uploadFile && !isDragActive && 'border-border-medium hover:border-oe-blue hover:bg-oe-blue/5',
@@ -5087,7 +5369,7 @@ export function DwgTakeoffPage() {
                   <div className="w-10 h-10 rounded-lg bg-oe-blue/10 flex items-center justify-center">
                     <FileText size={20} className="text-oe-blue" />
                   </div>
-                  <p className="text-sm font-semibold text-content-primary">{uploadFile.name}</p>
+                  <p className="w-full max-w-full truncate text-sm font-semibold text-content-primary" title={uploadFile.name} data-testid="dwg-upload-filename">{uploadFile.name}</p>
                   <p className="text-2xs text-content-quaternary">
                     {formatFileSize(uploadFile.size)}
                   </p>
@@ -5336,6 +5618,7 @@ export function DwgTakeoffPage() {
 
       {/* Delete annotation confirmation */}
       <ConfirmDialog {...annotDeleteConfirmProps} />
+      {linkDialogs}
 
       {/* Revision compare with cost delta (Item 17) */}
       {selectedDrawingId && (
@@ -5399,186 +5682,6 @@ export function DwgTakeoffPage() {
 
 /* ── Bottom Drawing Filmstrip ────────────────────────────────────────── */
 
-interface DrawingFilmstripProps {
-  drawings: {
-    id: string;
-    name: string;
-    discipline: string;
-    entity_count: number;
-    created_at?: string;
-  }[];
-  isLoading: boolean;
-  activeDrawingId: string | null;
-  entities: DxfEntity[];
-  onSelectDrawing: (id: string) => void;
-  onDeleteDrawing: (id: string) => void;
-  onUpload: () => void;
-}
-
-/**
- * Bottom-of-page strip of drawing cards.
- *
- * Changes vs. the previous revision:
- *  - Cards are ~30% smaller in both axes (w-36 × h-[72px] vs. w-52 × h-[108px])
- *    so a wider set of drawings fits in one row without horizontal scroll.
- *  - Shows "Uploaded <relative>" using date-fns `formatDistanceToNow` so
- *    estimators can spot stale vs. fresh drawings at a glance.
- *  - Always visible - no auto-hide / collapse toggle. All drawings in the
- *    active project are always on screen. A compact header still shows
- *    the count.
- */
-function DrawingFilmstrip({
-  drawings,
-  isLoading,
-  activeDrawingId,
-  entities,
-  onSelectDrawing,
-  onDeleteDrawing,
-  onUpload,
-}: DrawingFilmstripProps) {
-  const { t } = useTranslation();
-
-  return (
-    <div
-      className="shrink-0 border-t border-border-light bg-surface-primary"
-      data-testid="dwg-filmstrip"
-    >
-      <div className="flex items-center gap-1.5 px-3 pt-2 sm:px-4">
-        <Layers size={14} className="shrink-0 text-content-tertiary" />
-        <span className="text-xs font-semibold text-content-secondary">
-          {t('dwg_takeoff.drawings', 'Drawings')}
-        </span>
-        <span className="rounded-full bg-surface-secondary px-1.5 text-2xs tabular-nums text-content-tertiary">
-          {drawings.length}
-        </span>
-      </div>
-
-      {/* Drawing cards, horizontally scrolling when the project has many. */}
-      <div className="flex items-stretch gap-2 overflow-x-auto px-3 pb-2.5 pt-1.5 sm:px-4">
-        {isLoading ? (
-          [0, 1, 2].map((i) => (
-            <div key={i} className="h-14 w-52 shrink-0 animate-pulse rounded-xl bg-surface-secondary" />
-          ))
-        ) : drawings.length > 0 ? (
-          drawings.map((d) => {
-            // Prefer date-fns' formatDistanceToNow for the upload label;
-            // fall back to empty if it's missing or malformed (older rows
-            // in dev DBs without a timestamp).
-            let uploadedLabel = '';
-            if (d.created_at) {
-              try {
-                const dt = new Date(d.created_at);
-                if (!Number.isNaN(dt.getTime())) {
-                  uploadedLabel = t('dwg_takeoff.uploaded_relative', {
-                    defaultValue: 'Uploaded {{when}}',
-                    // `locale` is required for a localised answer: date-fns
-                    // defaults to en-US rather than to the UI language.
-                    when: formatDistanceToNow(dt, {
-                      addSuffix: true,
-                      locale: getDateFnsLocale(),
-                    }),
-                  });
-                }
-              } catch {
-                uploadedLabel = '';
-              }
-            }
-
-            return (
-              // Card itself acts as a button (click selects); rendered as a
-              // <div role="button"> so the inner delete button can stay a
-              // real <button> - nesting buttons trips React's DOM warning.
-              <div
-                key={d.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelectDrawing(d.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectDrawing(d.id);
-                  }
-                }}
-                aria-current={activeDrawingId === d.id ? 'true' : undefined}
-                className={clsx(
-                  'group relative flex h-14 w-52 shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border ps-2 pe-7 text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-oe-blue/50',
-                  activeDrawingId === d.id
-                    ? 'border-oe-blue bg-oe-blue/5'
-                    : 'border-border-light bg-surface-primary hover:border-border hover:bg-surface-secondary',
-                )}
-                data-testid="dwg-filmstrip-card"
-              >
-                <span
-                  className={clsx(
-                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                    activeDrawingId === d.id ? 'bg-oe-blue/10 text-oe-blue' : 'bg-surface-secondary text-content-tertiary',
-                  )}
-                >
-                  <FileText size={16} />
-                </span>
-                <div className="flex min-w-0 flex-col">
-                  <span
-                    className={clsx(
-                      'truncate text-xs font-semibold',
-                      activeDrawingId === d.id ? 'text-oe-blue' : 'text-content-primary',
-                    )}
-                    title={d.name}
-                  >
-                    {d.name}
-                  </span>
-                  <div className="flex items-center gap-1 text-2xs text-content-tertiary">
-                    <span className="capitalize truncate">{d.discipline}</span>
-                    <span>&middot;</span>
-                    <span className="tabular-nums">
-                      {activeDrawingId === d.id && entities.length > 0
-                        ? entities.length
-                        : d.entity_count || '--'}
-                    </span>
-                  </div>
-                  {uploadedLabel && (
-                    <div
-                      className="text-2xs text-content-quaternary truncate"
-                      title={uploadedLabel}
-                    >
-                      {uploadedLabel}
-                    </div>
-                  )}
-                </div>
-                {/* Delete button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteDrawing(d.id);
-                  }}
-                  aria-label={t('dwg_takeoff.delete_drawing', { defaultValue: 'Delete drawing' })}
-                  title={t('dwg_takeoff.delete_drawing', { defaultValue: 'Delete drawing' })}
-                  className="absolute end-1 top-1 flex h-6 w-6 items-center justify-center rounded-lg text-content-tertiary opacity-0 transition-opacity hover:bg-semantic-error-bg hover:text-semantic-error focus-visible:opacity-100 group-hover:opacity-100"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            );
-          })
-        ) : (
-          <span className="self-center text-xs text-content-tertiary">
-            {t('dwg_takeoff.no_drawings', 'No drawings uploaded yet')}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={onUpload}
-          className="flex h-14 shrink-0 items-center gap-1.5 rounded-xl border border-dashed border-border px-4 text-xs font-medium text-content-secondary transition-colors hover:border-oe-blue hover:bg-oe-blue/5 hover:text-oe-blue"
-          title={t('dwg_takeoff.upload_drawing', 'Upload drawing')}
-          data-testid="dwg-filmstrip-upload"
-        >
-          <Plus size={16} />
-          <span className="hidden sm:inline">{t('dwg_takeoff.upload_drawing', 'Upload drawing')}</span>
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /* ── Tiny sub-components ─────────────────────────────────────────────── */
 
@@ -6140,7 +6243,7 @@ function SummaryTab({
               defaultValue: 'Export quantities as Excel (.xlsx)',
             })}
           >
-            <Upload size={12} />
+            <FileSpreadsheet size={12} aria-hidden />
             {t('dwg_takeoff.export_excel_short', { defaultValue: 'Excel' })}
           </button>
           <button
@@ -6152,7 +6255,7 @@ function SummaryTab({
               defaultValue: 'Export measurements as CSV',
             })}
           >
-            <Upload size={12} />
+            <FileSpreadsheet size={12} aria-hidden />
             {t('dwg_takeoff.export_csv_short', { defaultValue: 'CSV' })}
           </button>
           <button
@@ -6164,7 +6267,7 @@ function SummaryTab({
               defaultValue: 'Export current viewport as PDF',
             })}
           >
-            <Upload size={12} />
+            <FileText size={12} aria-hidden />
             {t('dwg_takeoff.export_pdf_short', { defaultValue: 'PDF' })}
           </button>
         </div>
@@ -6206,7 +6309,6 @@ function SummaryTab({
         data-testid="dwg-summary-count-total"
       >
         <div className="flex items-center gap-1.5">
-          <Hash size={12} className="text-content-tertiary" />
           <span className="text-2xs font-medium text-content-secondary">
             {t('dwg_takeoff.summary_count_items', { defaultValue: 'Count items' })}
           </span>
@@ -6392,7 +6494,6 @@ function SummaryTab({
       {/* By Type */}
       <div data-testid="dwg-summary-by-type">
         <div className="flex items-center gap-1.5 mb-1.5">
-          <Sigma size={12} className="text-content-tertiary" />
           <h4 className="oe-overline">
             {t('dwg_takeoff.summary_by_type', { defaultValue: 'By entity type' })}
           </h4>
@@ -6422,7 +6523,6 @@ function SummaryTab({
       {byBlock.length > 0 && (
         <div data-testid="dwg-summary-by-block">
           <div className="flex items-center gap-1.5 mb-1.5">
-            <Hash size={12} className="text-content-tertiary" />
             <h4 className="oe-overline">
               {t('dwg_takeoff.summary_by_block', { defaultValue: 'Count by block' })}
             </h4>
@@ -6630,6 +6730,8 @@ function ConversionProgressCard({
   startedAt,
   stageId = 'convert',
   limitS = null,
+  drawingId = null,
+  sizeBytes = null,
   onCancel,
 }: {
   drawingName: string;
@@ -6638,6 +6740,8 @@ function ConversionProgressCard({
   startedAt: number;
   stageId?: ConversionStageId;
   limitS?: number | null;
+  drawingId?: string | null;
+  sizeBytes?: number | null;
   onCancel?: () => void;
 }) {
   const { t } = useTranslation();
@@ -6709,6 +6813,7 @@ function ConversionProgressCard({
             startedAt={startedAt}
             limitS={limitS}
             uploadPercent={100}
+            fileBytes={sizeBytes || (drawingId ? Array.from(useDwgUploadStore.getState().jobs.values()).find((j) => j.drawingId === drawingId)?.fileSize : null)}
           />
         </div>
 
@@ -6934,8 +7039,8 @@ function ConversionErrorCard({
                       ? t('dwg_takeoff.conv_retry_after_install', {
                           defaultValue: 'Re-upload after install',
                         })
-                      : t('dwg_takeoff.conv_retry', {
-                          defaultValue: 'Retry - upload again',
+                      : t('dwg_takeoff.conv_retry_convert', {
+                          defaultValue: 'Retry conversion',
                         })}
                   </button>
                 )}

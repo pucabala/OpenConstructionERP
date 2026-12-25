@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "جدول {table} میں ہیڈر قطار ہے۔",
   "document_tables.rules.header_fail": "جدول {table} میں ہیڈر قطار نہیں ہے؛ اس کے کالم نمبر شدہ ہیں۔",
   "costs.catalog_name_unavailable": "یہ نام نئے کیٹلاگ کے لیے استعمال نہیں ہو سکتا۔ کوئی اور نام منتخب کریں۔",
+  "costs.region_outside_catalog": "کیٹلاگ میں کسی آئٹم کا علاقہ خود کیٹلاگ کا علاقہ ہونا چاہیے۔",
+  "takeoff.proposal_not_accepted": "اس تجویز کردہ پیمائش کو بل میں شامل کرنے سے پہلے قبول کریں۔",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "اوپن سورس تعمیراتی لاگت تخمینہ"
@@ -187,7 +189,25 @@
         "empty": "دونوں تخمینے ایک جیسے ہیں۔",
         "total": "کل"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "کوٹیشن درجے: درجے کے لحاظ سے لاگت کی تقسیم",
+      "title_positions": "آئٹم کے لحاظ سے کوٹیشن درجے",
+      "tier_low": "کم درجہ",
+      "tier_mid": "درمیانہ درجہ",
+      "tier_high": "اعلیٰ درجہ",
+      "cat_material_main": "بنیادی مواد",
+      "cat_material_auxiliary": "معاون مواد",
+      "cat_labour": "مزدوری",
+      "cat_equipment": "سازوسامان",
+      "cat_subcontract": "ذیلی ٹھیکہ",
+      "cat_site_costs": "سائٹ اخراجات",
+      "cat_markups": "مارک اپ اور ٹیکس",
+      "cat_other": "دیگر اور غیر مختص",
+      "col_category": "لاگت کا زمرہ",
+      "empty": "ان تخمینوں میں کوئی قیمت والا آئٹم نہیں ہے۔"
+    },
+    "markup_negative_percentage": "منفی فیصد صرف بولی میں ترمیم کی سطر پر قابلِ قبول ہے (نرخ نامے سے کم بولی)۔"
   },
   "costs": {
     "title": "لاگت ڈیٹابیس",
@@ -408,7 +428,11 @@
     "committed": "طے شدہ",
     "actual": "حقیقی",
     "forecast": "پیش گوئی",
-    "variance": "ویری اینس"
+    "variance": "ویری اینس",
+    "errors": {
+      "payment_settles_nothing": "یہ ادائیگی کچھ بھی ادا نہیں کرے گی: انوائس پر کچھ باقی نہیں رہا، یا رقم اور کٹوتی دونوں صفر ہیں۔",
+      "claim_not_found": "پیش رفت کا دعویٰ نہیں ملا"
+    }
   },
   "procurement": {
     "title": "خریداری",
@@ -510,7 +534,18 @@
       "type_subcontractor": "ذیلی ٹھیکیدار",
       "type_kickoff": "آغاز",
       "type_closeout": "اختتام",
-      "type_commercial": "تجارتی"
+      "type_commercial": "تجارتی",
+      "meeting_status": "حیثیت:",
+      "col_name": "نام",
+      "col_company": "کمپنی",
+      "attendee_present": "حاضر",
+      "attendee_absent": "غیر حاضر",
+      "attendee_excused": "رخصت پر",
+      "meeting_status_draft": "مسودہ",
+      "meeting_status_scheduled": "طے شدہ",
+      "meeting_status_in_progress": "جاری",
+      "meeting_status_completed": "مکمل",
+      "meeting_status_cancelled": "منسوخ"
     }
   },
   "inspections": {
@@ -1163,7 +1198,9 @@
         "item_notes": "نوٹس",
         "sig_issued": "اجرا",
         "sig_received": "وصولی",
-        "register_filename": "register-transmittal"
+        "register_filename": "register-transmittal",
+        "item_document": "دستاویز",
+        "item_revision": "نظرثانی"
       },
       "labels": {
         "status": {
@@ -1434,7 +1471,9 @@
         "offer_licence": "لائسنس نمبر",
         "offer_subtotal": "ذیلی مجموعہ {name}",
         "offer_net_total": "خالص کل",
+        "offer_rounding": "راؤنڈنگ",
         "offer_tax_on": "{base} پر {label} {rate}%",
+        "offer_inclusions": "شامل اشیاء",
         "offer_exclusions": "مستثنیات",
         "offer_assumptions": "مفروضات",
         "offer_preliminaries": "ابتدائی کام",
@@ -1445,6 +1484,10 @@
         "offer_signing": "دستخط پر",
         "offer_completion": "تکمیل پر",
         "offer_days_after": "{event} کے {days} دن بعد",
+        "offer_on_acceptance": "کام کی وصولی پر",
+        "offer_days_after_acceptance": "کام کی وصولی کے {days} دن بعد",
+        "offer_on_activity": "منسلک سرگرمی کے بعد",
+        "offer_days_after_activity": "منسلک سرگرمی کے {days} دن بعد",
         "ai_generated": "مصنوعی ذہانت سے تیار شدہ",
         "drawing": "ڈرائنگ",
         "cost_estimate": "لاگت کا تخمینہ",
@@ -1487,6 +1530,7 @@
         "tax_included_in_prices": "{tax} قیمتوں میں شامل ہے",
         "client": "گاہک",
         "client_address": "گاہک کا پتہ",
+        "client_tax_id": "کلائنٹ کی ٹیکس آئی ڈی",
         "project_number": "منصوبے کا نمبر",
         "payment_terms": "ادائیگی کی شرائط"
       }
@@ -1519,7 +1563,10 @@
         "footer": "یہ PDF EN 16931 ای-انوائس (Factur-X / ZUGFeRD) پر مشتمل ہے۔ شامل شدہ XML ہی قابل عمل دستاویز ہے۔",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "کریڈٹ نوٹ",
+        "vat_group": "VAT {category} {rate}% بر {basis}",
+        "vat_exemption": "VAT سے استثنیٰ کی وجہ: {value}"
       }
     },
     "report": {
@@ -1823,6 +1870,224 @@
           "none": "کوئی نہیں"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "ادائیگی کی درخواست اور سرٹیفکیٹ",
+        "doc_title": "ادائیگی کی درخواست (G702/G703 سطروں کی ترتیب)",
+        "notice": "G702/G703 کی سطری ترتیب کے مطابق نمبر لگائے گئے ہیں۔ یہ AIA کا شائع شدہ فارم نہیں ہے۔",
+        "contractor_statement": "ٹھیکیدار تصدیق کرتا ہے کہ یہ درخواست اوپر کی مدت کے اختتام تک مکمل کام اور ذخیرہ شدہ مواد کو معاہدے کی قیمتوں پر ظاہر کرتی ہے، ذیلی ٹھیکیداروں اور سپلائرز کو پچھلی ادائیگیوں میں ان کا حصہ مل چکا ہے، اور سطر 8 کی ادائیگی کی درخواست کرتا ہے۔",
+        "certifier_statement": "تصدیق کنندہ نے اس درخواست کو سائٹ کی پیش رفت اور فراہم کردہ ریکارڈ سے ملا کر جانچا ہے اور تصدیق شدہ رقم کی ادائیگی کی سفارش کرتا ہے۔ دستخط سے معاہدے کے تحت کوئی حق یا فرض تبدیل نہیں ہوتا۔",
+        "signature": "دستخط",
+        "name_and_title": "نام اور عہدہ",
+        "date": "تاریخ",
+        "notary_state": "ریاست / کاؤنٹی",
+        "notary_sworn": "میرے سامنے حلف اٹھایا بتاریخ",
+        "notary_public": "نوٹری پبلک",
+        "notary_commission": "کمیشن کی میعاد ختم",
+        "change_previous": "پچھلی مدتوں میں منظور",
+        "change_this_period": "اس مدت میں منظور",
+        "change_later": "مدت ختم ہونے کے بعد منظور",
+        "change_undated": "منظوری کی تاریخ درج نہیں",
+        "project": "منصوبہ",
+        "project_address": "منصوبے کا پتہ",
+        "owner": "مالک",
+        "contractor": "ٹھیکیدار",
+        "architect": "آرکیٹیکٹ / انجینئر",
+        "contract": "معاہدہ",
+        "application_no": "درخواست نمبر",
+        "application_date": "درخواست کی تاریخ",
+        "period_from": "مدت از",
+        "period_to": "مدت تک",
+        "contract_date": "معاہدے کی تاریخ",
+        "currency": "کرنسی",
+        "line_1": "1. معاہدے کی اصل رقم",
+        "line_2": "2. تبدیلی کے احکامات سے خالص تبدیلی",
+        "line_3": "3. آج تک معاہدے کی رقم (1 + 2)",
+        "line_4": "4. آج تک کل مکمل اور ذخیرہ شدہ",
+        "line_5": "5. روکی گئی رقم",
+        "line_5a": "الف. مکمل کام پر",
+        "line_5b": "ب. ذخیرہ شدہ مواد پر",
+        "line_6": "6. روکی گئی رقم منہا کر کے کل کمائی (4 - 5)",
+        "line_7": "7. منہا: پچھلے ادائیگی سرٹیفکیٹ",
+        "line_8": "8. موجودہ واجب الادا ادائیگی",
+        "line_9": "9. روکی گئی رقم سمیت تکمیل کا بقیہ",
+        "change_orders": "تبدیلی کے احکامات",
+        "additions": "اضافے",
+        "deductions": "کٹوتیاں",
+        "totals": "میزان",
+        "net_change_line2": "خالص تبدیلی (سطر 2)",
+        "net_change": "خالص تبدیلی",
+        "schedule_note": "مقداروں کی فہرست کا مجموعہ {total} ہے، جو سطر 3 سے {difference} مختلف ہے۔",
+        "certification": "تصدیق",
+        "notary": "نوٹری",
+        "certified_by": "تصدیق کنندہ",
+        "certified_on": "تصدیق کی تاریخ",
+        "architect_certified": "آرکیٹیکٹ کی تصدیق",
+        "owner_certified": "مالک کی تصدیق",
+        "amount_certified": "تصدیق شدہ رقم",
+        "continuation_sheet": "تسلسل کا ورق",
+        "col_item": "آئٹم",
+        "col_description": "کام کی تفصیل",
+        "col_scheduled": "مقررہ قدر",
+        "col_previous": "پچھلا",
+        "col_this_period": "یہ مدت",
+        "col_stored": "ذخیرہ شدہ",
+        "col_total_completed": "کل مکمل",
+        "col_balance": "بقیہ",
+        "col_retainage": "روکی گئی رقم",
+        "col_retainage_work": "I، مکمل کام پر",
+        "col_retainage_stored": "I، ذخیرہ شدہ مواد پر",
+        "grand_total": "مجموعی میزان",
+        "schedule_less_line3": "مقداروں کی فہرست منہا سطر 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "حوالگی پیکیج",
+        "default_title": "ڈیجیٹل حوالگی اور حوالگی پیکیج",
+        "default_project": "منصوبہ",
+        "project_type": "منصوبے کی قسم",
+        "built": "تیار کیا گیا",
+        "banner_ready": "تیار - {pct}% مکمل - تمام ضروری آئٹمز کی تصدیق ہو گئی",
+        "banner_open": "{pct}% مکمل - {missing} ضروری آئٹم(ز) باقی",
+        "required_items": "ضروری آئٹمز",
+        "delivered": "حوالے کیے گئے",
+        "checklist": "چیک لسٹ",
+        "col_item": "آئٹم",
+        "col_status": "حالت",
+        "col_evidence": "ثبوت",
+        "col_verified": "تصدیق شدہ",
+        "outstanding": "باقی ضروری آئٹمز",
+        "name_punch": "خامیوں کی درستی",
+        "title_punch": "خامیوں کی درستی کا ثبوت",
+        "name_inspection": "حتمی معائنے کے سرٹیفکیٹ",
+        "title_inspection": "حتمی معائنے کے سرٹیفکیٹ",
+        "name_commissioning": "کمیشننگ سرٹیفکیٹ",
+        "title_commissioning": "ٹیسٹ اور کمیشننگ سرٹیفکیٹ"
+      },
+      "labels": {
+        "status": {
+          "empty": "خالی",
+          "bound": "منسلک",
+          "verified": "تصدیق شدہ"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "متبادلات کی جانچ",
+        "sheet_trade": "شعبے کے مطابق",
+        "title_appraisal": "ڈیزائن متبادلات کی جانچ - {name}",
+        "file_prefix": "ڈیزائن متبادلات کی جانچ",
+        "file_fallback": "janch",
+        "meta_matrix": "موازنے کی کرنسی: {ccy}    بنیاد: {baseline}    متبادلات: {count}    تیار کیا گیا: {generated}",
+        "section_options": "متبادلات",
+        "h_no": "نمبر",
+        "h_option": "متبادل",
+        "h_direct": "براہ راست لاگت",
+        "h_markups": "اضافی چارجز",
+        "h_total": "مجموعی میزان",
+        "h_delta": "بنیاد سے فرق",
+        "h_delta_pct": "فرق %",
+        "h_cost_m2": "فی m2 لاگت",
+        "h_gfa": "مجموعی فرش رقبہ (m2)",
+        "h_duration": "دورانیہ (دن)",
+        "h_finish": "اختتام",
+        "h_delta_days": "بنیاد سے دنوں کا فرق",
+        "h_carbon": "شامل کاربن A1-A5 (kgCO2e)",
+        "h_carbon_m2": "فی m2 کاربن (kgCO2e/m2)",
+        "h_elements": "عناصر",
+        "h_positions": "اندراجات",
+        "h_validation": "توثیق",
+        "h_note": "نوٹ",
+        "role_baseline": "بنیاد",
+        "role_recommended": "تجویز کردہ",
+        "role_linked": "منسلک تخمینہ",
+        "no_options": "اس سیٹ میں ابھی کوئی متبادل نہیں۔",
+        "section_recommendation": "سفارش",
+        "recommended_option": "تجویز کردہ متبادل",
+        "none": "کوئی نہیں",
+        "confidence": "اعتماد (0-1)",
+        "basis": "بنیاد",
+        "fairness_heading": "انصاف کی جانچ: {status}",
+        "h_severity": "شدت",
+        "h_check": "جانچ",
+        "fairness_ok": "OK",
+        "fairness_none": "انصاف کے بارے میں کوئی تشویش سامنے نہیں آئی۔",
+        "title_trade": "شعبے کے مطابق لاگت - {name}",
+        "meta_trade": "موازنے کی کرنسی: {ccy}    شعبے: {count}    تیار کیا گیا: {generated}",
+        "section_trade": "شعبے کے مطابق لاگت (ہر متبادل کے لیے ایک کالم)",
+        "h_trade": "شعبہ",
+        "h_classification": "درجہ بندی",
+        "h_base_qty": "بنیادی مقدار",
+        "h_base_unit": "بنیادی اکائی",
+        "total": "کل",
+        "no_trade_rows": "کسی بھی متبادل میں ابھی کوئی قیمت لگا ہوا اندراج نہیں۔",
+        "unclassified": "غیر درجہ بند",
+        "reason.lowestCostPerM2": "قیمت لگائے گئے متبادلات میں سب سے کم فی m2 لاگت۔",
+        "reason.lowestTotal": "قیمت لگائے گئے متبادلات میں سب سے کم مجموعی میزان۔",
+        "reason.onlyOption": "سیٹ کا واحد قیمت لگایا گیا متبادل۔",
+        "reason.none": "کسی متبادل کی قیمت نہیں لگ سکی، اس لیے ابھی کوئی سفارش نہیں۔",
+        "fairness.singleOption": "سیٹ میں صرف ایک متبادل ہے، اس لیے موازنے کو کچھ نہیں۔",
+        "fairness.noBaseline": "کوئی بنیادی متبادل منتخب نہیں ہوا، اس لیے فرق نہیں دکھائے گئے۔",
+        "fairness.unpricedOptions": "{count} متبادل کی ابھی قیمت نہیں لگی اور انہیں صفر شمار کیا گیا ہے۔",
+        "fairness.mixedCurrencyOption": "{count} متبادل اپنے بل میں کرنسیاں ملاتے ہیں؛ ہر مجموعہ جمع کرنے سے پہلے موازنے کی کرنسی میں بدلا گیا، کبھی ملایا نہیں گیا۔",
+        "fairness.comparisonCurrencyUnavailable": "مطلوبہ موازنے کی کرنسی {requested} لاگو نہیں ہو سکی؛ رقوم {used} میں دکھائی گئی ہیں۔",
+        "fairness.missingGfa": "کم از کم ایک قیمت لگائے گئے متبادل کا مجموعی فرش رقبہ نہیں، اس لیے اس کی فی m2 لاگت بامعنی نہیں۔",
+        "fairness.mixedGfa": "متبادلات مختلف مجموعی فرش رقبے استعمال کرتے ہیں، اس لیے فی m2 لاگت احتیاط سے پڑھیں۔",
+        "fairness.validationPending": "ابھی کسی متبادل کی توثیق نہیں ہوئی۔",
+        "fairness.partialProgramme": "{total} میں سے {answered} متبادلات شیڈول منسلک کرتے ہیں، اس لیے دورانیے کا کالم پورے سیٹ کی درجہ بندی نہیں کرتا۔",
+        "fairness.partialCarbon": "{total} میں سے {answered} متبادلات کاربن انوینٹری منسلک کرتے ہیں، اس لیے کاربن کا کالم پورے سیٹ کی درجہ بندی نہیں کرتا۔"
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "انتباہات",
+          "error": "توجہ درکار",
+          "pending": "زیر التوا"
+        },
+        "severity": {
+          "error": "خرابی",
+          "warning": "انتباہ",
+          "info": "معلومات"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "شعبہ",
+          "none": "غیر درجہ بند"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "ترسیل {number}",
+        "heading": "ترسیل کا سرورق",
+        "number": "نمبر",
+        "subject": "موضوع",
+        "reason": "وجہ",
+        "sent_at": "بھیجنے کا وقت",
+        "status": "حالت",
+        "notes": "نوٹس",
+        "items": "آئٹمز",
+        "recipients": "وصول کنندگان",
+        "no_items": "کوئی آئٹم نہیں۔",
+        "no_recipients": "کوئی وصول کنندہ نہیں۔",
+        "col_kind": "قسم",
+        "col_name": "نام",
+        "col_version": "ورژن",
+        "col_email": "ای میل",
+        "col_role": "کردار",
+        "generated_by": "OpenConstructionERP کی جانب سے تیار کردہ - فائل ترسیل۔"
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "تیار کیا گیا {timestamp}",
+        "no_data": "(کوئی ڈیٹا نہیں)",
+        "no_rows": "(کوئی قطار نہیں)"
+      }
     }
   },
   "cost_control": {
@@ -1998,7 +2263,8 @@
       "link_help": "نیچے دیا گیا بٹن مقداروں کا بل کھولتا ہے۔ فی یونٹ نرخ آن لائن درج کریں، جب چاہیں مسودہ محفوظ کریں اور آخری تاریخ سے پہلے بولی جمع کرائیں۔ اکاؤنٹ کی ضرورت نہیں۔",
       "link_personal": "یہ لنک آپ کی کمپنی کے لیے مخصوص ہے۔ براہِ کرم اسے آگے نہ بھیجیں۔",
       "cta": "بل کھولیں اور نرخ درج کریں",
-      "no_link": "براہِ کرم پیکیج کی تفصیلات دیکھیں اور اوپر دی گئی آخری تاریخ سے پہلے اپنی پیشکش بھیجیں۔"
+      "no_link": "براہِ کرم پیکیج کی تفصیلات دیکھیں اور اوپر دی گئی آخری تاریخ سے پہلے اپنی پیشکش بھیجیں۔",
+      "reminder": "یاد دہانی: بولی جمع کرانے کی آخری تاریخ قریب آ رہی ہے اور ابھی تک ہمیں آپ کی بولی موصول نہیں ہوئی۔"
     },
     "notification_email": {
       "greeting": "محترم {name}،",
@@ -2570,6 +2836,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "AI API کلید غلط ہے یا اس کی میعاد ختم ہو گئی ہے۔ ترتیبات > AI کھولیں اور کلید اپ ڈیٹ کریں۔",
       "model_outdated": "AI ماڈل کا نام پرانا ہے یا دستیاب نہیں۔ ترتیبات > AI کھولیں اور اپنے فراہم کنندہ کے لیے موجودہ درست ماڈل نام درج کریں۔",
       "not_configured": "AI ترتیب نہیں دیا گیا۔ براہِ کرم ترتیبات میں AI فراہم کنندہ مقرر کریں۔"
     }
@@ -2911,6 +3178,7 @@
       "row": {
         "envelope": "بجٹ کی حد",
         "demand": "طلب",
+        "restricted_demand": "اس میں سے ان منصوبوں میں جنہیں آپ نہیں کھول سکتے",
         "gap": "فرق"
       }
     }
@@ -2945,5 +3213,71 @@
     "unassigned": "مسئلہ '{title}' کھلا ہے اور کسی کو تفویض نہیں کیا گیا",
     "stale": "مسئلہ '{title}' {raised} کو اٹھایا گیا؛ موجودہ نظرِ ثانی {current} ہے",
     "urgent_no_due": "فوری مسئلہ '{title}' کی کوئی آخری تاریخ نہیں"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "یہ لیڈ پہلے ہی تبدیل ہو چکی ہے۔",
+    "portal_document_no_access": "آپ کو اس دستاویز تک رسائی نہیں ہے۔",
+    "portal_document_file_missing": "یہ فائل اب موجود نہیں ہے۔",
+    "portal_document_file_gone": "یہ فائل اب سرور پر محفوظ نہیں ہے۔",
+    "crm_stage_not_found": "پائپ لائن کا مرحلہ نہیں ملا",
+    "crm_deal_created_closed": "سودا کھلا بنایا جاتا ہے۔ اسے بند کرنے کے لیے جیتا یا ہارا استعمال کریں۔",
+    "crm_closing_stage": "کھلا سودا جیتے یا ہارے مرحلے میں نہیں رہ سکتا۔ جیتا یا ہارا استعمال کریں۔",
+    "portal_user_suspended": "یہ پورٹل صارف معطل ہے۔ پہلے اسے دوبارہ فعال کریں۔",
+    "portal_document_not_found": "دستاویز نہیں ملی",
+    "portal_handover_item_not_found": "حوالگی کا آئٹم نہیں ملا",
+    "po_number_locked": "خریداری آرڈر {number} {status} حالت میں ہے؛ اس کا نمبر صرف مسودہ رہنے تک تبدیل ہو سکتا ہے۔",
+    "po_number_taken": "خریداری آرڈر نمبر '{number}' اس پروجیکٹ میں پہلے سے موجود ہے۔",
+    "po_invoice_already_created": "انوائس {number} پہلے ہی پرچیز آرڈر {po_number} سے بنائی جا چکی ہے۔ اسے دوبارہ بنانے کے بجائے فنانس میں کھولیں۔",
+    "position_not_found": "آئٹم نہیں ملا",
+    "trade_template_unknown": "نامعلوم ٹریڈ ٹیمپلیٹ",
+    "layout_not_found": "لے آؤٹ نہیں ملا",
+    "document_kind_unknown": "نامعلوم دستاویز کی قسم",
+    "chat_session_not_found": "چیٹ سیشن نہیں ملا",
+    "chat_message_not_found": "چیٹ پیغام نہیں ملا",
+    "award_package_no_boq": "پیکج کے ساتھ کوئی منسلک BOQ نہیں ہے جس میں قیمتیں واپس لکھی جا سکیں",
+    "award_package_status": "{status} حالت والا پیکج تفویض نہیں کیا جا سکتا",
+    "award_bid_status": "{status} حالت والی بولی تفویض نہیں کی جا سکتی",
+    "upload_lost": "اپلوڈ شدہ فائل ضائع ہو گئی۔ براہ کرم فائل دوبارہ بھیجیں۔",
+    "rfi_answer_via_respond": "معلومات کی درخواست (RFI) کا جواب دینے کے لیے جواب کا عمل استعمال کریں۔",
+    "rfi_close_needs_response": "سرکاری جواب کے بغیر معلومات کی درخواست (RFI) بند نہیں کی جا سکتی۔",
+    "rfi_close_bad_status": "حیثیت '{status}' والی معلومات کی درخواست (RFI) بند نہیں کی جا سکتی۔",
+    "ncr_close_via_action": "عدم مطابقت رپورٹ (NCR) کو حیثیت میں ترمیم سے نہیں بلکہ بند کرنے کے عمل سے بند کریں۔",
+    "submittal_submit_via_action": "دستاویز کو حیثیت میں ترمیم سے نہیں بلکہ جمع کرانے کے عمل سے جمع کرائیں۔",
+    "diary_already_exists": "پراجیکٹ {project_id} کی {diary_date} کی روزانہ ڈائری پہلے سے موجود ہے۔",
+    "punch_reopen_reason_required": "بتائیں کہ یہ آئٹم دوبارہ کیوں کھولا جا رہا ہے۔",
+    "bid_status_fixed_after_award": "اس ٹینڈر پیکیج کی حالت {status} ہے، اس لیے کامیاب بولی کی حالت اب تبدیل نہیں کی جا سکتی۔",
+    "bid_has_no_price": "اس بولی میں کوئی قیمت نہیں ہے اور اسے منظور نہیں کیا جا سکتا۔",
+    "change_order_link_other_project": "منسلک خریداری آرڈر یا RFI کسی دوسرے منصوبے سے تعلق رکھتا ہے۔",
+    "locale_unsupported": "زبان '{locale_code}' دستیاب نہیں ہے۔ ترتیبات میں دی گئی زبانوں میں سے ایک منتخب کریں۔",
+    "timezone_unknown": "ٹائم زون '{zone}' نامعلوم ہے۔ Europe/Berlin جیسا IANA نام استعمال کریں۔",
+    "duplicate_record": "یہ ریکارڈ پہلے سے موجود ہے۔ وہ قدر تبدیل کریں جو منفرد ہونی چاہیے، یا موجودہ ریکارڈ میں ترمیم کریں۔",
+    "validation_rules_not_loaded": "'{rule_set}' توثیقی قواعد اس تنصیب پر لوڈ نہیں ہیں۔",
+    "propdev_payment_on_cancelled_schedule": "ادائیگی کا شیڈول منسوخ ہو چکا ہے، اس لیے اس کی اقساط پر کوئی ادائیگی درج نہیں کی جا سکتی۔",
+    "timesheet_changed_concurrently": "اس ٹائم شیٹ کو ابھی کسی اور نے تبدیل کیا ہے۔ موجودہ حیثیت دیکھنے کے لیے اسے دوبارہ لوڈ کریں۔",
+    "document_revision_archived": "یہ دستاویز آرکائیو ہو چکی ہے۔ آرکائیو شدہ دستاویزات میں نئی نظرثانی شامل نہیں کی جا سکتی۔",
+    "attachment_too_large": "منسلکہ بہت بڑا ہے (زیادہ سے زیادہ {max_mb} MB)۔",
+    "transmittal_item_outside_project": "ٹرانسمیٹل کی ایک مد ایسی دستاویز یا نظرثانی کی طرف اشارہ کرتی ہے جو اس منصوبے میں نہیں۔",
+    "permit_window_ended": "اس اجازت نامے کی کام کی مدت ختم ہو چکی ہے۔ کام کے لیے نیا اجازت نامہ جاری کریں۔",
+    "permit_self_approval": "اجازت نامہ وہ شخص منظور نہیں کر سکتا جس نے اس کی درخواست دی ہو۔",
+    "permit_jsa_other_project": "منسلک جاب سیفٹی تجزیہ کسی دوسرے پروجیکٹ کا ہے۔",
+    "gaeb_file_type_unsupported": "غیر معاون فائل کی قسم۔ GAEB XML فائل اپ لوڈ کریں (.x81, .x83, .x84, .x86, .xml)۔",
+    "upload_empty": "اپ لوڈ کی گئی فائل خالی ہے۔",
+    "ai_agents_project_halted": "اس پروجیکٹ میں تمام ایجنٹ روک دیے گئے ہیں۔ کوئی رن شروع نہیں ہو سکتا۔",
+    "ai_agents_run_already_applied": "یہ تجاویز پہلے ہی اس BOQ پر لاگو کی جا چکی ہیں۔ دوبارہ لاگو کرنے سے ہر سطر دہرا جائے گی۔",
+    "photo_too_large": "تصویر بہت بڑی ہے (زیادہ سے زیادہ {max_mb} MB)۔ تصویر چھوٹی کریں یا کم ریزولوشن میں اپ لوڈ کریں۔",
+    "user_not_found": "صارف نہیں ملا",
+    "form_template_archived": "محفوظ شدہ ٹیمپلیٹ بھرا نہیں جا سکتا۔",
+    "calibration_tenant_write_required": "پوری تنظیم کی کیلیبریشن بدلنے کے لیے qms.calibration.tenant_write (MANAGER+) درکار ہے۔"
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "تفصیل کا کوڈ '{code}' پہلے سے موجود ہے",
+      "procured_no_delete": "آرڈر کی گئی تفصیل حذف نہیں کی جا سکتی",
+      "positions_not_in_project": "کچھ آئٹمز اس پروجیکٹ میں شامل نہیں ہیں",
+      "already_candidate": "یہ آئٹم پہلے سے امیدوار ہے",
+      "reject_approved_candidate": "اسے مسترد کرنے سے پہلے کسی دوسرے امیدوار کو منظور کریں",
+      "attachment_not_of_item": "منسلکہ اس آئٹم سے تعلق نہیں رکھتا",
+      "procure_needs_approval": "صرف منظور شدہ تفصیل کو آرڈر شدہ نشان زد کیا جا سکتا ہے"
+    }
   }
 }

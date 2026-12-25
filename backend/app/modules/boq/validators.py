@@ -548,6 +548,175 @@ class UnitRateNotRederivedFromUntrustedBuildup(ValidationRule):
         return results
 
 
+class PricingModeIsConsistent(ValidationRule):
+    """A position's declared pricing mode matches the data it prices from.
+
+    A build-up position with no resource row that prices it, a unit-price position with
+    no rate, an unknown mode, and a unit-price position whose parked build-up has drifted
+    from the quoted rate (worth a look, not wrong: the quote is the price).
+    """
+
+    rule_id = "boq.pricing_mode.consistent"
+    name = "Pricing mode matches the position data"
+    standard = "universal"
+    severity = Severity.WARNING
+    category = RuleCategory.CONSISTENCY
+    description = "The pricing mode of a position (unit price or resource build-up) agrees with its rate and resources."
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        """One finding per leaf position whose mode contradicts its data."""
+        from types import SimpleNamespace
+
+        positions = _leaf_positions(context)
+        if not positions:
+            return []
+        from app.modules.boq.pricing_mode import check_position
+
+        locale = _locale(context)
+        results: list[RuleResult] = []
+        for position in positions:
+            probe = SimpleNamespace(
+                id=position.get("id") or "",
+                unit_rate=position.get("unit_rate"),
+                metadata_=_position_metadata(position),
+            )
+            for finding in check_position(probe):
+                suffix = finding["rule_id"].rsplit(".", 1)[-1]
+                results.append(
+                    RuleResult(
+                        rule_id=self.rule_id,
+                        rule_name=self.name,
+                        severity=self.severity,
+                        category=self.category,
+                        passed=False,
+                        message=translate(
+                            f"boq_pricing.{suffix}.fail", locale, ordinal=str(position.get("ordinal") or "?")
+                        ),
+                        element_ref=str(position.get("id")) if position.get("id") else None,
+                        suggestion=translate(f"boq_pricing.{suffix}.suggestion", locale),
+                        details={"check": finding["rule_id"]},
+                    )
+                )
+        return results
+
+
+class QuantityFactorIsSound(ValidationRule):
+    """A quantity factor lies in (0, 10] and a factor other than 1 says why.
+
+    Out of range is an ERROR: a factor of 0 prices nothing and one above 10 is
+    a typo. A factor without a reason note is a WARNING, since waste or bulking
+    nobody can explain is the first thing a reviewer strikes out.
+    """
+
+    rule_id = "boq.quantity_factor.sound"
+    name = "Quantity factor is in range and explained"
+    standard = "universal"
+    severity = Severity.ERROR
+    category = RuleCategory.CONSISTENCY
+    description = "A position's quantity factor lies above 0 and at most 10, and a factor other than 1 has a reason."
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        """One finding per line whose own factor is out of range or unexplained."""
+        from app.modules.boq.quantity_factor import ONE, factor_in_range, parse_factor
+
+        locale = _locale(context)
+        results: list[RuleResult] = []
+        for position in _leaf_positions(context):
+            factor = parse_factor(position.get("quantity_factor"))
+            if factor is None:
+                continue
+            if not factor_in_range(factor):
+                key, severity = "out_of_range", Severity.ERROR
+            elif factor != ONE and not str(position.get("quantity_factor_note") or "").strip():
+                key, severity = "no_reason", Severity.WARNING
+            else:
+                continue
+            params = {"ordinal": str(position.get("ordinal") or "?"), "factor": format(factor.normalize(), "f")}
+            results.append(
+                RuleResult(
+                    rule_id=self.rule_id,
+                    rule_name=self.name,
+                    severity=severity,
+                    category=self.category,
+                    passed=False,
+                    message=translate(f"boq_quantity_factor.{key}.fail", locale, **params),
+                    element_ref=str(position.get("id")) if position.get("id") else None,
+                    suggestion=translate(f"boq_quantity_factor.{key}.suggestion", locale),
+                    details={"check": key, "factor": params["factor"]},
+                )
+            )
+        return results
+
+
+class _FindingRule(ValidationRule):
+    """A rule whose verdict comes from a pure ``check_*`` function; the message key is the rule id tail."""
+
+    standard = "universal"
+    severity = Severity.WARNING
+    category = RuleCategory.CONSISTENCY
+    message_group = ""
+
+    def _findings(self, data: Any) -> list[dict[str, str]]:
+        raise NotImplementedError
+
+    def _owns(self, finding: dict[str, str]) -> bool:
+        return finding["rule_id"].startswith(self.rule_id.rsplit(".", 1)[0] + ".")
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        """One failed result per finding, worded in the caller's locale."""
+        locale = _locale(context)
+        data = context.data if isinstance(context.data, dict) else {}
+        results: list[RuleResult] = []
+        for finding in self._findings(data):
+            key = finding["rule_id"].rsplit(".", 1)[-1]
+            params = {k: v for k, v in finding.items() if k != "rule_id"}
+            results.append(
+                RuleResult(
+                    rule_id=self.rule_id,
+                    rule_name=self.name,
+                    severity=self.severity,
+                    category=self.category,
+                    passed=False,
+                    message=translate(f"{self.message_group}.{key}.fail", locale, **params),
+                    element_ref=next(iter(params.values()), None),
+                    suggestion=translate(f"{self.message_group}.{key}.suggestion", locale),
+                    details={"check": finding["rule_id"]},
+                )
+            )
+        return results
+
+
+class TradeTemplateIsSound(_FindingRule):
+    """A trade template has sections, each described, with unique ordinals."""
+
+    rule_id = "boq.trade_template.sound"
+    name = "Trade template is sound"
+    description = "A trade template names its sections, describes each, and numbers them uniquely."
+    message_group = "boq_trade_template"
+
+    def _findings(self, data: Any) -> list[dict[str, str]]:
+        from app.modules.boq.trade_templates import check_template
+
+        template = data.get("template")
+        return check_template(template) if template is not None else []
+
+
+class LayoutIsSound(_FindingRule):
+    """A company BOQ layout has a name and columns that cannot clash with the bill's own."""
+
+    rule_id = "boq.layout.sound"
+    name = "BOQ layout is sound"
+    description = "A saved layout is named, has columns, and each column is unique, known and computable."
+    message_group = "boq_layout"
+
+    def _findings(self, data: Any) -> list[dict[str, str]]:
+        from app.modules.boq.layouts import check_layout
+
+        if "columns" not in data:
+            return []
+        return check_layout(str(data.get("name") or ""), list(data.get("columns") or []))
+
+
 # ── Drawing traceability rules ──────────────────────────────────────────────
 
 
@@ -1051,6 +1220,10 @@ _BOQ_RESOURCE_RULES: tuple[ValidationRule, ...] = (
     InheritLinkAncestorWithoutElements(),
     AlignedPriceNotInRate(),
     UnitRateNotRederivedFromUntrustedBuildup(),
+    PricingModeIsConsistent(),
+    QuantityFactorIsSound(),
+    TradeTemplateIsSound(),
+    LayoutIsSound(),
     EmbeddedExportRoundingGap(),
     TakeoffQuantityWithoutDrawingRevision(),
     PositionOnSupersededDrawing(),

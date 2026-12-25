@@ -8,10 +8,14 @@ import { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import type { DxfEntity, DwgAnnotation } from '../api';
+import { drawGhostShapes, hitGhostShape } from '@/features/erp-chat/DocumentChat/ghostShapes';
+import type { PreviewShape } from '@/features/erp-chat/DocumentChat/types';
 import type { ViewportState, Extents } from '../lib/viewport';
 import {
+  fitExtents,
   computeExtents,
   zoomToFit,
+  formatZoomPercent,
   applyZoom,
   applyPan,
   screenToWorld,
@@ -19,6 +23,9 @@ import {
 } from '../lib/viewport';
 import { layoutNames, renderEntities, sceneEntities } from '../lib/dxf-renderer';
 import type { BlockDefs } from '../lib/blocks';
+import { drawRegionOutline } from '@/features/erp-chat/DocumentChat/regionOutline';
+import { RegionSelectOverlay } from '@/features/erp-chat/DocumentChat/RegionSelectOverlay';
+import { clientPolygonToWorld } from '../lib/region-select';
 import { expandBlockReferences } from '../lib/blocks';
 import type { TextDisplayState } from '../lib/text-display-store';
 import { renderAnnotations } from './AnnotationOverlay';
@@ -26,6 +33,7 @@ import type { DwgTool } from './ToolPalette';
 import {
   calculateDistance,
   calculateArea,
+  rectangleArea,
   pointToSegmentDistance,
   pointInPolygon,
   getSegmentLengths,
@@ -178,6 +186,20 @@ interface Props {
   /** Draw lines at their authored weight (DXF 370) rather than all at 1 px.
    *  Display only, like `textDisplay`. Omitted = shown. */
   showLineWeights?: boolean;
+  /** Chat proposals waiting for a decision, in world units: drawn dashed in their confidence colour. */
+  ghostShapes?: readonly PreviewShape[];
+  /** `actionId:shapeId` of the ghost picked in the chat; drawn heavier. */
+  focusedGhostKey?: string | null;
+  /** A click on a ghost in select mode picks it instead of the entity under it. */
+  onGhostClick?: (shape: PreviewShape) => void;
+  /** Entities an answer is about (highlight_entities): lit up without changing the selection. */
+  highlightEntityIds?: ReadonlySet<string>;
+  /** Chat area selection waiting for a drag; the viewer draws the overlay and reports the outline in world units. */
+  regionMode?: 'rect' | 'lasso' | null;
+  onRegionSelected?: (worldPoints: { x: number; y: number }[], mode: 'rect' | 'lasso') => void;
+  onRegionCancel?: () => void;
+  /** Outline of the area the chat is about, in world units; display only. */
+  regionOutline?: readonly { x: number; y: number }[] | null;
 }
 
 export function DxfViewer({
@@ -204,7 +226,23 @@ export function DxfViewer({
   focusTarget,
   textDisplay,
   showLineWeights = true,
+  ghostShapes,
+  focusedGhostKey,
+  onGhostClick,
+  highlightEntityIds,
+  regionMode,
+  onRegionSelected,
+  onRegionCancel,
+  regionOutline,
 }: Props) {
+  const regionOutlineRef = useRef(regionOutline);
+  regionOutlineRef.current = regionOutline;
+  const ghostShapesRef = useRef(ghostShapes);
+  ghostShapesRef.current = ghostShapes;
+  const focusedGhostKeyRef = useRef(focusedGhostKey);
+  focusedGhostKeyRef.current = focusedGhostKey;
+  const highlightEntityIdsRef = useRef(highlightEntityIds);
+  highlightEntityIdsRef.current = highlightEntityIds;
   const drawingScaleRef = useRef(drawingScale);
   drawingScaleRef.current = drawingScale;
   // Read inside the draw loop rather than closed over, so a toggle lands on the
@@ -262,6 +300,8 @@ export function DxfViewer({
   const [isPanning, setIsPanning] = useState(false);
   /** Last computed drawing extents — kept to re-fit on resize. */
   const extentsRef = useRef<Extents | null>(null);
+  /** Every entity's box, for "Fit all"; null while it equals the fit box. */
+  const allExtentsRef = useRef<Extents | null>(null);
   /** Whether the viewport has been fitted at least once (prevents redundant fits). */
   const fittedRef = useRef(false);
 
@@ -408,8 +448,12 @@ export function DxfViewer({
     // first sheet is wrong about the other one's position; framing the union
     // is wrong about everything.
     const sheets = layoutNames(drawn);
-    const ext = computeExtents(sheets.length > 1 ? sceneEntities(drawn, sheets, null) : drawn);
+    const scene = sheets.length > 1 ? sceneEntities(drawn, sheets, null) : drawn;
+    const ext = fitExtents(scene);
     extentsRef.current = ext;
+    const all = computeExtents(scene);
+    const same = all.minX === ext.minX && all.minY === ext.minY && all.maxX === ext.maxX && all.maxY === ext.maxY;
+    allExtentsRef.current = same ? null : all;
     // Fit immediately if the container already has a known size
     const container = containerRef.current;
     if (container) {
@@ -535,7 +579,7 @@ export function DxfViewer({
       }
       const zoom = zoomReadoutRef.current;
       if (zoom) {
-        const text = `${Math.round(vpRef.current.scale * 100)}%`;
+        const text = formatZoomPercent(vpRef.current.scale);
         if (zoom.textContent !== text) zoom.textContent = text;
       }
     };
@@ -644,6 +688,11 @@ export function DxfViewer({
       if (selectedIds.size > 1) {
         renderMultiSelectionHalos(ctx, visibleEntities, vp, selectedIds, primarySelId);
       }
+      // Objects the chat is talking about, in a colour of their own so the selection stays readable.
+      const lit = highlightEntityIdsRef.current;
+      if (lit && lit.size > 0) {
+        renderMultiSelectionHalos(ctx, visibleEntities, vp, lit as Set<string>, null, CHAT_HIGHLIGHT);
+      }
 
       renderAnnotations(
         ctx,
@@ -653,6 +702,17 @@ export function DxfViewer({
         drawingScaleRef.current,
         calibrationRef.current ?? undefined,
       );
+
+      drawRegionOutline(ctx, regionOutlineRef.current, { toScreen: (p) => worldToScreen(p.x, p.y, vp), dpr: 1 });
+
+      const ghosts = ghostShapesRef.current;
+      if (ghosts && ghosts.length > 0) {
+        drawGhostShapes(ctx, ghosts, {
+          toScreen: (p) => worldToScreen(p.x, p.y, vp),
+          dpr: 1,
+          focusedKey: focusedGhostKeyRef.current,
+        });
+      }
 
       // Find-text highlights: faint box around every match, emphasized box for
       // the active match. World boxes → screen via the live viewport (Y flips,
@@ -968,6 +1028,14 @@ export function DxfViewer({
         // Ranked hit-test (RFC 11 §4.2): build candidate list, score, cycle.
         const world = screenToWorld(sx, sy, vpRef.current);
         const tolerance = 10 / vpRef.current.scale;
+        const ghostHit =
+          onGhostClick && ghostShapesRef.current?.length
+            ? hitGhostShape(ghostShapesRef.current, world, tolerance)
+            : null;
+        if (ghostHit && onGhostClick) {
+          onGhostClick(ghostHit);
+          return;
+        }
         const hidden = hiddenEntityIdsRef.current;
 
         const candidates = collectHitCandidates(
@@ -1064,6 +1132,10 @@ export function DxfViewer({
           payload.measurement_value = calculateDistance(pts[0]!, pts[1]!);
           payload.measurement_unit = 'm';
         }
+        if (activeTool === 'rectangle') {
+          payload.measurement_value = rectangleArea(pts[0]!, pts[1]!);
+          payload.measurement_unit = 'm\u00B2';
+        }
         if (activeTool === 'circle') {
           // Circle: pts[0] is center, pts[1] is on the circumference.
           const r = calculateDistance(pts[0]!, pts[1]!);
@@ -1094,7 +1166,7 @@ export function DxfViewer({
         drawPointsRef.current = [];
       }
     },
-    [activeTool, entities, visibleLayers, onSelectEntity, onSelectAnnotation, onAnnotationCreated, onCalibrationPoint],
+    [activeTool, entities, visibleLayers, onSelectEntity, onSelectAnnotation, onAnnotationCreated, onCalibrationPoint, onGhostClick],
   );
 
   // Mouse move (pan + rubber band tracking + snap hover test)
@@ -1215,10 +1287,10 @@ export function DxfViewer({
     }
   }, [activeTool, onAnnotationCreated]);
 
-  /** Reset viewport to fit all drawing content. */
-  const handleFitAll = useCallback(() => {
+  /** Reset viewport to the drawing, or with `everything` to every entity including strays. */
+  const handleFitAll = useCallback((everything = false) => {
     const container = containerRef.current;
-    const ext = extentsRef.current;
+    const ext = (everything ? allExtentsRef.current : null) ?? extentsRef.current;
     if (!container || !ext) return;
     const rect = container.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
@@ -1264,6 +1336,16 @@ export function DxfViewer({
         onContextMenu={handleContextMenu}
         className="h-full w-full"
       />
+      {regionMode && (
+        <RegionSelectOverlay
+          mode={regionMode}
+          onCancel={() => onRegionCancel?.()}
+          onDone={(pts, mode) => {
+            const rect = canvasRef.current?.getBoundingClientRect();
+            if (rect) onRegionSelected?.(clientPolygonToWorld(pts, rect, vpRef.current), mode);
+          }}
+        />
+      )}
       {/* Text pin floating popup */}
       {textPinPopup && (
         <TextPinPopup
@@ -1302,22 +1384,41 @@ export function DxfViewer({
             className="h-8 px-2.5 rounded-lg bg-black/50 text-white/60 text-2xs
                        font-mono flex items-center border border-white/10 select-none"
           >
-            {Math.round(vpRef.current.scale * 100)}%
+            {formatZoomPercent(vpRef.current.scale)}
           </span>
           <button
-            onClick={handleFitAll}
+            onClick={() => handleFitAll()}
             className="h-8 px-2.5 rounded-lg
                        bg-black/50 hover:bg-black/70
                        text-white/80 hover:text-white text-xs font-medium
                        flex items-center gap-1.5 transition-colors
                        border border-white/10"
-            title={t('dwg_takeoff.fit_all', { defaultValue: 'Fit to drawing bounds' })}
+            title={
+              allExtentsRef.current
+                ? t('drawing_compare.zoom_fit', { defaultValue: 'Fit to view' })
+                : t('dwg_takeoff.fit_all', { defaultValue: 'Fit to drawing bounds' })
+            }
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
             </svg>
             {t('dwg_takeoff.fit', { defaultValue: 'Fit' })}
           </button>
+          {/* Shown only when strays were left out of the fit: frames them too. */}
+          {allExtentsRef.current && (
+            <button
+              onClick={() => handleFitAll(true)}
+              data-testid="dwg-fit-everything"
+              className="h-8 px-2.5 rounded-lg
+                         bg-black/50 hover:bg-black/70
+                         text-white/80 hover:text-white text-xs font-medium
+                         flex items-center transition-colors
+                         border border-white/10"
+              title={t('dwg_takeoff.fit_all', { defaultValue: 'Fit to drawing bounds' })}
+            >
+              {t('bim.zoom_fit', { defaultValue: 'Fit all' })}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -1853,17 +1954,21 @@ export function collectHitCandidates(
  * `renderEntities`). A cheap visual cue that the extra entities are
  * part of the same multi-select group.
  */
+const SELECTION_HALO = { stroke: 'rgba(245, 158, 11, 0.9)', glow: 'rgba(245, 158, 11, 0.45)' };
+const CHAT_HIGHLIGHT = { stroke: 'rgba(6, 182, 212, 0.95)', glow: 'rgba(6, 182, 212, 0.5)' };
+
 function renderMultiSelectionHalos(
   ctx: CanvasRenderingContext2D,
   entities: DxfEntity[],
   vp: ViewportState,
   selectedIds: Set<string>,
   primaryId: string | null,
+  colors: { stroke: string; glow: string } = SELECTION_HALO,
 ): void {
   ctx.save();
-  ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+  ctx.strokeStyle = colors.stroke;
   ctx.lineWidth = 2;
-  ctx.shadowColor = 'rgba(245, 158, 11, 0.45)';
+  ctx.shadowColor = colors.glow;
   ctx.shadowBlur = 6;
 
   for (const ent of entities) {

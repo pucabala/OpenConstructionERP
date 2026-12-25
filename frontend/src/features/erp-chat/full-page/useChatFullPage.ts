@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { aiApi, type AISettings } from '@/features/ai/api';
+import { activeProviderLabel } from '@/features/ai/activeProvider';
 import { hasLlmKey } from '@/features/ai-estimator/useAiReadiness';
 import { uuid } from '@/shared/lib/browser';
 import {
@@ -15,6 +16,14 @@ import {
 import { isProposalTool } from '../toolLabels';
 import { toolCallsFromPersisted, type PersistedChatMessage } from '../transcript';
 import type { ChatMessage, ChatSession, DataPanelEntry, ToolCallInfo } from '../types';
+import {
+  chatBadFormatMessage,
+  chatHttpErrorMessage,
+  chatLanguageHeaders,
+  chatServerErrorMessage,
+  chatStreamFailureMessage,
+  readWithIdleTimeout,
+} from '../streamErrors';
 import { assistantActionIds } from '@/shared/lib/actions/askAi';
 import { useModuleStore } from '@/stores/useModuleStore';
 
@@ -39,6 +48,13 @@ const DEFAULT_SUGGESTIONS = [
   ['chat.suggestion.costs', 'Search CWICR database'],
 ] as const;
 
+const ADVISOR_SUGGESTIONS = [
+  ['ai.advisor_q1', 'What is the average cost per m² of plaster?'],
+  ['ai.advisor_q2', 'Compare concrete prices by region'],
+  ['ai.advisor_q3', 'Suggest cheaper alternatives for steel'],
+  ['ai.advisor_q4', 'What are typical labor rates for electricians?'],
+] as const;
+
 function uid(): string {
   return uuid();
 }
@@ -51,6 +67,9 @@ export interface UseChatFullPageReturn {
   dataPanelEntries: DataPanelEntry[];
   activePanelIndex: number;
   aiConfigured: boolean | null; // null = still loading
+  /** Display name of the provider that answers, "" when unknown. */
+  aiProvider: string;
+  recheckAi: () => void;
   sessions: ChatSession[];
   /** How many sessions the caller has, as the server counts them. The route
    *  serves a hardcoded 20 and takes no offset, so this is how the sidebar
@@ -119,7 +138,11 @@ function panelEntriesFromMessages(rows: PersistedMessage[]): DataPanelEntry[] {
   return entries;
 }
 
-export function useChatFullPage(): UseChatFullPageReturn {
+/** `advisor` opens the chat for cost questions, optionally pinned to one price region. */
+export function useChatFullPage({ advisor }: { advisor?: { region: string } } = {}): UseChatFullPageReturn {
+  const advisorRef = useRef(advisor);
+  advisorRef.current = advisor;
+  const [aiProvider, setAiProvider] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -137,10 +160,12 @@ export function useChatFullPage(): UseChatFullPageReturn {
   const activeProjectId = useProjectContextStore((s) => s.activeProjectId);
   const { t, i18n } = useTranslation();
   const suggestions = showSuggestions
-    ? DEFAULT_SUGGESTIONS.map(([key, defaultValue]) => t(key, { defaultValue }))
+    ? (advisor ? ADVISOR_SUGGESTIONS : DEFAULT_SUGGESTIONS).map(([key, defaultValue]) => t(key, { defaultValue }))
     : [];
 
-  // Check if any AI provider is configured
+  // Check if any AI provider is configured; the banner can ask again after a failure.
+  const [aiCheck, setAiCheck] = useState(0);
+  const recheckAi = useCallback(() => setAiCheck((n) => n + 1), []);
   useEffect(() => {
     let cancelled = false;
     aiApi
@@ -153,6 +178,7 @@ export function useChatFullPage(): UseChatFullPageReturn {
         const ready =
           typeof settings.ai_ready === 'boolean' ? settings.ai_ready : hasLlmKey(settings);
         setAiConfigured(ready);
+        setAiProvider(activeProviderLabel(settings));
       })
       .catch(() => {
         if (!cancelled) setAiConfigured(false);
@@ -160,7 +186,7 @@ export function useChatFullPage(): UseChatFullPageReturn {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [aiCheck]);
 
   const refreshSessions = useCallback(async () => {
     setSessionsLoading(true);
@@ -326,6 +352,7 @@ export function useChatFullPage(): UseChatFullPageReturn {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
+              ...chatLanguageHeaders(),
               ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
             body: JSON.stringify({
@@ -339,17 +366,22 @@ export function useChatFullPage(): UseChatFullPageReturn {
                 route: window.location.pathname,
                 project_id: activeProjectId ?? null,
                 actions: assistantActionIds(useModuleStore.getState().isModuleEnabled),
+                ...(advisorRef.current
+                  ? {
+                      module: 'cost_advisor',
+                      ...(advisorRef.current.region ? { state: { price_region: advisorRef.current.region } } : {}),
+                    }
+                  : {}),
               },
             }),
             signal: controller.signal,
           });
 
           if (!response.ok) {
-            const errText = await response.text().catch(() => 'Unknown error');
+            const errText = await response.text().catch(() => '');
+            const errorText = chatHttpErrorMessage(response.status, errText);
             setMessages((prev) =>
-              prev.map((m) =>
-                m.id === aiMsgId ? { ...m, content: `Error: ${response.status} - ${errText}` } : m,
-              ),
+              prev.map((m) => (m.id === aiMsgId ? { ...m, errorText, lastUserPrompt: trimmed } : m)),
             );
             setIsStreaming(false);
             return;
@@ -363,9 +395,7 @@ export function useChatFullPage(): UseChatFullPageReturn {
           if (!contentType.includes('text/event-stream')) {
             setMessages((prev) =>
               prev.map((m) =>
-                m.id === aiMsgId
-                  ? { ...m, content: 'Error: unexpected response format from the AI service.' }
-                  : m,
+                m.id === aiMsgId ? { ...m, errorText: chatBadFormatMessage(), lastUserPrompt: trimmed } : m,
               ),
             );
             setIsStreaming(false);
@@ -391,7 +421,7 @@ export function useChatFullPage(): UseChatFullPageReturn {
           const lastToolCallId = { id: '' };
 
           while (true) {
-            const { done, value } = await reader.read();
+            const { done, value } = await readWithIdleTimeout(reader);
             if (done) break;
 
             buffer += decoder.decode(value, { stream: true });
@@ -518,13 +548,14 @@ export function useChatFullPage(): UseChatFullPageReturn {
                 }
 
                 case 'error': {
-                  const errMsg = (payload.message as string | undefined) ?? 'Unknown error';
+                  const errMsg = (payload.message as string | undefined) || chatServerErrorMessage();
                   setMessages((prev) =>
                     prev.map((m) =>
                       m.id === aiMsgId
                         ? {
                             ...m,
-                            content: m.content + `\n\n**Error:** ${errMsg}`,
+                            errorText: errMsg,
+                            lastUserPrompt: trimmed,
                             toolCalls: (m.toolCalls ?? []).map((tc) =>
                               tc.status === 'running'
                                 ? { ...tc, status: 'error' as const, durationMs: Date.now() - tc.startedAt }
@@ -558,13 +589,9 @@ export function useChatFullPage(): UseChatFullPageReturn {
           if (err instanceof DOMException && err.name === 'AbortError') {
             // User-initiated abort
           } else {
-            const errorMsg = err instanceof Error ? err.message : 'Connection failed';
+            const errorText = chatStreamFailureMessage(err);
             setMessages((prev) =>
-              prev.map((m) =>
-                m.id === aiMsgId
-                  ? { ...m, content: m.content || `Error: ${errorMsg}` }
-                  : m,
-              ),
+              prev.map((m) => (m.id === aiMsgId ? { ...m, errorText, lastUserPrompt: trimmed } : m)),
             );
           }
         } finally {
@@ -606,6 +633,8 @@ export function useChatFullPage(): UseChatFullPageReturn {
     dataPanelEntries,
     activePanelIndex,
     aiConfigured,
+    aiProvider,
+    recheckAi,
     sessions,
     sessionsTotal,
     sessionsLoading,

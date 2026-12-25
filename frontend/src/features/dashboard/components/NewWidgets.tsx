@@ -25,6 +25,7 @@
  */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useProjectUnits } from '@/shared/hooks/useWeatherUnits';
 import { useNavigate } from 'react-router-dom';
 import {
   FileSpreadsheet,
@@ -43,6 +44,7 @@ import {
 import { Card, CardContent, Button, Skeleton, Badge } from '@/shared/ui';
 import { useDashboardRollupContext } from '../context/DashboardRollupContext';
 import { getNumberLocale } from '@/stores/usePreferencesStore';
+import { fmtFixed, fmtList } from '@/shared/lib/formatters';
 
 /* ── Types ────────────────────────────────────────────────────────────── */
 
@@ -296,8 +298,9 @@ export function TopRisksWidget(_props: { projects?: ProjectRef[] } = {}) {
               <p className="truncate text-sm font-medium text-content-primary">{r.title}</p>
               {r.status && <p className="text-xs text-content-tertiary">{r.status}</p>}
             </div>
-            <Badge variant={r.score > 12 ? 'error' : r.score > 6 ? 'warning' : 'neutral'} size="sm">
-              {t('dashboard.risk_score', { defaultValue: 'Score {{n}}', n: Math.round(r.score) })}
+            {/* Score is probability x severity (1-5), as in the risk register; 3.2 and 2.0 are its critical and high tier bands. */}
+            <Badge variant={r.score >= 3.2 ? 'error' : r.score >= 2 ? 'warning' : 'neutral'} size="sm">
+              {t('dashboard.risk_score', { defaultValue: 'Score {{n}}', n: fmtFixed(r.score, 1) })}
             </Badge>
           </li>
         ))}
@@ -475,6 +478,14 @@ export function BudgetVarianceWidget({ projects }: { projects?: ProjectRef[] }) 
                   {t('finance.forecast')} {fmtMoney(b.outturn ?? b.actual, currency)} /{' '}
                   {fmtMoney(b.planned, currency)}
                 </p>
+                {b.fx_missing && b.fx_missing.length > 0 && (
+                  <p className="text-xs text-semantic-warning">
+                    {t('dashboard.budget_fx_missing', {
+                      defaultValue: 'No exchange rate for {{codes}}: those budget lines are added unconverted.',
+                      codes: fmtList(b.fx_missing),
+                    })}
+                  </p>
+                )}
               </div>
               <Badge variant={b.pct > 20 ? 'error' : 'warning'} size="sm">
                 <TrendingUp size={12} className="mr-1" />
@@ -703,6 +714,8 @@ export function WeatherSiteWidget(_props: { projects?: ProjectRef[] } = {}) {
   const navigate = useNavigate();
   const { isLoading, byWidget } = useDashboardRollupContext();
   const payload = byWidget('weather_site');
+  // The reading belongs to one project; show it in that project's units.
+  const wx = useProjectUnits(payload?.project_id as string | null | undefined);
 
   const title = t('dashboard.layout.w_weather', { defaultValue: 'Weather & Site' });
   const subtitle = t('dashboard.weather_subtitle', {
@@ -731,7 +744,7 @@ export function WeatherSiteWidget(_props: { projects?: ProjectRef[] } = {}) {
     <WidgetCard icon={icon} title={title} subtitle={subtitle}>
       <div className="flex items-center gap-4">
         <div className="text-4xl font-normal tabular-nums">
-          {`${Math.round(payload.temperature_c)}°`}
+          {`${Math.round(Number(wx.number('temperature', payload.temperature_c)))}${wx.label('temperature')}`}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-content-primary truncate">

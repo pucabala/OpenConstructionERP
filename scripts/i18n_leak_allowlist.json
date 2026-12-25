@@ -89,6 +89,11 @@
     "note": "drawing revision label, the letter v plus a number placeholder, identical in every locale including ru",
     "reason_category": "template_placeholder"
   },
+  "menu_studio.title": {
+    "en_value": "Menu Studio",
+    "note": "product name of the menu customisation module, written the same way in every locale",
+    "reason_category": "product_name"
+  },
   "takeoff_viewer.export_csv_short": {
     "en_value": "CSV",
     "note": "file format name on a short export button, identical in every locale including ru",
@@ -624,6 +629,11 @@
     "note": "Peppol business interoperability specification name and version, see einvoice.profile.en16931",
     "reason_category": "standard_code"
   },
+  "einvoice.profile.xrechnung_ubl": {
+    "en_value": "XRechnung 3.0 (UBL)",
+    "note": "German e-invoicing standard name and version plus its syntax in brackets, same shape as einvoice.profile.ubl",
+    "reason_category": "standard_code"
+  },
   "einvoice.profile.ubl": {
     "en_value": "EN 16931 (UBL)",
     "note": "same standard as einvoice.profile.en16931 in the other syntax; both bracket tags are format codes",
@@ -1064,6 +1074,16 @@
     "note": "entirely template variables and an equals sign, no literal word",
     "reason_category": "template_placeholder"
   },
+  "project_files.group_cad": {
+    "en_value": "DWG",
+    "note": "file-format code shown as a group heading, written the same way in every locale",
+    "reason_category": "standard_code"
+  },
+  "project_files.group_pdf": {
+    "en_value": "PDF",
+    "note": "file-format code shown as a group heading, written the same way in every locale",
+    "reason_category": "standard_code"
+  },
   "project_intelligence.forecast.tcpi": {
     "en_value": "TCPI",
     "note": "bare technical/business acronym or initialism",
@@ -1447,6 +1467,11 @@
   "takeoff_viewer.width_unit_px": {
     "en_value": "px",
     "note": "CSS/screen pixel unit, kept literal in every locale left in the leaked set including bg (checked: bg has no attested abbreviated Cyrillic form for pixels, only the full word пиксел elsewhere). ru's пкс is a locale-specific choice not shared by any other Cyrillic locale in this set.",
+    "reason_category": "abbreviation"
+  },
+  "takeoff.io.st_ok": {
+    "en_value": "OK",
+    "note": "status label OK, written the same way in every locale including ru",
     "reason_category": "abbreviation"
   },
   "takt.intro_link_advanced": {
@@ -2194,6 +2219,11 @@
     "note": "name of the DATEV accounting exchange format and provider, identical in every script",
     "reason_category": "product_name"
   },
+  "accountingSync.provider.intacct": {
+    "en_value": "Sage Intacct",
+    "note": "name of the cloud-ledger provider the connector talks to, identical in every script",
+    "reason_category": "product_name"
+  },
   "accountingSync.provider.qbo": {
     "en_value": "QBO",
     "note": "neutral short name of the online-ledger provider connector (the long product name is deliberately not used), identical in every script",
@@ -2613,5 +2643,40 @@
     "en_value": "{{source}}: {{title}}",
     "note": "entirely template variables and punctuation, no literal word to translate",
     "reason_category": "template_placeholder"
+  },
+  "erp_chat.action.option.quantity_kind.volume": {
+    "en_value": "Volume",
+    "note": "the same Latin word as the English in fil, fr, id, it, nl and pt, where it is the ordinary word for the amount of space a body takes up; the other locales spell it differently (de and es Volumen, pl objętość, ru объём, and so on), so the six that match en are six languages sharing the word, not a missing translation",
+    "reason_category": "cognate_loanword"
+  },
+  "plan.tin.pile_volume": {
+    "en_value": "Volume",
+    "note": "the same Latin word as the English in fil, fr, id, it, nl and pt, where it is the ordinary word for the amount of space a body takes up; the other locales spell it differently (de and es Volumen, pl objętość, ru объём, and so on), so the six that match en are six languages sharing the word, not a missing translation",
+    "reason_category": "cognate_loanword"
+  },
+  "takeoff.io.role_volume": {
+    "en_value": "Volume",
+    "note": "the same Latin word as the English in fil, fr, id, it, nl and pt, where it is the ordinary word for the amount of space a body takes up; the other locales spell it differently (de and es Volumen, pl objętość, ru объём, and so on), so the six that match en are six languages sharing the word, not a missing translation",
+    "reason_category": "cognate_loanword"
+  },
+  "carbon.site.co2e_kg": {
+    "en_value": "CO2e (kg)",
+    "note": "gas-equivalent symbol with an SI mass unit in brackets, written the same way in every locale we ship, the same shape as about.third_party_size ({{kb}} kB)",
+    "reason_category": "abbreviation"
+  },
+  "carbon.site.co2e_t": {
+    "en_value": "CO2e (t)",
+    "note": "gas-equivalent symbol with an SI mass unit in brackets, written the same way in every locale we ship, the same shape as about.third_party_size ({{kb}} kB)",
+    "reason_category": "abbreviation"
+  },
+  "takeoff_ai.units_imperial": {
+    "en_value": "SF / LF / CY / EA",
+    "note": "US trade abbreviations for imperial takeoff units (square foot, linear foot, cubic yard, each); kept as printed on US drawings",
+    "reason_category": "abbreviation"
+  },
+  "takeoff_notes.boq": {
+    "en_value": "BOQ",
+    "note": "bill of quantities abbreviation; these locales use BOQ as their own term throughout the bundle, others carry their national abbreviation",
+    "reason_category": "abbreviation"
   }
 }

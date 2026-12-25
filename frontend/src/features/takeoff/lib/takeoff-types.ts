@@ -55,6 +55,8 @@ export interface WallOpening {
   count: number;
 }
 
+export type QuantityBasis = 'area' | 'volume' | 'perimeter';
+
 export interface Measurement {
   id: string;
   type: MeasurementType;
@@ -73,8 +75,16 @@ export interface Measurement {
    *  rehydrating a document. Undefined means the group was never pinned and its
    *  band is derived from first appearance. */
   groupBand?: number;
+  /** Depth in canonical metres. A volume row always has one; an AREA row may
+   *  carry one too (base course, slab, mulch, topsoil) and then also reports a
+   *  volume = area x depth. */
   depth?: number;
   area?: number;
+  /** Closed-boundary perimeter in canonical metres, as the server last derived it. */
+  perimeter?: number;
+  /** Which quantity the row reports and sends to the bill: area, volume or
+   *  perimeter. Undefined = the type's own quantity. */
+  quantityBasis?: QuantityBasis;
   text?: string;
   color?: string;
   width?: number;
@@ -123,6 +133,12 @@ export interface Measurement {
    *  area so net = gross - openings. Stored as a positive gross area. */
   isDeduction?: boolean;
   serverId?: string;
+  /** Rings cut out of an area (RFC 38 R6); the net area subtracts them. */
+  holes?: Point[][];
+  /** Quantity text the drawing prints next to this shape ("375 SF"), when one was found. */
+  drawingAnnotation?: string;
+  /** Server version the row was read at; sent back on PATCH (409 when stale). */
+  version?: number;
   linkedPositionId?: string;
   linkedPositionOrdinal?: string;
   linkedBoqId?: string;
@@ -150,6 +166,7 @@ export type UndoOperation =
       previousMeasurement: Measurement | null;
     }
   | { kind: 'delete_measurement'; measurement: Measurement }
+  | { kind: 'add_measurements'; measurements: Measurement[] }
   | {
       kind: 'change_annotation';
       measurementId: string;

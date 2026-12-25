@@ -14,17 +14,23 @@ import json
 import logging
 import os
 import uuid
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from contextlib import suppress
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from types import SimpleNamespace
 from typing import Any
 
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import get_locale
+from app.core.upload_limits import read_upload_limited
+from app.core.validation.messages import translate
 from app.database import async_session_factory
+from app.modules.boq.link_quantity import LinkedQuantity, plan_linked_quantity, write_linked_quantity
+from app.modules.boq.measurement_link import SOURCE_GROUP, TYPE_UNIT, DrawingMark, MeasurementLinkService
 from app.modules.dwg_takeoff.extents import model_space_extents
 from app.modules.dwg_takeoff.models import (
     DwgAnnotation,
@@ -42,6 +48,7 @@ from app.modules.dwg_takeoff.schemas import (
     DwgAnnotationCreate,
     DwgAnnotationUpdate,
     DwgEntityGroupCreate,
+    GroupBoqLinkRequest,
 )
 
 logger = logging.getLogger(__name__)
@@ -55,6 +62,15 @@ logger = logging.getLogger(__name__)
 # the task here until it finishes prevents that; the done-callback evicts
 # it so the set does not grow unbounded.
 _BACKGROUND_CONVERSION_TASKS: set["asyncio.Task[None]"] = set()
+
+#: Statuses a user may retry from, and the metadata a retry starts over without.
+_RETRYABLE_STATUSES = frozenset({"error", "needs_conversion"})
+_CONVERSION_META_KEYS = frozenset(
+    {"error_code", "converter_error", "conversion_stage", "conversion_progress", "conversion_started_at"}
+)
+
+#: Seconds between two progress writes while a drawing is read.
+_PROGRESS_INTERVAL_S = 2.0
 
 
 def _spawn_dwg_conversion(drawing_id: uuid.UUID, file_path: str) -> "asyncio.Task[None]":
@@ -732,7 +748,85 @@ _PARSE_FAILED_MESSAGE = (
 )
 
 
-def _process_dxf_sync(file_path: str, entities_key: str, thumbnail_key: str) -> dict[str, Any]:
+#: Bytes hashed per read when fingerprinting an upload.
+_HASH_CHUNK = 1 << 20
+
+#: Parse results kept from a finished conversion, so the same file uploaded again is not converted again.
+_CACHE_RESULT_FIELDS = ("layers", "extents", "units", "xrefs", "entity_count")
+
+
+def file_sha256(path: str) -> str:
+    """Hex SHA-256 of a file, read in chunks so a large drawing never sits in memory."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(_HASH_CHUNK):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _cache_dir(content_hash: str) -> str:
+    return os.path.join(_get_entities_dir(), "_by_hash", content_hash[:2], content_hash)
+
+
+def _link_or_copy(src: str, dst: str) -> None:
+    import shutil
+
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with suppress(FileNotFoundError):
+        os.remove(dst)
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copyfile(src, dst)
+
+
+def store_parse_cache(content_hash: str, result: dict[str, Any], entities_key: str, thumbnail_key: str) -> None:
+    """Keep a finished parse under the file's hash. Entities and thumbnail are hard links, not copies."""
+    folder = _cache_dir(content_hash)
+    entities_src = os.path.join(_get_entities_dir(), entities_key)
+    thumb_src = os.path.join(_dwg_data_base(), "dwg_thumbnails", thumbnail_key)
+    if not os.path.isfile(entities_src):
+        return
+    _link_or_copy(entities_src, os.path.join(folder, "entities.json"))
+    if os.path.isfile(thumb_src):
+        _link_or_copy(thumb_src, os.path.join(folder, "thumbnail.svg"))
+    meta = {k: result.get(k) for k in _CACHE_RESULT_FIELDS}
+    tmp = os.path.join(folder, "result.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(meta, f)
+    os.replace(tmp, os.path.join(folder, "result.json"))
+
+
+def load_parse_cache(content_hash: str, entities_key: str, thumbnail_key: str) -> dict[str, Any] | None:
+    """Restore a cached parse into this drawing's keys, or None when the file was never parsed whole."""
+    folder = _cache_dir(content_hash)
+    result_path = os.path.join(folder, "result.json")
+    entities_path = os.path.join(folder, "entities.json")
+    if not (os.path.isfile(result_path) and os.path.isfile(entities_path)):
+        return None
+    try:
+        with open(result_path, encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(meta, dict) or not isinstance(meta.get("layers"), list):
+        return None
+    _link_or_copy(entities_path, os.path.join(_get_entities_dir(), entities_key))
+    thumb_cached = os.path.join(folder, "thumbnail.svg")
+    if os.path.isfile(thumb_cached):
+        _link_or_copy(thumb_cached, os.path.join(_dwg_data_base(), "dwg_thumbnails", thumbnail_key))
+    meta["layers"] = [dict(layer) for layer in meta["layers"] if isinstance(layer, dict)]
+    return meta
+
+
+def _process_dxf_sync(
+    file_path: str,
+    entities_key: str,
+    thumbnail_key: str,
+    progress: Callable[[int, int], None] | None = None,
+) -> dict[str, Any]:
     """Synchronous DXF processing - runs in a thread via asyncio.to_thread.
 
     Parses the DXF file, saves entities JSON, and generates SVG thumbnail.
@@ -745,11 +839,14 @@ def _process_dxf_sync(file_path: str, entities_key: str, thumbnail_key: str) -> 
         svg_thumbnail_from_entities,
     )
 
-    result = parse_dxf(file_path)
+    result = parse_dxf(file_path, progress)
 
     # Save entities JSON to disk
     entities_path = os.path.join(_get_entities_dir(), entities_key)
     os.makedirs(os.path.dirname(entities_path), exist_ok=True)
+    # Unlink first: the old file may be a hard link into the parse cache.
+    with suppress(FileNotFoundError):
+        os.remove(entities_path)
     with open(entities_path, "w", encoding="utf-8") as f:
         json.dump(result["entities"], f)
 
@@ -761,6 +858,8 @@ def _process_dxf_sync(file_path: str, entities_key: str, thumbnail_key: str) -> 
     thumb_dir = os.path.join(_dwg_data_base(), "dwg_thumbnails")
     thumb_path = os.path.join(thumb_dir, thumbnail_key)
     os.makedirs(os.path.dirname(thumb_path), exist_ok=True)
+    with suppress(FileNotFoundError):
+        os.remove(thumb_path)
     with open(thumb_path, "w", encoding="utf-8") as f:
         f.write(svg_content)
 
@@ -986,6 +1085,10 @@ def _build_revision_narrative(
     )
 
 
+# Drawn marks whose value is a length (1) or an area (2) in raw drawing units.
+_MEASURE_POWER = {"distance": 1, "line": 1, "polyline": 1, "area": 2, "circle": 2, "rectangle": 2}
+
+
 class DwgTakeoffService:
     """Business logic for DWG drawings, versions, and annotations."""
 
@@ -1021,7 +1124,7 @@ class DwgTakeoffService:
             )
 
         file_format = ext.lstrip(".")
-        content = await file.read()
+        content = await read_upload_limited(file, "model", what="Drawing")
         size_bytes = len(content)
 
         # Magic-byte validation - reject renamed PDFs/ZIPs/images BEFORE
@@ -1174,7 +1277,7 @@ class DwgTakeoffService:
             )
 
         file_format = ext.lstrip(".")
-        content = await file.read()
+        content = await read_upload_limited(file, "model", what="Drawing")
         size_bytes = len(content)
 
         # Same magic-byte gate as the direct upload path - reject a renamed
@@ -1460,8 +1563,19 @@ class DwgTakeoffService:
                 return item
         return None
 
-    async def _process_drawing(self, drawing_id: uuid.UUID, file_path: str) -> None:
-        """Process a DXF file: parse layers/entities, generate thumbnail."""
+    async def _process_drawing(
+        self,
+        drawing_id: uuid.UUID,
+        file_path: str,
+        *,
+        content_hash: str | None = None,
+        cached: dict[str, Any] | None = None,
+    ) -> None:
+        """Process a DXF file: parse layers/entities, generate thumbnail.
+
+        ``cached`` is a parse already restored from the cache (no parse runs);
+        ``content_hash`` stores a fresh parse under that hash for the next upload.
+        """
         await self.drawing_repo.update_fields(drawing_id, status="processing")
         # Release the row lock before the parse: the heartbeat writes to this row
         # from its own session and would block for the whole parse, so a long one
@@ -1473,7 +1587,18 @@ class DwgTakeoffService:
         thumbnail_key = f"{drawing_id}/thumbnail.svg"
 
         try:
-            result = await asyncio.to_thread(_process_dxf_sync, file_path, entities_key, thumbnail_key)
+            if cached is not None:
+                result = cached
+            else:
+                result = await self._parse_with_progress(drawing_id, file_path, entities_key, thumbnail_key)
+                if content_hash:
+                    try:
+                        await asyncio.to_thread(store_parse_cache, content_hash, result, entities_key, thumbnail_key)
+                    except OSError:
+                        logger.warning("Parse cache not written for drawing %s", drawing_id, exc_info=True)
+
+            await self._set_conversion_stage(drawing_id, "building_layers")
+            await self.session.commit()
 
             # Create drawing version
             version_number = await self.version_repo.get_next_version_number(drawing_id)
@@ -1540,6 +1665,39 @@ class DwgTakeoffService:
             await self._mark_failed(drawing_id, "parse_failed", _PARSE_FAILED_MESSAGE)
             logger.exception("Failed to process drawing %s: %s", drawing_id, exc)
 
+    async def _parse_with_progress(
+        self, drawing_id: uuid.UUID, file_path: str, entities_key: str, thumbnail_key: str
+    ) -> dict[str, Any]:
+        """Parse in a worker thread and publish entities read / total while it runs."""
+        state: dict[str, int] = {}
+
+        def report(done: int, total: int) -> None:
+            state["done"] = done
+            state["total"] = total
+
+        task = asyncio.ensure_future(
+            asyncio.to_thread(_process_dxf_sync, file_path, entities_key, thumbnail_key, report)
+        )
+        published: tuple[int, int] | None = None
+        while not task.done():
+            await asyncio.wait({task}, timeout=_PROGRESS_INTERVAL_S)
+            current = (state.get("done", 0), state.get("total", 0))
+            if current != published and current[1] > 0:
+                published = current
+                with suppress(Exception):
+                    await self._set_progress(drawing_id, *current)
+        return task.result()
+
+    async def _set_progress(self, drawing_id: uuid.UUID, done: int, total: int) -> None:
+        """Record ``entities read / total`` of the running stage for the progress card."""
+        drawing = await self.drawing_repo.get_by_id(drawing_id)
+        if drawing is None:
+            return
+        meta = dict(drawing.metadata_ or {})
+        meta["conversion_progress"] = {"done": int(done), "total": int(total)}
+        await self.drawing_repo.update_fields(drawing_id, metadata_=meta)
+        await self.session.commit()
+
     async def _set_error_code(self, drawing_id: uuid.UUID, code: str | None) -> None:
         """Record (or clear) the stable failure code the page translates."""
         drawing = await self.drawing_repo.get_by_id(drawing_id)
@@ -1561,10 +1719,46 @@ class DwgTakeoffService:
             return
         meta = dict(drawing.metadata_ or {})
         meta["conversion_stage"] = stage
+        meta.pop("conversion_progress", None)
         if begin:
             meta["conversion_started_at"] = datetime.now(UTC).isoformat()
             meta["conversion_timeout_s"] = _dwg_convert_timeout_s()
         await self.drawing_repo.update_fields(drawing_id, metadata_=meta)
+
+    async def retry_conversion(self, drawing_id: uuid.UUID) -> DwgDrawing:
+        """Run the conversion again from the stored file after a failed or interrupted one.
+
+        Only a drawing that ended in ``error`` (or was left at ``processing`` or
+        ``uploaded`` by a dead task) can be retried; the stored file must still
+        exist. The row goes back to ``uploaded`` with the stage, progress and
+        error details cleared, then the same pipeline an upload uses runs.
+        """
+        drawing, _version, view_status, _err = await self.get_drawing_with_view_status(drawing_id)
+        if view_status not in _RETRYABLE_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=translate("errors.dwg_drawing_not_retryable", locale=get_locale()),
+            )
+        if not await asyncio.to_thread(os.path.isfile, drawing.file_path):
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail=translate("errors.dwg_stored_file_missing", locale=get_locale()),
+            )
+        meta = {k: v for k, v in (drawing.metadata_ or {}).items() if k not in _CONVERSION_META_KEYS}
+        await self.drawing_repo.update_fields(
+            drawing_id,
+            status="uploaded",
+            error_message=None,
+            conversion_heartbeat_at=None,
+            metadata_=meta,
+        )
+        await self.session.commit()
+        if drawing.file_format == "dwg":
+            _spawn_dwg_conversion(drawing_id, drawing.file_path)
+        else:
+            await self._process_drawing(drawing_id, drawing.file_path)
+        await self.session.refresh(drawing)
+        return drawing
 
     async def _set_converter_error(self, drawing_id: uuid.UUID, error: dict[str, Any] | None) -> None:
         """Keep the converter's own code and messages (never its ``detail``) for the page to show."""
@@ -1620,6 +1814,23 @@ class DwgTakeoffService:
                 f"format. Re-save it in DWG 2010 (R18) format or "
                 f"newer from your CAD application and upload again.",
             )
+            return
+
+        # The same file converted before: reuse that parse instead of running the
+        # converter again (it dominates the wait, minutes on a small server).
+        content_hash: str | None = None
+        try:
+            content_hash = await asyncio.to_thread(file_sha256, file_path)
+            cached = await asyncio.to_thread(
+                load_parse_cache, content_hash, f"{drawing_id}/entities.json", f"{drawing_id}/thumbnail.svg"
+            )
+        except OSError:
+            cached = None
+        if cached is not None:
+            logger.info("DWG %s restored from the parse cache", drawing_id)
+            await self._set_conversion_stage(drawing_id, "reading_entities", begin=True)
+            await self.session.commit()
+            await self._process_drawing(drawing_id, file_path, cached=cached)
             return
 
         try:
@@ -1704,6 +1915,7 @@ class DwgTakeoffService:
                     _Path(file_path),
                     work_dir,
                     timeout=convert_timeout_s,
+                    dxf_only=True,
                 )
             except subprocess.TimeoutExpired:
                 await self._mark_failed(
@@ -1757,7 +1969,7 @@ class DwgTakeoffService:
 
             logger.info("DWG converted via DDC: %s (%s)", drawing_id, run.status)
             await self._set_conversion_stage(drawing_id, "reading_entities")
-            await self._process_drawing(drawing_id, str(dxf_path))
+            await self._process_drawing(drawing_id, str(dxf_path), content_hash=content_hash)
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -1944,8 +2156,17 @@ class DwgTakeoffService:
             scale_denominator=scale_denominator,
             scale_mode=scale_mode,
         )
+        # Every drawn mark of the sheet now measures something else.
+        await self._resync_positions(await self._positions_of(drawing_id))
         await self.session.refresh(drawing)
         return drawing
+
+    async def _positions_of(self, drawing_id: uuid.UUID) -> list[str]:
+        """BOQ positions that marks of the drawing are linked to."""
+        stmt = select(DwgAnnotation.linked_boq_position_id).where(
+            DwgAnnotation.drawing_id == drawing_id, DwgAnnotation.linked_boq_position_id.is_not(None)
+        )
+        return list((await self.session.execute(stmt.distinct())).scalars())
 
     async def delete_drawing(self, drawing_id: uuid.UUID) -> None:
         """Delete a drawing and all associated files (upload, entities, thumbnails)."""
@@ -1988,7 +2209,9 @@ class DwgTakeoffService:
                 except OSError:
                     logger.warning("Could not delete thumbnail file: %s", thumb_path)
 
+        positions = await self._positions_of(drawing_id)
         await self.drawing_repo.delete(drawing_id)
+        await self._resync_positions(positions)
         logger.info("Drawing deleted: %s", drawing_id)
 
     # ── Drawing version & entities ──────────────────────────────────────
@@ -2680,6 +2903,8 @@ class DwgTakeoffService:
         """Create a new annotation on a drawing."""
         # Verify drawing exists
         await self.get_drawing(data.drawing_id)
+        if data.linked_boq_position_id:
+            await self._assert_position_in_project(data.linked_boq_position_id, data.project_id)
 
         item = DwgAnnotation(
             project_id=data.project_id,
@@ -2701,7 +2926,12 @@ class DwgTakeoffService:
             created_by=user_id,
             metadata_=data.metadata,
         )
+        if data.linked_boq_position_id:
+            await self._plan_push(data.linked_boq_position_id, item)
         item = await self.annotation_repo.create(item)
+        if data.linked_boq_position_id:
+            await self._resync_positions([data.linked_boq_position_id], only_followed=True)
+            await self.session.refresh(item)
         logger.info(
             "Annotation created: %s type=%s drawing=%s",
             item.id,
@@ -2750,8 +2980,31 @@ class DwgTakeoffService:
 
         if not fields:
             return item
+        if fields.get("linked_boq_position_id"):
+            await self._assert_position_in_project(fields["linked_boq_position_id"], item.project_id)
+            if str(fields["linked_boq_position_id"]) != str(item.linked_boq_position_id or ""):
+                # A new link follows the unit rule, judged on the annotation as this patch leaves it.
+                read = (
+                    "id",
+                    "project_id",
+                    "drawing_id",
+                    "annotation_type",
+                    "measurement_value",
+                    "measurement_unit",
+                    "scale_override",
+                )
+                patched = SimpleNamespace(**{name: fields.get(name, getattr(item, name)) for name in read})
+                await self._plan_push(fields["linked_boq_position_id"], patched)
 
+        previous_link = item.linked_boq_position_id
         await self.annotation_repo.update_fields(annotation_id, **fields)
+        await self.session.refresh(item)
+        link = item.linked_boq_position_id
+        if link != previous_link:
+            await self._resync_positions([previous_link])
+            await self._resync_positions([link], only_followed=True)
+        elif fields.keys() & {"annotation_type", "measurement_value", "measurement_unit", "scale_override"}:
+            await self._resync_positions([link])
         await self.session.refresh(item)
 
         logger.info("Annotation updated: %s (fields=%s)", annotation_id, list(fields.keys()))
@@ -2759,8 +3012,9 @@ class DwgTakeoffService:
 
     async def delete_annotation(self, annotation_id: uuid.UUID) -> None:
         """Delete an annotation."""
-        await self.get_annotation(annotation_id)  # Raises 404 if not found
+        linked = (await self.get_annotation(annotation_id)).linked_boq_position_id  # Raises 404 if not found
         await self.annotation_repo.delete(annotation_id)
+        await self._resync_positions([linked])
         logger.info("Annotation deleted: %s", annotation_id)
 
     async def link_annotation_to_boq(
@@ -2773,9 +3027,10 @@ class DwgTakeoffService:
         """Link an annotation to a BOQ position.
 
         Estimation-cluster wave (2026-05-28) - opt-in ``push_quantity``.
-        When true, the annotation's measured value is copied into the
-        target BOQ position's ``quantity`` and the position total is
-        recomputed. An annotation with no usable value is a no-op.
+        When true, the sum of everything linked to the target BOQ position, this
+        annotation included, is written to its ``quantity`` in the position's unit
+        and the position total is recomputed; units that measure different things
+        raise 422 and nothing is linked. An annotation with no usable value is a no-op.
         """
         item = await self.get_annotation(annotation_id)
 
@@ -2793,15 +3048,40 @@ class DwgTakeoffService:
             from app.modules.boq.service import BOQService
 
             await BOQService(self.session)._ensure_boq_writable(boq.id)  # noqa: SLF001 - the BOQ lock guard
+        # A quantity the position cannot hold is refused before the link exists, pushed or not.
+        await self._plan_push(position_id, item, total=push_quantity)
 
+        previous_link = item.linked_boq_position_id
         await self.annotation_repo.update_fields(annotation_id, linked_boq_position_id=position_id)
+        if previous_link and str(previous_link) != str(position_id):
+            await self._resync_positions([previous_link])
         await self.session.refresh(item)
 
         logger.info("Annotation %s linked to BOQ position %s", annotation_id, position_id)
 
+        before = await self._position_quantity(position_id)
         if push_quantity:
             await self._push_quantity_to_position(position_id, item)
+        # The figure later syncs compare against to tell a hand edit apart.
+        await self._record_baseline(position_id, item, before)
+        # The BOQ write expires ``item``; the router serializes it synchronously.
+        await self.session.refresh(item)
         return item
+
+    async def _position_quantity(self, position_id: str) -> str:
+        from app.modules.boq.models import Position
+
+        position = await self.session.get(Position, uuid.UUID(str(position_id)))
+        return "0" if position is None else str(position.quantity)
+
+    async def _record_baseline(self, position_id: str, source_row: Any, before: str, **extra: str) -> None:
+        await MeasurementLinkService(self.session).record_link(
+            uuid.UUID(str(position_id)), source_row, old_quantity=before, **extra
+        )
+
+    async def _resync_positions(self, position_ids: list[str | None], *, only_followed: bool = False) -> None:
+        """Bring positions back to the sum of the marks and measurements still linked to them."""
+        await MeasurementLinkService(self.session).resync(position_ids, only_followed=only_followed)
 
     async def _assert_position_in_project(
         self,
@@ -2837,54 +3117,126 @@ class DwgTakeoffService:
             raise HTTPException(status_code=404, detail="BOQ position not found")
         return boq
 
-    async def _push_quantity_to_position(self, position_id: str, annotation: DwgAnnotation) -> None:
-        """Copy an annotation's value into a BOQ position's quantity.
+    async def _real_measure(self, annotation: Any, scales: dict[Any, tuple[Any, ...]] | None = None) -> float | None:
+        """The annotation's value in metres or square metres.
 
-        Reuses the takeoff module's :func:`_pick_takeoff_value` value
-        picker and the BOQ module's canonical total-recompute path. The
-        ``DwgAnnotation`` ORM only carries a scalar ``measurement_value``
-        (no separate volume/count columns), so we adapt it to the shape
-        the picker expects. A ``None`` picked value is a no-op - we never
-        zero an existing BOQ quantity from an annotation with no number.
+        A drawn mark stores raw drawing units and the viewer applies the scale when it shows them,
+        so a pushed quantity needs the same scale. A ``text_pin`` backs an entity link and already
+        carries the converted value. ``scales`` keeps what was read per drawing between calls.
         """
-        from types import SimpleNamespace
+        from app.modules.dwg_takeoff.units import max_span_of, metres_per_raw
 
-        from app.modules.takeoff.service import _pick_takeoff_value
+        value = _to_float(annotation.measurement_value)
+        power = _MEASURE_POWER.get((annotation.annotation_type or "").strip().lower(), 0)
+        if value is None or not power:
+            return value
+        scales = {} if scales is None else scales
+        if annotation.drawing_id not in scales:
+            drawing = await self.get_drawing(annotation.drawing_id)
+            version = await self.version_repo.get_latest_for_drawing(drawing.id)
+            units = version.units if version is not None else None
+            span = None
+            if (units or "").strip().lower() in ("", "unitless") and version is not None:
+                span = max_span_of(await self.get_entities(drawing.id))
+            scales[annotation.drawing_id] = (drawing.scale_denominator, units, span)
+        denominator, units, span = scales[annotation.drawing_id]
+        return value * metres_per_raw(annotation.scale_override or denominator, units, span) ** power
 
-        adapter = SimpleNamespace(
-            type=annotation.annotation_type,
-            measurement_value=annotation.measurement_value,
-            volume=None,
-            count_value=None,
+    async def _as_mark(self, annotation: Any, scales: dict[Any, tuple[Any, ...]] | None = None) -> DrawingMark:
+        """The annotation as a shape of the shared sum, in metres, square metres or its own unit."""
+        kind = (annotation.annotation_type or "").strip().lower()
+        value = await self._real_measure(annotation, scales)
+        # ``_real_measure`` turned a drawn mark into metres; the unit it was labelled with no longer applies.
+        unit = {1: "m", 2: "m2"}.get(_MEASURE_POWER.get(kind, 0)) or annotation.measurement_unit
+        return DrawingMark(
             id=annotation.id,
+            project_id=annotation.project_id,
+            value=None if value is None or value < 0 else Decimal(str(value)),
+            unit=unit or TYPE_UNIT.get(kind, ""),
         )
-        value = _pick_takeoff_value(adapter)
-        if value is None:
+
+    async def linked_marks(self, position_ids: list[str]) -> dict[str, list[DrawingMark]]:
+        """The marks of every drawing that feed each position, keyed by position id.
+
+        A pin or an arrow without a value is a note, not a measurement, and is left
+        out; a drawn length, area or count without one stays in and blocks the sum.
+        """
+        out: dict[str, list[DrawingMark]] = {}
+        scales: dict[Any, tuple[Any, ...]] = {}
+        for start in range(0, len(position_ids), 500):
+            stmt = (
+                select(DwgAnnotation)
+                .where(DwgAnnotation.linked_boq_position_id.in_(position_ids[start : start + 500]))
+                .order_by(DwgAnnotation.created_at, DwgAnnotation.id)
+            )
+            for row in (await self.session.execute(stmt)).scalars():
+                kind = (row.annotation_type or "").strip().lower()
+                if row.measurement_value is None and kind != "count" and kind not in _MEASURE_POWER:
+                    continue
+                mark = await self._as_mark(row, scales)
+                out.setdefault(str(row.linked_boq_position_id), []).append(mark)
+        return out
+
+    async def _push_quantity_to_position(self, position_id: str, annotation: DwgAnnotation) -> None:
+        """Write the sum of everything linked to a BOQ position, this annotation included.
+
+        An annotation with no number is a no-op: an existing quantity is never
+        zeroed. A quantity the position cannot hold raises 422.
+        """
+        plan = await self._plan_push(position_id, annotation, total=True)
+        if plan is None:
+            return
+
+        position, linked = plan
+        await write_linked_quantity(self.session, position, linked)
+        logger.info("push_quantity: BOQ position %s quantity set to %s", position_id, linked.quantity)
+
+    async def _plan_push(
+        self, position_id: str, annotation: Any, *, total: bool = False
+    ) -> tuple[Any, LinkedQuantity] | None:
+        """The position and the annotation's quantity in its unit, or ``None`` when there is nothing to push.
+
+        With ``total`` the quantity is the sum of every mark and measurement linked to the position.
+        """
+        from app.modules.boq.service import BOQService
+
+        mark = await self._as_mark(annotation)
+        if mark.value is None:
             logger.info(
                 "push_quantity: annotation %s has no usable value - leaving BOQ position %s untouched",
                 annotation.id,
                 position_id,
             )
-            return
-
-        from app.modules.boq.service import BOQService
-
-        try:
-            position_uuid = uuid.UUID(str(position_id))
-        except (ValueError, AttributeError):
-            logger.warning("push_quantity: BOQ position id %r is not a UUID - skipping", position_id)
-            return
-
-        boq_service = BOQService(self.session)
-        position = await boq_service.position_repo.get_by_id(position_uuid)
+            return None
+        position = await BOQService(self.session).position_repo.get_by_id(uuid.UUID(str(position_id)))
         if position is None:
             logger.warning("push_quantity: BOQ position %s not found - skipping", position_id)
-            return
+            return None
+        own = await plan_linked_quantity(self.session, position, mark.value, mark.unit)
+        if not total:
+            return position, own
+        return position, await MeasurementLinkService(self.session).plan_total(position, mark, own)
 
-        await boq_service.position_repo.update_fields(position.id, quantity=str(value))
-        await self.session.refresh(position)
-        await boq_service._recompute_position_total(position)  # noqa: SLF001 - reuse canonical recompute path
-        logger.info("push_quantity: BOQ position %s quantity set to %s", position_id, value)
+    async def link_group_to_boq(self, group_id: uuid.UUID, data: GroupBoqLinkRequest) -> DwgEntityGroup:
+        """Write a group's summed quantity into a BOQ position and note the position on the group."""
+        from app.modules.boq.service import BOQService
+
+        group = await self.get_entity_group(group_id)
+        drawing = await self.get_drawing(group.drawing_id)
+        boq = await self._assert_position_in_project(data.position_id, drawing.project_id)
+        boq_service = BOQService(self.session)
+        await boq_service._ensure_boq_writable(boq.id)  # noqa: SLF001 - the BOQ lock guard
+        position = await boq_service.position_repo.get_by_id(uuid.UUID(data.position_id))
+        linked = await plan_linked_quantity(self.session, position, data.quantity, data.unit)
+        before = str(position.quantity)
+        await write_linked_quantity(self.session, position, linked)
+        await self._record_baseline(data.position_id, group, before, source=SOURCE_GROUP)
+        await self.session.refresh(group)
+        group.metadata_ = {**(group.metadata_ or {}), "linked_boq_position_id": data.position_id}
+        await self.session.flush()
+        await self.session.refresh(group)
+        logger.info("Entity group %s linked to BOQ position %s (%s)", group_id, data.position_id, linked.quantity)
+        return group
 
     # ── Pins (task/punchlist) ───────────────────────────────────────────
 
@@ -2900,7 +3252,10 @@ class DwgTakeoffService:
         user_id: str,
     ) -> DwgEntityGroup:
         """Create a saved group of DWG entity ids on a drawing."""
-        await self.get_drawing(data.drawing_id)
+        drawing = await self.get_drawing(data.drawing_id)
+        linked = (data.metadata or {}).get("linked_boq_position_id")
+        if linked:
+            await self._assert_position_in_project(str(linked), drawing.project_id)
 
         item = DwgEntityGroup(
             drawing_id=data.drawing_id,

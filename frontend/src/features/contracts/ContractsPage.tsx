@@ -8,7 +8,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
-  FileText,
+  FileSignature,
+  FileCheck2,
   Receipt,
   Archive,
   Plus,
@@ -21,9 +22,9 @@ import {
   XCircle,
   CheckCircle2,
   Send,
-  DollarSign,
+  Banknote,
   Users,
-  FilePlus2,
+  GitBranch,
   Copy,
   BookOpen,
   Network,
@@ -32,6 +33,7 @@ import {
   Gavel,
   Table2,
 } from 'lucide-react';
+import { STATUS_ICON } from '@/shared/ui/icons/conceptIcons';
 import {
   Button,
   Card,
@@ -54,6 +56,7 @@ import {
   WideModalField,
 } from '@/shared/ui/WideModal';
 import { SideDrawer } from '@/shared/ui/SideDrawer';
+import { ContractSplitButton } from './ContractSplitButton';
 import { MoneyDisplay } from '@/shared/ui/MoneyDisplay';
 import { MultiCurrencyTotal } from '@/shared/ui/MultiCurrencyTotal';
 import { DateDisplay } from '@/shared/ui/DateDisplay';
@@ -150,6 +153,7 @@ import { ClaimPeriod } from './ClaimPeriod';
 import { fmtList, fmtPercent } from '@/shared/lib/formatters';
 import { matchesSearch } from '@/shared/lib/highlightMatch';
 import { getNumberLocale } from '@/stores/usePreferencesStore';
+import { todayLocalISO } from '@/shared/lib/dates';
 import { RunAgentButton } from '@/features/ai-agents/components/RunAgentButton';
 
 // English fallbacks for the computed `contracts.type_*` keys. The default used to be
@@ -310,10 +314,6 @@ function claimsListQuery(contractId: string) {
   };
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function ContractTypeChip({ type }: { type: ContractType }) {
   const { t } = useTranslation();
   const c = CONTRACT_TYPE_COLORS[type] ?? CONTRACT_TYPE_FALLBACK;
@@ -437,7 +437,7 @@ function HowContractsWork() {
 
   const steps: { icon: React.ReactNode; title: string; desc: string }[] = [
     {
-      icon: <FileText size={14} className="text-oe-blue" />,
+      icon: <FileSignature size={14} className="text-oe-blue" />,
       title: t('contracts.flow_1_title', { defaultValue: 'Set up' }),
       desc: t('contracts.flow_1_desc', {
         defaultValue: 'Create a type-aware contract with its schedule of values and retention.',
@@ -458,14 +458,14 @@ function HowContractsWork() {
       }),
     },
     {
-      icon: <FilePlus2 size={14} className="text-oe-blue" />,
+      icon: <GitBranch size={14} className="text-oe-blue" />,
       title: t('contracts.flow_4_title', { defaultValue: 'Adjust' }),
       desc: t('contracts.flow_4_desc', {
         defaultValue: 'Variations change the contract sum as the scope moves.',
       }),
     },
     {
-      icon: <Archive size={14} className="text-oe-blue" />,
+      icon: <FileCheck2 size={14} className="text-oe-blue" />,
       title: t('contracts.flow_5_title', { defaultValue: 'Settle' }),
       desc: t('contracts.flow_5_desc', {
         defaultValue: 'Close out in the final account when the work is done.',
@@ -878,7 +878,7 @@ export function ContractsPage() {
               {
                 id: 'contracts',
                 label: t('contracts.tab_contracts', { defaultValue: 'Contracts' }),
-                icon: FileText,
+                icon: FileSignature,
               },
               {
                 id: 'claims',
@@ -888,7 +888,7 @@ export function ContractsPage() {
               {
                 id: 'final_accounts',
                 label: t('contracts.tab_final_accounts', { defaultValue: 'Final Accounts' }),
-                icon: Archive,
+                icon: FileCheck2,
               },
               {
                 id: 'templates',
@@ -1215,7 +1215,7 @@ function ContractTable({
     return (
       <div className="relative">
         <EmptyState
-          icon={<FileText size={22} />}
+          icon={<FileSignature size={20} />}
           title={t('contracts.empty', { defaultValue: 'No contracts yet' })}
           description={t('contracts.empty_desc', {
             defaultValue:
@@ -1313,7 +1313,7 @@ function ContractTable({
               </td>
               <td>
                 <div className="flex items-center gap-2">
-                  <Badge variant={CONTRACT_STATUS_VARIANT[r.status]} dot>
+                  <Badge variant={CONTRACT_STATUS_VARIANT[r.status]} dot icon={STATUS_ICON[r.status]}>
                     {contractStatusLabel(t, r.status)}
                   </Badge>
                   <ContractStatusPipeline status={r.status} />
@@ -1549,7 +1549,7 @@ function ClaimRow({
       </td>
       <td className="px-4 py-2">
         <div className="flex items-center gap-2">
-          <Badge variant={CLAIM_STATUS_VARIANT[claim.status]} dot>
+          <Badge variant={CLAIM_STATUS_VARIANT[claim.status]} dot icon={STATUS_ICON[claim.status]}>
             {claimStatusLabel(t, claim.status)}
           </Badge>
           <div className="flex gap-1">
@@ -1602,7 +1602,7 @@ function ClaimRow({
                 variant="ghost"
                 onClick={() => paid.mutate()}
                 loading={paid.isPending}
-                icon={<DollarSign size={12} />}
+                icon={<Banknote size={12} />}
               >
                 {t('contracts.mark_paid', { defaultValue: 'Mark paid' })}
               </Button>
@@ -1627,7 +1627,7 @@ function FinalAccountsView({
   if (contracts.length === 0) {
     return (
       <EmptyState
-        icon={<Archive size={22} />}
+        icon={<FileCheck2 size={20} />}
         title={t('contracts.empty_final_accounts', {
           defaultValue: 'No final accounts',
         })}
@@ -1675,7 +1675,7 @@ function FinalAccountsView({
                 <ContractTypeChip type={c.contract_type} />
               </td>
               <td>
-                <Badge variant={CONTRACT_STATUS_VARIANT[c.status]} dot>
+                <Badge variant={CONTRACT_STATUS_VARIANT[c.status]} dot icon={STATUS_ICON[c.status]}>
                   {contractStatusLabel(t, c.status)}
                 </Badge>
               </td>
@@ -2239,7 +2239,7 @@ export function ContractDetailDrawer({
       <div data-check-ref={contract.id}>
         <div className="flex flex-wrap items-center gap-2 border-b border-border-light px-5 py-2.5">
           <ContractTypeChip type={contract.contract_type} />
-          <Badge variant={CONTRACT_STATUS_VARIANT[contract.status]} dot>
+          <Badge variant={CONTRACT_STATUS_VARIANT[contract.status]} dot icon={STATUS_ICON[contract.status]}>
             {contractStatusLabel(t, contract.status)}
           </Badge>
           <ContractStatusPipeline status={contract.status} />
@@ -2403,6 +2403,11 @@ export function ContractDetailDrawer({
             >
               {t('contracts.clone', { defaultValue: 'Clone' })}
             </Button>
+            <ContractSplitButton
+              contract={contract}
+              lines={linesQ.data ?? []}
+              onDone={() => qc.invalidateQueries({ queryKey: ['contracts', 'list'] })}
+            />
           </div>
 
           {/* Cross-module pipeline links */}
@@ -2429,7 +2434,7 @@ export function ContractDetailDrawer({
               to="/variations"
               className="inline-flex items-center gap-1 rounded-md border border-border-light px-2 py-1 text-content-secondary hover:text-oe-blue hover:border-oe-blue transition-colors"
             >
-              <FilePlus2 size={12} />
+              <GitBranch size={12} />
               {t('contracts.raise_variation', {
                 defaultValue: 'Variations on this contract',
               })}
@@ -2849,7 +2854,7 @@ export function ContractDetailDrawer({
                     <span className="font-mono text-xs text-content-secondary">
                       {c.claim_number}
                     </span>
-                    <Badge variant={CLAIM_STATUS_VARIANT[c.status]} dot>
+                    <Badge variant={CLAIM_STATUS_VARIANT[c.status]} dot icon={STATUS_ICON[c.status]}>
                       {claimStatusLabel(t, c.status)}
                     </Badge>
                     <span className="text-right">
@@ -3037,7 +3042,7 @@ export function CreateContractModal({
     // the figures are the contract's and the sign is not. Empty when the
     // project names none, and then the server decides.
     currency: defaultCurrency ?? '',
-    start_date: todayIso(),
+    start_date: todayLocalISO(),
     end_date: '',
     template_code: '',
   });
@@ -3568,8 +3573,8 @@ export function NewClaimModal({
   const [form, setForm] = useState({
     contract_id: initialContractId,
     claim_number: '',
-    period_start: todayIso(),
-    period_end: todayIso(),
+    period_start: todayLocalISO(),
+    period_end: todayLocalISO(),
     // Empty means "whatever the contract is in". A claim is billed against
     // one contract and certified in that contract's money, so a seeded
     // currency that disagrees with the selected contract prints the

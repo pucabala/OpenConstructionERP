@@ -179,6 +179,14 @@ class SimilarSymbolHit(BaseModel):
     is_seed: bool = False
 
 
+class SimilarSymbolsOtherPage(BaseModel):
+    """Hits of the clicked symbol on another page, stored as one proposal there."""
+
+    page: int
+    count: int
+    measurement_id: str | None = None
+
+
 class SimilarSymbolsResponse(BaseModel):
     """Result of a seeded similar-symbol search.
 
@@ -196,6 +204,55 @@ class SimilarSymbolsResponse(BaseModel):
     page: int
     note: str | None = None
     measurement_id: str | None = None
+    other_pages: list[SimilarSymbolsOtherPage] = Field(default_factory=list)
+    truncated: bool = False
+
+
+class TagPosition(BaseModel):
+    page: int
+    x: float
+    y: float
+
+
+class TagCountEntry(BaseModel):
+    """Occurrences of one text tag; ``measurement_ids`` are the stored proposals."""
+
+    tag: str
+    count: int
+    positions: list[TagPosition] = Field(default_factory=list)
+    measurement_ids: list[str] = Field(default_factory=list)
+
+
+class ScheduleRowOut(BaseModel):
+    code: str
+    quantity: str | None = None
+    description: str = ""
+
+
+class ReconciliationRow(BaseModel):
+    """Drawing count vs schedule quantity for one code.
+
+    ``status`` is ``match``, ``over``, ``under``, ``not_on_drawing``,
+    ``not_in_schedule`` or ``no_schedule_qty``. Quantities are decimal strings.
+    """
+
+    code: str
+    description: str = ""
+    drawing_count: int
+    schedule_quantity: str | None = None
+    difference: str | None = None
+    status: str
+
+
+class TagCountsResponse(BaseModel):
+    """Result of a text-tag count with optional schedule reconciliation."""
+
+    tags: list[TagCountEntry] = Field(default_factory=list)
+    total: int = 0
+    pages_searched: list[int] = Field(default_factory=list)
+    truncated: bool = False
+    schedule: list[ScheduleRowOut] = Field(default_factory=list)
+    reconciliation: list[ReconciliationRow] = Field(default_factory=list)
 
 
 # ── Tier-1 scale detection from the PDF text layer ──────────────────────────
@@ -226,6 +283,30 @@ class ScaleDetectionCandidate(BaseModel):
     detail: dict[str, Any] = Field(default_factory=dict)
 
 
+class ScaleChoiceOut(BaseModel):
+    ratio: int
+    label: str
+    confidence: float
+    kinds: list[str] = Field(default_factory=list)
+    evidence: list[str] = Field(default_factory=list)
+    regions: list[str] = Field(default_factory=list)
+    pages: list[int] = Field(default_factory=list)
+
+
+class ScaleDecisionOut(BaseModel):
+    """apply = prefill + one-click confirm, ask = choices, keep = leave as is."""
+
+    decision: str
+    reason: str
+    ratio: int | None = None
+    label: str | None = None
+    confidence: float = 0.0
+    agreeing: list[str] = Field(default_factory=list)
+    choices: list[ScaleChoiceOut] = Field(default_factory=list)
+    nts: bool = False
+    conflicts_with_human: bool = False
+
+
 class ScaleDetectionResponse(BaseModel):
     """Detected scale(s) for a document (nothing persisted or applied).
 
@@ -238,6 +319,11 @@ class ScaleDetectionResponse(BaseModel):
     best: ScaleDetectionCandidate | None = None
     candidates: list[ScaleDetectionCandidate] = Field(default_factory=list)
     source: str = "text_layer"
+    decision: ScaleDecisionOut | None = None
+    # Vision-model reading of the page (``ai_vision`` signals), when one ran.
+    vision: dict[str, Any] | None = None
+    # e.g. "no_ai_provider" when the vision layer was skipped.
+    notes: list[str] = Field(default_factory=list)
 
 
 # ── CAD quantity extraction schemas ──────────────────────────────────────
@@ -422,6 +508,8 @@ class TakeoffMeasurementUpdate(BaseModel):
     linked_boq_position_id: str | None = None
     is_deduction: bool | None = None
     metadata: dict[str, Any] | None = None
+    # Version the caller read; a different stored version answers 409 (RFC 38 R11).
+    version: int | None = Field(default=None, ge=1)
 
 
 class TakeoffMeasurementResponse(BaseModel):
@@ -450,6 +538,9 @@ class TakeoffMeasurementResponse(BaseModel):
     # NULL on every row created before the column existed, and on any row whose
     # client never stated a source. Surfaces show that as "Unknown".
     scale_source: str | None = None
+    # Which page calibration produced the value, and the optimistic-lock stamp.
+    scale_id: str | None = None
+    version: int = 1
     linked_boq_position_id: str | None = None
     # Drawing provenance recorded when the quantity was taken; NULL = not recorded.
     drawing_document_id: str | None = None
@@ -458,6 +549,11 @@ class TakeoffMeasurementResponse(BaseModel):
     drawing_title: str | None = None
     drawing_revision: str | None = None
     is_deduction: bool = False
+    # AI proposals stay "proposed" until a human accepts them; the viewer keeps
+    # them off totals, legend and BOQ export while they are.
+    source: str | None = None
+    review_status: str | None = None
+    confidence: float | None = None
     metadata: dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_")
     created_by: str = ""
     created_at: datetime
@@ -590,6 +686,8 @@ class CarryOverRequest(BaseModel):
     align: Literal["none", "auto"] = "none"
     #: Human override of the sheet match, old page -> new page.
     page_map: dict[int, int] | None = Field(default=None, max_length=2000)
+    #: Also compare the linework of the two sheets; changed measurements leave the bulk-accept band.
+    use_geometry: bool = False
 
 
 class CarryPreviewRequest(BaseModel):
@@ -600,6 +698,7 @@ class CarryPreviewRequest(BaseModel):
     to_document_id: str = Field(..., min_length=1, max_length=255)
     align: Literal["none", "auto"] = "auto"
     page_map: dict[int, int] | None = Field(default=None, max_length=2000)
+    use_geometry: bool = False
 
 
 class CarryPagePreview(BaseModel):
@@ -621,6 +720,12 @@ class CarryItemPreview(BaseModel):
     #: ``high`` (>= 0.85), ``review`` (0.6 - 0.85) or ``remeasure`` (< 0.6, not copied).
     band: str = "remeasure"
     points_after: list[dict[str, float]] = Field(default_factory=list)
+    #: Linework verdict when ``use_geometry`` was asked: unchanged / affected / moved / removed.
+    change_status: str | None = None
+    change_reason: str | None = None
+    #: ``linework`` when the measurement follows vector lines, ``none`` when the diff cannot vouch for it.
+    change_basis: str | None = None
+    regions: list[list[float]] = Field(default_factory=list)
 
 
 class CarryPreviewResponse(BaseModel):
@@ -705,6 +810,13 @@ class CreateBoqPositionFromMeasurementRequest(BaseModel):
         description=(
             "Unit to state the position in (e.g. ft2 for an imperial bill). The reported quantity is "
             "converted into it; None keeps the measurement's own unit."
+        ),
+    )
+    quantity_basis: Literal["area", "volume", "perimeter"] | None = Field(
+        default=None,
+        description=(
+            "Which quantity of an area or volume measurement goes into the position. "
+            "None = the measurement's stored choice, else derived from ``unit`` (a volume unit sends the volume)."
         ),
     )
     cost_item_id: UUID | None = Field(default=None, description="Cost database item to price the position from")
@@ -934,3 +1046,32 @@ class PlanReadMetaResponse(BaseModel):
     @field_serializer("max_cost_usd", "rolling_spend_usd", when_used="json")
     def _ser_usd(self, v: Decimal | None) -> str | None:
         return _serialise_money(v)
+
+
+# ── Quantities written on the drawing ──────────────────────────────────────
+
+
+class QuantityNoteResponse(BaseModel):
+    """A ``<number> <unit>`` note printed on a sheet, with the text beside it."""
+
+    page: int
+    description: str
+    quantity: float
+    unit: str = Field(description="Platform unit code (m2, ft2, m, ft, m3, yd3, pcs)")
+    kind: str = Field(description="area | length | volume | count")
+    si_value: float = Field(description="Quantity in m, m2, m3 or pieces, for comparison with measurements")
+    text: str
+    bbox: list[float] = Field(description="[x0, y0, x1, y1] in displayed page points, top-left origin")
+    confidence: float
+
+
+class QuantityNotesPage(BaseModel):
+    page: int
+    width: float
+    height: float
+    notes: list[QuantityNoteResponse]
+
+
+class QuantityNotesResponse(BaseModel):
+    document_id: str
+    pages: list[QuantityNotesPage]

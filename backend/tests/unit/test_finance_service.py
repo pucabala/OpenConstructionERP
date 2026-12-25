@@ -89,6 +89,7 @@ class _StubInvoiceRepo:
         project_ids: set[uuid.UUID] | None = None,
         direction: str | None = None,
         status: str | None = None,
+        category: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[Any], int]:
@@ -158,6 +159,14 @@ class _StubPaymentRepo:
         # blank code under "". Default empty so the dashboard math stays zero
         # unless a test wires in a richer stub.
         return {}
+
+    async def aggregate_net_cash_by_direction(
+        self,
+        *,
+        project_id: uuid.UUID | None = None,
+        project_ids: set[uuid.UUID] | None = None,
+    ) -> dict[str, dict[str, Any]]:
+        return {"receivable": {}, "payable": {}}
 
 
 class _StubBudgetRepo:

@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -29,7 +29,14 @@ from tests._pg import transactional_session
 
 pytestmark = pytest.mark.asyncio
 
-TODAY = datetime.now(UTC).date()
+# A fixed Wednesday: the API's own clock is pinned to it, so the suite does not depend on the system date.
+TODAY = date(2027, 3, 10)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(monkeypatch):
+    monkeypatch.setattr("app.modules.dispatch.router._today", lambda: TODAY)
+    monkeypatch.setattr("app.modules.dispatch.service._today", lambda: TODAY)
 
 
 @pytest_asyncio.fixture
@@ -97,8 +104,8 @@ async def test_board_conflicts_and_validation(db_session):
         AvailabilityWindow(
             resource_id=w2.id,
             window_type="holiday",
-            start_at=datetime.now(UTC) - timedelta(hours=1),
-            end_at=datetime.now(UTC) + timedelta(hours=2),
+            start_at=datetime.combine(TODAY, datetime.min.time(), tzinfo=UTC) + timedelta(hours=6),
+            end_at=datetime.combine(TODAY, datetime.min.time(), tzinfo=UTC) + timedelta(hours=18),
         )
     )
     await db_session.commit()
@@ -272,3 +279,36 @@ async def test_location_edit_is_refused_outside_its_project(db_session) -> None:
         renamed = await owner.patch(f"/v1/dispatch/locations/{loc_id}", json={"name": "Main yard"})
     assert renamed.status_code == 200, renamed.text
     assert renamed.json()["name"] == "Main yard"
+
+
+async def test_plan_prints_phones_and_weekly_pdf(db_session) -> None:
+    from app.modules.contacts.models import Contact
+
+    uid, project, w1, w2, _w3, _ex = await _setup(db_session)
+    boss = Contact(contact_type="internal", first_name="Anna", last_name="Mason", primary_phone="+49 170 1111")
+    mate = Contact(contact_type="internal", first_name="Ben", last_name="Fixer", primary_phone="+49 170 2222")
+    db_session.add_all([boss, mate])
+    await db_session.flush()
+    w1.contact_id, w2.contact_id = boss.id, mate.id
+    await db_session.commit()
+    day = TODAY.isoformat()
+    async with _http(_app(db_session, uid)) as c:
+        site = await _loc(c, "Site P", project_id=project)
+        crew = (
+            await c.post(
+                "/v1/dispatch/crews",
+                json={"name": "Gang P", "member_ids": [str(w2.id)], "min_size": 1, "foreman_resource_id": str(w1.id)},
+            )
+        ).json()["id"]
+        await c.post(
+            "/v1/dispatch/placements",
+            json={"day": day, "location_id": site, "cards": [{"card_kind": "crew", "card_ref": crew}]},
+        )
+        plan = (await c.get(f"/v1/dispatch/plan?day={day}")).json()["plans"][0]
+        assert plan["foreman"] == "Anna Mason"
+        assert plan["foreman_phone"] == "+49 170 1111"
+        assert "Ben Fixer +49 170 2222" in plan["lines"][0]["phones"]
+        week = await c.get(f"/v1/dispatch/plan/week/pdf?day={day}")
+        assert week.status_code == 200
+        assert week.content[:4] == b"%PDF"
+        assert "weekly-plan-" in week.headers["content-disposition"]

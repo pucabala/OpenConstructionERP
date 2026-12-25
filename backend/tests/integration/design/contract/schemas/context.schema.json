@@ -59,6 +59,10 @@
         },
         "locale": {
           "type": "string"
+        },
+        "project_uid": {
+          "type": ["string", "null"],
+          "maxLength": 64
         }
       }
     },
@@ -133,6 +137,10 @@
             },
             "status": {
               "$ref": "#/$defs/status"
+            },
+            "imported": {
+              "type": "boolean",
+              "description": "A converter-made model (ddc-import/1); the editor cannot open it."
             }
           }
         }
@@ -169,6 +177,11 @@
           "description": "The latest saved brief, whole (same required fields as brief.schema.json)."
         }
       ]
+    },
+    "features": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Optional package features the ERP reads (layers/1, groups/1)."
     },
     "ai": {
       "anyOf": [

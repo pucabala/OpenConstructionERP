@@ -55,6 +55,7 @@ from app.modules.erp_chat.actions.registry import (
     get_spec_for_tool,
     is_available,
 )
+from app.modules.erp_chat.actions.review_stamp import stamp_reviewed
 from app.modules.erp_chat.models import ChatAction
 from app.modules.erp_chat.schemas import (
     ActionEntityRef,
@@ -173,6 +174,9 @@ class ChatActionService:
         message_id: str | uuid.UUID | None = None,
         summary: str | None = None,
         source: str = "chat",
+        provenance: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+        token_id: str | uuid.UUID | None = None,
     ) -> ChatAction:
         """Validate a tool call through its spec and store it as ``proposed``. No domain write.
 
@@ -186,6 +190,11 @@ class ChatActionService:
             message_id: The assistant message, when it is already persisted.
             summary: One line describing the change, if the caller has one.
             source: ``chat`` for the in-app assistant, ``mcp`` for an external client.
+            idempotency_key: Unique per requester; a second insert with the same key violates the
+                unique constraint, which the caller turns into a replay.
+            token_id: The MCP token behind an ``mcp`` proposal.
+            provenance: A chat proposal passes ``{provider, model, prompt_message_id}`` of its turn (stored in the
+                ``ai_*`` columns); an agent proposal passes its origin record (stored as ``provenance``).
 
         Raises:
             ActionError: Validation, access or state problems, for the model to act on.
@@ -196,11 +205,19 @@ class ChatActionService:
             if known is not None:
                 raise ActionConflictError(code="module_unavailable", params={"action_type": known.action_type})
             raise ActionValidationError(code="unknown_action", params={"tool": tool_name})
+        await self._check_company_allows(spec.action_type)
         clean = dict(args or {})
         confidence = _clamp_confidence(clean.pop("confidence", None))
         rationale = _short_text(clean.pop("rationale", None), MAX_RATIONALE)
         ctx = await ActionContext.load(self.session, user_id, project_id=project_id)
+        if spec.takes_model_confidence:
+            clean["_model_confidence"] = confidence
         draft = await spec.build(ctx, clean)
+        if draft.confidence_cap is not None:
+            confidence = min(confidence if confidence is not None else 1.0, max(0.0, draft.confidence_cap))
+        # Agent proposals carry an origin record in ``provenance``; a chat proposal carries the provider, model
+        # and prompt of its turn, which live in their own columns.
+        is_agent = (_short_text(source, 16) or "chat") != "chat"
         action = ChatAction(
             session_id=coerce_uuid(chat_session_id),
             message_id=coerce_uuid(message_id),
@@ -220,10 +237,30 @@ class ChatActionService:
             before_state=copy.deepcopy(draft.before_state) if draft.before_state is not None else None,
             batch_id=_short_text(batch_id, 64),
             source=_short_text(source, 16) or "chat",
+            provenance=copy.deepcopy(provenance) if is_agent and provenance is not None else None,
+            idempotency_key=_short_text(idempotency_key, 128),
+            token_id=coerce_uuid(token_id),
+            ai_provider=None if is_agent else _short_text((provenance or {}).get("provider"), 40),
+            ai_model=None if is_agent else _short_text((provenance or {}).get("model"), 120),
+            prompt_message_id=None if is_agent else coerce_uuid((provenance or {}).get("prompt_message_id")),
         )
         self.session.add(action)
         await self.session.flush()
         return action
+
+    async def _check_company_allows(self, action_type: str) -> None:
+        """Refuse a proposal the company switched off in its document chat settings."""
+        from app.modules.ai import assistant_settings  # noqa: PLC0415 - optional module
+
+        cfg = await assistant_settings.load(self.session)
+        if not assistant_settings.action_allowed(cfg, action_type):
+            raise ActionPermissionError(
+                code="action_disallowed_by_company",
+                params={
+                    "action_type": action_type,
+                    "allowed_actions": cfg["document_chat"]["allowed_actions"],
+                },
+            )
 
     async def attach_message(self, *, batch_id: str, message_id: str | uuid.UUID) -> int:
         """Point a turn's proposals at the assistant message that carried them."""
@@ -331,7 +368,7 @@ class ChatActionService:
         available = spec is not None and is_available(spec)
         ctx = viewer.ctx
         opens_project = viewer.can_open_project(action.project_id)
-        entitled = spec is not None and opens_project and all(ctx.has_permission(p) for p in spec.apply_permissions)
+        entitled = spec is not None and opens_project and ctx.can_apply(spec.permissions_for(action.payload or {}))
         may_apply = entitled and available
         asked = action.requested_by == viewer.user_id
         pending = action.status in PENDING
@@ -344,7 +381,7 @@ class ChatActionService:
             and spec.reversible
             and available
             and opens_project
-            and all(ctx.has_permission(p) for p in spec.revert_permissions)
+            and ctx.can_apply(spec.revert_permissions)
         )
         blocked_by = None
         if pending and not can_apply:
@@ -404,6 +441,10 @@ class ChatActionService:
         action.decided_by = viewer.user_id
         action.decided_at = _now()
         action.decision_note = _short_text(note, 2000)
+        if action.provenance is not None:
+            action.provenance = stamp_reviewed(
+                action.provenance, user_id=viewer.user_id, decision="rejected", note=action.decision_note
+            )
         await self.session.flush()
         return action
 
@@ -419,6 +460,11 @@ class ChatActionService:
     async def apply(self, action_id: uuid.UUID, viewer: Viewer) -> ChatAction:
         """Apply one proposal for the caller. See the module docstring for the steps."""
         action = await self.get_visible(action_id, viewer)
+        # A double click or a retried request must not 409: wait for a concurrent
+        # apply to finish, then hand back the result it recorded.
+        await self.session.refresh(action, with_for_update=True)
+        if action.status == "applied":
+            return action
         return await self._apply(action, viewer)
 
     async def _apply(self, action: ChatAction, viewer: Viewer) -> ChatAction:
@@ -433,6 +479,10 @@ class ChatActionService:
         await self.session.flush()
 
         action_id = action.id
+        unreviewed = action.provenance
+        if unreviewed is not None:
+            # Set before the write so the record it creates carries who approved it.
+            action.provenance = stamp_reviewed(unreviewed, user_id=ctx.user_id, decision="approved")
         try:
             async with self.session.begin_nested():
                 applied = await spec.apply(ctx, action, draft)
@@ -452,6 +502,7 @@ class ChatActionService:
             error = self._domain_error(exc, action_id)
             refreshed = await self._load(action_id)
             action = refreshed if refreshed is not None else action
+            action.provenance = unreviewed
             action.status = "failed"
             action.error = error.message
             action.error_code = error.code
@@ -534,6 +585,19 @@ class ChatActionService:
 
     # ── Undo ──────────────────────────────────────────────────────────────
 
+    async def reject_batch(
+        self, ids: list[uuid.UUID], viewer: Viewer, note: str | None = None
+    ) -> tuple[list[ChatAction], list[dict[str, Any]]]:
+        """Decline several proposals, each on its own; returns the actions in the order asked and one error per refusal."""
+        errors: list[dict[str, Any]] = []
+        done: dict[uuid.UUID, ChatAction] = {}
+        for action_id in dict.fromkeys(ids):
+            try:
+                done[action_id] = await self.reject(action_id, viewer, note)
+            except ActionError as exc:
+                errors.append(self._batch_error(action_id, exc))
+        return [done[i] for i in dict.fromkeys(ids) if i in done], errors
+
     async def revert(self, action_id: uuid.UUID, viewer: Viewer, note: str | None = None) -> ChatAction:
         """Undo an applied action, when its record still holds what was applied."""
         action = await self.get_visible(action_id, viewer)
@@ -574,6 +638,39 @@ class ChatActionService:
         await self.session.flush()
         return action
 
+    async def batch_revert(
+        self,
+        viewer: Viewer,
+        *,
+        batch_id: str | None = None,
+        ids: list[uuid.UUID] | None = None,
+        note: str | None = None,
+    ) -> tuple[list[ChatAction], list[dict[str, Any]]]:
+        """Undo the applied actions of one assistant turn, newest first, each on its own.
+
+        One refusal (a record edited since, a missing permission) never stops the others, and
+        each action keeps its own audit row, so "undo all" is one gesture but still one undo
+        per action. Returns the reverted actions and one error entry per refusal.
+        """
+        stmt = select(ChatAction).where(ChatAction.status == "applied")
+        if batch_id:
+            stmt = stmt.where(ChatAction.batch_id == batch_id)
+        elif ids:
+            stmt = stmt.where(ChatAction.id.in_(list(ids)))
+        else:
+            return [], []
+        candidates = [a for a in (await self.session.execute(stmt)).scalars().all() if viewer.can_see(a)]
+        candidates.sort(key=lambda a: (a.decided_at or a.created_at, a.created_at, str(a.id)), reverse=True)
+        reverted: list[ChatAction] = []
+        errors: list[dict[str, Any]] = []
+        for action in candidates:
+            action_id = action.id
+            try:
+                reverted.append(await self.revert(action_id, viewer, note))
+            except ActionError as exc:
+                errors.append(self._batch_error(action_id, exc))
+        return reverted, errors
+
     # ── Audit ─────────────────────────────────────────────────────────────
 
     async def _audit(
@@ -611,7 +708,18 @@ class ChatActionService:
             "session_id": str(action.session_id) if action.session_id else None,
             "edited_by_human": edited,
             "source": action.source or "chat",
+            "model": action.ai_model,
+            "provider": action.ai_provider,
+            "prompt_message_id": str(action.prompt_message_id) if action.prompt_message_id else None,
         }
+        if action.provenance:
+            metadata["provenance"] = {
+                "actor": (action.provenance.get("actor") or {}).get("kind"),
+                "method": action.provenance.get("method"),
+                "token_id": str(action.token_id) if action.token_id else None,
+                "evidence": len(action.provenance.get("evidence") or []),
+                "grounding": (action.provenance.get("grounding") or {}).get("level"),
+            }
         if url and url.startswith("/") and not url.startswith("//"):
             metadata["url"] = url
         if label:
@@ -716,6 +824,8 @@ class ChatActionService:
             subtitle=preview.get("subtitle"),
             fields=[ActionField.model_validate(f) for f in preview.get("fields", [])],
             notes=[ActionNote.model_validate(n) for n in preview.get("notes", [])],
+            preview_kind=str(preview.get("kind") or "fields"),
+            shapes=list(preview.get("shapes") or []),
             payload=action.payload or {},
             original_payload=action.original_payload or {},
             edited=edited,
@@ -742,6 +852,11 @@ class ChatActionService:
             revert_hint=hint_text,
             batch_id=action.batch_id,
             source=action.source or "chat",
+            provenance=action.provenance,
+            idempotency_key=action.idempotency_key,
+            ai_provider=action.ai_provider,
+            ai_model=action.ai_model,
+            prompt_message_id=action.prompt_message_id,
             created_at=action.created_at,
             updated_at=action.updated_at,
         )
@@ -762,6 +877,7 @@ async def propose_action(
     message_id: str | uuid.UUID | None = None,
     summary: str | None = None,
     source: str = "chat",
+    provenance: dict[str, Any] | None = None,
 ) -> ChatActionResponse:
     """Store a proposal for a ``propose_*`` tool call and return its DTO. Flushes, never commits.
 
@@ -779,6 +895,7 @@ async def propose_action(
         message_id=message_id,
         summary=summary,
         source=source,
+        provenance=provenance,
     )
     viewer = await service.viewer(user_id)
     return (await service.to_dtos([action], viewer))[0]
@@ -820,6 +937,7 @@ async def propose_tool_result(
     message_id: str | uuid.UUID | None = None,
     summary: str | None = None,
     source: str = "chat",
+    provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The tool result for a ``propose_*`` call, in the chat's renderer shape. Flushes, never commits.
 
@@ -841,6 +959,7 @@ async def propose_tool_result(
                 message_id=message_id,
                 summary=summary,
                 source=source,
+                provenance=provenance,
             )
     except ActionError as exc:
         return exc.to_tool_result()

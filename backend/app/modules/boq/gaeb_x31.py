@@ -34,6 +34,9 @@ is what is read; the rows are kept for display and for the audit trail.
 
 from __future__ import annotations
 
+import base64
+import binascii
+import re
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -42,6 +45,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.modules.boq.gaeb_common import (
+    GAEB_VERS_DATE_X31,
     PositionIndex,
     append_bkdn,
     append_gaeb_info,
@@ -72,6 +76,24 @@ _QTY_LIMIT = Decimal("100000000")
 MAX_ROWS_PER_ITEM = 50
 
 
+#: ``CtlgAttachment/Attachment/Type`` is a closed list in the 2023-01 schema.
+ATTACHMENT_TYPES = frozenset({"jpeg", "gif", "png", "jpg", "bmp", "pdf"})
+
+#: A take-off row references an attachment by ``#Bild <Name>`` in its text.
+_ATTACHMENT_REF = re.compile(r"#Bild\s+(\S+)", re.IGNORECASE)
+
+
+@dataclass(slots=True)
+class X31Attachment:
+    """A sketch or photo carried in ``CtlgAttachment`` (X31 3.3, 2023-01)."""
+
+    name: str
+    type: str
+    data: bytes
+    text: str = ""
+    descrip: str = ""
+
+
 # ── Export ───────────────────────────────────────────────────────────────
 
 
@@ -93,6 +115,7 @@ def build_x31_xml(
     service_end: date | None = None,
     today: date | None = None,
     index_of: Mapping[str, str] | None = None,
+    attachments: list[X31Attachment] | None = None,
 ) -> X31Export:
     """Build a schema-valid X31 from ``(ordinal, quantity)`` pairs in bill order.
 
@@ -124,7 +147,7 @@ def build_x31_xml(
     skipped.extend(layout.rejected)
 
     root = ET.Element("GAEB", xmlns=namespace_for("31"))
-    append_gaeb_info(root, today)
+    append_gaeb_info(root, today, vers_date=GAEB_VERS_DATE_X31)
     qd = ET.SubElement(root, "QtyDeterm")
     prj = ET.SubElement(qd, "PrjInfo")
     ET.SubElement(prj, "RefPrjName").text = (project_name or "")[:60]
@@ -156,7 +179,71 @@ def build_x31_xml(
         written.append(ordinal)
 
     write_oz_body(body, layout, valid, emit_item=_emit)
+    _write_attachments(boq, attachments or [], skipped)
     return X31Export(xml=serialize(root), written=written, skipped=skipped)
+
+
+def _write_attachments(boq: ET.Element, attachments: list[X31Attachment], skipped: list[dict[str, str]]) -> None:
+    """Append ``CtlgAttachment`` after ``BoQBody``; a type or name the schema refuses is skipped."""
+    seen: set[str] = set()
+    kept: list[X31Attachment] = []
+    for att in attachments:
+        kind = (att.type or "").lower()
+        if kind not in ATTACHMENT_TYPES:
+            skipped.append({"attachment": att.name, "reason": "attachment_type_not_allowed"})
+        elif not att.name or att.name in seen:
+            skipped.append({"attachment": att.name, "reason": "attachment_name_missing_or_duplicate"})
+        else:
+            seen.add(att.name)
+            kept.append(att)
+    if not kept:
+        return
+    ctlg = ET.SubElement(boq, "CtlgAttachment")
+    for att in kept:
+        el = ET.SubElement(ctlg, "Attachment")
+        ET.SubElement(el, "Name").text = att.name
+        if att.text:
+            ET.SubElement(el, "Text").text = att.text
+        if att.descrip:
+            ET.SubElement(el, "Descrip").text = att.descrip
+        ET.SubElement(el, "Type").text = att.type.lower()
+        ET.SubElement(el, "Data").text = base64.b64encode(att.data).decode("ascii")
+
+
+def _read_attachments(boq: ET.Element, warnings: list[dict[str, str]]) -> list[X31Attachment]:
+    ctlg = _find_child(boq, "CtlgAttachment")
+    if ctlg is None:
+        return []
+    out: list[X31Attachment] = []
+    for el in ctlg:
+        if _local(el.tag) != "Attachment":
+            continue
+        name = _text_of(el, "Name")
+        try:
+            data = base64.b64decode("".join(_text_of(el, "Data").split()), validate=True)
+        except (binascii.Error, ValueError):
+            warnings.append({"attachment": name, "warning": "unreadable_attachment"})
+            continue
+        out.append(
+            X31Attachment(
+                name=name,
+                type=_text_of(el, "Type").lower(),
+                data=data,
+                text=_text_of(el, "Text"),
+                descrip=_text_of(el, "Descrip"),
+            )
+        )
+    return out
+
+
+def attachment_refs(rows: list[str]) -> list[str]:
+    """Names of the attachments a take-off references via ``#Bild <Name>``, in order, once each."""
+    names: list[str] = []
+    for row in rows:
+        for name in _ATTACHMENT_REF.findall(row):
+            if name not in names:
+                names.append(name)
+    return names
 
 
 # ── Import ───────────────────────────────────────────────────────────────
@@ -182,6 +269,7 @@ class ParsedX31:
     service_start: str = ""
     service_end: str = ""
     warnings: list[dict[str, str]] = field(default_factory=list)
+    attachments: list[X31Attachment] = field(default_factory=list)
 
 
 def parse_x31(content: bytes) -> ParsedX31:
@@ -248,6 +336,12 @@ def parse_x31(content: bytes) -> ParsedX31:
                 if takeoff is not None:
                     rows.append((takeoff.get("Row") or "").rstrip())
         parsed.items.append(X31Item(oz=file_item.oz, quantity=quantity, rows=rows))
+    parsed.attachments = _read_attachments(boq, parsed.warnings)
+    known = {a.name for a in parsed.attachments}
+    for item in parsed.items:
+        for name in attachment_refs(item.rows):
+            if name not in known:
+                parsed.warnings.append({"ordinal": item.oz, "warning": "missing_attachment", "attachment": name})
     return parsed
 
 
@@ -399,6 +493,9 @@ def propose_x31(parsed: ParsedX31, positions: list[Any], *, is_section: Any) -> 
         "matched": matched,
         "unmatched": unmatched,
         "positions_not_in_file": max(len(measurable) - len(matched), 0),
+        "attachments": [
+            {"name": a.name, "type": a.type, "bytes": len(a.data), "descrip": a.descrip} for a in parsed.attachments
+        ],
         "warnings": parsed.warnings,
     }
 
@@ -447,9 +544,12 @@ def measurement_from_x31(
 __all__ = [
     "MAX_ROWS_PER_ITEM",
     "METHOD_REB_2009",
+    "ATTACHMENT_TYPES",
     "ParsedX31",
+    "X31Attachment",
     "X31Export",
     "X31Item",
+    "attachment_refs",
     "build_x31_xml",
     "measured_quantity_of",
     "measurement_from_x31",

@@ -44,7 +44,9 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import ValidationError
 from starlette.requests import ClientDisconnect
 
+from app.core.log_redaction import redact_url
 from app.core.rate_limiter import RateLimiter, client_identifier
+from app.core.upload_streaming import read_body_bounded
 from app.modules.client_errors.schemas import ClientErrorReport
 
 router = APIRouter(tags=["client_errors"])
@@ -86,7 +88,7 @@ async def submit_client_error(
 
     # ── 2. Read + cap body, then validate ─────────────────────────────────
     try:
-        raw = await request.body()
+        raw = await read_body_bounded(request, _MAX_BODY_BYTES, what="Client-error payload")
     except ClientDisconnect:
         # The reporter is fire-and-forget (``void fetch(...)`` in
         # errorLogger.ts) and commonly fires right as the page navigates
@@ -97,15 +99,6 @@ async def submit_client_error(
         # way, so there is nothing to log and no error to report - treat it
         # exactly like a malformed body.
         return {"status": "accepted"}
-    if len(raw) > _MAX_BODY_BYTES:
-        # Silently truncate oversized payloads rather than surfacing a 413 —
-        # a legitimate reporter will never be this large; an attacker gets
-        # dropped cleanly.
-        raise HTTPException(
-            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            "Client-error payload exceeds maximum allowed size.",
-        )
-
     try:
         data = json.loads(raw)
         payload = ClientErrorReport.model_validate(data)
@@ -118,7 +111,10 @@ async def submit_client_error(
     # Cap individual stack lines so a single malformed report cannot
     # blow up the log line size budget. The Pydantic schema already
     # caps the list to 128 entries.
-    capped_stack = [line[:512] for line in payload.stack_lines[:64]]
+    capped_stack = [redact_url(line)[:512] for line in payload.stack_lines[:64]]
+
+    path = redact_url(payload.path)[:256]
+    message = redact_url(payload.message)[:512]
 
     # Put the real detail in the log message itself, not only in ``extra``.
     # The stdlib formatter configured in app.main renders only ``%(message)s``,
@@ -129,15 +125,15 @@ async def submit_client_error(
     logger.warning(
         "client_error id=%s path=%s msg=%s",
         payload.error_id,
-        payload.path[:256] or "-",
-        payload.message[:512] or "-",
+        path or "-",
+        message or "-",
         extra={
             "client_error_id": payload.error_id,
             "client_timestamp": payload.timestamp,
-            "client_message": payload.message[:512],
+            "client_message": message,
             "client_stack": capped_stack,
             "client_user_agent": payload.user_agent[:256],
-            "client_path": payload.path[:256],
+            "client_path": path,
             "client_ip": client_ip,
         },
     )

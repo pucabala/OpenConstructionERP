@@ -9,7 +9,9 @@ reach this module: it prints only what the offer record holds.
 from __future__ import annotations
 
 import io
+import re
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 from app.modules.offers import pricing
@@ -54,6 +56,7 @@ _DEFAULTS = {
     "offer_subtotal": "Subtotal {name}",
     "offer_net_total": "Net total",
     "offer_tax_on": "{label} {rate}% on {base}",
+    "offer_inclusions": "Inclusions",
     "offer_exclusions": "Exclusions",
     "offer_assumptions": "Assumptions",
     "offer_preliminaries": "Preliminaries",
@@ -64,6 +67,10 @@ _DEFAULTS = {
     "offer_signing": "On signing",
     "offer_completion": "On completion",
     "offer_days_after": "{days} days after {event}",
+    "offer_on_acceptance": "On acceptance of the works",
+    "offer_days_after_acceptance": "{days} days after acceptance of the works",
+    "offer_on_activity": "After the linked activity",
+    "offer_days_after_activity": "{days} days after the linked activity",
     "offer_page_of": "Page {page} of {total}",
 }
 
@@ -76,6 +83,30 @@ def _labels(locale: str) -> dict[str, str]:
     except Exception:  # noqa: BLE001 - labels fall back to English rather than losing the document
         found = {}
     return {**_DEFAULTS, **{k: v for k, v in found.items() if k.startswith("offer_")}}
+
+
+def email_or_url_lines(text: str, font: str, size: float, width: float) -> list[str]:
+    """Lines for a phone number, email address or URL that never cut a word in half.
+
+    A token that fits stays on one line. One that does not is broken only after
+    ``@``, ``.``, ``/`` or ``-``, so an address wraps where a reader expects.
+    """
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+
+    if not text or stringWidth(text, font, size) <= width:
+        return [text] if text else []
+    parts = re.findall(r"[^@./-]*[@./-]|[^@./-]+", text)
+    lines: list[str] = []
+    current = ""
+    for part in parts:
+        if current and stringWidth(current + part, font, size) > width:
+            lines.append(current)
+            current = part
+        else:
+            current += part
+    if current:
+        lines.append(current)
+    return lines
 
 
 def is_rtl(locale: str) -> bool:
@@ -115,6 +146,12 @@ def _fmt_money(value: Any, locale: str) -> str:
     return pricing.format_decimal(str(value), locale) if value not in (None, "") else ""
 
 
+def _fmt_percent(value: Any, locale: str) -> str:
+    if value in (None, ""):
+        return ""
+    return pricing.format_decimal(pricing.plain(pricing.dec(value)), locale)
+
+
 def _para(text: Any, style: Any, *, bold: bool = False) -> Any:
     from reportlab.platypus import Paragraph
 
@@ -130,12 +167,17 @@ def _body_paras(text: str, style: Any) -> list[Any]:
 
 
 def render_offer(
-    data: dict[str, Any], *, exclusions: dict[str, list[str]] | None = None, draft: bool = False
+    data: dict[str, Any],
+    *,
+    exclusions: dict[str, list[str]] | None = None,
+    draft: bool = False,
+    image_blobs: dict[str, Any] | None = None,
 ) -> tuple[bytes, int]:
     """Render the offer record to PDF bytes. Returns ``(pdf, page_count)``."""
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_LEFT, TA_RIGHT
     from reportlab.lib.styles import ParagraphStyle
+    from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.platypus import (
         BaseDocTemplate,
         Frame,
@@ -146,8 +188,9 @@ def render_offer(
         TableStyle,
     )
 
-    from app.core import pdf_branding
+    from app.core import i18n, pdf_branding
     from app.core.pdf_fonts import BODY_FONT, BOLD_FONT, pdf_font_for_text
+    from app.modules.boq.pdf_export import position_thumbnail
 
     locale = str(data.get("locale") or "en")
     labels = _labels(locale)
@@ -181,6 +224,7 @@ def render_offer(
     cell = style("OfferCell", 8.5, leading=10.5)
     cell_r = style("OfferCellR", 8.5, leading=10.5, alignment=TA_LEFT if rtl else TA_RIGHT)
     head = style("OfferHead", 8.0, bold=True, textColor=colors.white)
+    head_r = style("OfferHeadR", 8.0, bold=True, textColor=colors.white, alignment=TA_LEFT if rtl else TA_RIGHT)
     title_style = style("OfferTitle", 15.0, bold=True, textColor=accent, spaceAfter=6)
     h2 = style("OfferH2", 10.5, bold=True, textColor=accent, spaceBefore=10, spaceAfter=4)
 
@@ -206,12 +250,16 @@ def render_offer(
         meta_rows.append((labels["offer_reference"], data["reference"]))
     person = data.get("contact_person") or {}
     if person.get("name"):
-        meta_rows.append(
-            (
-                labels["offer_contact"],
-                " / ".join(x for x in (person.get("name"), person.get("phone") or person.get("email")) if x),
-            )
-        )
+        window_left = float(window.get("left_mm") or 20) * MM
+        if window_left > page_w / 2:
+            value_w = frame_w * 0.4 - 26 * MM
+        else:
+            window_right_x = window_left + float(window.get("width_mm") or 85) * MM
+            value_w = page_w - side_r - max(window_right_x + 8 * MM, page_w * 0.58) - 26 * MM
+        reach = person.get("phone") or person.get("email")
+        contact_lines = [str(person["name"]), *email_or_url_lines(str(reach or ""), BODY_FONT, 8.5, value_w)]
+        meta_rows.append((labels["offer_contact"], contact_lines[0]))
+        meta_rows.extend(("", extra) for extra in contact_lines[1:] if extra)
     if data.get("licence_number"):
         meta_rows.append((labels["offer_licence"], data["licence_number"]))
     meta = Table(
@@ -273,6 +321,7 @@ def render_offer(
     lines = data.get("lines") or []
     totals = data.get("totals") or {}
     subtotals = totals.get("section_subtotals") or {}
+    section_scopes = data.get("section_scopes") or {}
     cols = [
         labels["offer_item"],
         labels["offer_description"],
@@ -281,9 +330,10 @@ def render_offer(
         labels["offer_unit_price"],
         labels["offer_total"],
     ]
-    rows: list[list[Any]] = [[_para(c, head) for c in cols]]
+    rows: list[list[Any]] = [[_para(c, head_r if i in (2, 4, 5) else head) for i, c in enumerate(cols)]]
     styles_cmds: list[tuple[Any, ...]] = []
     open_section: dict[str, Any] | None = None
+    section_rows: list[tuple[int, int]] = []
 
     def close_section() -> None:
         nonlocal open_section
@@ -318,6 +368,11 @@ def render_offer(
                 ("SPAN", (0, idx), (-1, idx)),
                 ("BACKGROUND", (0, idx), (-1, idx), colors.HexColor("#eef2f7")),
             ]
+            scope = str(section_scopes.get(str(ln.get("ordinal") or "")) or "").strip()
+            if scope:
+                rows.append([_body_paras(scope, cell), "", "", "", "", ""])
+                styles_cmds.append(("SPAN", (0, len(rows) - 1), (-1, len(rows) - 1)))
+            section_rows.append((idx, 2 if scope else 1))
             continue
         role = ln.get("role") or "base"
         desc = str(ln.get("description") or "")
@@ -339,6 +394,13 @@ def render_offer(
         cell_desc = [_para(desc, cell)]
         if tag:
             cell_desc.append(_para(tag, style("OfferTag", 7.5, textColor=muted)))
+        thumb = (
+            position_thumbnail(image_blobs, SimpleNamespace(image_document_id=ln.get("image_document_id")))
+            if image_blobs
+            else None
+        )
+        if thumb is not None:
+            cell_desc += [Spacer(1, 1 * MM), thumb]
         qty = "" if role == "lump_sum" else _fmt_money(ln.get("quantity"), locale)
         rows.append(
             [
@@ -352,7 +414,25 @@ def render_offer(
         )
     close_section()
 
-    widths = [16 * MM, None, 20 * MM, 14 * MM, 24 * MM, 26 * MM]
+    amounts = [*subtotals.values(), *(ln.get("total") for ln in lines)]
+    total_w = max(
+        (stringWidth(f"({_fmt_money(a, locale)})", BOLD_FONT, cell_r.fontSize) for a in amounts if a),
+        default=0,
+    )
+    # Seven figures fit the base width; a larger amount widens the column instead of breaking mid-number.
+    ordinal_w = max((stringWidth(str(ln.get("ordinal") or ""), BODY_FONT, cell.fontSize) for ln in lines), default=0)
+    # A heading row and the row after it (two when a scope note sits between) stay on one page.
+    for idx, span in section_rows:
+        if idx + span < len(rows):
+            styles_cmds.append(("NOSPLIT", (0, idx), (-1, idx + span)))
+    widths = [
+        min(max(16 * MM, ordinal_w + 8), 32 * MM),
+        None,
+        20 * MM,
+        20 * MM,
+        24 * MM,
+        min(max(26 * MM, total_w + 10), 45 * MM),
+    ]
     widths[1] = frame_w - sum(w for w in widths if w)
     table_rows = [list(reversed(r)) for r in rows] if rtl else rows
     if rtl:
@@ -461,8 +541,8 @@ def render_offer(
             srows.append(
                 [
                     _para(r.get("name") or r.get("code"), cell),
-                    _para(_due_text(r, labels), cell),
-                    _para(_fmt_money(r.get("percent"), locale), cell_r),
+                    _para(_due_text(r, labels, locale), cell),
+                    _para(_fmt_percent(r.get("percent"), locale), cell_r),
                     _para(_fmt_money(r.get("net"), locale), cell_r),
                     _para(_fmt_money(r.get("gross"), locale), cell_r),
                 ]
@@ -497,7 +577,11 @@ def render_offer(
             story.append(Spacer(1, 3 * MM))
             story.extend(chunk)
     ex = exclusions or {}
-    for key, label in (("exclusions", "offer_exclusions"), ("assumptions", "offer_assumptions")):
+    for key, label in (
+        ("inclusions", "offer_inclusions"),
+        ("exclusions", "offer_exclusions"),
+        ("assumptions", "offer_assumptions"),
+    ):
         if ex.get(key):
             story.append(_para(labels[label], h2))
             story.extend(_para(f"- {item}", body) for item in ex[key])
@@ -532,7 +616,8 @@ def render_offer(
         canvas.saveState()
         canvas.setFont(pdf_font_for_text(footer_label), 7)
         canvas.setFillColor(muted)
-        canvas.drawString(side_l, 9 * MM, footer_label)
+        # Centred: the shared furniture prints brand and date left, the page number right.
+        canvas.drawCentredString(page_w / 2, 10 * MM, footer_label)
         canvas.restoreState()
         if draft:
             pdf_branding.draw_watermark(
@@ -579,20 +664,28 @@ def render_offer(
     from reportlab.platypus import NextPageTemplate
 
     story.insert(0, NextPageTemplate("Later"))
-    pdf_branding.build_with_page_count(doc, story)
+    # The shared footer words ("Page 1 of 3", "Generated") follow the request, so borrow the document's.
+    request_locale = i18n.get_locale()
+    i18n.set_locale(locale)
+    try:
+        pdf_branding.build_with_page_count(doc, story)
+    finally:
+        i18n.set_locale(request_locale)
     return buffer.getvalue(), int(getattr(doc, "page", 0) or 1)
 
 
-def _due_text(row: dict[str, Any], labels: dict[str, str]) -> str:
+def _due_text(row: dict[str, Any], labels: dict[str, str], locale: str) -> str:
     due = row.get("due") or {}
     kind = due.get("type")
     if kind == "signing":
         return labels["offer_signing"]
     if kind == "completion":
         return labels["offer_completion"]
-    if kind == "date" and due.get("date"):
-        return str(due["date"])
+    if kind == "date":
+        return pricing.format_date(due.get("date"), locale) if due.get("date") else ""
     days = row.get("payment_terms_days") or row.get("lag_days") or 0
+    if kind in ("acceptance", "activity"):
+        return labels[f"offer_days_after_{kind}"].format(days=days) if days else labels[f"offer_on_{kind}"]
     return labels["offer_days_after"].format(days=days, event=str(kind or ""))
 
 

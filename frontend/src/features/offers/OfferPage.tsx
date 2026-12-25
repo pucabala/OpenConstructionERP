@@ -1,8 +1,10 @@
 /** Customer offer for one estimate: a scrolling form on the left and a server-rendered PDF preview on the right. */
+import { documentLocaleName } from '@/shared/lib/documentExport';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Download, FileText } from 'lucide-react';
+import { AlertTriangle, Download, FileBadge2, TriangleAlert } from 'lucide-react';
+import { STATUS_ICON } from '@/shared/ui/icons/conceptIcons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@/shared/ui/Badge';
 import { Breadcrumb, EmptyState, PageHeader, Skeleton } from '@/shared/ui';
@@ -23,6 +25,7 @@ import {
   useOffer,
   useOfferAction,
   useOfferContext,
+  useMarkupPreview,
   useOfferValidation,
   usePatchOffer,
   type Offer,
@@ -30,9 +33,12 @@ import {
   type OfferPatch,
   type OfferSection,
   type OfferStatus,
+  type PostalAddress,
 } from './api';
 import { OfferScheduleEditor } from './OfferScheduleEditor';
-import { AcceptDialog, CustomerEmpty, PlaceholderChips, SendAction } from './offerParts';
+import { renameDefaultInstalments } from './instalmentNames';
+import { ProposalLifecycle } from './ProposalLifecycle';
+import { AcceptDialog, CustomerAddressForm, CustomerEmpty, DraftNotice, IssueConfirm, MarkupPreviewTable, MarkupPresentationField, PlaceholderChips, SendAction } from './offerParts';
 
 const SECTIONS: OfferSection[] = ['customer', 'details', 'items', 'schedule', 'texts', 'layout'];
 const STATUS_VARIANT: Record<OfferStatus, 'neutral' | 'blue' | 'success' | 'warning' | 'error'> = {
@@ -81,6 +87,7 @@ export function OfferPage() {
   const create = useCreateOffer();
   const latest = ctxQ.data?.offers.find((o) => o.status !== 'superseded') ?? ctxQ.data?.offers[0];
   const [offerId, setOfferId] = useState<string | undefined>();
+  const [includeImages, setIncludeImages] = useState(true);
   const requested = useRef(false);
 
   useEffect(() => {
@@ -107,6 +114,8 @@ export function OfferPage() {
   const decline = useOfferAction(offerId ?? '', 'decline');
   const accept = useAcceptOffer(offerId ?? '');
   const [accepting, setAccepting] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const markupQ = useMarkupPreview(offerId, offer ? `${offer.totals.net}|${offer.markup_presentation}|${offer.updated_at}` : undefined);
 
   const save = useCallback(
     (change: OfferPatch) => {
@@ -130,7 +139,7 @@ export function OfferPage() {
       <div className="space-y-5 animate-fade-in">
         <PageHeader srTitle={t('offers.page_title', { defaultValue: 'Customer offer' })} />
         <EmptyState
-          icon={<FileText size={40} />}
+          icon={<FileBadge2 size={20} />}
           title={t('offers.no_project', { defaultValue: 'Open the offer from an estimate.' })}
           action={
             boqId ? (
@@ -174,7 +183,9 @@ export function OfferPage() {
             <span>
               {offer.number} · {t('offers.revision', { defaultValue: 'Rev' })} {offer.revision}
             </span>
-            <Badge variant={STATUS_VARIANT[offer.status]}>{t(`offers.status.${offer.status}`, { defaultValue: offer.status })}</Badge>
+            <span data-testid="offer-status" title={offer.status === 'draft' ? t('offers.status_draft_hint', { defaultValue: 'Draft: PDFs carry a DRAFT watermark until the offer is issued.' }) : undefined}>
+              <Badge variant={STATUS_VARIANT[offer.status]} icon={STATUS_ICON[offer.status]}>{t(`offers.status.${offer.status}`, { defaultValue: offer.status })}</Badge>
+            </span>
             {valQ.data && valQ.data.errors + valQ.data.warnings > 0 && (
               <span className="inline-flex items-center gap-1 text-semantic-warning">
                 <AlertTriangle size={14} />
@@ -190,14 +201,30 @@ export function OfferPage() {
                 canSend={valQ.data?.can_send !== false}
                 firstError={valQ.data?.first_error ?? null}
                 pending={send.isPending}
-                onSend={() => run(send, t('offers.send', { defaultValue: 'Send offer' }), (r) => void downloadPdf(r as Offer))}
+                onSend={() => setIssuing(true)}
               />
             )}
-            <Button variant="secondary" icon={<Download size={16} />} onClick={() => void downloadPdf(offer)}>
+            <label className="flex items-center gap-1.5 text-xs text-content-secondary">
+              <input type="checkbox" checked={includeImages} onChange={(e) => setIncludeImages(e.target.checked)} />
+              {t('boq.thumbnail.export_include_short', { defaultValue: 'Include position images' })}
+            </label>
+            <Button variant="secondary" icon={<Download size={16} />} onClick={() => void downloadPdf(offer, includeImages)}>
               {offer.status === 'draft' ? t('offers.download_draft', { defaultValue: 'Download draft' }) : t('offers.download', { defaultValue: 'Download' })}
             </Button>
           </>
         }
+      />
+
+      {offer.status === 'draft' && <DraftNotice />}
+      <IssueConfirm
+        open={issuing}
+        number={`${offer.number} ${offer.revision}`}
+        pending={send.isPending}
+        onCancel={() => setIssuing(false)}
+        onConfirm={() => {
+          setIssuing(false);
+          run(send, t('offers.send', { defaultValue: 'Send offer' }), (r) => void downloadPdf(r as Offer, includeImages));
+        }}
       />
 
       {offer.status !== 'draft' && (
@@ -228,19 +255,31 @@ export function OfferPage() {
         </div>
       )}
 
+      {(offer.status === 'sent' || offer.status === 'accepted') && <ProposalLifecycle offer={offer} />}
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <nav className="flex flex-wrap gap-2 text-sm" aria-label={t('offers.sections', { defaultValue: 'Sections' })}>
             {SECTIONS.map((s) => (
               <a key={s} href={`#offer-${s}`} className="rounded-full border border-border-light px-3 py-1 hover:bg-surface-secondary">
-                {bySection(s).some((f) => f.severity === 'error') ? '! ' : ''}
+                {(() => {
+                  const firstError = bySection(s).find((f) => f.severity === 'error');
+                  return firstError ? (
+                    <>
+                      <TriangleAlert size={12} className="mr-1 inline text-semantic-error" aria-hidden />
+                      <span className="sr-only">{firstError.message}</span>
+                    </>
+                  ) : null;
+                })()}
                 {t(`offers.section.${s}`, { defaultValue: s })}
               </a>
             ))}
           </nav>
 
           <SectionCard id="customer" title={t('offers.section.customer', { defaultValue: 'Customer' })} findings={bySection('customer')}>
-            {offer.contact_id ? (
+            {readOnly && offer.contact_id ? (
+              <p className="text-sm font-medium">{String(offer.customer?.name ?? '')}</p>
+            ) : offer.contact_id ? (
               <ContactSearchInput
                 value={offer.contact_id}
                 displayValue={String(offer.customer?.name ?? '')}
@@ -249,6 +288,14 @@ export function OfferPage() {
               />
             ) : (
               <CustomerEmpty projectId={projectId} country={String(ctxQ.data?.pack.country ?? '')} onCreated={(id) => save({ contact_id: id })} />
+            )}
+            {offer.contact_id && !readOnly && bySection('customer').some((f) => f.rule_id === 'offer.billing_address_present') && (
+              <CustomerAddressForm
+                key={offer.contact_id}
+                contactId={offer.contact_id}
+                address={(offer.customer?.billing_address ?? {}) as PostalAddress}
+                onSaved={() => save({ contact_id: offer.contact_id })}
+              />
             )}
             {ctxQ.data?.pack.consumer_rule === true && (
               <div className="mt-3" role="group" aria-label={t('offers.customer_kind_label', { defaultValue: 'Customer type' })}>
@@ -280,15 +327,12 @@ export function OfferPage() {
                 defaultValue: '{{count}} items · net {{net}}',
               })}
             </p>
-            <fieldset className="mt-3" disabled={readOnly}>
-              <legend className="text-xs text-content-tertiary">{t('offers.markups_label', { defaultValue: 'How markups appear' })}</legend>
-              {(['spread', 'lines', 'section'] as const).map((m) => (
-                <label key={m} className="mr-4 inline-flex items-center gap-1 text-sm">
-                  <input type="radio" name="markup" checked={offer.markup_presentation === m} onChange={() => save({ markup_presentation: m })} />
-                  {t(`offers.markups.${m}`, { defaultValue: m })}
-                </label>
-              ))}
-            </fieldset>
+            <MarkupPresentationField
+              value={offer.markup_presentation}
+              readOnly={readOnly}
+              onChange={(m) => save({ markup_presentation: m })}
+            />
+            {markupQ.data && <MarkupPreviewTable preview={markupQ.data} spread={offer.markup_presentation === 'spread'} />}
             <Link className="mt-3 inline-block text-sm underline" to={`/boq/${boqId}`}>
               {t('offers.edit_in_estimate', { defaultValue: 'Edit in estimate' })}
             </Link>
@@ -300,6 +344,7 @@ export function OfferPage() {
               net={offer.totals.net}
               currency={offer.currency}
               readOnly={readOnly}
+              documentLocale={offer.locale}
               onChange={(rows) => save({ instalments: rows })}
             />
           </SectionCard>
@@ -333,7 +378,7 @@ export function OfferPage() {
             }
           />
         )}
-        <OfferPreview offerId={offer.id} version={`${offer.totals.gross}|${JSON.stringify(offer.texts)}|${offer.status}|${offer.number}|${offer.valid_until}|${offer.locale}|${offer.instalments.length}`} />
+        <OfferPreview offerId={offer.id} includeImages={includeImages} version={`${offer.totals.gross}|${JSON.stringify(offer.texts)}|${offer.status}|${offer.number}|${offer.valid_until}|${offer.locale}|${offer.instalments.length}`} />
       </div>
     </div>
   );
@@ -372,6 +417,10 @@ function DetailsFields({ offer, readOnly, languages, onSave }: { offer: Offer; r
     setTaken(res.taken);
     if (!res.taken) onSave({ number: number.trim() });
   };
+  const setLanguage = async (locale: string) => {
+    const rows = await renameDefaultInstalments(offer.instalments, offer.locale, locale);
+    onSave(rows.some((r, i) => r !== offer.instalments[i]) ? { locale, instalments: rows } : { locale });
+  };
   const setDays = (days: number) => onSave({ validity_days: days, valid_until: addDays(offer.issue_date, days) });
 
   return (
@@ -400,10 +449,10 @@ function DetailsFields({ offer, readOnly, languages, onSave }: { offer: Offer; r
       </div>
       <label className="text-sm">
         {t('offers.document_language', { defaultValue: 'Document language' })}
-        <select className={`${inputCls} oe-select`} value={offer.locale} disabled={readOnly} onChange={(e) => onSave({ locale: e.target.value })}>
+        <select className={`${inputCls} oe-select`} value={offer.locale} disabled={readOnly} onChange={(e) => void setLanguage(e.target.value)}>
           {[...new Set([offer.locale, ...languages])].map((l) => (
             <option key={l} value={l}>
-              {l}
+              {documentLocaleName(l)}
             </option>
           ))}
         </select>
@@ -466,7 +515,7 @@ function TextCard({ offer, kind, readOnly, onSave }: { offer: Offer; kind: strin
   );
 }
 
-function OfferPreview({ offerId, version }: { offerId: string; version: string }) {
+function OfferPreview({ offerId, version, includeImages }: { offerId: string; version: string; includeImages: boolean }) {
   const { t } = useTranslation();
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -479,7 +528,7 @@ function OfferPreview({ offerId, version }: { offerId: string; version: string }
     const timer = window.setTimeout(async () => {
       setBusy(true);
       try {
-        const res = await fetchPreview(offerId);
+        const res = await fetchPreview(offerId, includeImages);
         if (!live) return;
         const bytes = Uint8Array.from(atob(res.pdf_base64), (c) => c.charCodeAt(0));
         const next = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
@@ -499,7 +548,7 @@ function OfferPreview({ offerId, version }: { offerId: string; version: string }
       live = false;
       window.clearTimeout(timer);
     };
-  }, [offerId, version, retry]);
+  }, [offerId, version, retry, includeImages]);
 
   return (
     <div className="sticky top-4 h-[calc(100vh-6rem)] rounded-lg border border-border-light bg-surface-secondary">
@@ -511,14 +560,21 @@ function OfferPreview({ offerId, version }: { offerId: string; version: string }
           </button>
         </div>
       )}
-      {url && <iframe title="offer-preview" src={url} className={`h-full w-full rounded-lg ${busy ? 'opacity-60' : ''}`} />}
+      {!url && !failed && (
+        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-content-tertiary" data-testid="offer-preview-pending">
+          {busy
+            ? t('offers.preview_drawing', { defaultValue: 'Drawing the preview...' })
+            : t('offers.preview_waiting', { defaultValue: 'The PDF preview appears here once the offer has items.' })}
+        </div>
+      )}
+      {url && <iframe title={t('offers.page_title', { defaultValue: 'Customer offer' })} src={url} className={`h-full w-full rounded-lg ${busy ? 'opacity-60' : ''}`} />}
       {pages > 0 && <span className="absolute bottom-2 right-3 text-xs text-content-tertiary">{pages}</span>}
     </div>
   );
 }
 
-async function downloadPdf(offer: Offer) {
-  const res = await fetchPreview(offer.id);
+async function downloadPdf(offer: Offer, includeImages: boolean) {
+  const res = await fetchPreview(offer.id, includeImages);
   const bytes = Uint8Array.from(atob(res.pdf_base64), (c) => c.charCodeAt(0));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));

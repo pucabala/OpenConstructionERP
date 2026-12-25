@@ -25,6 +25,7 @@ from app.dependencies import (
 from app.modules.accounting_sync import templates
 from app.modules.accounting_sync.exports.journal import JOURNAL_COLUMNS
 from app.modules.accounting_sync.models import AccountingConnection, SyncLogEntry
+from app.modules.accounting_sync.providers import API_PROVIDERS
 from app.modules.accounting_sync.schemas import (
     AccountMappingRow,
     ConnectionCreate,
@@ -62,7 +63,8 @@ def _out(conn: AccountingConnection) -> ConnectionResponse:
     return resp.model_copy(
         update={
             "has_client_secret": bool(conn.client_secret_enc),
-            "is_authorised": bool(conn.tokens_enc),
+            "is_authorised": bool(conn.tokens_enc)
+            or (conn.provider in API_PROVIDERS and not API_PROVIDERS[conn.provider].needs_consent),
             "settings": {k: v for k, v in (conn.settings_ or {}).items() if "secret" not in k and "token" not in k},
         }
     )
@@ -201,6 +203,7 @@ async def apply_template(connection_id: uuid.UUID, body: TemplateApply, session:
 async def preview_documents(
     connection_id: uuid.UUID,
     session: SessionDep,
+    user_id: CurrentUserId,
     date_from: date | None = None,
     date_to: date | None = None,
     offset: int = Query(default=0, ge=0),
@@ -209,7 +212,12 @@ async def preview_documents(
     """Documents in scope with the remote id each already has."""
     svc = AccountingSyncService(session)
     conn = await svc.get_connection(connection_id)
-    docs = await svc.documents(conn, period=_period(date_from, date_to) if (date_from or date_to) else None)
+    docs = await svc.documents(
+        conn,
+        period=_period(date_from, date_to) if (date_from or date_to) else None,
+        visible_projects=await accessible_project_ids(session, user_id),
+        include_memo=svc.supports_memo(conn),
+    )
     total = len(docs)
     docs = docs[offset : offset + limit]
     refs = await svc._refs(conn, {d.record_id for d in docs})  # noqa: SLF001
@@ -237,11 +245,14 @@ async def preview_documents(
 async def findings(
     connection_id: uuid.UUID,
     session: SessionDep,
+    user_id: CurrentUserId,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=200, ge=1, le=1000),
 ) -> FindingListResponse:
     svc = AccountingSyncService(session)
-    found = await svc.findings(await svc.get_connection(connection_id))
+    conn = await svc.get_connection(connection_id)
+    docs = await svc.documents(conn, visible_projects=await accessible_project_ids(session, user_id))
+    found = await svc.findings(conn, docs)
     return FindingListResponse(
         items=[Finding(**f) for f in found[offset : offset + limit]], total=len(found), offset=offset, limit=limit
     )
@@ -266,7 +277,9 @@ async def push(connection_id: uuid.UUID, body: PushRequest, session: SessionDep,
     return SyncCounts(**counts)
 
 
-@router.post("/connections/{connection_id}/pull-payments", response_model=SyncCounts, dependencies=[_WRITE])
+# A pull books payments on every project's invoices and advances the connection's watermark,
+# so it cannot be narrowed to one caller's projects: only an admin runs it.
+@router.post("/connections/{connection_id}/pull-payments", response_model=SyncCounts, dependencies=[_ADMIN])
 async def pull_payments(connection_id: uuid.UUID, session: SessionDep) -> SyncCounts:
     svc = AccountingSyncService(session)
     counts = await svc.pull_payments(await svc.get_connection(connection_id))
@@ -278,10 +291,12 @@ async def pull_payments(connection_id: uuid.UUID, session: SessionDep) -> SyncCo
 async def export(
     connection_id: uuid.UUID,
     session: SessionDep,
+    user_id: CurrentUserId,
     kind: str = Query(..., max_length=30),
     date_from: date | None = None,
     date_to: date | None = None,
     columns: str | None = Query(default=None, max_length=500),
+    only_new: bool = True,
 ) -> Response:
     """Download a DATEV EXTF, generic journal (CSV or Excel) or SAF-T file."""
     if kind not in EXPORT_KINDS:
@@ -291,33 +306,57 @@ async def export(
     svc = AccountingSyncService(session)
     conn = await svc.get_connection(connection_id)
     cols = [c.strip() for c in columns.split(",")] if columns else None
-    content, filename, media = await svc.export(conn, kind, _period(date_from, date_to), cols)
+    content, filename, media = await svc.export(
+        conn,
+        kind,
+        _period(date_from, date_to),
+        cols,
+        visible_projects=await accessible_project_ids(session, user_id),
+        only_new=only_new,
+    )
     await session.commit()
     return Response(
         content=content, media_type=media, headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
 
 
+@router.get("/connections/{connection_id}/reconciliation", dependencies=[_READ])
+async def reconciliation(connection_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> dict:
+    """Per-record sync state (in sync, changed, never synced, failed, total mismatch) and counts."""
+    svc = AccountingSyncService(session)
+    conn = await svc.get_connection(connection_id)
+    return await svc.reconciliation(conn, visible_projects=await accessible_project_ids(session, user_id))
+
+
 @router.get("/connections/{connection_id}/log", response_model=LogListResponse, dependencies=[_READ])
 async def sync_log(
     connection_id: uuid.UUID,
     session: SessionDep,
+    user_id: CurrentUserId,
     status_filter: str | None = Query(default=None, alias="status", max_length=20),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> LogListResponse:
     svc = AccountingSyncService(session)
     items, total = await svc.list_log(
-        await svc.get_connection(connection_id), status_=status_filter, limit=limit, offset=offset
+        await svc.get_connection(connection_id),
+        status_=status_filter,
+        limit=limit,
+        offset=offset,
+        visible_projects=await accessible_project_ids(session, user_id),
     )
     return LogListResponse(items=[LogEntryResponse.model_validate(i) for i in items], total=total)
 
 
 @router.post("/log/{entry_id}/retry", response_model=LogEntryResponse, dependencies=[_WRITE])
-async def retry(entry_id: uuid.UUID, session: SessionDep) -> LogEntryResponse:
+async def retry(entry_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> LogEntryResponse:
     """Push the record behind a failed entry again; returns the newest entry for that record."""
     entry = await session.get(SyncLogEntry, entry_id)
-    if entry is None:
+    hidden = False
+    if entry is not None and entry.project_id is not None:
+        allowed = await accessible_project_ids(session, user_id)
+        hidden = allowed is not None and uuid.UUID(str(entry.project_id)) not in allowed
+    if entry is None or hidden:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Log entry not found")
     svc = AccountingSyncService(session)
     await svc.retry(entry)

@@ -38,6 +38,10 @@ const CATEGORY_FILTERS: { value: string; key: string }[] = [
   { value: 'finishing', key: 'assemblies.library.category_finishing' },
   { value: 'mep', key: 'assemblies.library.category_mep' },
   { value: 'earthwork', key: 'assemblies.library.category_earthwork' },
+  { value: 'site_work', key: 'assemblies.library.category_site_work' },
+  { value: 'landscape', key: 'assemblies.library.category_landscape' },
+  { value: 'hardscape', key: 'assemblies.library.category_hardscape' },
+  { value: 'pools', key: 'assemblies.library.category_pools' },
 ];
 
 type BadgeVariant = 'blue' | 'success' | 'warning' | 'error' | 'neutral';
@@ -486,6 +490,7 @@ function TemplateDrawer({
           quantity: 1,
           unit: c.unit,
           unit_cost: Number(c.unit_rate) || 0,
+          metadata: c.material_role ? { material_role: c.material_role } : undefined,
         });
       }
 

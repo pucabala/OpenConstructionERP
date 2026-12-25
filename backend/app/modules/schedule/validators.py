@@ -779,7 +779,7 @@ class MspdiLinksResolve(_MspdiIssueRule):
     name = "Imported links resolve"
     severity = Severity.WARNING
     description = "A link to a task that is not in the file, a task linked to itself, or an unknown link type."
-    codes = frozenset({"dangling_link", "duplicate_link", "self_link", "unknown_link_type"})
+    codes = frozenset({"dangling_link", "duplicate_link", "self_link", "unknown_link_type", "dangling_assignment"})
 
 
 class MspdiValuesInRange(_MspdiIssueRule):
@@ -789,7 +789,7 @@ class MspdiValuesInRange(_MspdiIssueRule):
     name = "Imported values are in range"
     severity = Severity.WARNING
     description = "Percent complete outside 0-100, or an outline level that skips a level."
-    codes = frozenset({"percent_out_of_range", "outline_gap"})
+    codes = frozenset({"percent_out_of_range", "outline_gap", "unnamed_task", "unnamed_resource"})
 
 
 class MspdiCalendarWorkDays(_MspdiIssueRule):
@@ -966,3 +966,34 @@ def register_schedule_rules() -> None:
 
 
 register_schedule_rules()
+
+
+async def enforce_single_approved_baseline(baselines: list[Any]) -> None:
+    """Run the ``schedule_baseline`` set over a schedule's baselines; an error refuses the write (422).
+
+    ``baselines`` are ORM rows or mappings with ``id``, ``name``, ``schedule_id`` and ``is_active``.
+    """
+    from app.core.validation.money_rules import enforce_rule_set  # noqa: PLC0415
+
+    def _get(row: Any, key: str) -> Any:
+        return row.get(key) if isinstance(row, dict) else getattr(row, key, None)
+
+    register_schedule_rules()
+    payload = {
+        "baselines": [
+            {
+                "id": str(_get(b, "id") or ""),
+                "name": _get(b, "name") or "",
+                "schedule_id": str(_get(b, "schedule_id") or ""),
+                "is_active": bool(_get(b, "is_active")),
+            }
+            for b in baselines
+        ]
+    }
+    await enforce_rule_set(
+        payload,
+        rule_set=BASELINE_RULE_SET,
+        target_type="schedule_baseline",
+        target_id=str(payload["baselines"][0]["schedule_id"]) if payload["baselines"] else "",
+        error_code="baseline_not_single_approved",
+    )

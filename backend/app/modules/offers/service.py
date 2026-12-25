@@ -8,6 +8,7 @@ from ``sent`` on it is frozen and a BOQ edit makes the next revision. Arithmetic
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -19,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.offers import pack as pack_mod
 from app.modules.offers import pricing, validators
+from app.modules.offers.client_view import client_basis_texts, client_line
 from app.modules.offers.models import Offer, OfferSettings, OfferTextBlock
 from app.modules.offers.repository import OfferRepository
 from app.modules.offers.schemas import (
@@ -36,7 +38,7 @@ from app.modules.offers.schemas import (
 logger = logging.getLogger(__name__)
 
 FALLBACK_PAYMENT_DAYS = 14
-LUMP_SUM_UNITS = frozenset({"ls", "lsum", "lump sum", "psch", "pschl", "forfait", "ft", "gl", "global"})
+LUMP_SUM_UNITS = frozenset({"ls", "lsum", "lump sum", "psch", "pschl", "forfait", "gl", "global"})
 
 _SECTION_OF_RULE = {
     "offer.customer_present": "customer",
@@ -115,6 +117,29 @@ def _one_line(addr: dict[str, Any]) -> str:
     )
 
 
+CONTRACT_BUDGET_CATEGORY = "contract"
+
+
+def _is_change_order_row(row: Any) -> bool:
+    return isinstance(row.metadata_, dict) and row.metadata_.get("origin") == "change_order"
+
+
+_TRAILING_CODE_RE = re.compile(r"\s*\[[A-Za-z0-9][A-Za-z0-9._/-]*\]\s*$")
+
+
+def client_description(text: str | None) -> str:
+    """A position description as the customer reads it: no trailing internal code in brackets."""
+    return _TRAILING_CODE_RE.sub("", str(text or "")).strip()
+
+
+def client_unit(unit: str | None) -> str:
+    """The unit as people write it: a stored token such as ``ft2`` prints as ``sq ft``."""
+    from app.core.unit_conversion import _IMPERIAL_DISPLAY
+
+    raw = str(unit or "").strip()
+    return _IMPERIAL_DISPLAY.get(raw) or _IMPERIAL_DISPLAY.get(raw.lower()) or raw
+
+
 class OfferService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -137,63 +162,108 @@ class OfferService:
 
         return await self.session.get(Contact, contact_id)
 
-    async def _gather_boq(self, boq_id: uuid.UUID) -> dict[str, Any]:
-        """Items in print order, active non-tax markups, currencies seen and the fingerprint."""
+    async def _gather_boq(self, boq_id: uuid.UUID, *, embed: bool = False) -> dict[str, Any]:
+        """Items in print order, active non-tax markups, currencies seen and the fingerprint.
+
+        With ``embed`` the items carry sale rates: the bill's own embedding engine folds every markup
+        that is included in unit rates into the rates of the lines it applies to (a scoped markup
+        only loads its own section), ``markups`` keeps only the visible non-tax lines, and
+        ``estimate_net`` is the bill's net without tax, the figure the printed lines must reach.
+        The fingerprint always reads the bill as stored.
+        """
+        from app.modules.boq.embedding import is_embedded
         from app.modules.boq.gaeb_common import is_excluded_from_total
         from app.modules.boq.service import BOQService
 
-        structured = await BOQService(self.session).get_boq_structured_for_export(boq_id)
-        items: list[dict[str, Any]] = []
+        boq_service = BOQService(self.session)
+        stored = await boq_service.get_boq_structured_for_export(boq_id)
         currencies: set[str] = set()
 
-        def add_position(pos: Any, section: str) -> None:
-            meta = pos.metadata if isinstance(pos.metadata, dict) else {}
-            role = str(meta.get("offer_role") or "")
-            unit = (pos.unit or "").strip()
-            if role not in pricing.LINE_ROLES:
-                if is_excluded_from_total(pos):
-                    role = "optional"
-                elif unit.lower() in LUMP_SUM_UNITS:
-                    role = "lump_sum"
-                else:
-                    role = "base"
-            if meta.get("currency"):
-                currencies.add(str(meta["currency"]).upper())
-            items.append(
-                {
-                    "kind": "item",
-                    "position_id": str(pos.id),
-                    "ordinal": pos.ordinal,
-                    "description": pos.description,
-                    "unit": unit,
-                    "quantity": str(pos.quantity),
-                    "unit_rate": str(pos.unit_rate),
-                    "role": role,
-                    "alternative_of": str(meta.get("offer_alternative_of") or ""),
-                    "by_others": bool(meta.get("offer_by_others")),
-                    "section": section,
-                }
-            )
+        def collect(structured: Any) -> list[dict[str, Any]]:
+            items: list[dict[str, Any]] = []
 
-        for pos in structured.positions:
-            add_position(pos, "")
-        for sec in structured.sections:
-            items.append({"kind": "section", "ordinal": sec.ordinal, "description": sec.description, "level": 0})
-            for pos in sec.positions:
-                add_position(pos, sec.ordinal)
-        markups = [
-            {"label": m.name, "amount": str(m.amount)}
-            for m in structured.markups
-            if m.is_active and (m.category or "").lower() != "tax"
-        ]
-        priced = [i for i in items if i["kind"] == "item"]
+            def add_position(pos: Any, section: str) -> None:
+                meta = pos.metadata if isinstance(pos.metadata, dict) else {}
+                role = str(meta.get("offer_role") or "")
+                unit = (pos.unit or "").strip()
+                if role not in pricing.LINE_ROLES:
+                    if is_excluded_from_total(pos):
+                        role = "optional"
+                    elif unit.lower() in LUMP_SUM_UNITS:
+                        role = "lump_sum"
+                    else:
+                        role = "base"
+                if meta.get("currency"):
+                    currencies.add(str(meta["currency"]).upper())
+                items.append(
+                    {
+                        "kind": "item",
+                        "position_id": str(pos.id),
+                        "ordinal": pos.ordinal,
+                        "description": client_description(pos.description),
+                        "unit": client_unit(unit),
+                        "quantity": str(pos.quantity),
+                        "unit_rate": str(pos.unit_rate),
+                        "role": role,
+                        "alternative_of": str(meta.get("offer_alternative_of") or ""),
+                        "by_others": bool(meta.get("offer_by_others")),
+                        "section": section,
+                        "image_document_id": str(pos.image_document_id)
+                        if getattr(pos, "image_document_id", None)
+                        else "",
+                    }
+                )
+
+            for pos in structured.positions:
+                add_position(pos, "")
+            for sec in structured.sections:
+                items.append({"kind": "section", "ordinal": sec.ordinal, "description": sec.description, "level": 0})
+                for pos in sec.positions:
+                    add_position(pos, sec.ordinal)
+            return items
+
+        def visible(markups: Any) -> list[dict[str, str]]:
+            return [
+                {"label": m.name, "amount": str(m.amount)}
+                for m in markups
+                if m.is_active and (m.category or "").lower() != "tax"
+            ]
+
+        stored_items = collect(stored)
+        stored_markups = visible(stored.markups)
+        items, markups, estimate_net = stored_items, stored_markups, None
+        if embed:
+            sale = (await boq_service.embed_markups_in_export(stored))[0].payload
+            items = collect(sale)
+            markups = visible(sale.markups)
+            # The bill's net without tax: direct cost, every folded markup, every visible non-tax line.
+            estimate_net = pricing.dec(stored.direct_cost) + sum(
+                (
+                    pricing.dec(m.amount)
+                    for m in stored.markups
+                    if m.is_active and (is_embedded(m) or (m.category or "").lower() != "tax")
+                ),
+                pricing.ZERO,
+            )
+            # The bill prices optional and alternative items into its net; the offer lists them as
+            # not included, so the printed lines must reach the net without their sale totals.
+            estimate_net -= sum(
+                (
+                    pricing.dec(i["quantity"]) * pricing.dec(i["unit_rate"])
+                    for i in items
+                    if i["kind"] == "item" and i["role"] in ("optional", "alternative")
+                ),
+                pricing.ZERO,
+            )
+        priced = [i for i in stored_items if i["kind"] == "item"]
         return {
             "items": items,
             "markups": markups,
+            "estimate_net": estimate_net,
             "currencies": sorted(currencies),
-            "fingerprint": pricing.fingerprint(priced, markups),
-            "boq_name": structured.name,
-            "locked": bool(structured.is_locked),
+            "fingerprint": pricing.fingerprint(priced, stored_markups),
+            "boq_name": stored.name,
+            "locked": bool(stored.is_locked),
         }
 
     # -- settings and the text library --------------------------------------------------------
@@ -273,15 +343,15 @@ class OfferService:
         template = await self._template_texts(lang)
         out: dict[str, Any] = {}
         for kind in pack_mod.TEXT_KINDS:
-            if kind in template and not any(b.kind == kind and b.language in (lang, "en") for b in project_blocks):
+            if kind in template and not any(b.kind == kind and b.language == lang for b in project_blocks):
                 out[kind] = template[kind]
                 continue
             chosen, source = None, "company"
-            for pool, src in ((project_blocks, "project"), ([b for b in company if b.is_default], "company")):
-                same = [b for b in pool if b.kind == kind and b.language == lang]
-                anyl = [b for b in pool if b.kind == kind and b.language == "en"]
-                if same or anyl:
-                    chosen, source = (same or anyl)[0], src
+            pools = ((project_blocks, "project"), ([b for b in company if b.is_default], "company"))
+            for wanted, (pool, src) in [(w, p) for w in dict.fromkeys((lang, "en")) for p in pools]:
+                same = [b for b in pool if b.kind == kind and b.language == wanted]
+                if same:
+                    chosen, source = same[0], src
                     break
             if chosen is not None:
                 out[kind] = {"source": source, "body": chosen.body, "block_id": str(chosen.id)}
@@ -495,6 +565,7 @@ class OfferService:
         offer = await self.get(offer_id)
         self._assert_editable(offer)
         patch = data.model_dump(exclude_unset=True, mode="python")
+        previous_locale = offer.locale
         if "contact_id" in patch:
             project = await self._project(offer.project_id)
             pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
@@ -536,8 +607,30 @@ class OfferService:
             project = await self._project(offer.project_id)
             pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
             offer.tax_label = pack_mod.tax_label(pack, pricing.dec(offer.tax_rate))
+        if offer.locale != previous_locale:
+            await self._follow_language(offer, previous_locale, keep_title="title" in patch)
         await self._reprice(offer)
         return offer
+
+    async def _follow_language(self, offer: Offer, previous_locale: str, *, keep_title: bool) -> None:
+        """Bring the default wording of the new document language. Text somebody wrote stays."""
+        project = await self._project(offer.project_id)
+        pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
+        if not keep_title and offer.title == pack_mod.title_for(pack, previous_locale):
+            offer.title = pack_mod.title_for(pack, offer.locale)
+        picked = await self._pick_texts(offer.project_id, pack, offer.locale)
+        texts = dict(offer.texts or {})
+        lang = (offer.locale or "en").split("-")[0].lower()
+        project_kinds = {
+            b.kind
+            for b in await self.repo.text_blocks(project_id=offer.project_id, scope="project")
+            if b.language == lang
+        }
+        for kind, fresh in picked.items():
+            source = (texts.get(kind) or {}).get("source", "company")
+            if source == "company" or (source == "project" and kind in project_kinds):
+                texts[kind] = fresh
+        offer.texts = texts
 
     async def reset_text(self, offer_id: uuid.UUID, kind: str) -> Offer:
         """Drop the project override for ``kind`` and put the company text back on this offer."""
@@ -576,17 +669,22 @@ class OfferService:
         """Re-price a draft from the BOQ and refresh every figure the record stores."""
         project = await self._project(offer.project_id)
         pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
+        spread = offer.markup_presentation == "spread"
         boq = (
-            await self._gather_boq(offer.boq_id)
+            await self._gather_boq(offer.boq_id, embed=spread)
             if offer.boq_id
-            else {"items": [], "markups": [], "currencies": [], "fingerprint": ""}
+            else {"items": [], "markups": [], "currencies": [], "fingerprint": "", "estimate_net": None}
         )
         composed = pricing.compose(
             boq["items"],
             currency=offer.currency,
             markups=boq["markups"],
-            presentation=offer.markup_presentation,
+            # Spread items already carry sale rates; a markup the estimator keeps out of the unit
+            # rates prints as its own line instead of being spread a second time.
+            presentation="lines" if spread else offer.markup_presentation,
+            estimate_net=boq["estimate_net"],
             markup_section_label=self._markup_section_label(offer.locale),
+            rounding_label=self._pdf_label(offer.locale, "offer_rounding", "Rounding"),
             tax_mode=offer.tax_mode,
             tax_rate=pricing.dec(offer.tax_rate),
             instalments=offer.instalments or [],
@@ -601,6 +699,12 @@ class OfferService:
         }
         offer.texts = self._resolve_texts(offer, project, pack)
         await self.session.flush()
+
+    @staticmethod
+    def _pdf_label(locale: str, key: str, default: str) -> str:
+        from app.modules.boq.pdf_export import _get_pdf_labels
+
+        return _get_pdf_labels(locale).get(key, default)
 
     @staticmethod
     def _markup_section_label(locale: str) -> str:
@@ -809,7 +913,82 @@ class OfferService:
             # An already locked bill stays as it is; the lock expires the session, hence the refresh.
             await BOQService(self.session).lock_boq(offer.boq_id, user_id, reason=f"Offer {offer.number} accepted")
             await self.session.refresh(offer)
+            await self._record_baseline(offer, figures)
         return offer, contract_id, milestones
+
+    async def _record_baseline(self, offer: Offer, figures: dict[str, Any]) -> None:
+        """Pin the contract value and the BOQ quantity baseline the change orders are measured against."""
+        from app.modules.boq.models import BOQ
+        from app.modules.boq.quantity_baseline import baseline_entry
+
+        boq = await self.session.get(BOQ, offer.boq_id)
+        entry = baseline_entry(boq) if boq is not None else {}
+        offer.metadata_ = {
+            **(offer.metadata_ or {}),
+            "baseline": {
+                "net": figures["totals"]["net"],
+                "gross": figures["totals"]["gross"],
+                "currency": offer.currency,
+                "at": (offer.decided_at or datetime.now(UTC)).isoformat(),
+                "boq_id": str(offer.boq_id),
+                "snapshot_id": str(entry.get("snapshot_id") or ""),
+            },
+        }
+        await self.session.flush()
+        await self._set_contract_budget(offer, pricing.dec(figures["totals"]["net"]))
+
+    async def _set_contract_budget(self, offer: Offer, net: Decimal) -> None:
+        """Make the accepted net the project's original budget, the figure change orders add to.
+
+        Writes one ``contract`` budget row. Rows seeded from this offer's estimate that carry no
+        commitment or actual cost are replaced by it, so the direct cost and the contract value are
+        not counted twice. A project whose budget was entered by hand keeps it: the contract value
+        is then on the offer baseline and the contract, never silently added on top.
+        """
+        from app.modules.finance.models import ProjectBudget
+
+        rows = list(
+            (await self.session.execute(select(ProjectBudget).where(ProjectBudget.project_id == offer.project_id)))
+            .scalars()
+            .all()
+        )
+        marker = f"from_boq:{offer.boq_id}"
+        contract_row = next((r for r in rows if r.category == CONTRACT_BUDGET_CATEGORY and r.wbs_id is None), None)
+        seeded = [
+            r
+            for r in rows
+            if r.category == "estimate"
+            and marker in (r.metadata_ or {})
+            and not Decimal(str(r.committed or 0))
+            and not Decimal(str(r.actual or 0))
+        ]
+        others = [r for r in rows if r is not contract_row and r not in seeded and not _is_change_order_row(r)]
+        if others:
+            logger.info("Offer %s: project budget entered by hand, contract value kept on the offer", offer.number)
+            return
+        for r in seeded:
+            await self.session.delete(r)
+        meta = {"origin": "offer", "offer_id": str(offer.id), "offer_number": offer.number}
+        if contract_row is None:
+            self.session.add(
+                ProjectBudget(
+                    project_id=offer.project_id,
+                    wbs_id=None,
+                    category=CONTRACT_BUDGET_CATEGORY,
+                    currency_code=(offer.currency or "")[:3],
+                    original_budget=net,
+                    revised_budget=net,
+                    metadata_=meta,
+                )
+            )
+        else:
+            contract_row.revised_budget = (
+                Decimal(str(contract_row.revised_budget or 0)) - Decimal(str(contract_row.original_budget or 0)) + net
+            )
+            contract_row.original_budget = net
+            contract_row.currency_code = (offer.currency or "")[:3]
+            contract_row.metadata_ = meta
+        await self.session.flush()
 
     async def _award(
         self, offer: Offer, figures: dict[str, Any], user_id: str | None, accepted_on: date
@@ -914,6 +1093,30 @@ class OfferService:
             gross=str((offer.totals or {}).get("gross", "0")), valid_until=offer.valid_until, issue_date=offer.issue_date,
         )  # fmt: skip
 
+    async def markup_preview(self, offer: Offer) -> dict[str, Any]:
+        """What the client sees with markups folded into unit prices against markups as lines.
+
+        Both pictures are priced from the current bill; the offer record is not touched.
+        """
+        if not offer.boq_id:
+            return {"currency": offer.currency, "rows": [], "markups": [], "totals_match": True, "residual": None,
+                    "net_folded": "0", "net_itemised": "0", "mode": offer.markup_presentation}  # fmt: skip
+        built: dict[bool, dict[str, Any]] = {}
+        for fold in (True, False):
+            boq = await self._gather_boq(offer.boq_id, embed=fold)
+            built[fold] = pricing.build_lines(
+                boq["items"],
+                currency=offer.currency,
+                markups=boq["markups"],
+                presentation="lines",
+                rounding_label=self._pdf_label(offer.locale, "offer_rounding", "Rounding"),
+                estimate_net=boq["estimate_net"],
+            )
+        out = pricing.markup_comparison(built[True]["lines"], built[False]["lines"], currency=offer.currency)
+        out["currency"] = offer.currency
+        out["mode"] = offer.markup_presentation
+        return out
+
     async def response(self, offer: Offer) -> OfferResponse:
         stale = False
         if offer.status in ("sent", "accepted") and offer.boq_id:
@@ -923,13 +1126,19 @@ class OfferService:
         out.editable = offer.status == "draft"
         return out
 
-    async def render(self, offer: Offer) -> tuple[bytes, int]:
-        """The PDF of the stored record. Drafts and previews carry the DRAFT watermark; a sent offer never does."""
+    async def render(self, offer: Offer, *, include_images: bool = True) -> tuple[bytes, int]:
+        """The PDF of the stored record. Drafts and previews carry the DRAFT watermark; a sent offer never does.
+
+        Line pictures come from the ``image_document_id`` stored on the lines, never from the live BOQ.
+        """
+        from app.modules.boq import position_images
         from app.modules.offers import pdf as offer_pdf
 
         project = await self._project(offer.project_id)
         pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
         data = self._dict(offer)
+        data["lines"] = [client_line(ln) for ln in data["lines"] or []]
+        data["section_scopes"] = (offer.metadata_ or {}).get("section_scopes") or {}
         data.update(
             {
                 "title": offer.title, "locale": offer.locale, "reference": offer.reference,
@@ -939,7 +1148,17 @@ class OfferService:
             }
         )  # fmt: skip
         basis = await self._exclusions(offer)
-        return offer_pdf.render_offer(data, exclusions=basis, draft=offer.status == "draft")
+        blobs: dict[Any, Any] = {}
+        if include_images:
+            ids = set()
+            for ln in offer.lines or []:
+                try:
+                    if ln.get("kind") != "section" and ln.get("image_document_id"):
+                        ids.add(uuid.UUID(str(ln["image_document_id"])))
+                except ValueError:
+                    continue
+            blobs = {str(k): v for k, v in (await position_images.load_blobs(self.session, ids, thumb=True)).items()}
+        return offer_pdf.render_offer(data, exclusions=basis, draft=offer.status == "draft", image_blobs=blobs)
 
     async def _exclusions(self, offer: Offer) -> dict[str, list[str]]:
         """Exclusions and assumptions come from the estimate basis, never from a second list."""
@@ -959,7 +1178,8 @@ class OfferService:
         if doc is None:
             return {}
 
-        def pick(items: Any) -> list[str]:
-            return [str(i.get("text") or "") for i in (items or []) if i.get("enabled", True) and i.get("text")]
-
-        return {"exclusions": pick(doc.exclusions), "assumptions": pick(doc.assumptions)}
+        return {
+            "inclusions": client_basis_texts(doc.inclusions),
+            "exclusions": client_basis_texts(doc.exclusions),
+            "assumptions": client_basis_texts(doc.assumptions),
+        }

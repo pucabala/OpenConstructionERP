@@ -366,3 +366,124 @@ async def test_push_lets_the_project_owner_through(ctx) -> None:
     assert resp.status_code == 200, resp.text
     assert resp.json()["success"] == 1
     assert len(_posted(fake)) == 1
+
+
+@pytest.mark.asyncio
+async def test_preview_findings_and_export_hide_projects_the_caller_cannot_reach(ctx) -> None:
+    session, _svc, conn, *_ = ctx
+    outsider = await _outsider(session)
+    async with _push_client(session, outsider.id) as client:
+        preview = await client.get(f"/v1/accounting/connections/{conn.id}/documents")
+        found = await client.get(f"/v1/accounting/connections/{conn.id}/findings")
+        export = await client.get(
+            f"/v1/accounting/connections/{conn.id}/export",
+            params={"kind": "journal_csv", "date_from": "2026-01-01", "date_to": "2026-12-31"},
+        )
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["total"] == 0 and preview.json()["items"] == []
+    assert found.status_code == 200, found.text
+    assert not [f for f in found.json()["items"] if f["record_id"]]
+    assert export.status_code == 200, export.text
+    assert "AR-001" not in export.text and "SUB-17" not in export.text
+
+
+@pytest.mark.asyncio
+async def test_sync_log_and_retry_hide_entries_of_projects_the_caller_cannot_reach(ctx) -> None:
+    session, svc, conn, fake, ar, *_ = ctx
+    fake.fail_next = "Account code '8400' is not a valid code"
+    await svc.push(conn, record_ids={str(ar.id)})
+    entry = (await session.execute(select(SyncLogEntry).where(SyncLogEntry.status == "failed"))).scalar_one()
+    outsider = await _outsider(session)
+    async with _push_client(session, outsider.id) as client:
+        log = await client.get(f"/v1/accounting/connections/{conn.id}/log")
+        retry = await client.post(f"/v1/accounting/log/{entry.id}/retry")
+    assert log.status_code == 200, log.text
+    assert log.json()["total"] == 0
+    assert retry.status_code == 404, retry.text
+    assert len(_posted(fake)) == 1
+
+
+@pytest.mark.asyncio
+async def test_project_owner_still_sees_own_documents_in_preview(ctx) -> None:
+    session, _svc, conn, _fake, _ar, _ap, project = ctx
+    owner = await _outsider(session)
+    project.owner_id = owner.id
+    await session.flush()
+    async with _push_client(session, owner.id) as client:
+        preview = await client.get(f"/v1/accounting/connections/{conn.id}/documents")
+    assert {d["number"] for d in preview.json()["items"]} >= {"AR-001", "SUB-17"}
+
+
+async def _commitments(session, project, vendor_id: str):
+    from app.modules.changeorders.models import ChangeOrder
+    from app.modules.procurement.models import PurchaseOrder
+
+    po = PurchaseOrder(
+        project_id=project.id, vendor_contact_id=vendor_id, po_number="PO-7", issue_date="2026-04-10",
+        currency_code="EUR", amount_subtotal="20000.00", tax_amount="3800.00", amount_total="23800.00",
+        status="issued",
+    )  # fmt: skip
+    session.add(po)
+    await session.flush()
+    co = ChangeOrder(
+        project_id=project.id, code="CO-2", title="Extra anchors", status="approved", cost_impact=Decimal("1500.00"),
+        approved_amount=Decimal("1200.00"), approved_at="2026-05-02", currency="EUR", linked_po_ids=[str(po.id)],
+    )  # fmt: skip
+    session.add(co)
+    await session.flush()
+    return po, co
+
+
+@pytest.mark.asyncio
+async def test_commitments_and_change_orders_are_memo_documents_a_file_export_never_books(ctx) -> None:
+    session, svc, _conn, _fake, ar, ap, project = ctx
+    vendor = (await session.execute(select(Contact).where(Contact.company_name == "Steelworks AG"))).scalar_one()
+    po, co = await _commitments(session, project, str(vendor.id))
+    datev_conn = await svc.create_connection(
+        {"name": "DATEV", "provider": "datev", "country_code": "DE", "project_ids": [project.id],
+         "settings": {"consultant_number": "1001", "client_number": "1"}}
+    )  # fmt: skip
+    assert not [d for d in await svc.documents(datev_conn) if d.is_memo]
+    memo = {d.number: d for d in await svc.documents(datev_conn, include_memo=True) if d.is_memo}
+    assert memo["PO-7"].gross_total == Decimal("23800.00") and memo["PO-7"].contact.name == "Steelworks AG"
+    assert memo["CO-2"].gross_total == Decimal("1200.00") and memo["CO-2"].reference == "PO-7"
+    period = (date(2026, 1, 1), date(2026, 12, 31))
+    content, _, _ = await svc.export(datev_conn, "datev_postings", period)
+    text = content.decode("cp1252")
+    assert "PO-7" not in text and "CO-2" not in text and '"AR-001"' in text
+    skipped = (await session.execute(select(SyncLogEntry).where(SyncLogEntry.status == "skipped"))).scalars()
+    assert {e.record_label for e in skipped} == {"PO-7", "CO-2"}
+
+
+@pytest.mark.asyncio
+async def test_datev_batch_is_emitted_once_and_reconciliation_flags_changes(ctx) -> None:
+    session, svc, _conn, _fake, ar, ap, project = ctx
+    datev_conn = await svc.create_connection(
+        {"name": "DATEV", "provider": "datev", "country_code": "DE", "project_ids": [project.id],
+         "settings": {"consultant_number": "1001", "client_number": "1"}}
+    )  # fmt: skip
+    period = (date(2026, 1, 1), date(2026, 12, 31))
+    first, _, _ = await svc.export(datev_conn, "datev_postings", period)
+    again, _, _ = await svc.export(datev_conn, "datev_postings", period)
+    assert '"AR-001"' in first.decode("cp1252") and '"AR-001"' not in again.decode("cp1252")
+    forced, _, _ = await svc.export(datev_conn, "datev_postings", period, only_new=False)
+    assert '"AR-001"' in forced.decode("cp1252")
+    report = await svc.reconciliation(datev_conn)
+    assert report["counts"]["in_sync"] >= 2 and "changed" not in report["counts"]
+    line = (await session.execute(select(InvoiceLineItem).where(InvoiceLineItem.invoice_id == ar.id))).scalar_one()
+    line.description = "Interim payment 3 (revised)"
+    await session.flush()
+    report = await svc.reconciliation(datev_conn)
+    assert {i["number"]: i["state"] for i in report["items"]}["AR-001"] == "changed"
+
+
+@pytest.mark.asyncio
+async def test_a_provider_without_commitment_documents_skips_them_with_a_reason(ctx) -> None:
+    session, svc, conn, fake, ar, ap, project = ctx
+    vendor = (await session.execute(select(Contact).where(Contact.company_name == "Steelworks AG"))).scalar_one()
+    po, _co = await _commitments(session, project, str(vendor.id))
+    counts = await svc.push(conn, record_ids={str(po.id)})
+    assert counts == {"success": 0, "failed": 0, "skipped": 1}
+    assert not [r for r in fake.requests if r.url.path.endswith("/Invoices")]
+    entry = (await session.execute(select(SyncLogEntry).where(SyncLogEntry.status == "skipped"))).scalar_one()
+    assert "memo" in entry.error_reason

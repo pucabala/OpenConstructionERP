@@ -14,9 +14,11 @@ Stateless service layer. Handles:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import re
+import shutil
 import threading
 import uuid
 from datetime import UTC, datetime
@@ -29,7 +31,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cde_states import CDEState, CDEStateMachine
-from app.core.i18n import get_locale
+from app.core.i18n import get_locale, t
 from app.core.json_merge import merge_metadata
 from app.core.upload_streaming import stream_upload_to_temp
 from app.core.validation.messages import translate
@@ -658,6 +660,20 @@ class DocumentService:
         category: str,
         user_id: str,
     ) -> Document:
+        """Store an uploaded file as a project document (streamed, never one bytes object in RAM)."""
+        # The staged temp file must outlive the checks and the copy into place,
+        # and be removed on every exit path, so it lives on an exit stack.
+        async with contextlib.AsyncExitStack() as stack:
+            return await self._store_upload(project_id, file, category, user_id, stack)
+
+    async def _store_upload(
+        self,
+        project_id: uuid.UUID,
+        file: UploadFile,
+        category: str,
+        user_id: str,
+        stack: contextlib.AsyncExitStack,
+    ) -> Document:
         """Upload a file and create a document record.
 
         Security measures:
@@ -714,8 +730,10 @@ class DocumentService:
         # for typical AEC drawings and contracts; oversized assets belong on
         # direct-to-S3 paths.
         try:
-            async with stream_upload_to_temp(file, max_bytes=MAX_FILE_SIZE) as staged:
-                content = staged.path.read_bytes()
+            staged = await stack.enter_async_context(stream_upload_to_temp(file, max_bytes=MAX_FILE_SIZE))
+            file_size = staged.path.stat().st_size
+            with staged.path.open("rb") as fh:
+                head = fh.read(4096)
         except ValueError as exc:
             raise HTTPException(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
@@ -746,7 +764,7 @@ class DocumentService:
         )
 
         allowed_signatures = ALLOWED_DOCUMENT_TYPES | ALLOWED_CAD_TYPES
-        detected_type = _sig_detect(content[:SIGNATURE_BYTES_REQUIRED])
+        detected_type = _sig_detect(head[:SIGNATURE_BYTES_REQUIRED])
         # Reject explicitly banned types (executables, scripts, …) even
         # if a future detector update surfaces them as named tokens.
         if detected_type is not None and detected_type in BANNED_SIGNATURE_TOKENS:
@@ -795,7 +813,7 @@ class DocumentService:
             project_id=project_id,
             name=safe_name,
             category=category,
-            file_size=len(content),
+            file_size=file_size,
             mime_type=stored_mime,
             file_path=str(file_path),
             uploaded_by=user_id,
@@ -806,7 +824,7 @@ class DocumentService:
 
         # Write file AFTER DB record so we can rollback cleanly
         try:
-            file_path.write_bytes(content)
+            shutil.copyfile(staged.path, file_path)
         except Exception:
             logger.exception("Failed to write file to disk: %s", file_path)
             raise HTTPException(
@@ -825,7 +843,7 @@ class DocumentService:
                     "document_id": str(document.id),
                     "name": safe_name,
                     "category": category,
-                    "file_size": len(content),
+                    "file_size": file_size,
                     "mime_type": stored_mime,
                     "uploaded_by": user_id,
                 },
@@ -874,7 +892,7 @@ class DocumentService:
                         "document_id": str(document.id),
                         "name": safe_name,
                         "file_path": str(file_path),
-                        "file_size": len(content),
+                        "file_size": file_size,
                         "extension": reality_capture_ext,
                     },
                     source_module="oe_documents",
@@ -885,7 +903,7 @@ class DocumentService:
         logger.info(
             "Document uploaded: %s (%d bytes) for project %s",
             safe_name,
-            len(content),
+            file_size,
             project_id,
         )
 
@@ -901,7 +919,7 @@ class DocumentService:
             {
                 "name": safe_name,
                 "category": category,
-                "file_size": len(content),
+                "file_size": file_size,
                 "mime_type": stored_mime,
             },
         )
@@ -917,7 +935,7 @@ class DocumentService:
             file_kind="document",
             entity=document,
             file_id=str(document.id),
-            file_size=len(content),
+            file_size=file_size,
             uploaded_by=user_id,
         )
 
@@ -952,6 +970,13 @@ class DocumentService:
             ``GET /file-versions/?file_id={id}&kind=document``.
         """
         document = await self.get_document(document_id)
+        # An archived document is a closed record; its bytes are never replaced.
+        prior_state = document.cde_state or CDEState.WIP.value
+        if prior_state == CDEState.ARCHIVED.value:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=t("api_errors.document_revision_archived"),
+            )
         safe_name = _sanitize_filename(file.filename or document.name)
 
         bad_ext = _blocked_extension_segment(safe_name)
@@ -961,14 +986,29 @@ class DocumentService:
                 detail=f"File type '{bad_ext}' is not allowed for security reasons.",
             )
 
-        try:
-            async with stream_upload_to_temp(file, max_bytes=MAX_FILE_SIZE) as staged:
-                content = staged.path.read_bytes()
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=(f"File too large (max {MAX_FILE_SIZE // (1024 * 1024)} MB)."),
-            ) from exc
+        async with contextlib.AsyncExitStack() as stack:
+            # Spooled to disk and copied, never held whole in memory.
+            try:
+                staged = await stack.enter_async_context(stream_upload_to_temp(file, max_bytes=MAX_FILE_SIZE))
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail=(f"File too large (max {MAX_FILE_SIZE // (1024 * 1024)} MB)."),
+                ) from exc
+            return await self._store_document_revision(document, staged, safe_name, prior_state, user_id, notes)
+
+    async def _store_document_revision(
+        self,
+        document: Document,
+        staged: Any,
+        safe_name: str,
+        prior_state: str,
+        user_id: str,
+        notes: str | None,
+    ) -> Document:
+        """Check the staged revision's signature, copy it into the project's store and roll the chain."""
+        document_id = document.id
+        file_size = staged.size
 
         from app.core.file_signature import (
             ALLOWED_CAD_TYPES,
@@ -980,7 +1020,7 @@ class DocumentService:
         from app.core.file_signature import mime_for_signature as _mime_for_signature
 
         allowed = ALLOWED_DOCUMENT_TYPES | ALLOWED_CAD_TYPES
-        detected = _sig_detect(content[:SIGNATURE_BYTES_REQUIRED])
+        detected = _sig_detect(staged.head[:SIGNATURE_BYTES_REQUIRED])
         if detected is not None and detected in BANNED_SIGNATURE_TOKENS:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -1001,7 +1041,7 @@ class DocumentService:
         file_path = upload_dir / storage_name
 
         try:
-            file_path.write_bytes(content)
+            shutil.copyfile(staged.path, file_path)
         except Exception:
             logger.exception("Failed to write revision to disk: %s", file_path)
             raise HTTPException(
@@ -1015,13 +1055,26 @@ class DocumentService:
         from app.modules.documents.repository import DocumentRepository
 
         repo = DocumentRepository(self.session)
+        # New bytes carry no approval: a shared or published document goes back to WIP
+        # and loses its suitability code, so nobody reads unreviewed content as issued.
+        reset_state = prior_state != CDEState.WIP.value
+        state_fields = {"cde_state": CDEState.WIP.value, "suitability_code": None} if reset_state else {}
         await repo.update_fields(
             document_id,
             file_path=str(file_path),
-            file_size=len(content),
+            file_size=file_size,
             mime_type=stored_mime,
+            **state_fields,
         )
         await self.session.refresh(document)
+        if reset_state:
+            await record_activity(
+                self.session,
+                document.id,
+                user_id or None,
+                "cde_state_changed",
+                {"old": prior_state, "new": CDEState.WIP.value, "reason": "revision_uploaded"},
+            )
 
         # Register the new chain row. ``canonical_name`` is derived from
         # the EXISTING document row so re-uploads land in the same chain.
@@ -1040,7 +1093,7 @@ class DocumentService:
                 file_kind="document",
                 file_id=str(document.id),
                 canonical_name=canonical_name_for("document", document),
-                file_size=len(content),
+                file_size=file_size,
                 notes=notes,
             )
             await svc.register_new_version(payload, uploaded_by_id=uploader_uuid)
@@ -1058,7 +1111,7 @@ class DocumentService:
             "revision_uploaded",
             {
                 "name": safe_name,
-                "file_size": len(content),
+                "file_size": file_size,
                 "mime_type": stored_mime,
                 "notes": notes or "",
             },
@@ -1089,6 +1142,81 @@ class DocumentService:
             )
         except Exception:  # noqa: BLE001 - best-effort index refresh
             logger.debug("revision event publish failed", exc_info=True)
+        return document
+
+    async def register_stored_file(
+        self,
+        project_id: uuid.UUID,
+        *,
+        name: str,
+        mime_type: str,
+        user_id: str,
+        source_ref: str,
+        local_path: Path | None = None,
+        chunks: Any = None,
+        category: str = "other",
+        tags: list[str] | None = None,
+    ) -> Document:
+        """Register a file another module already stores as a project document, without loading it into memory.
+
+        The bytes are copied to the document store in chunks (``local_path`` on disk, or the async iterator
+        ``chunks`` from a remote backend). ``source_ref`` makes it idempotent: a second call for the same
+        reference in the same project returns the first document.
+        """
+        existing = (
+            (
+                await self.session.execute(
+                    select(Document).where(Document.project_id == project_id, Document.name == name)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for doc in existing:
+            if (doc.metadata_ or {}).get("source_ref") == source_ref:
+                return doc
+        safe_name = _sanitize_filename(name or "untitled")
+        if _blocked_extension_segment(safe_name) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=translate("errors.file_type_not_allowed", locale=get_locale()),
+            )
+        if category not in VALID_CATEGORIES:
+            category = "other"
+        upload_dir = UPLOAD_BASE / str(project_id)
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        target = upload_dir / f"{uuid.uuid4().hex[:12]}_{safe_name}"
+
+        def _copy() -> int:
+            import shutil
+
+            if local_path is None:
+                return 0
+            shutil.copyfile(local_path, target)
+            return target.stat().st_size
+
+        size = await asyncio.to_thread(_copy)
+        if local_path is None:
+            with target.open("wb") as out:
+                async for chunk in chunks:
+                    out.write(chunk)
+                size = out.tell()
+        document = Document(
+            project_id=project_id,
+            name=safe_name,
+            category=category,
+            file_size=size,
+            mime_type=mime_type or "",
+            file_path=str(target),
+            uploaded_by=user_id,
+            tags=list(tags or []),
+            metadata_={"source_ref": source_ref},
+        )
+        try:
+            document = await self.repo.create(document)
+        except Exception:
+            _remove_file(str(target))
+            raise
         return document
 
     # ── Read ───────────────────────────────────────────────────────────────

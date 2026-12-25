@@ -13,10 +13,6 @@ import {
   ChevronRight,
   Loader2,
   Plus,
-  Package,
-  Wrench,
-  Users,
-  HardHat,
   Boxes,
   X,
   Layers,
@@ -29,9 +25,10 @@ import {
   House,
   TrendingUp,
   AlertTriangle,
-  type LucideIcon,
   Download,
+  type LucideIcon,
 } from 'lucide-react';
+import { RESOURCE_ICON } from '@/shared/ui/icons/conceptIcons';
 import { Button, Card, Badge, ConfirmDialog, EmptyState, Skeleton, DismissibleInfo, IntroRichText, CountryFlag, CountryFlagBackdrop, Breadcrumb, ModuleGuideButton } from '@/shared/ui';
 import { CurrencyPicker } from '@/shared/ui/CurrencyPicker';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -141,10 +138,10 @@ interface TypeTabConfig {
 
 const TYPE_TABS: TypeTabConfig[] = [
   { key: '', label: 'All', icon: Boxes },
-  { key: 'material', label: 'Materials', icon: Package },
-  { key: 'equipment', label: 'Equipment', icon: Wrench },
-  { key: 'labor', label: 'Labor', icon: Users },
-  { key: 'operator', label: 'Operators', icon: HardHat },
+  { key: 'material', label: 'Materials', icon: RESOURCE_ICON.material! },
+  { key: 'equipment', label: 'Equipment', icon: RESOURCE_ICON.equipment! },
+  { key: 'labor', label: 'Labor', icon: RESOURCE_ICON.labor! },
+  { key: 'operator', label: 'Operators', icon: RESOURCE_ICON.operator! },
 ];
 
 interface CWICRRegionInfo {
@@ -1808,18 +1805,17 @@ export function CatalogPage() {
             </div>
           )}
 
-          {/* Delete region button */}
-          {region && (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Trash2 size={14} />}
-              disabledReason={manage.reason}
-              onClick={() => handleDeleteRegion(region)}
-            >
-              {t('catalog.delete_region', { defaultValue: 'Delete Region' })}
-            </Button>
-          )}
+          {/* Add custom resource */}
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Plus size={14} />}
+            disabledReason={write.reason}
+            onClick={() => setShowCreateResource(true)}
+            data-guide="catalog-add-resource"
+          >
+            {t('catalog.add_resource', { defaultValue: 'Add Resource' })}
+          </Button>
 
           {/* Bulk price adjustment */}
           {totalCount > 0 && (
@@ -1834,21 +1830,9 @@ export function CatalogPage() {
             </Button>
           )}
 
-          {/* Add custom resource */}
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Plus size={14} />}
-            disabledReason={write.reason}
-            onClick={() => setShowCreateResource(true)}
-            data-guide="catalog-add-resource"
-          >
-            {t('catalog.add_resource', { defaultValue: 'Add Resource' })}
-          </Button>
-
           {/* Import region button */}
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
             icon={<Download size={14} />}
             disabledReason={write.reason}
@@ -1857,6 +1841,20 @@ export function CatalogPage() {
           >
             {t('catalog.import_region', { defaultValue: 'Import Region' })}
           </Button>
+
+          {/* Delete region: last and quiet, it removes every resource of the region (confirmed). */}
+          {region && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Trash2 size={14} />}
+              disabledReason={manage.reason}
+              onClick={() => handleDeleteRegion(region)}
+            >
+              {t('catalog.delete_region', { defaultValue: 'Delete Region' })}
+            </Button>
+          )}
+
           </>
         }
       />
@@ -2947,7 +2945,7 @@ function CreateResourceModal({
       addToast({ type: 'success', title: t('catalog.resource_created', { defaultValue: 'Resource created' }) });
       onCreated();
     } catch (err) {
-      addToast({ type: 'error', title: t('common.error'), message: err instanceof Error ? err.message : 'Failed' });
+      addToast({ type: 'error', title: t('common.error'), message: err instanceof Error ? err.message : t('common.failed', { defaultValue: 'Failed' }) });
     } finally {
       setSubmitting(false);
     }

@@ -75,6 +75,10 @@ export function toolLabel(name: string, t: TFunction): string {
       return String(t('erp_chat.tool.propose_add_boq_position', { defaultValue: 'Add a BOQ position' }));
     case 'propose_update_boq_position':
       return String(t('erp_chat.tool.propose_update_boq_position', { defaultValue: 'Change a BOQ position' }));
+    case 'propose_add_position_resources':
+      return String(
+        t('erp_chat.tool.propose_add_position_resources', { defaultValue: 'Add resources to a BOQ position' }),
+      );
     case 'propose_create_task':
       return String(t('erp_chat.tool.propose_create_task', { defaultValue: 'Create a task' }));
     case 'propose_create_rfi':
@@ -87,6 +91,22 @@ export function toolLabel(name: string, t: TFunction): string {
       return String(
         t('erp_chat.tool.propose_update_schedule_progress', { defaultValue: 'Update schedule progress' }),
       );
+    case 'propose_boq_markup':
+      return String(t('erp_chat.tool.propose_boq_markup', { defaultValue: 'Add a markup' }));
+    case 'propose_draft_change_order':
+      return String(t('erp_chat.tool.propose_draft_change_order', { defaultValue: 'Draft a change order' }));
+    case 'propose_bim_sum_quantity':
+      return String(t('erp_chat.tool.propose_bim_sum_quantity', { defaultValue: 'Add a BIM quantity to the BOQ' }));
+    case 'propose_dwg_count_blocks':
+      return String(t('erp_chat.tool.propose_dwg_count_blocks', { defaultValue: 'Count drawing blocks' }));
+    case 'propose_takeoff_shapes':
+      return String(t('erp_chat.tool.propose_takeoff_shapes', { defaultValue: 'Measure shapes on the page' }));
+    case 'ask_documents':
+      return String(t('erp_chat.tool.ask_documents', { defaultValue: 'Search the documents' }));
+    case 'bid_find_gaps':
+      return String(t('erp_chat.tool.bid_find_gaps', { defaultValue: 'Find gaps in the bids' }));
+    case 'takeoff_explain_quantity':
+      return String(t('erp_chat.tool.takeoff_explain_quantity', { defaultValue: 'Explain a measured quantity' }));
     case 'propose_ui_action':
       return String(t('erp_chat.tool.propose_ui_action', { defaultValue: 'Suggest an app action' }));
     // Legacy direct write, kept for conversations recorded before proposals.

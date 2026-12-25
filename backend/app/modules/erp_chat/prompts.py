@@ -6,6 +6,7 @@ import json
 import re
 import uuid
 from datetime import datetime
+from typing import Any
 
 SYSTEM_PROMPT = """\
 You are the **OpenConstructionERP AI Assistant** - an expert construction-cost \
@@ -183,6 +184,10 @@ def build_context_block(
     project_currency: str | None = None,
     route: str | None = None,
     actions: tuple[str, ...] | list[str] = (),
+    project_region: str | None = None,
+    measurement_system: str | None = None,
+    document_lines: str | None = None,
+    module_lines: str | None = None,
 ) -> str:
     """The per-request facts appended to a system prompt.
 
@@ -195,6 +200,12 @@ def build_context_block(
         project_currency: That project's currency code.
         route: The path the person is looking at.
         actions: Palette action ids the browser can run, already validated.
+        project_region: The project's region tag (data from the project record).
+        measurement_system: ``metric`` or ``imperial`` as the project's regional pack declares it.
+        document_lines: The rendered block of the open document (see ``render_document_block``);
+            pass it only after the caller checked the person may open that document.
+        module_lines: The rendered block of the module page the chat is open on
+            (see ``render_module_block``).
 
     Returns:
         A Markdown section beginning with a blank line, for appending.
@@ -219,6 +230,53 @@ def build_context_block(
         )
     else:
         lines.append("- Active project: none selected. Ask which project when a request needs one.")
+    if project_id:
+        region = re.sub(r"[^A-Za-z0-9_-]", "", project_region or "")[:32]
+        system = measurement_system if measurement_system in {"metric", "imperial"} else ""
+        money = re.sub(r"[^A-Za-z0-9]", "", project_currency or "")[:10]
+        parts = [
+            p
+            for p in (
+                f"region {region}" if region else "",
+                f"units {system}" if system else "",
+                f"currency {money}" if money else "",
+            )
+            if p
+        ]
+        if parts:
+            lines.append(
+                "- Project settings: "
+                + ", ".join(parts)
+                + ". Write every quantity with its unit, in the project's unit system and currency, "
+                "and convert before you compare numbers that use different units."
+            )
+        if system:
+            from app.modules.erp_chat.units import units_prompt_line
+
+            lines.append(units_prompt_line(system))
+    if document_lines:
+        lines.append(document_lines)
+        lines.append(
+            "- A document is open. Ground every statement about it in a source: call ask_documents (or "
+            "the matching read tool) and cite the page, element or cell. When no source supports an answer, "
+            "say you do not know and say what you looked at; never guess a number from memory. Changes go "
+            "through the propose_* tools, which show a diff and wait for the person."
+        )
+        lines.append(
+            "- Answer shape for a document question: first one plain sentence that answers it (the number with "
+            "its unit), then a short table or bullets with quantity, unit and sheet/page for each item, each row "
+            "citing its source. Write every quantity with a unit (SF, LF, SY, CY, EA in imperial projects; m2, m, "
+            "m3, pcs in metric ones) and thousands separators (12,450 SF). Never paste tool output, JSON, ids or "
+            "coordinates. When the page is not calibrated or a value is uncertain, say so plainly in one line and "
+            "what would settle it."
+        )
+        lines.append(
+            '- When the person states a drawing scale (1/8" = 1\'-0", 1" = 20\', 1:100), call propose_page_scale '
+            "for the page in view. A known length is not a scale: ask them to click its two ends with the Scale "
+            "tool, or offer the scale printed on the sheet."
+        )
+    if module_lines:
+        lines.append(module_lines)
     cleaned_route = _clean_route(route) if route else ""
     if cleaned_route:
         lines.append(f"- Current page: {cleaned_route}")
@@ -230,3 +288,21 @@ def build_context_block(
             "honest confidence; the person confirms before it runs."
         )
     return "\n".join(lines) + "\n"
+
+
+_LEVEL_TEXT = {
+    "read_only": "Answer and explain only: do not call any propose_* tool.",
+    "measure": "You may propose measurements only; do not propose any other change.",
+    "measure_and_boq": "You may propose measurements and bill of quantities positions only.",
+}
+
+
+def company_prompt_block(cfg: dict[str, Any]) -> str:
+    """The company's standing chat instructions and the change level it allows."""
+    from app.modules.ai.assistant_settings import instructions_block  # noqa: PLC0415 - optional module
+
+    text = instructions_block(cfg, "document_chat")
+    level = (cfg.get("document_chat") or {}).get("allowed_actions", "all")
+    if level in _LEVEL_TEXT:
+        text += f"\n{_LEVEL_TEXT[level]}\n"
+    return text

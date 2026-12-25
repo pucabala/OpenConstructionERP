@@ -51,6 +51,7 @@ from app.modules.legal_entities.schemas import (
     MemberListResponse,
     MemberResponse,
     MemberUpdate,
+    ProjectCompanyContact,
     ProjectEntityAssign,
     ProjectEntityResponse,
     SellerResponse,
@@ -106,14 +107,20 @@ def _branch_response(branch: Branch, warnings: list[Issue]) -> BranchResponse:
     return out
 
 
+def _flag(raw: str | None) -> bool:
+    return (raw or "").strip().lower() in {"1", "true", "yes", "on", "t", "y"}
+
+
 @router.get("/entities/", response_model=LegalEntityListResponse)
 async def list_entities(
     session: SessionDep,
     _user_id: CurrentUserId,
-    include_inactive: bool = Query(default=False),
+    include_inactive: str | None = Query(default=None),
 ) -> LegalEntityListResponse:
+    # Lenient on purpose: a stale or hand-built client sending an empty or
+    # ``undefined`` flag gets the default list, not a 422 on the settings screen.
     service = LegalEntityService(session)
-    items = await service.list_entities(include_inactive=include_inactive)
+    items = await service.list_entities(include_inactive=_flag(include_inactive))
     projects, members, settings = (
         await service.project_counts(),
         await service.member_counts(),
@@ -310,8 +317,33 @@ async def _project_entity_response(
         legal_entity=await _entity_response(service, entity) if entity is not None else None,
         source=source,
         legal_entity_branch_id=project.legal_entity_branch_id if project is not None else None,
+        company_contact=await _company_contact(service, project),
         issued_invoice_count=await service.issued_invoice_count(project_id),
         warnings=_issues(warnings or []),
+    )
+
+
+async def _require_company_contact(session, contact_id: uuid.UUID, user_id: str) -> None:
+    """The caller must be able to see the contact, and it must be an active company."""
+    from app.modules.contacts.router import _require_contact_access
+
+    contact = await _require_contact_access(session, contact_id, user_id)
+    if not contact.is_active or contact.party_kind == "natural_person" or not (contact.company_name or "").strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The contact is not an active company"
+        )
+
+
+async def _company_contact(service: LegalEntityService, project) -> ProjectCompanyContact | None:
+    if project is None or project.company_contact_id is None:
+        return None
+    from app.modules.contacts.models import Contact
+
+    contact = await service.session.get(Contact, project.company_contact_id)
+    if contact is None:
+        return None
+    return ProjectCompanyContact(
+        id=contact.id, name=contact.company_name or contact.legal_name or contact.primary_email or str(contact.id)
     )
 
 
@@ -337,9 +369,11 @@ async def assign_project_entity(
     project = await session.get(Project, project_id)
     if not _is_admin(payload) and (project is None or str(project.owner_id) != user_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only an admin or the project owner")
+    if data.company_contact_id is not None:
+        await _require_company_contact(session, data.company_contact_id, user_id)
     service = LegalEntityService(session)
     entity, source, warnings = await service.assign_project(
-        project_id, data.legal_entity_id, data.legal_entity_branch_id
+        project_id, data.legal_entity_id, data.legal_entity_branch_id, data.company_contact_id
     )
     return await _project_entity_response(service, project_id, entity, source, warnings)
 

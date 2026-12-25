@@ -3,6 +3,7 @@
 import { PhotoStrip } from '@/features/photos/components/PhotoStrip';
 import { Fragment, useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useHasPermission } from '@/shared/lib/permissionGates';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -47,6 +48,7 @@ import { scheduleErrorDetail, scheduleErrorMessage } from './errors';
 import { useGanttLinking } from './useGanttLinking';
 import { replaceInstalmentSentences } from './confirmations';
 import { ScheduleLifecycleActions } from './ScheduleLifecycleActions';
+import { ActivityDatesEditor } from './ActivityDatesEditor';
 import { ActivityDeleteDialog, activityDeleteTarget, type ActivityDeleteTarget } from './ActivityDeleteDialog';
 import { GenerationPreviewPanel, isBudgetEstimate, parallelCrewsText } from './GenerationPreviewPanel';
 import { ApiError, apiGet } from '@/shared/lib/api';
@@ -57,6 +59,7 @@ import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { scheduleApi, type GenerationPreview, type ScheduleBaseline } from './api';
 import { PlanningCrossLinks } from './PlanningCrossLinks';
 import { EvmPanel } from './EvmPanel';
+import { localTodayIso } from './evm';
 import { Snapshot4DView } from './Snapshot4DView';
 import { ScheduleQualityPanel } from './ScheduleQualityPanel';
 import { ScheduleRiskPanel } from './ScheduleRiskPanel';
@@ -236,14 +239,16 @@ function Modal({
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const isTopmost = useDialogFocus(dialogRef, open);
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && isTopmost()) onClose();
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [open, onClose]);
+  }, [open, onClose, isTopmost]);
 
   if (!open) return null;
 
@@ -252,7 +257,7 @@ function Modal({
       <div className="fixed inset-0 bg-black/70 backdrop-blur-lg" aria-hidden="true" onClick={onClose} />
       {/* A dialog taller than the window scrolls inside itself, so the actions
           at its foot stay reachable; the action row of a long dialog is sticky. */}
-      <div role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title" className="relative z-10 flex max-h-[90vh] w-full max-w-md flex-col rounded-2xl border border-border-light bg-surface-elevated shadow-xl animate-fade-in">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title" className="relative z-10 flex max-h-[90vh] w-full max-w-md flex-col rounded-2xl border border-border-light bg-surface-elevated shadow-xl animate-fade-in">
         <div className="flex shrink-0 items-center justify-between px-6 pb-5 pt-6">
           <h2 id="schedule-modal-title" className="oe-section-title">{title}</h2>
           <button
@@ -1202,7 +1207,7 @@ export function ScheduleDetail({
   const [showGenerateBOQ, setShowGenerateBOQ] = useState(false);
   const [selectedBOQId, setSelectedBOQId] = useState('');
   const [generateStartDate, setGenerateStartDate] = useState(
-    () => schedule.start_date?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+    () => schedule.start_date?.slice(0, 10) || localTodayIso(),
   );
   const [generateEndDate, setGenerateEndDate] = useState('');
   const generateWindowDays = projectWindowDays(generateStartDate, generateEndDate);
@@ -1591,21 +1596,24 @@ export function ScheduleDetail({
       activityId,
       start_date,
       end_date,
+      duration_days,
       floor,
     }: {
       activityId: string;
       start_date: string;
-      end_date: string;
+      end_date?: string;
+      duration_days?: number;
       floor?: StartFloorPatch | null;
-    }) => scheduleApi.updateActivity(activityId, { start_date, end_date, ...(floor ?? {}) }),
+    }) => scheduleApi.updateActivity(activityId, { start_date, end_date, duration_days, ...(floor ?? {}) }),
     // Optimistic update: patch the cached gantt payload so the bar stays in
     // its new position while the request flies. Snapshot the previous data
-    // for revert-on-error.
+    // for revert-on-error. A typed duration waits for the server, which owns
+    // the working-day calendar.
     onMutate: async ({ activityId, start_date, end_date, floor }) => {
       const queryKey = ['gantt', schedule.id];
       await queryClient.cancelQueries({ queryKey });
       const prev = queryClient.getQueryData<GanttData>(queryKey);
-      if (prev) {
+      if (prev && end_date) {
         queryClient.setQueryData<GanttData>(queryKey, {
           ...prev,
           activities: prev.activities.map((a) =>
@@ -1633,6 +1641,21 @@ export function ScheduleDetail({
         start_date: newStart,
         end_date: newEnd,
         floor: startFloorPatch(current, newStart),
+      });
+    },
+    [resizeActivity, ganttData],
+  );
+
+  // A duration typed in the table's Days column: the server moves the end on the
+  // activity's working week, the same rule the detail window and a bar resize use.
+  const handleActivityDuration = useCallback(
+    (id: string, days: number) => {
+      const current = ganttData?.activities.find((a) => a.id === id);
+      if (!current) return Promise.resolve();
+      return resizeActivity.mutateAsync({
+        activityId: id,
+        start_date: current.start_date.slice(0, 10),
+        duration_days: days,
       });
     },
     [resizeActivity, ganttData],
@@ -1761,6 +1784,7 @@ export function ScheduleDetail({
       isCritical: criticalActivityIds?.has(a.id) ?? false,
       isMilestone: a.activity_type === 'milestone',
       isGroup: a.activity_type === 'summary',
+      durationReadOnly: sectionIds.has(a.id),
       parentId: a.parent_id,
       dependencies: a.dependencies?.map((d) => d.activity_id) ?? [],
       // So the chart anchors each arrow by its type; an unknown type is left
@@ -2268,7 +2292,8 @@ export function ScheduleDetail({
                   showDependencies={true}
                   showCriticalPath={!!cpmResult}
                   todayLine={true}
-                  onActivityResize={handleActivityResize}
+                  onActivityResize={canEditSchedule ? handleActivityResize : undefined}
+                  onActivityDuration={canEditSchedule ? handleActivityDuration : undefined}
                   onActivityDrag={canEditSchedule ? handleActivityResize : undefined}
                   onCreateLink={ganttLinking.onCreateLink}
                   onDeleteLink={ganttLinking.onDeleteLink}
@@ -2500,7 +2525,7 @@ export function ScheduleDetail({
       <Modal
         open={!!selectedActivity}
         onClose={() => setSelectedActivityId(null)}
-        title={t('schedule.edit_activity_links', { defaultValue: 'Dependencies and BOQ links' })}
+        title={t('schedule.edit.dialog_title', { defaultValue: 'Activity details' })}
       >
         {selectedActivity && (
           <div className="space-y-4">
@@ -2510,6 +2535,12 @@ export function ScheduleDetail({
                 {formatDate(selectedActivity.start_date)} &ndash; {formatDate(selectedActivity.end_date)}
               </p>
             </div>
+            <ActivityDatesEditor
+              scheduleId={schedule.id}
+              activity={selectedActivity}
+              isSummary={selectedActivity.activity_type === 'summary' || sectionIds.has(selectedActivity.id)}
+              canEdit={canEditSchedule}
+            />
             {selectedActivity.activity_type === 'milestone' && (
               <MilestoneClientToggle scheduleId={schedule.id} activity={selectedActivity} />
             )}
@@ -3145,8 +3176,7 @@ export function ProjectSchedules({
               key={schedule.id}
               hoverable
               padding="none"
-              className="cursor-pointer"
-              onClick={() => setSelectedSchedule(schedule)}
+              onActivate={() => setSelectedSchedule(schedule)}
             >
               <div className="flex items-center gap-3 px-5 py-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oe-blue-subtle text-oe-blue-text">
@@ -3629,8 +3659,7 @@ export function SchedulePage() {
               key={project.id}
               hoverable
               padding="none"
-              className="cursor-pointer"
-              onClick={() => setActiveProject(project.id, project.name)}
+              onActivate={() => setActiveProject(project.id, project.name)}
             >
               <div className="flex items-center gap-3 px-5 py-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oe-blue-subtle text-oe-blue-text font-semibold">

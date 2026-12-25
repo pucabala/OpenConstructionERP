@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import event_bus, publish_after_commit
+from app.core.i18n import t
 from app.core.json_merge import merge_metadata
 from app.modules.issues.linkage import resolve_file_version_id
 from app.modules.rfi.models import RFI
@@ -104,6 +105,25 @@ def _add_business_days(start: datetime, days: int) -> str:
         if current.weekday() < 5:  # Mon-Fri
             added += 1
     return current.strftime("%Y-%m-%d")
+
+
+def is_past_due(response_due_date: object, now: datetime) -> bool:
+    """True when the response deadline has passed.
+
+    The deadline is a calendar day: an RFI due today is still on time all day
+    and becomes overdue the next day. A value carrying a time is compared as an
+    instant. Unparseable values are never overdue.
+    """
+    try:
+        text = str(response_due_date).strip()
+        if len(text) == 10:
+            return now.date() > datetime.fromisoformat(text).date()
+        due = datetime.fromisoformat(text)
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=UTC)
+        return now > due
+    except (TypeError, ValueError):
+        return False
 
 
 def _refuse_missing_fields(spec: RequestTypeSpec, values: dict[str, Any]) -> None:
@@ -416,6 +436,19 @@ class RFIService:
                     detail=("Only managers or admins may reopen an answered RFI."),
                 )
 
+        # A PATCH must not skip the answer: 'answered' is reached only through
+        # respond_to_rfi (which records who answered), and 'closed' needs one.
+        if new_status == "answered" and rfi.status != "answered":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=t("api_errors.rfi_answer_via_respond"),
+            )
+        if new_status == "closed" and not rfi.official_response:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=t("api_errors.rfi_close_needs_response"),
+            )
+
         # When status transitions to 'open' and no response_due_date is set,
         # auto-calculate it (the type's SLA in business days from now).
         new_status = fields.get("status")
@@ -685,10 +718,15 @@ class RFIService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="RFI is already closed",
             )
+        if rfi.status in ("draft", "void"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=t("api_errors.rfi_close_bad_status", status=rfi.status),
+            )
         if not rfi.official_response:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cannot close an RFI without an official response",
+                detail=t("api_errors.rfi_close_needs_response"),
             )
 
         project_id_s = str(rfi.project_id)
@@ -972,21 +1010,15 @@ class RFIService:
                 type_stats.open += 1
 
             # Overdue = open/draft + past due date. Use the same
-            # ``now > midnight(due)`` rule the row/detail view applies
+            # ``is_past_due`` rule the row/detail view applies
             # (router._compute_rfi_fields) so the stat tile and the list never
             # disagree for an RFI due *today* - a naive ``due_str < today_str``
             # string compare treated "due today" as not-overdue while the list
             # treated it as overdue.
             if rfi.status in ("draft", "open") and rfi.response_due_date:
-                try:
-                    due = datetime.fromisoformat(str(rfi.response_due_date))
-                    if due.tzinfo is None:
-                        due = due.replace(tzinfo=UTC)
-                    if now > due:
-                        overdue_count += 1
-                        type_stats.overdue += 1
-                except (TypeError, ValueError):
-                    pass
+                if is_past_due(rfi.response_due_date, now):
+                    overdue_count += 1
+                    type_stats.overdue += 1
 
             # Impact counts
             if rfi.cost_impact:

@@ -1,5 +1,6 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
+import type { AutolinkOffer } from './relinkApi';
 import {
   apiGet,
   apiPost,
@@ -266,6 +267,7 @@ export interface Activity {
   progress_pct: number;
   status: string;
   activity_type: string;
+  task_type?: string;
   dependencies: Array<{ activity_id: string; type: string; lag_days: number }>;
   resources: Array<{ name: string; type: string; allocation_pct: number }>;
   boq_position_ids: string[];
@@ -295,6 +297,31 @@ export interface Activity {
    *  the duration was estimated from unit-based production rates rather than
    *  real labor data. */
   metadata?: Record<string, unknown> | null;
+}
+
+/** One later activity a saved edit would move. */
+export interface ActivityEditSuccessor {
+  id: string;
+  name: string;
+  wbs_code?: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  new_start_date: string | null;
+  new_end_date: string | null;
+}
+
+/** What an edit settles on and what it moves, before it is saved. */
+export interface ActivityEditPreview {
+  start_date: string | null;
+  end_date: string | null;
+  duration_days: number | null;
+  is_milestone: boolean;
+  /** Where the dependency network would put the activity on the next reschedule, when that differs from the edit. */
+  network_start_date?: string | null;
+  network_end_date?: string | null;
+  successors: ActivityEditSuccessor[];
+  project_end_before: string | null;
+  project_end_after: string | null;
 }
 
 export interface WorkOrder {
@@ -1102,6 +1129,7 @@ export interface VendorImportResult {
   warnings: string[];
   /** Unapproved baseline created from the file's baseline dates (MS Project XML). */
   baseline_id?: string | null;
+  autolink_offer?: AutolinkOffer | null;
 }
 
 /** One finding of the MS Project XML import checks. */
@@ -1269,6 +1297,9 @@ export const scheduleApi = {
     ),
   updateActivity: (activityId: string, data: Partial<Activity>) =>
     apiPatch<Activity>(`/v1/schedule/activities/${activityId}`, data),
+  /** Settle a date, duration or constraint edit the way saving does, and list what it would move. Writes nothing. */
+  previewActivityEdit: (activityId: string, data: Partial<Activity>) =>
+    apiPost<ActivityEditPreview>(`/v1/schedule/activities/${activityId}/edit-preview/`, data),
   /**
    * Move an activity, with its subtree, beside a sibling or into a section.
    * Exactly one destination: `target_id` with `position`, `parent_id`, or `to_top_level`.

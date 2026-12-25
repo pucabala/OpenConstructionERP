@@ -376,7 +376,10 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "search_cwicr_database",
-        "description": "Search the CWICR construction cost database (55,000+ items across 48 regions) by keyword. Returns matching cost items with codes, descriptions, units, and rates.",
+        "description": "Search the CWICR construction cost database (55,000+ items across 48 regions) in plain words. "
+        "Returns cost items with id, code, description, unit, rate, currency and region, and the resource build-up "
+        "of the best match. Cite the code of every rate you state, and pass an item's id as cost_item_id to "
+        "propose_update_boq_position or propose_add_position_resources.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -386,7 +389,11 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
                 "region": {
                     "type": "string",
-                    "description": "Optional region filter (e.g. 'DE_BERLIN', 'UK_LONDON')",
+                    "description": "Optional region filter (e.g. 'DE_BERLIN', 'UK_GBP')",
+                },
+                "unit": {
+                    "type": "string",
+                    "description": "Unit of the line being priced (m2, m3, pcs); rows in that unit rank higher.",
                 },
             },
             "required": ["query"],
@@ -970,37 +977,37 @@ async def handle_get_risk_register(session: AsyncSession, args: dict[str, Any], 
 
 
 async def handle_search_cwicr_database(session: AsyncSession, args: dict[str, Any], user_id: str) -> dict[str, Any]:
-    """Search the CWICR cost database."""
+    """Cost database rows for a plain-language query, with currency, region, source link and build-up."""
+    from app.modules.erp_chat.rates import find_rates, rate_citation, rate_result
+
     try:
-        from app.modules.costs.repository import CostItemRepository
-
-        query = args.get("query", "")
-        region = args.get("region")
-        repo = CostItemRepository(session)
-        items, total = await repo.search(q=query, region=region, limit=20)
-
-        results = []
-        for item in items:
-            results.append(
-                {
-                    "id": str(item.id),
-                    "code": item.code,
-                    "description": item.description or "",
-                    "unit": item.unit or "",
-                    "rate": str(item.rate) if item.rate else "0",
-                    "source": getattr(item, "source", ""),
-                    "region": getattr(item, "region", ""),
-                }
-            )
-
-        return {
-            "renderer": "cost_items_table",
-            "data": {"items": results, "total": total, "query": query},
-            "summary": f"{total} cost items found for '{query}'",
-        }
+        query = _parse_str(args.get("query"), "query", required=True, max_length=300) or ""
+        region = _parse_str(args.get("region"), "region", max_length=50) or None
+        unit = _parse_str(args.get("unit"), "unit", max_length=20) or None
+        async with session.begin_nested():
+            items = await find_rates(session, user_id, query, region=region, unit=unit)
+            elsewhere = not items and region is not None
+            if elsewhere:
+                # A project region ("DACH") is not always a price base: say so rather than answer "nothing".
+                items = await find_rates(session, user_id, query, unit=unit)
     except Exception as exc:
         logger.exception("handle_search_cwicr_database failed")
         return {"renderer": "error", "data": {"error": str(exc)}, "summary": f"Error: {exc}"}
+    where = f" in {region}" if region else ""
+    if elsewhere and items:
+        where = f", none of them in {region}: the region of each rate is given"
+    return {
+        "renderer": "cost_items_table",
+        "data": {
+            # The build-up of the best match only: enough to propose its resources, small enough to read.
+            "items": [rate_result(item, with_resources=n == 0) for n, item in enumerate(items)],
+            "total": len(items),
+            "query": query,
+            "region": region,
+            "citations": [rate_citation(item) for item in items[:8]],
+        },
+        "summary": f"{len(items)} cost items found for '{query}'{where}",
+    }
 
 
 async def handle_get_cost_model(session: AsyncSession, args: dict[str, Any], user_id: str) -> dict[str, Any]:
@@ -1176,6 +1183,24 @@ async def handle_run_validation(session: AsyncSession, args: dict[str, Any], use
 # ── Semantic memory tool handlers ────────────────────────────────────────
 
 
+def _bim_region(args: dict[str, Any]) -> Any:
+    """The turn's region when it is a set of model elements, else ``None``."""
+    from app.modules.erp_chat.regions import region_for
+
+    raw = args.get("_region")
+    return region_for(raw, "bim", raw.get("doc_id")) if isinstance(raw, dict) else None
+
+
+async def _region_element_hits(
+    session: AsyncSession | None, user_id: str | None, region: Any, query: str, limit: int
+) -> tuple[list[dict[str, Any]], int] | None:
+    from app.modules.erp_chat.regions import search_region_elements
+
+    if session is None or user_id is None:
+        return None
+    return await search_region_elements(session, user_id, region, query, limit=limit)
+
+
 async def _generic_collection_search(
     args: dict[str, Any],
     *,
@@ -1223,6 +1248,25 @@ async def _generic_collection_search(
             # 404 posture - never confirm the project exists to a caller
             # who cannot see it; just return an empty, denied result.
             return _auth_error(str(exc))
+
+    region = _bim_region(args) if short_type == "bim" else None
+    if region is not None:
+        found = await _region_element_hits(session, user_id, region, query, limit)
+        if found is None:
+            return _auth_error("Model not found")
+        region_hits, matched = found
+        return {
+            "renderer": "semantic_search",
+            "data": {
+                "query": query,
+                "type": short_type,
+                "hits": region_hits,
+                "total": matched,
+                "facets": {"oe_bim_elements": matched},
+                "in_region": True,
+            },
+            "summary": f"{summary_label}: {matched} match(es) for '{query}' inside the selected region",
+        }
 
     response = await unified_search_service(
         query=query,
@@ -1360,19 +1404,28 @@ async def handle_search_anything(session: AsyncSession, args: dict[str, Any], us
         }
         for hit in response.hits
     ]
+    total, facets = response.total, dict(response.facets)
+    region = _bim_region(args)
+    if region is not None and (types is None or not types or "bim" in types or "oe_bim_elements" in types):
+        # Model elements come from the person's region only; the other collections hold no elements.
+        outside = sum(1 for h in hits_payload if h["collection"] == "oe_bim_elements")
+        hits_payload = [h for h in hits_payload if h["collection"] != "oe_bim_elements"]
+        inside, matched = await _region_element_hits(session, user_id, region, query, limit) or ([], 0)
+        hits_payload = [*inside, *hits_payload][:limit]
+        total = max(total + matched - max(facets.get("oe_bim_elements", 0), outside), len(hits_payload))
+        facets["oe_bim_elements"] = matched
     return {
         "renderer": "semantic_search",
         "data": {
             "query": query,
             "type": "all",
             "hits": hits_payload,
-            "total": response.total,
-            "facets": response.facets,
+            "total": total,
+            "facets": facets,
         },
         "summary": (
-            f"Unified search: {response.total} hit(s) across "
-            f"{sum(1 for v in response.facets.values() if v > 0)} module(s) for '{query}'"
-            if response.total
+            f"Unified search: {total} hit(s) across {sum(1 for v in facets.values() if v > 0)} module(s) for '{query}'"
+            if total
             else f"Unified search: no matches for '{query}'"
         ),
     }
@@ -1442,3 +1495,22 @@ TOOL_HANDLER_MAP: dict[str, Any] = {
     "search_anything": handle_search_anything,
     "propose_ui_action": handle_propose_ui_action,
 }
+
+
+# Document-chat read tools (grounded answers, bid gaps, quantity explanations) join the same maps.
+from app.modules.erp_chat.document_tools import (  # noqa: E402
+    DOCUMENT_TOOL_DEFINITIONS,
+    DOCUMENT_TOOL_HANDLERS,
+    DOCUMENT_TOOL_PERMISSIONS,
+)
+
+TOOL_DEFINITIONS.extend(DOCUMENT_TOOL_DEFINITIONS)
+TOOL_HANDLER_MAP.update(DOCUMENT_TOOL_HANDLERS)
+TOOL_PERMISSIONS.update(DOCUMENT_TOOL_PERMISSIONS)  # type: ignore[arg-type]
+
+# Drawing tools (highlight DWG objects, read a selected region) are read only too.
+from app.modules.erp_chat.drawing_tools import DRAWING_TOOL_DEFINITIONS, DRAWING_TOOL_HANDLERS  # noqa: E402
+
+TOOL_DEFINITIONS.extend(DRAWING_TOOL_DEFINITIONS)
+TOOL_HANDLER_MAP.update(DRAWING_TOOL_HANDLERS)
+TOOL_PERMISSIONS.update(dict.fromkeys(DRAWING_TOOL_HANDLERS, "read"))  # type: ignore[arg-type]

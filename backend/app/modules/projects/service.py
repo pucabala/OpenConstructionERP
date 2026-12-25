@@ -788,13 +788,26 @@ class ProjectService:
         except Exception:  # noqa: BLE001 - creation must never break on pack lookup
             _rule_sets = list(data.validation_rule_sets or [])
 
+        # A blank currency or an unsent locale takes the active pack's default, so a
+        # project made under a country pack never prints amounts with no currency.
+        _currency = (data.currency or "").strip()
+        _locale = data.locale
+        if active_pack is not None:
+            if not _currency:
+                _currency = (getattr(active_pack, "default_currency", "") or "").strip().upper()
+                if _currency:
+                    pack_meta["currency_from_pack"] = _currency
+            if "locale" not in data.model_fields_set and getattr(active_pack, "default_locale", None):
+                _locale = active_pack.default_locale
+                pack_meta["locale_from_pack"] = _locale
+
         project = Project(
             name=data.name,
             description=data.description,
             region=data.region,
             classification_standard=data.classification_standard,
-            currency=data.currency,
-            locale=data.locale,
+            currency=_currency,
+            locale=_locale,
             validation_rule_sets=_rule_sets,
             compliance_rule_packs=requested_packs,
             owner_id=owner_id,
@@ -847,6 +860,15 @@ class ProjectService:
                         pack_meta["methodology_slug"] = _meth
         except Exception:  # noqa: BLE001 - creation must never break on pack lookup
             pass
+        # Display units follow the market until the creator or the project says otherwise.
+        if data.unit_system:
+            pack_meta["unit_system"] = data.unit_system
+            pack_meta["unit_system_source"] = "user"
+        elif "unit_system" not in (project.metadata_ or {}):
+            from app.core.unit_system import default_unit_system
+
+            pack_meta.setdefault("unit_system", default_unit_system(country_code))
+            pack_meta.setdefault("unit_system_source", "country" if country_code else "default")
         project.metadata_ = merge_metadata(project.metadata_, pack_meta)
 
         try:
@@ -1034,9 +1056,12 @@ class ProjectService:
         project = await self.get_project(project_id)
 
         fields = data.model_dump(exclude_unset=True)
-        for non_null in ("component_tax_enabled", "component_tax_treatment"):
-            if fields.get(non_null, "") is None:
-                fields.pop(non_null)
+        # An explicit null on a NOT NULL column (a form sending back an empty
+        # status or name) means "unchanged", not an IntegrityError and a 500.
+        columns = Project.__mapper__.columns
+        for key in [k for k, v in fields.items() if v is None]:
+            if key in columns and not columns[key].nullable:
+                fields.pop(key)
 
         # A client that sends back what it read may carry the owning entity
         # unchanged, which is harmless. A real change goes through the legal
@@ -1527,95 +1552,23 @@ class ProjectService:
     async def delete_project(self, project_id: uuid.UUID, *, changed_by: str | None = None) -> None:
         """Soft-delete a project by setting status to 'archived'.
 
-        Also hard-deletes child records (tasks, RFIs, etc.) that reference
-        the project so they don't remain accessible after the project is
-        archived.  The DB FK constraints use ``ondelete=CASCADE`` for real
-        deletes, but since the project row itself is kept (soft-delete) those
-        cascades never trigger - we do it explicitly here.
+        Every child record is kept, so ``restore_project`` brings the project
+        back whole; ``purge_project`` is the path that removes data.
 
         Raises 404 if not found. Idempotent - re-archiving an archived
         project is a no-op (returns 204) so the user gets a clean delete UX.
         """
-        from sqlalchemy import delete as sa_delete
-
         project = await self.get_project(project_id, include_archived=True)
         if project.status == "archived":
             return  # Already archived - silently succeed
-        # Snapshot fields now, while `project` is still fresh - the
-        # cascade-delete loop below tears down the rows around it, and reading
-        # anything back off `project` afterwards raises MissingGreenlet. The
-        # event emitted at the end reports the project as it was archived.
+        # Snapshot fields now: ``update_fields`` expires ``project`` and a later
+        # attribute read would raise MissingGreenlet.
         owner_id = str(project.owner_id)
         project_name = project.name
         prior_status = project.status
         from app.core.demo_marker import demo_id_of
 
         demo_id = demo_id_of(project.metadata_)
-
-        # Cascade-delete child records that belong to this project.
-        # These models all have project_id FK with ondelete=CASCADE, but
-        # since we only soft-delete the project row the DB cascade never
-        # fires.  Delete them explicitly so they don't remain accessible.
-        child_models: list[type] = []
-        try:
-            from app.modules.tasks.models import Task
-
-            child_models.append(Task)
-        except ImportError:
-            pass
-        try:
-            from app.modules.rfi.models import RFI
-
-            child_models.append(RFI)
-        except ImportError:
-            pass
-        try:
-            from app.modules.meetings.models import Meeting
-
-            child_models.append(Meeting)
-        except ImportError:
-            pass
-        try:
-            from app.modules.punchlist.models import PunchItem
-
-            child_models.append(PunchItem)
-        except ImportError:
-            pass
-        try:
-            from app.modules.inspections.models import QualityInspection
-
-            child_models.append(QualityInspection)
-        except ImportError:
-            pass
-        try:
-            from app.modules.ncr.models import NCR
-
-            child_models.append(NCR)
-        except ImportError:
-            pass
-        try:
-            from app.modules.fieldreports.models import FieldReport
-
-            child_models.append(FieldReport)
-        except ImportError:
-            pass
-        try:
-            from app.modules.risk.models import RiskItem
-
-            child_models.append(RiskItem)
-        except ImportError:
-            pass
-
-        for model in child_models:
-            try:
-                stmt = sa_delete(model).where(model.project_id == project_id)  # type: ignore[attr-defined]
-                await self.session.execute(stmt)
-            except Exception as exc:
-                logger.debug(
-                    "Cascade delete for %s skipped: %s",
-                    model.__tablename__,  # type: ignore[attr-defined]
-                    exc,
-                )
 
         await self.repo.update_fields(project_id, status="archived")
 
@@ -1845,7 +1798,7 @@ class ProjectService:
     # ── Restore (un-archive) ─────────────────────────────────────────────
 
     async def restore_project(self, project_id: uuid.UUID, *, changed_by: str | None = None) -> Project:
-        """Restore a previously archived project back to active status.
+        """Restore an archived project to the status it was archived from (``active`` if unknown).
 
         Raises 404 if project not found (including never-archived ones that
         don't exist). Raises 400 if project is already active.
@@ -1862,16 +1815,25 @@ class ProjectService:
 
         demo_id = demo_id_of(project.metadata_)
 
-        await self.repo.update_fields(project_id, status="active")
+        # Back to the status it was archived from: a finished or on-hold job
+        # must not come back as active and reappear in live workload views.
+        target_status = "active"
+        for row in await self.list_status_history(project_id):
+            if row.to_status == "archived":
+                if row.from_status and row.from_status != "archived":
+                    target_status = row.from_status
+                break
+
+        await self.repo.update_fields(project_id, status=target_status)
         # Bringing a demo project back is a person asking for the demo again.
         if demo_id:
             await restore_demo_id(self.session, demo_id)
 
-        # Status-history row for the restore transition (archived -> active).
+        # Status-history row for the restore transition (archived -> prior status).
         await self._record_status_change(
             project_id,
             from_status=prior_status,
-            to_status="active",
+            to_status=target_status,
             changed_by=changed_by,
         )
 
@@ -1896,7 +1858,7 @@ class ProjectService:
                 entity_id=str(project_id),
                 action="status_changed",
                 from_status="archived",
-                to_status="active",
+                to_status=target_status,
                 reason="Project restored via restore_project()",
             )
         except Exception:
@@ -2012,6 +1974,7 @@ class ProjectService:
 
         # Load BOQs for this project
         boqs_data: list[BackupBOQData] = []
+        image_ids: set[uuid.UUID] = set()
         try:
             from app.modules.boq.models import BOQ
 
@@ -2019,10 +1982,23 @@ class ProjectService:
             result = await self.session.execute(stmt)
             boqs = list(result.scalars().all())
 
+            def _image_ref(pos: object) -> str | None:
+                doc_id = getattr(pos, "image_document_id", None)
+                if doc_id is None:
+                    return None
+                image_ids.add(doc_id)
+                return str(doc_id)
+
             for boq in boqs:
+                # Group by parent_id: the lazy ``children`` relationship cannot load in async.
+                children_of: dict[uuid.UUID, list] = {}
+                for p in boq.positions or []:
+                    if p.parent_id is not None:
+                        children_of.setdefault(p.parent_id, []).append(p)
+
                 # Serialize positions as a nested tree
                 def _serialize_position(pos: object) -> BackupPositionData:
-                    children_list = getattr(pos, "children", None) or []
+                    children_list = children_of.get(pos.id, [])
                     return BackupPositionData(
                         ordinal=pos.ordinal,
                         description=pos.description,
@@ -2047,6 +2023,7 @@ class ProjectService:
                         stage_id=getattr(pos, "stage_id", None),
                         reference_code=getattr(pos, "reference_code", None),
                         norm_work_key=getattr(pos, "norm_work_key", None),
+                        image_ref=_image_ref(pos),
                         sort_order=pos.sort_order,
                         metadata=dict(getattr(pos, "metadata_", None) or {}),
                         children=[_serialize_position(c) for c in children_list],
@@ -2097,7 +2074,61 @@ class ProjectService:
             wbs_nodes=wbs_data,
             milestones=milestones_data,
             boqs=boqs_data,
+            position_images=await self._embed_position_images(project_id, image_ids),
         )
+
+    async def _embed_position_images(self, project_id: uuid.UUID, image_ids: set[uuid.UUID]) -> dict[str, Any]:
+        """Original bytes of each position image, so a restore into a new project keeps them."""
+        if not image_ids:
+            return {}
+        import base64
+
+        from sqlalchemy import select as _select
+
+        from app.modules.boq.position_images import read_blob
+        from app.modules.documents.models import Document
+        from app.modules.projects.schemas import BackupPositionImage
+
+        docs = (
+            (
+                await self.session.execute(
+                    _select(Document).where(Document.id.in_(image_ids), Document.project_id == project_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        out: dict[str, Any] = {}
+        for doc in docs:
+            blob = await asyncio.to_thread(read_blob, doc, thumb=False)
+            if blob is not None:
+                out[str(doc.id)] = BackupPositionImage(
+                    filename=doc.name, data_b64=base64.b64encode(blob.data).decode("ascii")
+                )
+        return out
+
+    async def _restore_position_images(
+        self, data: ProjectBackupData, project_id: uuid.UUID, owner_id: uuid.UUID
+    ) -> dict[str, uuid.UUID]:
+        """Store the embedded images in the new project; returns old document id -> new."""
+        if not data.position_images:
+            return {}
+        import base64
+        import binascii
+
+        from app.modules.boq.position_images import store_image
+
+        mapping: dict[str, uuid.UUID] = {}
+        for old_id, image in data.position_images.items():
+            try:
+                doc = await store_image(
+                    self.session, project_id, str(owner_id), image.filename, base64.b64decode(image.data_b64)
+                )
+            except (HTTPException, binascii.Error, ValueError):
+                logger.warning("backup image %s is not a valid image, position restored without it", old_id)
+                continue
+            mapping[old_id] = doc.id
+        return mapping
 
     async def restore_project_from_backup(
         self,
@@ -2217,6 +2248,7 @@ class ProjectService:
             milestone_count += 1
 
         # Restore BOQs with positions and markups
+        image_map = await self._restore_position_images(data, project.id, owner_id)
         try:
             from app.modules.boq.models import BOQ, BOQMarkup, Position
 
@@ -2272,6 +2304,7 @@ class ProjectService:
                             stage_id=pos_data.stage_id,
                             reference_code=pos_data.reference_code,
                             norm_work_key=pos_data.norm_work_key,
+                            image_document_id=image_map.get(pos_data.image_ref) if pos_data.image_ref else None,
                             sort_order=pos_data.sort_order,
                             metadata_=dict(pos_data.metadata or {}),
                         )

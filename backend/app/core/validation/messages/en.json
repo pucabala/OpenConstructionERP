@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} takeoff proposals are still awaiting review and are not priced here",
       "suggestion": "Work through the review queue so the confirmed quantities match the drawing"
+    },
+    "unsure_accepted": {
+      "fail": "{count} AI takeoff quantities were accepted although the pipeline marked them unsure",
+      "suggestion": "Check each of them against the drawing before pricing"
     }
   },
   "boq_quality": {
@@ -1148,6 +1152,31 @@
     "boq_fix_unit_rate_required": "A non-negative 'unit_rate' param is required",
     "session_not_found": "Session not found",
     "document_not_found": "Document not found",
+    "carbon_activity_not_found": "Activity not found",
+    "invalid_user": "Invalid user",
+    "interface_not_found_in_project": "Interface not found in this project",
+    "interface_action_not_found": "Interface action not found in this project",
+    "interface_reference_exists": "An interface with reference {reference} already exists in this project",
+    "takeoff_invalid_project_id": "Invalid project_id (must be a UUID)",
+    "takeoff_invalid_job_id": "Invalid job_id (must be a UUID)",
+    "takeoff_too_many_uploads": "Too many uploads. Please wait a moment and try again.",
+    "takeoff_invalid_batch_id": "Invalid batch id",
+    "ocr_too_many_requests": "Too many OCR requests, try again in a minute",
+    "takeoff_pick_two_revisions": "Pick two different revisions",
+    "takeoff_drawing_unanalysable": "The drawing could not be analysed",
+    "takeoff_analyse_first": "Analyse the document first",
+    "takeoff_section_not_found": "Section not found in this BOQ",
+    "dwg_drawing_not_retryable": "This drawing cannot be retried in its current state",
+    "dwg_stored_file_missing": "The stored file is gone - upload the drawing again",
+    "takeoff_pdf_missing_reupload": "The stored PDF for this document is no longer on disk. Re-upload it to search.",
+    "takeoff_page_unreadable": "Could not read this page. The PDF may be corrupt or password-protected.",
+    "takeoff_document_not_found": "Takeoff document not found",
+    "takeoff_pdf_unreadable": "Could not read this PDF. It may be corrupt or password-protected.",
+    "takeoff_schedule_file_type": "Schedule must be an .xlsx or .csv file",
+    "takeoff_schedule_too_large": "Schedule file is too large",
+    "tender_package_closed": "Package is '{status}' and accepts no new bids",
+    "boq_variants_min_two": "Give at least two of low, mid and high",
+    "boq_variants_same_project": "All variants must belong to the same project",
     "documents_batch_delete_referenced": "Records elsewhere still point at documents in this batch. Review what the delete severs and confirm with acknowledge_references.",
     "invitation_not_found": "Invitation not found",
     "agreement_not_found": "Agreement not found",
@@ -1179,7 +1208,12 @@
     "boq_locked": "BOQ is locked and cannot be modified. Create a revision to make changes.",
     "boq_link_owner_locked": "Code '{code}' is defined by a line in the locked bill '{bill}', and linking to it would change that bill. Unlock that bill first, or enter the line under a new code.",
     "levy_code_taken": "A levy with this code is already in the catalogue.",
-    "role_required": "This action needs the {role} role or higher"
+    "role_required": "This action needs the {role} role or higher",
+    "file_type_not_allowed": "File type is not allowed.",
+    "unknown_role": "Unknown role {role}.",
+    "menu_not_found": "The company has no menu yet.",
+    "menu_file_too_large": "The file is too large to be a menu.",
+    "eot_decision_by_action": "The days granted and the decision on an extension of time claim are recorded by granting or rejecting it, not by editing the claim."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1196,6 +1230,62 @@
       "removed_needs_contract_line": "Line {line} is marked as removed scope but traces to no schedule-of-values line, so there is no contracted item for it to remove",
       "modified_needs_contract_line": "Line {line} is marked as modified scope but traces to no schedule-of-values line, so there is no contracted item for it to modify",
       "suggestion": "Correct the change kind or the quantity on the line's trace, or name the contract line the change affects"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Status cannot be changed from {current} to {requested} by editing; use the record's action.",
+      "variation_amount_exceeds_the_high_value": "Variation amount exceeds the high-value approval threshold; the 'variations.approve_high_value' permission is required.",
+      "daywork_sheet_is_status_and_is": "Daywork sheet is {status} and is no longer editable",
+      "site_measurement_is_agreed_with_the": "Site measurement is agreed with the owner and is no longer editable",
+      "disruption_claim_is_agreed_and_is": "Disruption claim is agreed and is no longer editable",
+      "extension_of_time_claim_is_granted": "Extension of time claim is granted and is no longer editable",
+      "source_id_is_required_for_this": "source_id is required for this source type",
+      "field_event_not_found_in_this": "Field event not found in this project",
+      "notice_not_found": "Notice not found",
+      "cannot_transition_notice_from_status_to": "Cannot transition notice from {status} to {to_status}",
+      "variation_request_not_found": "Variation request not found",
+      "variation_request_is_status_and_can": "Variation request is {status} and can no longer be edited; create a new request instead",
+      "cannot_transition_vr_from_status_to": "Cannot transition VR from {status} to {to_status}",
+      "variation_request_is_status_and_is": "Variation request is {status} and is kept as the record of that decision",
+      "no_variation_boq": "This variation request has no bill of quantities yet.",
+      "source_position_not_in_project": "These positions are not on any estimating bill of this project, so a variation on this project cannot take scope from them. Another variation's own bill is not estimating scope.",
+      "contract_line_not_in_project": "These schedule-of-values lines belong to no contract on this project, so a variation on this project cannot be raised against them.",
+      "variation_boq_exists": "This variation request already has a bill of quantities. Revise that bill instead of opening a second one.",
+      "line_not_in_variation_boq": "This line is not part of this variation request's bill of quantities, so its provenance cannot be recorded here.",
+      "variation_request_decided": "This variation request has already been decided, so the figure it was decided on cannot be replaced.",
+      "mixed_currency_boq": "This bill blends currencies, so its total is not a figure the request can carry. Settle the lines on one currency first.",
+      "variation_order_not_found": "Variation order not found",
+      "variation_order_is_status_and_is": "Variation order is {status} and is no longer editable",
+      "cannot_transition_vo_from_status_to": "Cannot transition VO from {status} to {to_status}",
+      "variation_order_is_status_and_is_2": "Variation order is {status} and is kept as a closed record",
+      "only_approved_vrs_can_be_converted": "Only approved VRs can be converted (current: {status})",
+      "variation_request_was_concurrently_converted_current": "Variation request was concurrently converted (current: {current_status}). Only one VO may be created per approved VR.",
+      "cannot_create_a_change_order_for": "Cannot create a change order for a voided variation order.",
+      "cost_impact_line_not_found": "Cost-impact line not found",
+      "bulk_payload_exceeds_bulk_lines_max": "Bulk payload exceeds {bulk_lines_max} lines",
+      "schedule_impact_line_not_found": "Schedule-impact line not found",
+      "daywork_sheet_not_found": "Daywork sheet not found",
+      "cannot_sign_daywork_in_status_status": "Cannot sign daywork in status {status}",
+      "cannot_transition_daywork_from_status_to": "Cannot transition daywork from {status} to {to_status}",
+      "daywork_line_not_found": "Daywork line not found",
+      "disruption_claim_not_found": "Disruption claim not found",
+      "cannot_transition_disruption_claim_from_status": "Cannot transition disruption claim from {status} to {to_status}",
+      "eot_claim_not_found": "EOT claim not found",
+      "cannot_transition_eot_claim_from_status": "Cannot transition EOT claim from {status} to {to_status}",
+      "final_account_already_exists_for_this": "Final account already exists for this project",
+      "the_final_account_is_closed_and": "The final account is closed and is kept at the value it was closed at.",
+      "cannot_close_final_account_from_status": "Cannot close final account from status {status}",
+      "the_amount_being_approved_differs_from": "The amount being approved differs from the pricing state that was submitted, so the approval needs a reason. Send agreed_variance_note saying what was negotiated.",
+      "contracts_module_unavailable": "Contract schedule-of-values lines cannot be read - the contracts module is not installed.",
+      "key_does_not_belong_to_this": "{field} does not belong to this project.",
+      "status_cannot_be_changed_by_editing": "Status cannot be changed by editing; use the start, complete or void action.",
+      "a_reason_is_required_to_void": "A reason is required to void a variation order.",
+      "failed_to_mirror_variation_order_into": "Failed to mirror variation order into change orders module; promotion rolled back.",
+      "this_variation_order_already_has_a": "This variation order already has a linked change order.",
+      "failed_to_create_linked_change_order": "Failed to create linked change order; operation rolled back.",
+      "a_final_account_is_closed_through": "A final account is closed through its close action, not by editing its status.",
+      "cannot_move_a_final_account_from": "Cannot move a final account from {status} to {target}. Allowed: {detail}.",
+      "the_variation_request_belongs_to_another": "The variation request belongs to another project.",
+      "a_new_variation_order_starts_as": "A new variation order starts as issued; use the start, complete or void action."
     }
   },
   "cases": {
@@ -1295,6 +1385,64 @@
     "procurement_started": {
       "fail": "The project is in the {phase} phase, yet it has no contract and no tender package",
       "suggestion": "Create a tender package from the bill or record the contract, or set the phase back to the estimating stage the project is actually in"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Position {ordinal} is priced by resource build-up, but no resource row prices it",
+      "suggestion": "Add the labour, equipment or material rows, or switch the position to a unit price"
+    },
+    "unit_price_has_rate": {
+      "fail": "Position {ordinal} is priced as a unit price, but the rate is zero",
+      "suggestion": "Enter the quoted unit price, or switch the position to a resource build-up"
+    },
+    "mode_known": {
+      "fail": "Position {ordinal} carries a pricing mode the estimate does not know",
+      "suggestion": "Set the pricing mode to unit price or resource build-up"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Position {ordinal}: the quoted unit price differs from its parked resource build-up",
+      "suggestion": "Check the quote against your own build-up before relying on it, or switch back to the build-up"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Trade template {template} has no sections",
+      "suggestion": "Add at least one section to the template"
+    },
+    "section_described": {
+      "fail": "Trade template {template}: section {ordinal} has no description",
+      "suggestion": "Give every section a description"
+    },
+    "ordinal_unique": {
+      "fail": "Trade template {template}: ordinal {ordinal} is used twice",
+      "suggestion": "Number the sections so no ordinal repeats"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "The layout has no name",
+      "suggestion": "Name the layout so the company can find it"
+    },
+    "has_columns": {
+      "fail": "The layout has no columns",
+      "suggestion": "Add at least one custom column, or do not save the layout"
+    },
+    "column_name_unique": {
+      "fail": "Column {column} appears twice in the layout",
+      "suggestion": "Rename or remove the duplicate column"
+    },
+    "column_name_not_reserved": {
+      "fail": "Column {column} uses a name the bill already has",
+      "suggestion": "Choose another column name"
+    },
+    "column_type_known": {
+      "fail": "Column {column} has a type the bill does not know",
+      "suggestion": "Use text, number, date, select or calculated"
+    },
+    "calculated_has_formula": {
+      "fail": "Calculated column {column} has no formula",
+      "suggestion": "Enter the formula or change the column type"
     }
   },
   "boq_resources": {
@@ -1549,7 +1697,10 @@
     "discount_not_found": "Discount agreement not found",
     "discount_basis": "Give either a discount percentage or a fixed net price (fixed net needs an item)",
     "attachment_not_found": "Attachment not found",
-    "price_missing": "No current price for line \"{line}\": enter a unit price or import the vendor's price list"
+    "price_missing": "No current price for line \"{line}\": enter a unit price or import the vendor's price list",
+    "category_code_exists": "A category with code {code} already exists",
+    "warehouse_code_exists": "A warehouse with code {code} already exists",
+    "price_list_item_twice": "An item appears more than once in the price list"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2435,15 @@
       "duplicate_link": "Task {ref} \"{name}\": a second link from predecessor {predecessor} is skipped, one link per pair is kept.",
       "self_link": "Task {ref} \"{name}\" is linked to itself, the link is skipped.",
       "unknown_link_type": "Task {ref} \"{name}\": link type {type} is unknown and is read as finish-to-start.",
-      "suggestion": "Check the logic links in the source programme."
+      "suggestion": "Check the logic links in the source programme.",
+      "dangling_assignment": "Task {ref}: an assignment points at resource {resource} or a task that is not in the file, it is skipped."
     },
     "values_in_range": {
       "percent_out_of_range": "Task {ref} \"{name}\": {value}% complete is outside 0-100 and is capped.",
       "outline_gap": "Task {ref} \"{name}\" skips an outline level ({level}); it is placed under the nearest summary above it.",
-      "suggestion": "Check % complete and the indentation in the source programme."
+      "suggestion": "Check % complete and the indentation in the source programme.",
+      "unnamed_task": "Task {ref} has no name; it is imported as \"{name}\" so its subtasks and links stay in place.",
+      "unnamed_resource": "Resource {ref} has no name; it is imported as \"{name}\"."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Calendar {calendar} has no working weekday.",
@@ -3156,5 +3310,80 @@
       "fail": "{document} stops applying on {end}, before it starts on {start}.",
       "suggestion": "Correct the effective dates of the document."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "The AI assistant is not available: this ERP server has no AI key configured. Ask your ERP administrator to add one, or add your own key in Settings > AI.",
+    "rate_limited": "You have sent too many AI requests in a short time. Wait about a minute and try again.",
+    "provider_limit": "The AI service has reached its usage limit for now. Try again in a few minutes; if it keeps happening, tell your ERP administrator.",
+    "key_refused": "The AI provider refused the API key saved in your settings. Open Settings > AI and check the key."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "The bill carries no TVA line",
+      "suggestion": "Add the TVA as its own line after the subtotal, at 18 percent for construction works"
+    },
+    "tva_rate_known": {
+      "fail": "The TVA line charges {percent} percent, which is neither the 18 percent standard rate nor the 10 percent reduced rate",
+      "suggestion": "Set the TVA line to 18 percent, or to 10 percent where the Code general des impots allows the reduced rate"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: the amount {amount} has a fractional part, but the CFA franc has no minor unit",
+      "suggestion": "Round the amount to a whole number of francs"
+    },
+    "dqe_item_numbering": {
+      "fail": "Position {ordinal} is not numbered chapter.item (such as 1.1 or 2.3.1)",
+      "suggestion": "Number each priced line by its chapter and item, the way a DQE lists its prices, for example 2.3"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Position {ordinal}: quantity factor {factor} is outside the range 0 to 10",
+      "suggestion": "Enter a factor greater than 0 and at most 10"
+    },
+    "no_reason": {
+      "fail": "Position {ordinal}: quantity factor {factor} has no reason note",
+      "suggestion": "Add a note saying why, for example waste, bulking, laps or overbreak"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Drawn {drawn} is more than the held amount {held}.",
+      "suggestion": "Raise the held amount if the scope really grew, or carry the excess in another allowance or a variation."
+    },
+    "release_exceeds_drawn": {
+      "fail": "More has been released than was drawn: the drawn total stands at {drawn}.",
+      "suggestion": "Remove the release, or record the drawdown it hands back first."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "The time-related line {label} is priced at zero: it needs both a rate per period and a number of periods.",
+      "suggestion": "Enter the rate and the number of periods, or delete the line if it is not needed."
+    },
+    "fixed_ignores_rate": {
+      "fail": "The line {label} is a fixed charge, so its rate and periods are not counted.",
+      "suggestion": "Make it a time-related line, or clear the rate and periods."
+    },
+    "time_ignores_fixed": {
+      "fail": "The line {label} is time-related, so its fixed amount {amount} is not counted.",
+      "suggestion": "Make it a fixed charge, or clear the fixed amount."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "The series already has a value for {period}.",
+      "suggestion": "Edit the existing value for that month instead of adding a second one."
+    },
+    "period_gap": {
+      "fail": "The series has no value for {periods}; escalation to or from these months cannot be calculated.",
+      "suggestion": "Add the published index value for each missing month."
+    },
+    "factor_jump": {
+      "fail": "The index moves from {previous} in {previous_period} to {factor} in {period}, a change of {change} %.",
+      "suggestion": "Check the figure against the published index; a slipped decimal point is the usual cause."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "This credit line already exists"
   }
 }

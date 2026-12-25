@@ -35,6 +35,7 @@ Endpoints:
         DELETE /links/{link_id}                  - Delete link
 
     Quantity Maps:
+        GET    /projects/{project_id}/completeness - Elements without position, positions without element
         GET    /quantity-maps                    - List quantity map rules
         POST   /quantity-maps                    - Create quantity map rule
         PATCH  /quantity-maps/{map_id}           - Update quantity map rule
@@ -118,6 +119,7 @@ from app.modules.bim_hub.schemas import (
     BOQElementLinkListResponse,
     BOQElementLinkResponse,
     BoqExportRequest,
+    CompletenessReportResponse,
     CreateModelFromDocumentRequest,
     FederationCreate,
     FederationDiffResponse,
@@ -1565,7 +1567,7 @@ async def _process_cad_in_background(
 
     from app.core.storage import copy_stored_blob_to_path, get_storage_backend
     from app.database import async_session_factory
-    from app.modules.bim_hub.ifc_processor import process_ifc_file
+    from app.modules.bim_hub.ifc_processor import process_ifc_file, quantity_warning_metadata
     from app.modules.bim_hub.models import BIMElement, BIMModel
     from app.modules.boq.ddc_runner import converter_slots_busy, slot_acquired_hook
 
@@ -1883,6 +1885,8 @@ async def _process_cad_in_background(
                         if (result.get("geometry_quality") or result.get("geometry_type")) == "placeholder"
                         else {}
                     ),
+                    # Zero or negative quantities the file states and the elements do not carry.
+                    **quantity_warning_metadata(result),
                     **({"converter_version": result["converter_version"]} if result.get("converter_version") else {}),
                     **({"converter_source": result["converter_source"]} if result.get("converter_source") else {}),
                     # Honesty signal - set when the import only succeeded
@@ -2720,6 +2724,7 @@ async def upload_cad_file(
         "element_count": element_count,
         "error_message": model.error_message,
         "geometry_type": (model.metadata_ or {}).get("geometry_type", "unknown"),
+        "quantity_warnings": (model.metadata_ or {}).get("quantity_warnings", []),
         "converter_id": None,
         "install_endpoint": None,
     }
@@ -2746,6 +2751,7 @@ async def create_model_from_document(
     """
     from pathlib import Path as _Path
 
+    from app.modules.bim_hub.ifc_processor import quantity_warning_metadata
     from app.modules.bim_hub.schemas import BIMModelCreate
     from app.modules.documents.repository import DocumentRepository
 
@@ -2777,6 +2783,9 @@ async def create_model_from_document(
                 "status": existing.status,
                 "element_count": getattr(existing, "element_count", 0) or 0,
                 "error_message": existing.error_message,
+                "quantity_warnings": quantity_warning_metadata(
+                    {"quantity_warnings": (existing.metadata_ or {}).get("quantity_warnings")}
+                ).get("quantity_warnings", []),
                 "already_existed": True,
             }
 
@@ -4157,6 +4166,23 @@ async def model_link_check(
     return BIMLinkCheckResponse.model_validate(await service.link_check(model_id))
 
 
+@router.get("/projects/{project_id}/completeness/", response_model=CompletenessReportResponse)
+async def project_completeness(
+    project_id: uuid.UUID,
+    model_id: uuid.UUID | None = Query(default=None),
+    boq_id: uuid.UUID | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=2000),
+    user_id: CurrentUserId = None,  # type: ignore[assignment]
+    _perm: None = Depends(RequirePermission("bim.read")),
+    service: BIMHubService = Depends(_get_service),
+) -> CompletenessReportResponse:
+    """Elements linked to no BOQ position and measurable positions linked to no element."""
+    await _verify_project_access(service.session, project_id, user_id or "")
+    return CompletenessReportResponse.model_validate(
+        await service.completeness_report(project_id, model_id=model_id, boq_id=boq_id, limit=limit)
+    )
+
+
 @router.get("/models/{model_id}/unlinked-elements/", response_model=BIMUnlinkedElementsResponse)
 async def model_unlinked_elements(
     model_id: uuid.UUID,
@@ -4613,6 +4639,8 @@ async def bim_coverage_summary(
     from sqlalchemy.exc import SQLAlchemyError
 
     from app.modules.bim_hub.models import BIMElement, BIMModel, BOQElementLink
+
+    await _verify_project_access(session, project_id, _user_id)
 
     # Total elements in the project - joined via BIMModel.
     total_stmt = (
@@ -5750,6 +5778,10 @@ async def bim_vector_reindex(
         )
     elif project_id is not None:
         await _verify_project_access(session, project_id, _user_id)
+    elif await accessible_project_ids(session, _user_id) is not None:
+        # Unscoped means every tenant's elements, and purge_first wipes them all.
+        role_gate = RequireRole("admin")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=role_gate._detail())  # noqa: SLF001
 
     stmt = select(BIMElement).options(selectinload(BIMElement.model))
     if model_id is not None:

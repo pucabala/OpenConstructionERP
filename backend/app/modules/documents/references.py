@@ -98,6 +98,7 @@ class DocumentReference:
 #: Every unconstrained document reference in the platform, by owning module.
 DOCUMENT_REFERENCES: tuple[DocumentReference, ...] = (
     DocumentReference("boq", "BOQExchangeSource", "oe_boq_exchange_source", "document_id", "scalar", "unlinks"),
+    DocumentReference("boq", "Position", "oe_boq_position", "image_document_id", "scalar", "unlinks"),
     DocumentReference("cde", "DocumentRevision", "oe_cde_revision", "document_id", "scalar", "unlinks"),
     DocumentReference(
         "central_purchasing", "AwardSplit", "oe_central_purchasing_split", "document_id", "scalar", "unlinks"
@@ -219,6 +220,7 @@ DOCUMENT_REFERENCES: tuple[DocumentReference, ...] = (
     # its disposition in place and drops only the pointer back to the sheet.
     DocumentReference("ncr", "NCR", "oe_ncr_ncr", "linked_document_ids", "array", "unlinks"),
     DocumentReference("fieldreports", "FieldReport", "oe_fieldreports_report", "document_ids", "array", "unlinks"),
+    DocumentReference("finance", "Invoice", "oe_finance_invoice", "document_ids", "array", "unlinks"),
     DocumentReference("engineering_brief", "Study", "oe_engbrief_study", "document_id", "scalar", "unlinks"),
     DocumentReference(
         "engineering_brief", "SpecificationIssue", "oe_engbrief_issue", "document_id", "scalar", "unlinks"
@@ -241,6 +243,17 @@ DOCUMENT_REFERENCES: tuple[DocumentReference, ...] = (
         "scalar",
         "retains",
         qualifier=("document_type", "document"),
+    ),
+    # A document chat is bound to the file it was opened on; only kind='document' is a Documents row.
+    # Deleting the file detaches the chat; the history and its export stay.
+    DocumentReference(
+        "erp_chat",
+        "ChatSession",
+        "oe_erp_chat_session",
+        "document_id",
+        "scalar",
+        "unlinks",
+        qualifier=("document_kind", "document"),
     ),
     # A material certificate (EN 10204 and the like) uploaded against a goods
     # receipt. Deleting the file leaves the receipt and its acceptance in place
@@ -356,6 +369,14 @@ DOCUMENT_REFERENCES: tuple[DocumentReference, ...] = (
     ),
     DocumentReference(
         "inspections", "QualityInspection", "oe_inspections_inspection", "anchor_document_id", "scalar", "unlinks"
+    ),
+    DocumentReference(
+        "interface_management",
+        "InterfaceRecord",
+        "oe_interface_mgmt_interface",
+        "anchor_document_id",
+        "scalar",
+        "unlinks",
     ),
     DocumentReference(
         "locations", "ProjectLocation", "oe_locations_location", "sheet_document_id", "scalar", "unlinks"

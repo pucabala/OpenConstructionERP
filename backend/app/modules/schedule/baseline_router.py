@@ -27,6 +27,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select, update
 
 from app.core.document_locale import resolve_document_locale
+from app.core.regional_format import project_country
 from app.core.register_context import document_download
 from app.dependencies import CurrentUserId, RequirePermission, SessionDep, verify_project_access
 from app.modules.schedule.baseline_revisions import effective_baseline, next_baseline_label
@@ -93,6 +94,9 @@ async def _approve(session: SessionDep, schedule_id: uuid.UUID, baseline: Any, u
     baseline.metadata_ = meta
     baseline.is_active = True
     await session.flush()
+    from app.modules.schedule.validators import enforce_single_approved_baseline  # noqa: PLC0415
+
+    await enforce_single_approved_baseline(await _schedule_baselines(session, schedule_id))
 
 
 @baseline_router.post(
@@ -109,6 +113,7 @@ async def capture_baseline(
     user_id: CurrentUserId,
 ) -> BaselineResponse:
     """Snapshot activities and logic on the server, label it, optionally approve it."""
+    from app.modules.schedule.baseline_boq_link import boq_revisions_of
     from app.modules.schedule.models import ScheduleBaseline
     from app.modules.schedule.router import _load_activities_relationships
     from app.modules.schedule.snapshot_envelope import live_envelope
@@ -130,6 +135,10 @@ async def capture_baseline(
         "captured_at": now.isoformat(timespec="seconds"),
         "activity_count": len(acts),
     }
+    linked = [pid for a in acts for pid in (getattr(a, "boq_position_ids", None) or [])]
+    boq_revisions = await boq_revisions_of(session, schedule.project_id, linked)
+    if boq_revisions:
+        meta["boq_revisions"] = boq_revisions
     if data.note:
         meta["note"] = data.note
     baseline = ScheduleBaseline(
@@ -237,6 +246,7 @@ async def export_gantt_pdf(
         baseline_label=chosen.name if chosen else None,
         exported_on=today,
         data_date=data_date,
+        country=project_country(project),
     )
     pdf = render_gantt_pdf(rows_out, meta, paper=paper, locale=lang)
     return document_download(pdf, _filename(schedule.name, today), lang, "application/pdf")

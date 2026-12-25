@@ -230,6 +230,17 @@ class PurchaseOrderRepository:
             "pending_delivery_count": pending_delivery,
         }
 
+    async def number_taken(self, project_id: uuid.UUID, po_number: str, *, exclude_id: uuid.UUID | None = None) -> bool:
+        """Whether another PO of this project already carries ``po_number``."""
+        stmt = (
+            select(func.count())
+            .select_from(PurchaseOrder)
+            .where(PurchaseOrder.project_id == project_id, PurchaseOrder.po_number == po_number)
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(PurchaseOrder.id != exclude_id)
+        return bool((await self.session.execute(stmt)).scalar_one())
+
     async def next_po_number(self, project_id: uuid.UUID) -> str:
         """Generate the next PO number for a project.
 
@@ -350,7 +361,7 @@ class PurchaseOrderRepository:
         out: dict[uuid.UUID, tuple[Decimal, int]] = {}
         for column, meta, currency, subtotal in (await self.session.execute(stmt)).all():
             po_id = invoice_po_link(column, meta)
-            if po_id not in wanted or (currency or "").strip().upper() != wanted[po_id]:
+            if po_id not in wanted or (currency or "").strip().upper() not in {wanted[po_id], ""}:
                 continue
             net, count = out.get(po_id, (Decimal("0"), 0))
             out[po_id] = (net + Decimal(str(subtotal or 0)), count + 1)

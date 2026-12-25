@@ -28,10 +28,11 @@ from decimal import Decimal
 from typing import Any, Mapping
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import event_bus
-from app.core.i18n import get_locale
+from app.core.i18n import get_locale, t
 from app.core.validation.messages import translate
 from app.modules.daily_diary.models import (
     DailyDiary,
@@ -575,7 +576,16 @@ class DailyDiaryService:
             notes=data.notes,
             metadata_=data.metadata,
         )
-        diary = await self.diary_repo.create(diary)
+        try:
+            diary = await self.diary_repo.create(diary)
+        except IntegrityError as exc:
+            # Two devices (or an offline replay) opened the same day at once:
+            # the unique (project, date) index decides, the loser gets a 409.
+            await self.session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=t("api_errors.diary_already_exists", project_id=data.project_id, diary_date=data.diary_date),
+            ) from exc
         logger.info(
             "Daily diary created: %s for project %s on %s by %s",
             diary.id,
@@ -1420,11 +1430,13 @@ class DailyDiaryService:
         # The country is best-effort like the names above: without it the
         # report still prints, in the language's own date format.
         country: str | None = None
+        unit_system = "metric"
         signatures = await self.signature_repo.signatures_for_diary(diary_id)
         try:
             from app.core.register_context import load_project_header
 
-            country = (await load_project_header(self.session, diary.project_id)).country
+            header = await load_project_header(self.session, diary.project_id)
+            country, unit_system = header.country, header.unit_system
         except Exception:  # pragma: no cover - defensive cross-module guard
             logger.debug("Diary PDF: project country unavailable for %s", diary_id, exc_info=True)
 
@@ -1441,6 +1453,7 @@ class DailyDiaryService:
             locale=locale,
             country=country,
             signatures=list(signatures),
+            unit_system=unit_system,
         )
         return pdf_bytes, diary.diary_date
 

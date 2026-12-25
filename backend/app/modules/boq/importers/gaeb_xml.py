@@ -43,7 +43,7 @@ from __future__ import annotations
 import logging
 import re
 import xml.etree.ElementTree as ET
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, ClassVar
 
 from app.modules.boq.ai_provenance import AI_MARK_TEXT_PREFIX
@@ -86,6 +86,34 @@ _MAX_LONG_TEXT_CHARS = 20000
 _READ_ITEM_TAGS: frozenset[str] = frozenset({"Qty", "QU", "UP", "IT", "Description", "Provis", "CtlgAssign"})
 _PRICE_COMPONENT_TAGS: frozenset[str] = frozenset({"UPComps", "UPBkdn"})
 _ATTACHMENT_TAGS: frozenset[str] = frozenset({"Attachment", "Image", "Picture"})
+# Cap on the stored copy of the item children this reader does not map (price
+# components, quantity determination, lump-sum / alternative markers ...).
+_MAX_KEPT_ELEMENT_NODES = 2000
+
+
+def _is_price_component(tag: str) -> bool:
+    return tag in _PRICE_COMPONENT_TAGS or tag.startswith(("UPComp", "UPBkdn"))
+
+
+def _element_tree(el: ET.Element, budget: list[int]) -> dict[str, Any]:
+    """Lossless plain-data copy of an element (tag, attributes, text, children)."""
+    budget[0] -= 1
+    node: dict[str, Any] = {"tag": _local(el.tag)}
+    if el.attrib:
+        node["attrs"] = dict(el.attrib)
+    text = (el.text or "").strip()
+    if text:
+        node["text"] = text
+    kids = []
+    for child in el:
+        if budget[0] <= 0:
+            node["truncated"] = True
+            break
+        kids.append(_element_tree(child, budget))
+    if kids:
+        node["children"] = kids
+    return node
+
 
 # DP (Datenaustauschphase) number → DA-kind token. The previous map only
 # covered 81/83/84/86 and returned "x" for DP80/82/85 (FA-GAEB-005, the
@@ -531,6 +559,15 @@ def _is_din276_catalogue(name: str) -> bool:
     return compact.startswith("din276")
 
 
+def bim_element_ids(assignments: list[dict[str, str]]) -> list[str]:
+    """Element ids (IFC GlobalIds) an item names through a catalogue of type ``BIM``."""
+    out: list[str] = []
+    for entry in assignments:
+        if entry.get("type", "").strip().upper() == "BIM" and entry["code"] not in out:
+            out.append(entry["code"])
+    return out
+
+
 def _catalogue_assignments(node: ET.Element, table: dict[str, dict[str, str]]) -> list[dict[str, str]]:
     """The ``CtlgAssign`` children of an item or category, resolved by name."""
     out: list[dict[str, str]] = []
@@ -569,6 +606,19 @@ def _extract_header(root: ET.Element, award: ET.Element | None) -> dict[str, Any
             val = _text_of(prj, tag)
             if val:
                 header[key] = val
+    boq = _find_child(award, "BoQ") if award is not None else None
+    boq_info = _find_child(boq, "BoQInfo") if boq is not None else None
+    if boq_info is not None:
+        count = _text_of(boq_info, "NoUPComps")
+        if count.isdigit():
+            header["up_comps"] = {
+                "count": int(count),
+                "labels": [
+                    {"text": (lbl.text or "").strip(), "type": lbl.get("Type") or "Unknown"}
+                    for n in range(1, 7)
+                    if (lbl := _find_child(boq_info, f"LblUPComp{n}")) is not None
+                ],
+            }
     if award is not None:
         info = _find_child(award, "AwardInfo")
         if info is not None:
@@ -619,7 +669,7 @@ class GAEBXMLImporter:
     """Importer for GAEB DA XML 3.3 files (X81/X83/X84/X86)."""
 
     format_id: ClassVar[str] = "gaeb_xml"
-    extensions: ClassVar[tuple[str, ...]] = (".x81", ".x83", ".x84", ".x86", ".xml")
+    extensions: ClassVar[tuple[str, ...]] = (".x81", ".x82", ".x83", ".x84", ".x85", ".x86", ".xml")
     display_name: ClassVar[str] = "GAEB DA XML 3.3"
     rule_packs: ClassVar[tuple[str, ...]] = ("gaeb", "din276", "boq_quality")
 
@@ -635,7 +685,7 @@ class GAEBXMLImporter:
         # X31 and X89 are claimed too, only so that ``parse`` can refuse them
         # by name. Left unclaimed they would fall through to the model-assisted
         # import, which would happily turn an invoice into new positions.
-        if any(name.endswith(ext) for ext in (".x81", ".x83", ".x84", ".x86", ".x31", ".x89")):
+        if any(name.endswith(ext) for ext in (".x81", ".x82", ".x83", ".x84", ".x85", ".x86", ".x31", ".x89")):
             return True
         if not name.endswith(".xml"):
             return False
@@ -679,7 +729,7 @@ class GAEBXMLImporter:
             )
 
         da_kind = _detect_da_kind(root)
-        priced_phase = da_kind in ("x84", "x86")
+        priced_phase = da_kind in ("x82", "x84", "x85", "x86")
         mask_lengths, _index_align = _ozmask_separators(root)
         # Integer view of the mask widths for validation threading; only the
         # all-numeric prefix is meaningful as level widths.
@@ -777,35 +827,42 @@ class GAEBXMLImporter:
                         "params": {"limit": _MAX_DESCRIPTION_CHARS},
                     }
                 )
+            kept_components: list[dict[str, Any]] = []
+            kept_other: list[dict[str, Any]] = []
+            kept_budget = [_MAX_KEPT_ELEMENT_NODES]
             for child in item:
                 tag = _local(child.tag)
                 if tag in _READ_ITEM_TAGS:
                     continue
-                _note_unread(
-                    "dropped_attribute" if tag in _PRICE_COMPONENT_TAGS else "unsupported_element", tag, ordinal
+                _note_unread("dropped_attribute" if _is_price_component(tag) else "unsupported_element", tag, ordinal)
+                (kept_components if _is_price_component(tag) else kept_other).append(
+                    _element_tree(child, kept_budget) if kept_budget[0] > 0 else {"tag": tag, "truncated": True}
                 )
 
             # ── Money reconstruction ──────────────────────────────────────
             # X83/X81 carry Qty(+optionally UP). X84/X86 carry UP and IT but
             # no Qty - the binding total is IT. Reconstruct an exact quantity
             # so quantity * unit_rate == IT to the cent (FA-GAEB-001).
-            quantity: float
+            quantity: Decimal
             unit_rate_dec: Decimal
             if qty_dec is not None:
-                quantity = float(qty_dec)
+                quantity = qty_dec
                 unit_rate_dec = up_dec if up_dec is not None else Decimal("0")
             elif it_dec is not None and up_dec is not None and up_dec != 0:
-                ratio = it_dec / up_dec
-                # Exact iff (ratio quantised back through UP) reproduces IT.
-                if (ratio * up_dec).quantize(Decimal("0.01")) == it_dec.quantize(Decimal("0.01")):
-                    quantity = float(ratio)
+                # The quantity at the GAEB Qty precision (3 dp): the unrounded ratio
+                # always reproduces IT, so testing it proved nothing and stored 3.00003.
+                ratio = (it_dec / up_dec).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+                if ratio > 0 and (ratio * up_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) == it_dec.quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                ):
+                    quantity = ratio
                     unit_rate_dec = up_dec
                     derived_qty += 1
                 else:
                     # Cannot reconcile UP*Qty to IT exactly: keep the binding
                     # total lossless by carrying it as a lump (qty 1 x IT) and
                     # warn so the value is never silently distorted.
-                    quantity = 1.0
+                    quantity = Decimal("1")
                     unit_rate_dec = it_dec
                     result.warnings.append(
                         {
@@ -819,18 +876,18 @@ class GAEBXMLImporter:
             elif it_dec is not None:
                 # IT present but no usable UP - store the binding total as a
                 # lump-sum (qty 1) so no money is lost.
-                quantity = 1.0
+                quantity = Decimal("1")
                 unit_rate_dec = it_dec
                 derived_qty += 1
             elif up_dec is not None and up_dec != 0 and priced_phase:
                 # X84 item with UP but no Qty and no IT: the position carries a
                 # unit price only. Infer Qty=1 so the item is not lost; the
                 # total equals the unit price (IT = UP * 1).
-                quantity = 1.0
+                quantity = Decimal("1")
                 unit_rate_dec = up_dec
                 derived_qty += 1
             else:
-                quantity = float(qty_dec) if qty_dec is not None else 0.0
+                quantity = qty_dec if qty_dec is not None else Decimal("0")
                 unit_rate_dec = up_dec if up_dec is not None else Decimal("0")
                 if it_dec is None and up_dec is None and qty_dec is None and priced_phase:
                     unmapped_money += 1
@@ -844,7 +901,7 @@ class GAEBXMLImporter:
                 result.skipped += 1
                 return
 
-            if not (0 <= quantity <= 1e9):
+            if not (Decimal("0") <= quantity <= Decimal("1e9")):
                 result.errors.append({"ordinal": ordinal, "error": f"Quantity out of range: {quantity}"})
                 return
             if not (Decimal("0") <= unit_rate_dec <= Decimal("1e8")):
@@ -907,6 +964,10 @@ class GAEBXMLImporter:
                 )
             if long_text and long_text != description:
                 metadata["gaeb_long_text"] = long_text
+            if kept_components:
+                metadata["gaeb_price_components"] = kept_components
+            if kept_other:
+                metadata["gaeb_unmapped_elements"] = kept_other
             descr_txc = _extract_descr_txc(item)
             if descr_txc is not None:
                 metadata["descr_txc"] = descr_txc
@@ -917,10 +978,11 @@ class GAEBXMLImporter:
                     ordinal=ordinal,
                     unit=unit,
                     quantity=quantity,
-                    unit_rate=float(unit_rate_dec),
+                    unit_rate=unit_rate_dec,
                     classification=classification,
                     source="gaeb_import",
                     metadata=metadata,
+                    cad_element_ids=bim_element_ids(assignments),
                 )
             )
 

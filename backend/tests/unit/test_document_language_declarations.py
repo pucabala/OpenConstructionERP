@@ -67,6 +67,7 @@ RENDERING_ROUTES: dict[str, set[str]] = {
     "modules/mine_survey/router.py": {"report_pdf"},
     "modules/monitoring/router.py": {"report_pdf"},
     "modules/setting_out/router.py": {"sheet_pdf"},
+    "modules/signing/router.py": {"get_certificate_pdf"},
     "modules/stockpiles/router.py": {"report_pdf"},
     "modules/pointcloud/scan_design_router.py": {"export_report"},
     "modules/survey_core/calc_router.py": {"calc_traverse_report"},
@@ -76,7 +77,7 @@ RENDERING_ROUTES: dict[str, set[str]] = {
     # The Excel export is not a PDF, but it builds a document in the request, and
     # the search below finds it through a comment that mentions the PDF export.
     # Listing it here rather than narrowing the search keeps the search broad.
-    "modules/boq/branch_router.py": {"export_branch_compare"},
+    "modules/boq/branch_router.py": {"export_branch_compare", "export_quote_tiers"},
     "modules/boq/router.py": {"export_boq_pdf", "export_boq_excel"},
     "modules/carbon/lifecycle_router.py": {"export_report"},
     "modules/wip_report/router.py": {"export_portfolio"},
@@ -89,7 +90,8 @@ RENDERING_ROUTES: dict[str, set[str]] = {
     "modules/delivery_model/router.py": {"export"},
     "modules/bid_day/router.py": {"export_snapshot"},
     "modules/design_management/router.py": {"export"},
-    "modules/dispatch/router.py": {"daily_plan_pdf"},
+    "modules/dispatch/router.py": {"daily_plan_pdf", "weekly_plan_pdf"},
+    "modules/inspections/router.py": {"export_inspections_pdf"},
     "modules/haul_tickets/router.py": {"ticket_pdf"},
     "modules/drawing_compare/router.py": {"comparison_report_pdf"},
     "modules/economics/router.py": {"export"},

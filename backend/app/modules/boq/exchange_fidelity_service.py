@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.boq.exchange_fidelity import (
+    PRICED_GAEB_VARIANTS,
     FidelityItem,
     FidelityReport,
     analyze_bc3_export,
@@ -77,7 +78,7 @@ async def analyze_export(
     if format_id == "gaeb_xml":
         report = analyze_gaeb_export(structured, trace or [], variant=variant, project_name=project_name, tree=tree)
     elif format_id == "bc3":
-        report = analyze_bc3_export(structured, trace or [], tree=tree)
+        report = analyze_bc3_export(structured, trace or [], tree=tree, variant=variant)
     elif format_id in ("excel", "csv"):
         report = analyze_sheet_export(structured, format_id=format_id, tree=tree)  # type: ignore[arg-type]
     else:
@@ -111,7 +112,7 @@ async def roundtrip_items(format_id: str, variant: str, structured: Any, content
     except Exception as exc:  # noqa: BLE001 - a reader crash is a finding, not a failure
         logger.warning("Round trip of %s export could not be read back", format_id, exc_info=True)
         return [FidelityItem(severity="error", kind="roundtrip_mismatch", field="file", detail=type(exc).__name__)]
-    priced = not (format_id == "gaeb_xml" and variant != "x84")
+    priced = not (format_id == "gaeb_xml" and variant not in PRICED_GAEB_VARIANTS)
     return roundtrip_diff(
         structured,
         reimported,

@@ -480,6 +480,7 @@ export function listRetentionLedger(agreementId: string): Promise<RetentionLedge
  */
 export interface PaymentReleaseCheck {
   payment_application_id: string;
+  subcontractor_id?: string | null;
   waiver_required: boolean;
   blocked: boolean;
   reasons: string[];
@@ -489,6 +490,23 @@ export function getPaymentReleaseCheck(paymentId: string): Promise<PaymentReleas
   return apiGet<PaymentReleaseCheck>(
     `/v1/subcontractors/payment-applications/${paymentId}/release-check`,
   );
+}
+
+export interface PayAppLienWaiver {
+  id: string;
+  waiver_type: string;
+  amount: number | string;
+  currency: string;
+  signed_date?: string | null;
+  through_date?: string | null;
+  payment_application_id?: string | null;
+  invoice_id?: string | null;
+}
+
+export function listPayAppLienWaivers(paymentId: string): Promise<PayAppLienWaiver[]> {
+  return apiGet<{ items: PayAppLienWaiver[] }>(
+    `/v1/subcontractors/payment-applications/${paymentId}/lien-waivers`,
+  ).then((r) => r.items);
 }
 
 // The pay application approval chain: submitted, then foreman approved, then
@@ -1137,6 +1155,32 @@ export function previewPayAppStatement(
   return apiPost<PayAppStatement>(`/v1/subcontractors/agreements/${agreementId}/statement-preview`, body);
 }
 
+export interface ProgressSuggestionItem {
+  work_package_id: string;
+  name: string;
+  percent: number | string;
+  scheduled_value: number | string;
+  earned_to_date: number | string;
+  billed_to_date: number | string;
+  suggested_amount: number | string;
+  over_billed: boolean;
+}
+
+export interface ProgressSuggestion {
+  agreement_id: string;
+  as_of: string;
+  currency: string;
+  items: ProgressSuggestionItem[];
+  skipped: { work_package_id: string; name: string; reason: string }[];
+  total_suggested: number | string;
+}
+
+/** Amounts the next pay application could claim from measured site progress. Saves nothing. */
+export function getProgressSuggestion(agreementId: string, asOf?: string): Promise<ProgressSuggestion> {
+  const qs = asOf ? `?as_of=${encodeURIComponent(asOf)}` : '';
+  return apiGet<ProgressSuggestion>(`/v1/subcontractors/agreements/${agreementId}/progress-suggestion${qs}`);
+}
+
 /* ── Agreement documents and the required list ─────────────────────────── */
 
 export const DOCUMENT_ROLES = [
@@ -1194,6 +1238,13 @@ export interface DocumentPolicyView extends DocumentPolicy {
 
 export function listAgreementDocuments(agreementId: string): Promise<Page<AgreementDocument>> {
   return apiGet<Page<AgreementDocument>>(`/v1/subcontractors/agreements/${agreementId}/documents?limit=500`);
+}
+
+export function downloadLienWaiver(subcontractorId: string, waiverId: string): Promise<void> {
+  return downloadWithAuth(
+    `${API_BASE}/v1/subcontractors/subcontractors/${subcontractorId}/lien-waivers/${waiverId}/download`,
+    'lien-waiver',
+  );
 }
 
 export function downloadAgreementDocument(agreementId: string, doc: AgreementDocument): Promise<void> {

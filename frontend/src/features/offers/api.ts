@@ -145,6 +145,40 @@ export function useOffer(id: string | undefined) {
   return useQuery({ queryKey: ['offers', 'offer', id], queryFn: () => apiGet<Offer>(`/v1/offers/${id}`), enabled: !!id });
 }
 
+/** One item line with markups folded into its unit price against the same line before markups. */
+export interface MarkupPreviewRow {
+  ordinal: string;
+  description: string;
+  unit: string;
+  quantity: string;
+  role: string;
+  unit_rate_before: string;
+  unit_rate_after: string;
+  total_before: string;
+  total_after: string;
+  rounding_adjustment: string;
+}
+
+export interface MarkupPreview {
+  currency: string;
+  mode: Offer['markup_presentation'];
+  rows: MarkupPreviewRow[];
+  markups: { label: string; amount: string }[];
+  net_folded: string;
+  net_itemised: string;
+  totals_match: boolean;
+  residual: { ordinal: string; amount: string } | null;
+}
+
+/** Both pictures of the markup choice, priced from the current estimate; refetched when the draft changes. */
+export function useMarkupPreview(id: string | undefined, version: string | undefined) {
+  return useQuery({
+    queryKey: ['offers', 'markup-preview', id, version],
+    queryFn: () => apiGet<MarkupPreview>(`/v1/offers/${id}/markup-preview`),
+    enabled: !!id,
+  });
+}
+
 export function useOfferValidation(id: string | undefined, version: string | undefined) {
   return useQuery({
     queryKey: ['offers', 'validation', id, version],
@@ -182,8 +216,9 @@ export function useOfferAction(id: string, action: 'send' | 'revise' | 'decline'
   });
 }
 
-export function fetchPreview(id: string) {
-  return apiGet<{ pdf_base64: string; page_count: number; filename: string }>(`/v1/offers/${id}/preview`);
+export function fetchPreview(id: string, includeImages = true) {
+  const query = includeImages ? '' : '?include_images=false';
+  return apiGet<{ pdf_base64: string; page_count: number; filename: string }>(`/v1/offers/${id}/preview${query}`);
 }
 
 export function numberTaken(number: string, groupId: string) {
@@ -238,6 +273,19 @@ export interface CreatedContact {
   last_name?: string | null;
 }
 
+/** The contacts API body for a customer typed as free text; company suffixes make it a legal entity. */
+export function customerPayload(input: { name: string; email: string; country: string }) {
+  const isPerson = !/\b(gmbh|ltd|llc|inc|ag|sarl|sas|bv|co)\b/i.test(input.name);
+  const [first = '', ...rest] = input.name.trim().split(/\s+/);
+  return {
+    contact_type: 'client',
+    party_kind: isPerson ? 'natural_person' : 'legal_entity',
+    ...(isPerson ? { first_name: first, last_name: rest.join(' ') || undefined } : { company_name: input.name.trim() }),
+    primary_email: input.email || undefined,
+    country_code: input.country || undefined,
+  };
+}
+
 /** Create the customer in place and optionally make it the project's client. */
 export async function createCustomer(input: {
   name: string;
@@ -246,17 +294,22 @@ export async function createCustomer(input: {
   projectId: string;
   setAsProjectClient: boolean;
 }): Promise<CreatedContact> {
-  const isPerson = !/\b(gmbh|ltd|llc|inc|ag|sarl|sas|bv|co)\b/i.test(input.name);
-  const [first = '', ...rest] = input.name.trim().split(/\s+/);
-  const contact = await apiPost<CreatedContact>('/v1/contacts/', {
-    contact_type: 'client',
-    party_kind: isPerson ? 'person' : 'company',
-    ...(isPerson ? { first_name: first, last_name: rest.join(' ') || undefined } : { company_name: input.name.trim() }),
-    primary_email: input.email || undefined,
-    country_code: input.country || undefined,
-  });
+  const contact = await apiPost<CreatedContact>('/v1/contacts/', customerPayload(input));
   if (input.setAsProjectClient) await apiPatch(`/v1/projects/${input.projectId}`, { client_id: contact.id });
   return contact;
+}
+
+export interface PostalAddress {
+  street?: string;
+  postcode?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+}
+
+/** Write the billing address to the contact, where every other document reads it too. */
+export async function saveBillingAddress(contactId: string, address: PostalAddress): Promise<void> {
+  await apiPatch(`/v1/contacts/${contactId}`, { billing_address: address });
 }
 
 export interface OfferSettings {
@@ -348,5 +401,74 @@ export function useProjectOffers(projectId: string | undefined) {
     queryKey: ['offers', 'project', projectId],
     queryFn: () => fetchProjectOffers(projectId as string),
     enabled: !!projectId,
+  });
+}
+
+export interface SignRequestResult {
+  session_id: string;
+  status: string;
+  link: string;
+}
+
+export interface ContractValueRow {
+  id: string;
+  code: string;
+  title: string;
+  status: string;
+  amount: string;
+  counted: boolean;
+  client_signed: boolean;
+}
+
+export interface ContractValue {
+  offer_id: string;
+  currency: string;
+  baseline: string;
+  approved_changes: string;
+  contract_value: string;
+  pending_changes: string;
+  change_orders: ContractValueRow[];
+  skipped_currency_mismatch: string[];
+  baseline_at: string | null;
+}
+
+export interface HandoverResult {
+  at: string;
+  already: boolean;
+  schedule_id: string | null;
+  activities: number;
+  progress_entries: number;
+  tasks: number;
+  bcf_topic_id: string | null;
+  skipped: string[];
+}
+
+export function useRequestOfferSignature(id: string) {
+  return useMutation({
+    mutationFn: () => apiPost<SignRequestResult>(`/v1/offers/${id}/esign`, {}),
+  });
+}
+
+export function useAcceptSigned(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiPost<Offer>(`/v1/offers/${id}/accept-signed`, { create_contract: false }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['offers'] }),
+  });
+}
+
+export function useHandover(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiPost<HandoverResult>(`/v1/offers/${id}/handover`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['offers'] }),
+  });
+}
+
+export function useContractValue(projectId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['offers', 'contract-value', projectId],
+    queryFn: () => apiGet<ContractValue>(`/v1/offers/projects/${projectId}/contract-value`),
+    enabled: enabled && !!projectId,
   });
 }

@@ -129,3 +129,41 @@ class AIEstimateJob(Base):
 
     def __repr__(self) -> str:
         return f"<AIEstimateJob {self.id} ({self.status})>"
+
+
+class AITenantSettings(Base):
+    """Instance-wide AI defaults (R16): provider, model, Azure OpenAI endpoint, key.
+
+    One row, ``scope='default'``. A user who has saved their own key keeps using it; a user with
+    none falls back to this row. The key is Fernet ciphertext and is never echoed to clients.
+    """
+
+    __tablename__ = "oe_ai_tenant_settings"
+
+    scope: Mapped[str] = mapped_column(String(32), nullable=False, unique=True, default="default")
+    provider: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    model: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    api_key: Mapped[str | None] = mapped_column(String(500), nullable=True, default=None)
+    # Azure OpenAI: resource endpoint, deployment name is ``model``, API version below.
+    azure_endpoint: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    azure_api_version: Mapped[str] = mapped_column(String(32), nullable=False, default="", server_default="")
+    cost_cap_usd: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
+
+    def __repr__(self) -> str:
+        return f"<AITenantSettings {self.provider}/{self.model}>"
+
+
+class AIAssistantSettings(Base):
+    """Company behaviour of the document chat and the AI takeoff (one row, ``scope='default'``).
+
+    ``config`` holds the two blocks (``document_chat``, ``ai_takeoff``) as a document so the
+    shape can grow without a migration; ``history`` keeps earlier versions for undo.
+    """
+
+    __tablename__ = "oe_ai_assistant_settings"
+
+    scope: Mapped[str] = mapped_column(String(32), nullable=False, unique=True, default="default")
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    history: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")

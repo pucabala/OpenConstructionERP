@@ -1,6 +1,6 @@
 # OpenConstructionERP documentation
 
-OpenConstructionERP is an open, self-hosted platform for construction estimating and project delivery. It covers the whole job in one place: build a bill of quantities, take off quantities from drawings and models, price the work against national cost bases, turn a BIM model into cost and carbon, run a tender, plan and control the programme, and capture what happens on site. It is modular, so you enable only the parts you need, and 193 modules ship in the box.
+OpenConstructionERP is an open, self-hosted platform for construction estimating and project delivery. It covers the whole job in one place: build a bill of quantities, take off quantities from drawings and models, price the work against national cost bases, turn a BIM model into cost and carbon, run a tender, plan and control the programme, and capture what happens on site. It is modular, so you enable only the parts you need, and 277 modules ship in the box.
 
 This page is the map for the written documentation. Pick the path that matches why you are here, or scroll the sections below.
 
@@ -41,6 +41,7 @@ Work with the assistant:
 - [Importing your own cost database](./cost-database-import.md) - load your rates from Excel or CSV, as a flat rate sheet or as resource-based assemblies, straight into the cost database.
 - [Building a regional cost database](./US_COST_DATABASE_METHODOLOGY.md) - the decisions to make before you collect any numbers, where rates come from, and how to tell whether the result is defensible.
 - [A worked example](./US_COST_DATABASE_PILOT.md) - the whole pipeline end to end on the two template files that ship in this repository, with figures you can reproduce.
+- [Cost data: provenance, licence, accuracy](./cost-data-provenance.md) - where a rate comes from, the terms it carries, how far to trust it, and how to publish a pack for your own country.
 
 ## Modules
 

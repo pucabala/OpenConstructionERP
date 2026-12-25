@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal
 
+from app.core.classification_keys import classification_code
 from app.core.csv_safety import neutralise_formula
 from app.modules.boq.units import is_registry_unit, normalise_unit, unit_identity_key
 
@@ -362,6 +363,34 @@ def _add_dropped_classifications(report: FidelityReport, structured: Any, keep: 
 # ── GAEB DA XML export ─────────────────────────────────────────────────────
 
 
+_IMAGE_OMISSION: dict[str, tuple[Severity, str]] = {
+    "phase_not_allowed": ("info", "This exchange phase carries no long text, so no inline graphic."),
+    "missing": ("warning", "The image file is missing or was removed."),
+    "not_requested": ("info", "Images were not included in this export (a BC3 carries them in the package export)."),
+}
+
+
+def _add_omitted_images(report: FidelityReport, structured: Any, status: Mapping[str, str | None]) -> None:
+    """One ``attachment_skipped`` item (field ``image``) per written position whose image did not travel."""
+    for _section, pos in iter_export_positions(structured):
+        pid = _pid(pos)
+        doc_id = getattr(pos, "image_document_id", None)
+        if not doc_id or pid not in status or status[pid] == "written":
+            continue
+        reason = status[pid] or "not_requested"
+        severity, detail = _IMAGE_OMISSION.get(reason, _IMAGE_OMISSION["missing"])
+        report.add(
+            severity,
+            "attachment_skipped",
+            "image",
+            position_ref=_ordinal(pos),
+            position_id=pid,
+            original=str(doc_id),
+            detail=detail,
+            params={"reason": reason},
+        )
+
+
 def _oz_key(oz: str) -> tuple[str, ...]:
     """Compare OZ segments ignoring zero padding (``01.0010`` == ``1.10``)."""
     parts = []
@@ -371,6 +400,10 @@ def _oz_key(oz: str) -> tuple[str, ...]:
             continue
         parts.append(str(int(seg)) if seg.isdigit() else seg.casefold())
     return tuple(parts)
+
+
+#: GAEB phases whose export carries unit prices and totals (the call for bids does not).
+PRICED_GAEB_VARIANTS = frozenset({"x82", "x84", "x85", "x86"})
 
 
 def analyze_gaeb_export(
@@ -383,9 +416,20 @@ def analyze_gaeb_export(
 ) -> FidelityReport:
     """What a GAEB DA XML export of ``structured`` lost, from the writer's trace."""
     report = FidelityReport(direction="export", format_id="gaeb_xml", variant=variant)
-    priced = variant == "x84"
+    priced = variant in PRICED_GAEB_VARIANTS
+    is_bid = variant == "x84"
     written_items = {rec.get("id"): rec for rec in trace if rec.get("type") == "item"}
     boq_rec = next((rec for rec in trace if rec.get("type") == "boq"), {})
+    for mask in (rec for rec in trace if rec.get("type") == "oz_mask"):
+        # The OZ mask the bill needs breaks a GAEB rule, so it was not written.
+        report.add(
+            "error",
+            "value_out_of_range",
+            "oz_mask",
+            original=str(mask.get("written") or ""),
+            written="",
+            params={"rule": str(mask.get("rule") or ""), "limit": str(mask.get("limit") or "")},
+        )
 
     name = str(getattr(structured, "name", "") or "")
     if boq_rec and boq_rec.get("name") != name:
@@ -475,12 +519,18 @@ def analyze_gaeb_export(
             unit = str(getattr(pos, "unit", "") or "")
             qu = rec.get("qu")
             if qu is not None:
-                from app.modules.boq.units import to_gaeb_unit_code
+                from app.modules.boq.units import GAEB_QU_MAX_CHARS, to_gaeb_unit_code
 
                 code = to_gaeb_unit_code(unit)
                 if len(code) > len(qu):
                     report.add(
-                        "warning", "truncated_text", "unit", original=code, written=qu, params={"limit": 4}, **ref
+                        "warning",
+                        "truncated_text",
+                        "unit",
+                        original=code,
+                        written=qu,
+                        params={"limit": GAEB_QU_MAX_CHARS},
+                        **ref,
                     )
                 elif unit and not is_registry_unit(unit):
                     report.add("info", "unmapped_unit", "unit", original=unit, written=qu, **ref)
@@ -496,7 +546,24 @@ def analyze_gaeb_export(
                 **ref,
             )
 
-    if priced and leaves:
+    # Item elements the file carried (price components, flags, quantity split and
+    # determination) that this phase or the edited bill no longer allows.
+    left_out: dict[tuple[str, str], list[str]] = {}
+    for rec in written_items.values():
+        for tag, reason in rec.get("extras_dropped") or []:
+            left_out.setdefault((str(tag), str(reason)), []).append(str(rec.get("oz") or ""))
+    for (tag, reason), ozs in sorted(left_out.items()):
+        report.add(
+            "info" if reason == "not_in_phase" else "warning",
+            "dropped_attribute",
+            tag,
+            position_ref=ozs[0],
+            count=len(ozs),
+            detail=f"GAEB element {tag} not written ({reason}).",
+            params={"reason": reason, **({"by_design": True} if reason == "not_in_phase" else {})},
+        )
+
+    if is_bid and leaves:
         report.add(
             "info",
             "dropped_attribute",
@@ -543,6 +610,7 @@ def analyze_gaeb_export(
     _add_dropped_resources(report, structured, "warning")
     _add_dropped_classifications(report, structured, keep=frozenset())
     _add_hierarchy(report, tree, "warning")
+    _add_omitted_images(report, structured, {rid: rec.get("image") for rid, rec in written_items.items()})
     return report
 
 
@@ -554,6 +622,7 @@ def analyze_bc3_export(
     trace: list[dict[str, Any]],
     *,
     tree: Iterable[TreeRow] | None = None,
+    variant: str = "",
 ) -> FidelityReport:
     """What a FIEBDC-3 (BC3) export of ``structured`` lost, from the writer's trace."""
     from app.modules.boq.exporters.bc3 import _UNIT_TO_BC3
@@ -588,9 +657,7 @@ def analyze_bc3_export(
         ref = {"position_ref": ordinal, "position_id": pid}
         classification = getattr(pos, "classification", None) or {}
         code_source = (
-            (str(classification.get("bc3_code") or "") if isinstance(classification, dict) else "")
-            or str(getattr(pos, "reference_code", "") or "")
-            or ordinal
+            classification_code(classification, "bc3") or str(getattr(pos, "reference_code", "") or "") or ordinal
         )
         if code_source and rec.get("code") != code_source:
             report.add("warning", "changed_identifier", "ordinal", original=code_source, written=rec.get("code"), **ref)
@@ -633,8 +700,12 @@ def analyze_bc3_export(
         )
 
     _add_dropped_resources(report, structured, "warning")
-    _add_dropped_classifications(report, structured, keep=frozenset({"bc3_code"}))
+    _add_dropped_classifications(report, structured, keep=frozenset({"bc3", "bc3_code"}))
     _add_hierarchy(report, tree, "warning")
+    images = {rid: ("written" if rec.get("image_file") else "missing") for rid, rec in written_items.items()}
+    if variant != "package":
+        images = dict.fromkeys(written_items, "not_requested")
+    _add_omitted_images(report, structured, images)
     return report
 
 

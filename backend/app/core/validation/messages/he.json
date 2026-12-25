@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} הצעות לחישוב כמויות עדיין ממתינות לבדיקה ואינן מתומחרות כאן",
       "suggestion": "יש לבדוק את ההצעות הממתינות כדי שהכמויות שאושרו יתאימו לשרטוט"
+    },
+    "unsure_accepted": {
+      "fail": "התקבלו {count} כמויות AI שסומנו כלא בטוחות",
+      "suggestion": "בדקו כל אחת מול השרטוט לפני התמחור"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "כתב הכמויות לא נמצא",
     "session_not_found": "ההפעלה לא נמצאה",
     "document_not_found": "המסמך לא נמצא",
+    "carbon_activity_not_found": "הפעילות לא נמצאה",
+    "invalid_user": "משתמש לא תקין",
+    "interface_not_found_in_project": "הממשק לא נמצא בפרויקט זה",
+    "interface_action_not_found": "פעולת הממשק לא נמצאה בפרויקט זה",
+    "interface_reference_exists": "כבר קיים בפרויקט זה ממשק עם הפניה {reference}",
+    "takeoff_invalid_project_id": "project_id לא תקין (חייב להיות UUID)",
+    "takeoff_invalid_job_id": "job_id לא תקין (חייב להיות UUID)",
+    "takeoff_too_many_uploads": "יותר מדי העלאות. המתן רגע ונסה שוב.",
+    "takeoff_invalid_batch_id": "מזהה אצווה לא תקין",
+    "ocr_too_many_requests": "יותר מדי בקשות OCR, נסה שוב בעוד דקה",
+    "takeoff_pick_two_revisions": "בחר שתי גרסאות שונות",
+    "takeoff_drawing_unanalysable": "לא ניתן היה לנתח את השרטוט",
+    "takeoff_analyse_first": "נתח את המסמך תחילה",
+    "takeoff_section_not_found": "הסעיף לא נמצא בכתב הכמויות הזה",
+    "dwg_drawing_not_retryable": "לא ניתן לנסות שוב לעבד את השרטוט הזה במצבו הנוכחי",
+    "dwg_stored_file_missing": "הקובץ השמור אינו קיים עוד - העלו את השרטוט מחדש",
+    "takeoff_pdf_missing_reupload": "קובץ ה-PDF השמור של מסמך זה כבר אינו קיים בדיסק. העלו אותו מחדש כדי לחפש.",
+    "takeoff_page_unreadable": "לא ניתן לקרוא עמוד זה. ייתכן שקובץ ה-PDF פגום או מוגן בסיסמה.",
+    "takeoff_document_not_found": "מסמך Takeoff לא נמצא",
+    "takeoff_pdf_unreadable": "לא ניתן לקרוא קובץ PDF זה. ייתכן שהוא פגום או מוגן בסיסמה.",
+    "takeoff_schedule_file_type": "הטבלה חייבת להיות קובץ .xlsx או .csv",
+    "takeoff_schedule_too_large": "קובץ הטבלה גדול מדי",
+    "tender_package_closed": "החבילה במצב '{status}' ואינה מקבלת הצעות חדשות",
+    "boq_variants_min_two": "ציינו לפחות שניים מתוך נמוך, בינוני וגבוה.",
+    "boq_variants_same_project": "כל הווריאציות חייבות להשתייך לאותו פרויקט.",
     "documents_batch_delete_referenced": "רשומות במקומות אחרים עדיין מפנות למסמכים באצווה זו. יש לבדוק אילו קשרים המחיקה מנתקת ולאשר באמצעות acknowledge_references.",
     "invitation_not_found": "ההזמנה להצטרפות לא נמצאה",
     "agreement_not_found": "ההסכם לא נמצא",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "לכתב הכמויות אין סעיפים: אין מה לתקצב.",
     "boq_fix_unit_rate_required": "נדרש פרמטר 'unit_rate' לא שלילי",
     "levy_code_taken": "היטל עם קוד זה כבר קיים בקטלוג.",
-    "role_required": "פעולה זו דורשת את התפקיד {role} או גבוה יותר"
+    "role_required": "פעולה זו דורשת את התפקיד {role} או גבוה יותר",
+    "file_type_not_allowed": "סוג הקובץ אינו מותר.",
+    "unknown_role": "תפקיד לא ידוע {role}.",
+    "menu_not_found": "לחברה אין עדיין תפריט.",
+    "menu_file_too_large": "הקובץ גדול מדי בשביל תפריט.",
+    "eot_decision_by_action": "הימים שאושרו וההחלטה על תביעת הארכת מועד נרשמים באישור התביעה או בדחייתה, לא בעריכתה."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "שורה {line} מסומנת כעבודה שהוסרה אך אינה מפנה לשורה בטבלת חלוקת הערך, ולכן אין סעיף חוזי שאפשר להסיר",
       "modified_needs_contract_line": "שורה {line} מסומנת כעבודה ששונתה אך אינה מפנה לשורה בטבלת חלוקת הערך, ולכן אין סעיף חוזי שאפשר לשנות",
       "suggestion": "יש לתקן את סוג השינוי או את הכמות בפרטי המקור של השורה, או לציין את שורת החוזה שהשינוי משפיע עליה"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "לא ניתן לשנות את המצב מ-{current} ל-{requested} באמצעות עריכה; יש להשתמש בפעולה של הרשומה.",
+      "variation_amount_exceeds_the_high_value": "סכום השינוי חורג ממסגרת האישור לסכומים גבוהים; נדרשת ההרשאה 'variations.approve_high_value'.",
+      "daywork_sheet_is_status_and_is": "דף עבודות יומיות במצב {status} ואינו ניתן לעריכה עוד",
+      "site_measurement_is_agreed_with_the": "המדידה באתר סוכמה עם המזמין ואינה ניתנת לעריכה עוד",
+      "disruption_claim_is_agreed_and_is": "דרישה בגין שיבוש סוכמה ואינה ניתנת לעריכה עוד",
+      "extension_of_time_claim_is_granted": "דרישת הארכת המועד אושרה ואינה ניתנת לעריכה עוד",
+      "source_id_is_required_for_this": "נדרש source_id עבור סוג המקור הזה",
+      "field_event_not_found_in_this": "אירוע שטח לא נמצא בפרויקט הזה",
+      "notice_not_found": "ההודעה לא נמצאה",
+      "cannot_transition_notice_from_status_to": "לא ניתן להעביר את ההודעה ממצב {status} למצב {to_status}",
+      "variation_request_not_found": "בקשת השינוי לא נמצאה",
+      "variation_request_is_status_and_can": "בקשת השינוי במצב {status} ואינה ניתנת לעריכה עוד; יש ליצור במקומה בקשה חדשה",
+      "cannot_transition_vr_from_status_to": "לא ניתן להעביר את ה-VR ממצב {status} למצב {to_status}",
+      "variation_request_is_status_and_is": "בקשת השינוי במצב {status} ונשמרת כרישום של ההחלטה הזו",
+      "no_variation_boq": "לבקשת השינוי הזו עדיין אין טבלת כמויות.",
+      "source_position_not_in_project": "הפריטים האלה אינם מופיעים באף אומדן של הפרויקט, ולכן שינוי בפרויקט הזה לא יכול לקחת מהם היקף. טבלת הכמויות של שינוי אחר אינה נחשבת להיקף אומדן.",
+      "contract_line_not_in_project": "שורות טבלת הכמויות והמחירים האלה אינן שייכות לאף חוזה בפרויקט הזה, ולכן לא ניתן לפתוח עליהן שינוי.",
+      "variation_boq_exists": "לבקשת השינוי הזו כבר יש טבלת כמויות. יש לעדכן אותה במקום לפתוח שנייה.",
+      "line_not_in_variation_boq": "השורה הזו אינה חלק מטבלת הכמויות של בקשת השינוי הזו, ולכן לא ניתן לרשום כאן את מקורה.",
+      "variation_request_decided": "כבר התקבלה החלטה בבקשת השינוי הזו, ולכן לא ניתן להחליף את הסכום שעליו התקבלה ההחלטה.",
+      "mixed_currency_boq": "הטבלה הזו מערבבת מטבעות, ולכן הסיכום שלה אינו נתון שניתן להעביר לבקשה. יש לאחד תחילה את השורות למטבע אחד.",
+      "variation_order_not_found": "הוראת השינוי לא נמצאה",
+      "variation_order_is_status_and_is": "הוראת השינוי במצב {status} ואינה ניתנת לעריכה עוד",
+      "cannot_transition_vo_from_status_to": "לא ניתן להעביר את ה-VO ממצב {status} למצב {to_status}",
+      "variation_order_is_status_and_is_2": "הוראת השינוי במצב {status} ונשמרת כרישום סגור",
+      "only_approved_vrs_can_be_converted": "ניתן להמיר רק VR שאושרו (כרגע: {status})",
+      "variation_request_was_concurrently_converted_current": "בקשת השינוי הומרה במקביל (כרגע: {current_status}). ניתן ליצור רק VO אחד לכל VR מאושר.",
+      "cannot_create_a_change_order_for": "לא ניתן ליצור הוראת שינוי עבור הוראת שינוי שבוטלה.",
+      "cost_impact_line_not_found": "שורת ההשפעה על העלות לא נמצאה",
+      "bulk_payload_exceeds_bulk_lines_max": "המטען המרוכז חורג מ-{bulk_lines_max} שורות",
+      "schedule_impact_line_not_found": "שורת ההשפעה על לוח הזמנים לא נמצאה",
+      "daywork_sheet_not_found": "דף העבודות היומיות לא נמצא",
+      "cannot_sign_daywork_in_status_status": "לא ניתן לחתום על עבודות יומיות במצב {status}",
+      "cannot_transition_daywork_from_status_to": "לא ניתן להעביר את העבודות היומיות ממצב {status} למצב {to_status}",
+      "daywork_line_not_found": "שורת העבודות היומיות לא נמצאה",
+      "disruption_claim_not_found": "הדרישה בגין השיבוש לא נמצאה",
+      "cannot_transition_disruption_claim_from_status": "לא ניתן להעביר את הדרישה בגין השיבוש ממצב {status} למצב {to_status}",
+      "eot_claim_not_found": "דרישת הארכת מועד (EOT) לא נמצאה",
+      "cannot_transition_eot_claim_from_status": "לא ניתן להעביר את דרישת ה-EOT ממצב {status} למצב {to_status}",
+      "final_account_already_exists_for_this": "כבר קיים חשבון סופי לפרויקט הזה",
+      "the_final_account_is_closed_and": "החשבון הסופי נסגר ונשמר בערך שבו נסגר.",
+      "cannot_close_final_account_from_status": "לא ניתן לסגור את החשבון הסופי ממצב {status}",
+      "the_amount_being_approved_differs_from": "הסכום שמאושר שונה ממצב התמחור שנשלח, ולכן האישור דורש נימוק. יש לשלוח agreed_variance_note שמתאר מה נוהל במשא ומתן.",
+      "contracts_module_unavailable": "לא ניתן לקרוא שורות טבלת הכמויות והמחירים של החוזים: מודול החוזים אינו מותקן.",
+      "key_does_not_belong_to_this": "{field} אינו שייך לפרויקט הזה.",
+      "status_cannot_be_changed_by_editing": "לא ניתן לשנות את המצב בעריכה; יש להשתמש בפעולה התחל, השלם או בטל.",
+      "a_reason_is_required_to_void": "נדרש נימוק לביטול הוראת שינוי.",
+      "failed_to_mirror_variation_order_into": "העברת הוראת השינוי למודול שינויי החוזים נכשלה; הקידום בוטל.",
+      "this_variation_order_already_has_a": "להוראת השינוי הזו כבר מקושר שינוי חוזה.",
+      "failed_to_create_linked_change_order": "יצירת שינוי החוזה המקושר נכשלה; הפעולה בוטלה.",
+      "a_final_account_is_closed_through": "חשבון סופי נסגר באמצעות פעולת הסגירה, ולא על ידי עריכת המצב שלו.",
+      "cannot_move_a_final_account_from": "לא ניתן להעביר את החשבון הסופי ממצב {status} למצב {target}. מותר: {detail}.",
+      "the_variation_request_belongs_to_another": "בקשת השינוי שייכת לפרויקט אחר.",
+      "a_new_variation_order_starts_as": "הוראת שינוי חדשה מתחילה במצב הונפק; יש להשתמש בפעולה התחל, השלם או בטל."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "הסכם ההנחה לא נמצא",
     "discount_basis": "ציינו אחוז הנחה או מחיר נטו קבוע (מחיר נטו קבוע דורש פריט)",
     "attachment_not_found": "הקובץ המצורף לא נמצא",
-    "price_missing": "אין מחיר בתוקף לשורה \"{line}\": הזינו מחיר ליחידה או ייבאו את מחירון הספק"
+    "price_missing": "אין מחיר בתוקף לשורה \"{line}\": הזינו מחיר ליחידה או ייבאו את מחירון הספק",
+    "category_code_exists": "כבר קיימת קטגוריה עם הקוד {code}",
+    "warehouse_code_exists": "כבר קיים מחסן עם הקוד {code}",
+    "price_list_item_twice": "פריט מופיע יותר מפעם אחת במחירון"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "משימה {ref} \"{name}\": קישור שני מהקודמת {predecessor} דולג, נשמר קישור אחד לכל זוג.",
       "self_link": "המשימה {ref} ‏\"{name}\" מקושרת לעצמה, הקישור מדולג.",
       "unknown_link_type": "המשימה {ref} ‏\"{name}\": סוג הקישור {type} אינו מוכר ונקרא כסיום-להתחלה.",
-      "suggestion": "בדקו את הקישורים הלוגיים בלוח הזמנים המקורי."
+      "suggestion": "בדקו את הקישורים הלוגיים בלוח הזמנים המקורי.",
+      "dangling_assignment": "משימה {ref}: שיוך מצביע על המשאב {resource} או על משימה שאינה בקובץ; הוא מדולג."
     },
     "values_in_range": {
       "percent_out_of_range": "המשימה {ref} ‏\"{name}\": השלמה של {value}% מחוץ לטווח 0-100 ומוגבלת.",
       "outline_gap": "המשימה {ref} ‏\"{name}\" מדלגת על רמת מתאר ({level}); היא ממוקמת מתחת למשימת הסיכום הקרובה שמעליה.",
-      "suggestion": "בדקו את אחוז ההשלמה ואת ההזחות בלוח הזמנים המקורי."
+      "suggestion": "בדקו את אחוז ההשלמה ואת ההזחות בלוח הזמנים המקורי.",
+      "unnamed_task": "למשימה {ref} אין שם; היא מיובאת בשם \"{name}\", כך שתת-המשימות והקישורים שלה יישארו במקומם.",
+      "unnamed_resource": "למשאב {ref} אין שם; הוא מיובא בשם \"{name}\"."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "בלוח השנה {calendar} אין יום עבודה.",
@@ -3156,5 +3252,138 @@
       "fail": "לקונטיינר {name} יש קוד מקור {originator}, אך הוא שייך לארגון {org_code}.",
       "suggestion": "הגדר את שדה המקור לקוד הארגון הבעלים, או העבר את הקונטיינר לארגון הנכון."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "עוזר הבינה המלאכותית אינו זמין: לא הוגדר מפתח בינה מלאכותית בשרת ה-ERP הזה. בקשו ממנהל ה-ERP להוסיף מפתח, או הוסיפו מפתח משלכם בהגדרות > בינה מלאכותית.",
+    "rate_limited": "שלחתם יותר מדי בקשות לבינה המלאכותית בזמן קצר. המתינו כדקה ונסו שוב.",
+    "provider_limit": "שירות הבינה המלאכותית הגיע כרגע למגבלת השימוש. נסו שוב בעוד כמה דקות; אם זה חוזר, עדכנו את מנהל ה-ERP.",
+    "key_refused": "ספק הבינה המלאכותית דחה את מפתח ה-API השמור בהגדרות שלכם. פתחו הגדרות > בינה מלאכותית ובדקו את המפתח."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "בחשבון אין שורת TVA",
+      "suggestion": "הוסיפו את ה-TVA כשורה נפרדת אחרי הסכום החלקי, 18 % לעבודות בנייה"
+    },
+    "tva_rate_known": {
+      "fail": "שורת ה-TVA מחייבת {percent} %, שאינו שיעור הרגיל של 18 % ואינו השיעור המופחת של 10 %",
+      "suggestion": "קבעו את שורת ה-TVA ל-18 %, או ל-10 % כאשר Code general des impots מתיר שיעור מופחת"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: לסכום {amount} יש חלק עשרוני, אך לפרנק CFA אין יחידת משנה",
+      "suggestion": "עגלו את הסכום למספר שלם של פרנקים"
+    },
+    "dqe_item_numbering": {
+      "fail": "סעיף {ordinal} אינו ממוספר כפרק.סעיף (כגון 1.1 או 2.3.1)",
+      "suggestion": "מספרו כל שורה מתומחרת לפי פרק וסעיף, כפי ש-DQE מפרט את מחיריו, למשל 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "הסעיף {ordinal} מתומחר לפי פירוט משאבים, אך אף שורת משאב אינה מתמחרת אותו",
+      "suggestion": "הוסיפו שורות של עבודה, ציוד או חומרים, או העבירו את הסעיף למחיר יחידה"
+    },
+    "unit_price_has_rate": {
+      "fail": "הסעיף {ordinal} מתומחר כמחיר יחידה, אבל התעריף הוא אפס",
+      "suggestion": "הזינו את מחיר היחידה שהוצע, או העבירו את הסעיף לפירוט משאבים"
+    },
+    "mode_known": {
+      "fail": "לסעיף {ordinal} יש אופן תמחור שהאומדן אינו מכיר",
+      "suggestion": "הגדירו את אופן התמחור למחיר יחידה או לפירוט משאבים"
+    },
+    "parked_buildup_diverges": {
+      "fail": "סעיף {ordinal}: מחיר היחידה שהוצע שונה מפירוט המשאבים השמור שלו",
+      "suggestion": "בדקו את ההצעה מול פירוט המשאבים שלכם לפני שתסתמכו עליה, או חזרו לפירוט המשאבים"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "לתבנית העבודה {template} אין פרקים",
+      "suggestion": "הוסיפו לתבנית לפחות פרק אחד"
+    },
+    "section_described": {
+      "fail": "תבנית העבודה {template}: לפרק {ordinal} אין תיאור",
+      "suggestion": "תנו לכל פרק תיאור"
+    },
+    "ordinal_unique": {
+      "fail": "תבנית העבודה {template}: המספר הסידורי {ordinal} בשימוש פעמיים",
+      "suggestion": "מספרו את הפרקים כך שאף מספר סידורי לא יחזור"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "לתבנית הפריסה אין שם",
+      "suggestion": "תנו לתבנית הפריסה שם כדי שהחברה תוכל לאתר אותה"
+    },
+    "has_columns": {
+      "fail": "לתבנית הפריסה אין עמודות",
+      "suggestion": "הוסיפו לפחות עמודה מותאמת אישית, או אל תשמרו את התבנית"
+    },
+    "column_name_unique": {
+      "fail": "העמודה {column} מופיעה בתבנית הפריסה פעמיים",
+      "suggestion": "שנו את שם העמודה הכפולה או מחקו אותה"
+    },
+    "column_name_not_reserved": {
+      "fail": "העמודה {column} משתמשת בשם שכבר קיים בכתב הכמויות",
+      "suggestion": "בחרו שם אחר לעמודה"
+    },
+    "column_type_known": {
+      "fail": "לעמודה {column} יש סוג שכתב הכמויות אינו מכיר",
+      "suggestion": "השתמשו בטקסט, במספר, בתאריך, בבחירה או בחישוב"
+    },
+    "calculated_has_formula": {
+      "fail": "לעמודת החישוב {column} אין נוסחה",
+      "suggestion": "הזינו את הנוסחה או שנו את סוג העמודה"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "סעיף {ordinal}: מקדם הכמות {factor} מחוץ לטווח 0 עד 10",
+      "suggestion": "הזינו מקדם גדול מ-0 ולכל היותר 10"
+    },
+    "no_reason": {
+      "fail": "סעיף {ordinal}: למקדם הכמות {factor} אין הערת נימוק",
+      "suggestion": "הוסיפו הערה עם הסיבה, למשל פחת, תפיחה, חפיפות או חפירת יתר"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "הסכום שנמשך {drawn} גדול מהסכום השמור {held}.",
+      "suggestion": "הגדל את הסכום השמור אם היקף העבודה אכן גדל, או העבר את העודף לסעיף רזרבה אחר או לשינוי."
+    },
+    "release_exceeds_drawn": {
+      "fail": "הוחזר יותר ממה שנמשך: סך הנמשך עומד על {drawn}.",
+      "suggestion": "הסר את ההחזר, או רשום קודם את המשיכה שהוא מחזיר."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "הסעיף הזמני {label} מתומחר באפס: נדרשים גם תעריף לתקופה וגם מספר תקופות.",
+      "suggestion": "הזן תעריף ומספר תקופות, או מחק את הסעיף אם אינו נחוץ."
+    },
+    "fixed_ignores_rate": {
+      "fail": "הסעיף {label} הוא סכום קבוע, ולכן התעריף והתקופות שלו אינם נספרים.",
+      "suggestion": "הפוך אותו לסעיף זמני, או נקה את התעריף והתקופות."
+    },
+    "time_ignores_fixed": {
+      "fail": "הסעיף {label} הוא זמני, ולכן הסכום הקבוע שלו {amount} אינו נספר.",
+      "suggestion": "הפוך אותו לסכום קבוע, או נקה את הסכום הקבוע."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "בסדרה כבר יש ערך עבור {period}.",
+      "suggestion": "ערוך את הערך הקיים של אותו חודש במקום להוסיף ערך שני."
+    },
+    "period_gap": {
+      "fail": "בסדרה חסר ערך עבור {periods}; לא ניתן לחשב התאמת מחירים אל החודשים האלה או מהם.",
+      "suggestion": "הוסף את ערך המדד שפורסם עבור כל חודש חסר."
+    },
+    "factor_jump": {
+      "fail": "המדד עובר מ-{previous} ב-{previous_period} ל-{factor} ב-{period}, שינוי של {change} %.",
+      "suggestion": "בדוק את המספר מול המדד שפורסם; הסיבה הרגילה היא נקודה עשרונית שזזה."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "קו האשראי הזה כבר קיים"
   }
 }

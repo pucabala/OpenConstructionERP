@@ -11,6 +11,7 @@ Tables:
     oe_resources_assignment           - assignment to project/task/schedule activity/work order
     oe_resources_resource_request     - open request for a resource with required skills
     oe_resources_resource_link        - link between resources (operator <-> equipment, etc.)
+    oe_resources_levelling_scenario   - saved levelling preview, applied and undoable
 
 NB: Per Wave 1 lessons, this module uses column-level ``index=True`` for single-
 column indexes and ``__table_args__`` Index only for composite indexes. No
@@ -296,6 +297,13 @@ class Assignment(Base):
         server_default="proposed",
         index=True,
     )
+    # Effort model: planned and remaining hours stay fixed when the window is moved or resized.
+    planned_effort_h: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    remaining_effort_h: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    # Manual actual hours; when set it wins over the approved Field Time hours.
+    actual_override_h: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    # 1 (highest) .. 5 (lowest); drives which booking yields when capacity is short.
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=3, server_default="3")
     cost_rate: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False, default=Decimal("0"), server_default="0")
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="", server_default="")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
@@ -423,3 +431,31 @@ from app.modules.resources.resource_depth_models import (  # noqa: E402,F401
     AssignmentCurve,
     ResourceRate,
 )
+
+
+class LevellingScenario(Base):
+    """A saved levelling preview that a planner can apply later, and undo after applying.
+
+    ``base_hash`` fingerprints the plan the preview was computed from; apply
+    refuses when the current plan hashes differently. ``changes`` holds the old
+    and new dates of every row apply wrote, which is what undo restores.
+    """
+
+    __tablename__ = "oe_resources_levelling_scenario"
+
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="preview", server_default="preview", index=True
+    )
+    params: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    base_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    result: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    changes: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    applied_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    undone_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self) -> str:
+        return f"<LevellingScenario {self.name[:40]} ({self.status})>"

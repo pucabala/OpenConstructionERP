@@ -329,6 +329,10 @@ class Settings(BaseSettings):
     # "ollama.internal,10.20.0.0/16") to lock AI provider URLs to a known set;
     # anything outside it is then rejected. Binds OE_AI_PROVIDER_ALLOWLIST.
     ai_provider_allowlist: str = ""
+    # Global AI kill switch. False refuses every AI call on the server (assistant,
+    # estimators, extraction, translation, voice) and the UI says AI is off.
+    # Binds OE_AI_ENABLED.
+    ai_enabled: bool = True
     # Internal hosts webhooks may reach (notification and integration webhooks).
     # Empty (default) refuses every loopback, private and other non-global
     # address. Set a comma-separated list of hostnames and/or CIDR ranges (e.g.
@@ -517,6 +521,15 @@ class Settings(BaseSettings):
     # and password reset answer 403 auth.sso_required. An admin with metadata.break_glass
     # set to true is exempt, so a broken IdP cannot lock everybody out.
     sso_enforced_domains: str = ""
+    # Comma separated roles that must use a second factor (TOTP) for password sign-in, e.g.
+    # "admin,manager". An admin can override it at runtime (data-dir mfa_policy.json).
+    # SSO sign-ins are exempt: the identity provider owns the second factor there.
+    mfa_required_roles: str = ""
+    # Passkeys: relying-party id (the site's domain) and allowed origins, comma separated.
+    # Empty: taken from the request's Host, and the Origin must be that host or a subdomain.
+    # Set both behind a proxy that rewrites Host, or for the desktop app's fixed origin.
+    webauthn_rp_id: str = ""
+    webauthn_origins: str = ""
     # SAML 2.0 (module oe_saml, optional extra ``[saml]``). IdPs are configured in the admin UI;
     # these bound the clock drift tolerated on NotBefore / NotOnOrAfter and request lifetimes.
     saml_clock_skew_seconds: int = Field(default=120, ge=0, le=600)
@@ -750,6 +763,9 @@ class Settings(BaseSettings):
     # Falls back to the first CORS origin so dev installs work without
     # an explicit setting.
     frontend_url: str = ""
+    # The address the app answers at for people outside (bidder links). Only
+    # when set does it win over the address the staff request came in on.
+    public_base_url: str = ""
 
     # ── External Services ────────────────────────────────────────────────
     # Note: CAD/CV conversion runs in-process via the bundled DDC converters
@@ -762,6 +778,10 @@ class Settings(BaseSettings):
     qbo_api_host: str = ""
     qbo_sandbox_api_host: str = ""
     qbo_oauth_scope: str = ""
+
+    # Live Intacct accounting sync (REST). Hosts are supplied by the deployment; empty = not configured.
+    intacct_api_host: str = ""
+    intacct_sandbox_api_host: str = ""
 
     # ── Rate Limiting ────────────────────────────────────────────────────
     api_rate_limit: int = Field(

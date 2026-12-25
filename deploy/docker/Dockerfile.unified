@@ -163,6 +163,7 @@ COPY packs/romania-ro/src/ packs/romania-ro/src/
 COPY packs/russia-gesn/src/ packs/russia-gesn/src/
 COPY packs/saudi-vision2030/src/ packs/saudi-vision2030/src/
 COPY packs/singapore-sg/src/ packs/singapore-sg/src/
+COPY packs/senegal-sn/src/ packs/senegal-sn/src/
 COPY packs/south-africa/src/ packs/south-africa/src/
 COPY packs/spain-es/src/ packs/spain-es/src/
 COPY packs/sweden-se/src/ packs/sweden-se/src/
@@ -195,15 +196,7 @@ ENV PYTHONUNBUFFERED=1 \
 FROM backend-base AS api
 
 ARG OE_EXTRAS
-# [semantic] resolves torch, and the default Linux wheel is the CUDA build
-# (several GB of nvidia libraries a CPU-only host never uses). Install the CPU
-# build first so pip sees torch as already satisfied. A no-op for the default
-# extras, which carry no encoder.
-RUN case ",${OE_EXTRAS}," in \
-      *,semantic,*|*,semantic-encoder,*) \
-        pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu ;; \
-    esac \
-    && pip install --no-cache-dir "./backend[${OE_EXTRAS}]"
+RUN pip install --no-cache-dir "./backend[${OE_EXTRAS}]"
 
 RUN chown -R oe:oe /app
 USER oe
@@ -239,7 +232,7 @@ CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port
 # from the Dockerfile. The setup-node steps in .github/workflows pin the same
 # major; when this line moves, they move with it, or CI tests one runtime and
 # the image ships another.
-FROM node:26.10-alpine AS frontend-build
+FROM node:26.14-alpine AS frontend-build
 
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
@@ -281,7 +274,7 @@ COPY frontend/ .
 # frontend/package.json build script, which beats NODE_OPTIONS; the value
 # here only mirrors it. The type check alone peaks at about 9.2 GB, so the
 # Docker host needs about 14 GB of memory to build this stage.
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+RUN NODE_OPTIONS=--max-old-space-size=12288 npm run build
 
 # --- Stage: unified (all-in-one, port 8080) --------------------------------
 # Last on purpose. deploy/railway/railway.toml, deploy/render/render.yaml and

@@ -31,13 +31,27 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import publish_after_commit
-from app.modules.ai.ai_client import SELF_HOSTED_PROVIDERS
+from app.modules.ai.ai_client import SELF_HOSTED_PROVIDERS, default_model_for
 from app.modules.erp_chat.actions import registry as action_registry
-from app.modules.erp_chat.actions.base import ActionConflictError
+from app.modules.erp_chat.actions.base import ActionConflictError, ActionContext
 from app.modules.erp_chat.actions.service import ChatActionService, propose_tool_result
+from app.modules.erp_chat.context_providers import (
+    COST_ADVISOR,
+    ResolvedDocument,
+    project_settings,
+    render_document_block,
+    render_module_block,
+    resolve_document,
+)
 from app.modules.erp_chat.models import ChatMessage, ChatSession, ChatTurnFeedback
-from app.modules.erp_chat.prompts import SYSTEM_PROMPT, SYSTEM_PROMPT_NO_TOOLS, build_context_block
-from app.modules.erp_chat.schemas import StreamChatRequest
+from app.modules.erp_chat.prompts import (
+    SYSTEM_PROMPT,
+    SYSTEM_PROMPT_NO_TOOLS,
+    build_context_block,
+    company_prompt_block,
+)
+from app.modules.erp_chat.regions import RegionRead, read_region, region_record, render_region_block
+from app.modules.erp_chat.schemas import ChatDocumentContext, ChatRegion, StreamChatRequest
 from app.modules.erp_chat.tools import (
     TOOL_DEFINITIONS,
     TOOL_HANDLER_MAP,
@@ -226,6 +240,13 @@ def _sse(event_type: str, data: dict[str, Any]) -> str:
     return f"event: {event_type}\ndata: {json.dumps(data)}\n\n"
 
 
+def _citations_of(tool_result: Any) -> list[dict[str, Any]]:
+    """The citations a tool result carries (``data.citations``), for the ``citations`` SSE event."""
+    data = tool_result.get("data") if isinstance(tool_result, dict) else None
+    found = data.get("citations") if isinstance(data, dict) else None
+    return [c for c in found if isinstance(c, dict)] if isinstance(found, list) else []
+
+
 def _proposal_tools(openai_shape: bool) -> list[dict[str, Any]]:
     """The registry's ``propose_*`` tools, read at request time.
 
@@ -278,6 +299,46 @@ def _openai_tool_schema() -> list[dict[str, Any]]:
     return [*read_tools, *_proposal_tools(openai_shape=True)]
 
 
+#: Providers whose chat call here carries an image block.
+IMAGE_PROVIDERS = frozenset({"anthropic", "openai"})
+
+
+def strip_region(args: Any, region_args: dict[str, Any] | None) -> Any:
+    """Tool arguments with any model-supplied ``_region`` removed and the person's region added."""
+    if not isinstance(args, dict):
+        return args
+    clean = {k: v for k, v in args.items() if k != "_region"}
+    if region_args is not None:
+        clean["_region"] = region_args
+    return clean
+
+
+def written_by_person(messages: list[dict[str, Any]], latest: str) -> str:
+    """The person's own recent messages, newest last."""
+    said = [m["content"] for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str)]
+    return "\n".join([*said[-6:], latest])[-8000:]
+
+
+def attach_image(provider: str, messages: list[dict[str, Any]], data_b64: str, mime: str) -> list[dict[str, Any]]:
+    """The last user message with the region image in the provider's own content shape."""
+    if not messages or messages[-1].get("role") != "user" or not isinstance(messages[-1].get("content"), str):
+        return messages
+    text = messages[-1]["content"]
+    if provider == "anthropic":
+        content: list[dict[str, Any]] = [
+            {"type": "image", "source": {"type": "base64", "media_type": mime, "data": data_b64}},
+            {"type": "text", "text": text},
+        ]
+    elif provider == "openai":
+        content = [
+            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data_b64}"}},
+            {"type": "text", "text": text},
+        ]
+    else:
+        return messages
+    return [*messages[:-1], {"role": "user", "content": content}]
+
+
 @dataclass(frozen=True)
 class _TurnContext:
     """What the prompt may say about the person's screen, resolved on the server.
@@ -292,6 +353,14 @@ class _TurnContext:
     route: str | None = None
     locale: str | None = None
     actions: tuple[str, ...] = ()
+    # Module page and its live state as the browser reports them: hints for the prompt.
+    module: str | None = None
+    page_state: dict[str, Any] | None = None
+    project_region: str | None = None
+    measurement_system: str | None = None
+    # The open document, only when the person may open it and it belongs to ``project_id``.
+    document: ResolvedDocument | None = None
+    document_ctx: ChatDocumentContext | None = None
 
 
 class ERPChatService:
@@ -315,6 +384,7 @@ class ERPChatService:
         # provider call made outside a turn sends the bare prompts.
         self._system_prompt = SYSTEM_PROMPT
         self._system_prompt_no_tools = SYSTEM_PROMPT_NO_TOOLS
+        self._company_cfg: dict[str, Any] | None = None
 
     def _record_turn_metrics(
         self,
@@ -344,15 +414,27 @@ class ERPChatService:
     # ── Session management ───────────────────────────────────────────────
 
     async def get_or_create_session(
-        self, user_id: str, session_id: uuid.UUID | None, project_id: uuid.UUID | None
+        self,
+        user_id: str,
+        session_id: uuid.UUID | None,
+        project_id: uuid.UUID | None,
+        document: ResolvedDocument | None = None,
     ) -> ChatSession:
-        """Get an existing chat session or create a new one."""
+        """Get an existing chat session or create a new one.
+
+        With an open ``document`` and no session id, the person's latest chat about that very
+        document version is continued, so history follows the document, not the browser tab.
+        """
         if session_id:
             stmt = select(ChatSession).where(ChatSession.id == session_id, ChatSession.user_id == uuid.UUID(user_id))
             result = await self.session.execute(stmt)
             chat_session = result.scalar_one_or_none()
             if chat_session:
                 return chat_session
+        elif document is not None:
+            found = await self.find_document_session(user_id, document.kind, document.id, document.version)
+            if found is not None:
+                return found
 
         # Create new session. Wrap flush() in asyncio.shield() - when the
         # caller is an SSE streaming endpoint, Starlette's BaseHTTPMiddleware
@@ -363,15 +445,42 @@ class ERPChatService:
             user_id=uuid.UUID(user_id),
             project_id=project_id,
             title="New Chat",
+            document_kind=document.kind if document else None,
+            document_id=document.id if document else None,
+            document_version=document.version if document else None,
         )
         self.session.add(chat_session)
         await asyncio.shield(self.session.flush())
         return chat_session
 
-    async def list_sessions(self, user_id: str, limit: int = 20) -> tuple[list[ChatSession], int]:
-        """List chat sessions for a user, newest first."""
+    async def find_document_session(
+        self, user_id: str, kind: str, document_id: str, version: str | None
+    ) -> ChatSession | None:
+        """The person's latest chat bound to this document version, or None."""
+        stmt = select(ChatSession).where(
+            ChatSession.user_id == uuid.UUID(user_id),
+            ChatSession.document_kind == kind,
+            ChatSession.document_id == document_id,
+        )
+        stmt = stmt.where(
+            ChatSession.document_version == version if version else ChatSession.document_version.is_(None)
+        )
+        stmt = stmt.order_by(ChatSession.updated_at.desc()).limit(1)
+        return (await self.session.execute(stmt)).scalar_one_or_none()
+
+    async def list_sessions(
+        self,
+        user_id: str,
+        limit: int = 20,
+        *,
+        document_kind: str | None = None,
+        document_id: str | None = None,
+    ) -> tuple[list[ChatSession], int]:
+        """List chat sessions for a user, newest first; optionally only those of one document."""
         uid = uuid.UUID(user_id)
         base = select(ChatSession).where(ChatSession.user_id == uid)
+        if document_kind and document_id:
+            base = base.where(ChatSession.document_kind == document_kind, ChatSession.document_id == document_id)
 
         from sqlalchemy import func
 
@@ -381,6 +490,17 @@ class ERPChatService:
         stmt = base.order_by(ChatSession.updated_at.desc()).limit(limit)
         result = await self.session.execute(stmt)
         return list(result.scalars().all()), total
+
+    async def message_counts(self, session_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+        """Number of stored messages per session id."""
+        if not session_ids:
+            return {}
+        stmt = (
+            select(ChatMessage.session_id, func.count())
+            .where(ChatMessage.session_id.in_(session_ids))
+            .group_by(ChatMessage.session_id)
+        )
+        return {sid: int(n) for sid, n in (await self.session.execute(stmt)).all()}
 
     async def get_session_messages(self, session_id: uuid.UUID, user_id: str) -> list[ChatMessage]:
         """Get all messages for a session."""
@@ -456,6 +576,14 @@ class ERPChatService:
 
     # ── Request context and mid-turn commits ─────────────────────────────
 
+    async def _company_block(self) -> str:
+        """Company instructions and the allowed change level, appended to the system prompt."""
+        from app.modules.ai import assistant_settings  # noqa: PLC0415 - optional module
+
+        cfg = await assistant_settings.load(self.session)
+        self._company_cfg = cfg["document_chat"]
+        return company_prompt_block(cfg)
+
     async def _resolve_turn_context(self, user_id: str, request: StreamChatRequest) -> _TurnContext:
         """The page, language and open project of this request, the project checked against access.
 
@@ -471,8 +599,19 @@ class ERPChatService:
             route=client.route if client else None,
             locale=request.locale,
             actions=tuple(client.actions) if client else (),
+            module=client.module if client else None,
+            page_state=client.state if client else None,
         )
         candidate = (client.project_id if client else None) or request.project_id
+        resolved_doc: ResolvedDocument | None = None
+        if client is not None and client.document is not None:
+            resolved_doc = await resolve_document(self.session, user_id, client.document)
+            # A document the person cannot open is dropped, as is one that belongs to another
+            # project than the one in play; with no project in play it supplies the project.
+            if resolved_doc is not None and candidate is not None and resolved_doc.project_id != candidate:
+                resolved_doc = None
+            if resolved_doc is not None and candidate is None:
+                candidate = resolved_doc.project_id
         if candidate is None:
             return dropped
 
@@ -496,6 +635,9 @@ class ERPChatService:
             return dropped
         if row is None:
             return dropped
+        settings = await project_settings(self.session, candidate)
+        if resolved_doc is not None and resolved_doc.localize is not None:
+            resolved_doc.localize(settings.measurement_system)
         return _TurnContext(
             project_id=candidate,
             project_name=row[0],
@@ -503,7 +645,33 @@ class ERPChatService:
             route=dropped.route,
             locale=dropped.locale,
             actions=dropped.actions,
+            module=dropped.module,
+            page_state=dropped.page_state,
+            project_region=settings.region,
+            measurement_system=settings.measurement_system,
+            document=resolved_doc,
+            document_ctx=client.document if client is not None and resolved_doc is not None else None,
         )
+
+    async def _read_region(
+        self, user_id: str, region: ChatRegion, turn: _TurnContext, provider: str
+    ) -> RegionRead | None:
+        """Read a selected region for this turn; ``None`` drops it (no access, other project, failure)."""
+        try:
+            async with self.session.begin_nested():
+                read = await read_region(
+                    self.session,
+                    user_id,
+                    region,
+                    system=turn.measurement_system,
+                    want_image=provider in IMAGE_PROVIDERS,
+                )
+        except Exception:
+            logger.warning("erp_chat: could not read the selected region", exc_info=True)
+            return None
+        if read is not None and provider not in IMAGE_PROVIDERS:
+            read.image_b64 = None
+        return read
 
     async def _commit_turn(self, chat_session: ChatSession) -> bool:
         """Commit what the turn wrote so far, so another request can read it now.
@@ -548,6 +716,14 @@ class ERPChatService:
         Yields SSE-formatted strings: session_id, tool_start, tool_result, text, done events.
         """
         try:
+            advisor = request.client_context is not None and request.client_context.module == COST_ADVISOR
+            if advisor:
+                # The advisor page asked for this permission; the same questions here still do.
+                person = await ActionContext.load(self.session, user_id)
+                if not person.has_permission("ai.estimate"):
+                    yield _sse("error", {"message": "Your role does not include AI cost advice."})
+                    yield _sse("done", {})
+                    return
             # 0. Where the person is: page, language, and the open project,
             # which only counts once the access check has passed. A new chat
             # session stores that checked project, never the raw request field.
@@ -560,17 +736,30 @@ class ERPChatService:
                 project_currency=turn.project_currency,
                 route=turn.route,
                 actions=turn.actions,
+                project_region=turn.project_region,
+                measurement_system=turn.measurement_system,
+                document_lines=(
+                    render_document_block(turn.document, turn.document_ctx)
+                    if turn.document is not None and turn.document_ctx is not None
+                    else None
+                ),
+                module_lines=render_module_block(turn.module, turn.page_state),
             )
+            context_block += await self._company_block()
             self._system_prompt = SYSTEM_PROMPT + context_block
             self._system_prompt_no_tools = SYSTEM_PROMPT_NO_TOOLS + context_block
+            advisor_region = str((turn.page_state or {}).get("price_region") or "") if advisor else ""
             # One batch per user turn: the proposals of this turn share it, so
             # the card tray can offer "apply all" and the assistant message can
             # be attached to them once it is stored.
             batch_id = str(uuid.uuid4())
             proposals_stored = 0
+            # Known up front so every proposal of this turn can name the message that asked for it.
+            prompt_message_id = uuid.uuid4()
+            turn_citations: list[dict[str, Any]] = []
 
             # 1. Get or create session
-            chat_session = await self.get_or_create_session(user_id, request.session_id, turn.project_id)
+            chat_session = await self.get_or_create_session(user_id, request.session_id, turn.project_id, turn.document)
             yield _sse("session_id", {"session_id": str(chat_session.id)})
 
             # 1b. Enforce per-user 24h token budget. Rate-limit handles
@@ -604,10 +793,31 @@ class ERPChatService:
             # 3. Resolve AI provider
             try:
                 provider, api_key, preferred_model = await self._resolve_ai(user_id)
+                # A person's own model wins; otherwise the company's document chat model.
+                preferred_model = preferred_model or (self._company_cfg or {}).get("model") or None
             except ValueError as exc:
                 yield _sse("error", {"message": str(exc)})
                 yield _sse("done", {})
                 return
+
+            # 3b. A selected region: read on the server, named in the prompt, shown to a model that reads
+            # images, and handed to every tool of this turn. The model never supplies a region itself.
+            region = request.client_context.region if request.client_context is not None else None
+            region_args: dict[str, Any] | None = None
+            if region is not None:
+                read = await self._read_region(user_id, region, turn, provider)
+                if read is None:
+                    region = None
+                else:
+                    block = render_region_block(read)
+                    self._system_prompt += block + "\n"
+                    self._system_prompt_no_tools += block + "\n"
+                    region_args = region.model_dump(exclude={"snapshot_png", "text"})
+                    if read.image_b64:
+                        messages = attach_image(provider, messages, read.image_b64, read.image_mime)
+
+            # What the person wrote: a price in a proposal must be in here or in the cost database.
+            user_text = written_by_person(messages, request.message)
 
             # 4. Agent loop
             all_tool_calls: list[dict[str, Any]] = []
@@ -652,6 +862,14 @@ class ERPChatService:
                     # an unattributed "AI API error" leaves the user with no
                     # idea which of their configured providers refused.
                     logger.exception("AI API call failed (provider=%s round=%d)", provider, _round)
+                    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404:
+                        model_id = preferred_model or default_model_for(provider)
+                        text = (
+                            f'Model "{model_id}" is not available at {provider}; choose another one in Settings > AI.'
+                        )
+                        yield _sse("error", {"message": text})
+                        yield _sse("done", {})
+                        return
                     yield _sse("error", {"message": f"AI API error ({provider}): {exc}"})
                     yield _sse("done", {})
                     return
@@ -690,8 +908,11 @@ class ERPChatService:
                 tool_results_for_round: list[dict[str, Any]] = []
                 for tc in tool_calls:
                     tool_name = tc["name"]
-                    tool_args = tc["args"]
+                    tool_args = strip_region(tc["args"], region_args)
                     tool_id = tc.get("id", str(uuid.uuid4()))
+                    if advisor_region and tool_name == "search_cwicr_database" and isinstance(tool_args, dict):
+                        # The region chosen on the page decides, not the model's guess.
+                        tool_args = {**tool_args, "region": advisor_region}
 
                     yield _sse("tool_start", {"tool": tool_name, "args": tool_args})
 
@@ -706,11 +927,16 @@ class ERPChatService:
                         tool_result = await propose_tool_result(
                             self.session,
                             tool_name=tool_name,
-                            args=tool_args if isinstance(tool_args, dict) else {},
+                            args={**(tool_args if isinstance(tool_args, dict) else {}), "_user_text": user_text},
                             user_id=user_id,
                             chat_session_id=chat_session.id,
                             project_id=turn.project_id,
                             batch_id=batch_id,
+                            provenance={
+                                "provider": provider,
+                                "model": preferred_model or default_model_for(provider),
+                                "prompt_message_id": prompt_message_id,
+                            },
                         )
                         if tool_result.get("renderer") == "action_proposal":
                             # Committed before the card reaches the screen, so
@@ -803,6 +1029,10 @@ class ERPChatService:
                             "result": tool_result,
                         },
                     )
+                    found = _citations_of(tool_result)
+                    if found:
+                        turn_citations.extend(c for c in found if c not in turn_citations)
+                        yield _sse("citations", {"citations": found, "tool": tool_name})
 
                     all_tool_calls.append({"name": tool_name, "args": tool_args, "id": tool_id})
                     all_tool_results.append(
@@ -856,6 +1086,8 @@ class ERPChatService:
                     all_tool_calls,
                     all_tool_results,
                     total_tokens,
+                    user_message_id=prompt_message_id,
+                    region=region_record(region) if region is not None else None,
                 )
             )
             if proposals_stored and assistant_message_id is not None:
@@ -905,6 +1137,11 @@ class ERPChatService:
                     # optimistic bubble id for this so thumbs feedback POSTs
                     # against a real row instead of 404-ing on a client UUID.
                     "message_id": (str(assistant_message_id) if assistant_message_id else None),
+                    "citations": turn_citations,
+                    "provider": provider,
+                    "model": preferred_model or default_model_for(provider),
+                    "tokens_24h": tokens_used_24h + total_tokens,
+                    "token_budget": DAILY_TOKEN_BUDGET,
                 },
             )
 
@@ -1389,6 +1626,8 @@ class ERPChatService:
         tool_calls: list[dict[str, Any]],
         tool_results: list[dict[str, Any]],
         tokens_used: int,
+        user_message_id: uuid.UUID | None = None,
+        region: dict[str, Any] | None = None,
     ) -> uuid.UUID | None:
         """Persist user message and assistant response to the database.
 
@@ -1402,7 +1641,12 @@ class ERPChatService:
                 session_id=chat_session.id,
                 role="user",
                 content=user_message,
+                # Where the person pointed: kept with the question, without the snapshot bytes.
+                renderer="chat_region" if region else None,
+                renderer_data={"region": region} if region else None,
             )
+            if user_message_id is not None:
+                user_msg.id = user_message_id
             self.session.add(user_msg)
 
             # Build renderer/renderer_data from tool results

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { User, Users, Truck, Building2, AlertTriangle, CalendarRange, Scale } from 'lucide-react';
+import { User, Users, Truck, Building2, AlertTriangle, CalendarRange, Scale, Wand2 } from 'lucide-react';
 
 import {
   Button,
@@ -26,7 +26,9 @@ import {
   type PortfolioResourceRow,
 } from './api';
 import { portfolioGuide } from './portfolioGuide';
+import { projectLabel } from './projectLabel';
 import { TradeDemandPanel } from './TradeDemandPanel';
+import { LevelResourcesDialog } from './LevelResourcesDialog';
 
 /** Bucket horizon presets: how many buckets to show per bucket size. */
 const HORIZON: Record<'week' | 'month', number> = { week: 12, month: 6 };
@@ -66,6 +68,7 @@ export function CapacityPlanningPage() {
   const navigate = useNavigate();
   const [bucket, setBucket] = useState<'week' | 'month'>('week');
   const [view, setView] = useState<'resources' | 'trades'>('resources');
+  const [leveling, setLeveling] = useState(false);
   const range = useMemo(() => rangeFor(bucket), [bucket]);
 
   const { data, isLoading, isError, error } = useQuery({
@@ -126,6 +129,14 @@ export function CapacityPlanningPage() {
                 </button>
               ))}
             </div>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<Wand2 size={14} />}
+              onClick={() => setLeveling(true)}
+            >
+              {t('leveling_run.action', { defaultValue: 'Level resources' })}
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -201,7 +212,7 @@ export function CapacityPlanningPage() {
         <div className="flex flex-wrap gap-3">
           <SummaryChip
             label={t('capacity.summary_resources', { defaultValue: 'Resources booked' })}
-            value={data.total_resources}
+            value={data.total_resources - data.free_resources}
           />
           <SummaryChip
             label={t('capacity.summary_floating', { defaultValue: 'Shared (floating)' })}
@@ -244,6 +255,16 @@ export function CapacityPlanningPage() {
                   'Once resources are assigned to project activities, their utilization across all projects will show up here.',
               })}
             />
+          )}
+
+          {data && !isLoading && data.total_resources > resources.length && (
+            <p className="mb-3 text-xs text-content-tertiary" role="status">
+              {t('capacity.truncated', {
+                defaultValue: 'Showing {{shown}} of {{total}} resources',
+                shown: resources.length,
+                total: data.total_resources,
+              })}
+            </p>
           )}
 
           {data && !isLoading && resources.length > 0 && (
@@ -322,10 +343,10 @@ export function CapacityPlanningPage() {
                             that resolves the clash, instead of dead-ending. */}
                         {buckets.map((b) => {
                           const cell = cells.get(b.index);
-                          const tip = cell
+                          const tip = cell && cell.projects.length > 0
                             ? `${cell.allocation_percent}%\n` +
                               cell.projects
-                                .map((p) => `• ${p.project_name}: ${p.allocation_percent}%`)
+                                .map((p) => `• ${projectLabel(p, t)}: ${p.allocation_percent}%`)
                                 .join('\n')
                             : t('capacity.no_booking', { defaultValue: 'No booking' });
                           const value =
@@ -382,6 +403,15 @@ export function CapacityPlanningPage() {
           )}
         </CardContent>
       </Card>
+      )}
+
+      {leveling && (
+        <LevelResourcesDialog
+          open={leveling}
+          onClose={() => setLeveling(false)}
+          start={range.start.slice(0, 10)}
+          end={range.end.slice(0, 10)}
+        />
       )}
     </div>
   );

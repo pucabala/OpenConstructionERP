@@ -26,6 +26,8 @@ from app.modules.einvoice.cii import (
     EInvoiceError,
     EInvoiceLine,
     Party,
+    PrecedingInvoice,
+    SupportingDocument,
     TaxSubtotal,
     build_cii_xml,
     validate_rules,
@@ -39,7 +41,13 @@ from app.modules.einvoice.profiles import (
     Profile,
     get_profile,
 )
-from app.modules.einvoice.rules import DE_INVOICE_TYPE_CODES, FATAL, RuleViolation, money_decimals
+from app.modules.einvoice.rules import (
+    _ZERO_RATE_CATEGORIES,
+    DE_INVOICE_TYPE_CODES,
+    FATAL,
+    RuleViolation,
+    money_decimals,
+)
 from app.modules.einvoice.tr_mapper import TrGroupTaxes, TrMapping, build_tr_invoice
 from app.modules.einvoice.ubl import build_ubl_xml
 
@@ -119,6 +127,33 @@ def _resolve_type_code(invoice: dict[str, Any], ei: dict[str, Any]) -> str:
     return _INVOICE_TYPE_CODE
 
 
+def _preceding_invoices(raw: Any) -> tuple[list[PrecedingInvoice], Decimal]:
+    """BG-3 references and the gross amount they deduct (feeds BT-113).
+
+    A final invoice (Schlussrechnung) states the whole performance and deducts
+    what earlier partial invoices already billed. Each entry names the invoice
+    (``number``, ``date``) and, when it is to be deducted, ``deducted_amount``,
+    the gross figure of that invoice. A credit note lists the invoice it
+    corrects the same way and leaves the amount out.
+    """
+    refs: list[PrecedingInvoice] = []
+    deducted = Decimal("0")
+    if not isinstance(raw, (list, tuple)):
+        return refs, deducted
+    for entry in raw:
+        if not isinstance(entry, Mapping):
+            continue
+        number = _clean(entry.get("number"))
+        if not number:
+            continue
+        refs.append(PrecedingInvoice(number=number, date=_clean(entry.get("date"))))
+        if entry.get("deducted_amount") not in (None, ""):
+            amount = _dec(entry.get("deducted_amount"))
+            if amount > 0:
+                deducted += amount
+    return refs, deducted
+
+
 def _clean(value: Any) -> str | None:
     """Strip a metadata string, returning None when it holds nothing."""
     text = str(value or "").strip()
@@ -184,7 +219,15 @@ def _coerce_party(value: Party | dict | None, *, fallback_name: str = "") -> Par
         # here rather than left pointing at a field that no longer exists.
         contact_email=(d.get("contact_email") or d.get("email") or None),
         contact_id_scheme=(d.get("electronic_address_scheme") or None),
-        electronic_address=(d.get("electronic_address") or None),
+        # BT-34 / BT-49 is where a network routes the document. A party that
+        # states no endpoint but states an email is reachable at that email
+        # (scheme EM, the default the writers apply), so it is used rather than
+        # leaving the mandatory term empty.
+        electronic_address=(
+            d.get("electronic_address")
+            or (None if d.get("electronic_address_scheme") else (d.get("contact_email") or d.get("email")))
+            or None
+        ),
     )
 
 
@@ -273,11 +316,23 @@ def build_einvoice(
     # the document in a currency nobody chose and leave BR-5 unable to fire.
     currency = str(invoice.get("currency_code") or "").strip()
 
+    # A line that names a zero-rate category (AE, E, Z, ...) and no rate is at
+    # 0% by definition, so it takes no share of the stored header VAT either.
+    zero_basis = sum(
+        (
+            _dec(li.get("amount"))
+            for li in line_items
+            if li.get("vat_rate") in (None, "")
+            and str(li.get("vat_category") or "").strip().upper() in _ZERO_RATE_CATEGORIES
+        ),
+        Decimal("0"),
+    )
+
     # Invoice-level fallback rate, used by any line that names none.
     if ei.get("vat_rate") not in (None, ""):
         default_rate = _dec(ei.get("vat_rate"))
-    elif subtotal > 0:
-        default_rate = (header_tax_total / subtotal * 100).quantize(_2P, rounding=ROUND_HALF_UP)
+    elif subtotal - zero_basis > 0:
+        default_rate = (header_tax_total / (subtotal - zero_basis) * 100).quantize(_2P, rounding=ROUND_HALF_UP)
     else:
         default_rate = Decimal("0")
     default_category = str(ei.get("vat_category") or ("S" if default_rate > 0 else "Z"))
@@ -301,22 +356,30 @@ def build_einvoice(
 
     for idx, li in enumerate(line_items, start=1):
         amount = _dec(li.get("amount")).quantize(quantum, rounding=ROUND_HALF_UP)
-        if li.get("vat_rate") not in (None, ""):
-            rate = _dec(li.get("vat_rate"))
-            any_line_rate = True
-        else:
-            rate = default_rate
         raw_category = str(li.get("vat_category") or "").strip().upper()
         if raw_category:
             any_line_category = True
+        if li.get("vat_rate") not in (None, ""):
+            rate = _dec(li.get("vat_rate"))
+            any_line_rate = True
+        elif raw_category in _ZERO_RATE_CATEGORIES:
+            rate = Decimal("0")
+        else:
+            rate = default_rate
         category = raw_category or default_category
+        quantity = _dec(li.get("quantity"), "1")
+        unit_price = _dec(li.get("unit_rate"))
+        if unit_price < 0:
+            # A deduction line typed as a negative price: BR-27 forbids that
+            # price, so the sign moves to the quantity and BT-131 is unchanged.
+            quantity, unit_price = -quantity, -unit_price
         lines.append(
             EInvoiceLine(
                 line_id=str(li.get("line_id") or idx),
                 name=str(li.get("description") or "-"),
-                quantity=_dec(li.get("quantity"), "1"),
+                quantity=quantity,
                 unit=li.get("unit"),
-                net_unit_price=_dec(li.get("unit_rate")),
+                net_unit_price=unit_price,
                 line_net_amount=amount,
                 vat_rate=rate,
                 vat_category=category,
@@ -330,9 +393,10 @@ def build_einvoice(
     tax_subtotals = _group_vat(lines, currency)
     # When the lines carry their own rates the VAT total has to follow from
     # them, or the breakdown and the total contradict each other (BR-CO-14).
-    # Otherwise the stored header amount stays authoritative, so a single-rate
-    # invoice renders exactly the figure the user approved.
-    if any_line_rate:
+    # The same holds when line categories alone split the document into several
+    # groups. Otherwise the stored header amount stays authoritative, so a
+    # single-rate invoice renders exactly the figure the user approved.
+    if any_line_rate or len(tax_subtotals) > 1:
         tax_total = sum((g.tax_amount for g in tax_subtotals), Decimal("0"))
     else:
         tax_total = header_tax_total
@@ -380,7 +444,8 @@ def build_einvoice(
     # rounding the difference then go opposite ways. This only becomes
     # reachable because BT-109 above is now exact - while the basis still
     # carried a fraction of its own it was cancelling the half by accident.
-    prepaid = (retention if retention > 0 else Decimal("0")).quantize(quantum, rounding=ROUND_HALF_UP)
+    preceding, deducted = _preceding_invoices(ei.get("preceding_invoices"))
+    prepaid = ((retention if retention > 0 else Decimal("0")) + deducted).quantize(quantum, rounding=ROUND_HALF_UP)
     due_payable = grand_total - prepaid
 
     type_code = _resolve_type_code(invoice, ei)
@@ -410,6 +475,9 @@ def build_einvoice(
         project_name=_clean(ei.get("project_name")),
         delivery_address=(ei.get("site_address") if isinstance(ei.get("site_address"), dict) else None),
         due_date=(invoice.get("due_date") or None),
+        delivery_date=_clean(ei.get("delivery_date")),
+        period_start=_clean(ei.get("period_start")),
+        period_end=_clean(ei.get("period_end")),
         payment_terms=(ei.get("payment_terms") or None),
         prepaid_amount=prepaid,
         note=(invoice.get("notes") or None),
@@ -422,6 +490,53 @@ def build_einvoice(
             _dec(ei.get("tax_total_in_tax_currency")) if ei.get("tax_total_in_tax_currency") not in (None, "") else None
         ),
         vat_declared=vat_declared,
+        preceding_invoices=preceding,
+        supporting_documents=_supporting_documents(ei.get("supporting_documents")),
+    )
+
+
+def _supporting_documents(raw: Any) -> list[SupportingDocument]:
+    """BG-24 from ``metadata.einvoice.supporting_documents``.
+
+    Each entry: ``id`` (BT-122), ``description``, ``uri``, ``mime_code``,
+    ``filename`` and ``content_base64``. Content whose mime code EN 16931 does
+    not allow (a GAEB X31 is XML) is kept as a reference only.
+    """
+    import base64
+    import binascii
+
+    docs: list[SupportingDocument] = []
+    if not isinstance(raw, (list, tuple)):
+        return docs
+    for entry in raw:
+        if not isinstance(entry, Mapping) or not _clean(entry.get("id")):
+            continue
+        content: bytes | None = None
+        if entry.get("content_base64"):
+            try:
+                content = base64.b64decode(str(entry["content_base64"]), validate=True)
+            except (binascii.Error, ValueError):
+                # Dropping it would send an invoice that names a file nobody gets.
+                raise EInvoiceError(f"attachment {entry.get('id')!r}: content_base64 is not valid base64") from None
+        docs.append(
+            SupportingDocument(
+                id=str(_clean(entry.get("id"))),
+                description=_clean(entry.get("description")),
+                uri=_clean(entry.get("uri")),
+                content=content,
+                mime_code=_clean(entry.get("mime_code")),
+                filename=_clean(entry.get("filename")),
+            )
+        )
+    return docs
+
+
+def gaeb_x31_document(
+    content: bytes, *, filename: str, description: str = "GAEB DA XML X31 Mengenermittlung"
+) -> SupportingDocument:
+    """A GAEB X31 quantity take-off as BG-24: referenced in the XML, embedded in the hybrid PDF."""
+    return SupportingDocument(
+        id=filename, description=description, content=content, mime_code="application/xml", filename=filename
     )
 
 

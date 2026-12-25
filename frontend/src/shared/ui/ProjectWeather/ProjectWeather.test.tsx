@@ -34,6 +34,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/react';
 
 import { ProjectWeather } from './ProjectWeather';
+import { usePreferencesStore } from '@/stores/usePreferencesStore';
 
 /** Three days is enough to render the grid; the component maps what it gets. */
 function forecastBody() {
@@ -68,10 +69,26 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  usePreferencesStore.getState().resetPreferences();
   vi.unstubAllGlobals();
 });
 
 describe('ProjectWeather', () => {
+  it('shows °F and inches for an imperial project and °C and mm otherwise', async () => {
+    const body = forecastBody();
+    body.daily.precipitation_sum = [25.4, 0, 0];
+    fetchMock.mockResolvedValue(answering(body));
+
+    render(<ProjectWeather lat={29.7604} lng={-95.3698} unitSystem="imperial" />);
+    expect((await screen.findAllByText(/1\.00 in/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/°F/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/25\.4 mm/)).not.toBeInTheDocument();
+    cleanup();
+
+    render(<ProjectWeather lat={29.7605} lng={-95.3699} unitSystem="metric" />);
+    expect((await screen.findAllByText(/25\.4 mm/)).length).toBeGreaterThan(0);
+  });
+
   it('renders the forecast when the request succeeds', async () => {
     fetchMock.mockResolvedValue(answering(forecastBody()));
 
@@ -127,5 +144,29 @@ describe('ProjectWeather', () => {
     rerender(<ProjectWeather lat={1.3521} lng={103.8198} />);
 
     expect(await screen.findByText('15-day forecast')).toBeInTheDocument();
+  });
+
+  it('shows the stored metric forecast in F and inches for an imperial project', async () => {
+    usePreferencesStore.getState().setPreference('measurementSystem', 'imperial');
+    fetchMock.mockResolvedValue(answering(forecastBody()));
+
+    render(<ProjectWeather lat={29.7604} lng={-95.3698} />);
+
+    expect(await screen.findByText('15-day forecast')).toBeInTheDocument();
+    // 14-24 C is 57-75 F; 4.2 mm of rain is 0.17 in. Open-Meteo is always asked for metric.
+    expect(screen.getByText(/57° \/ 75°F/)).toBeInTheDocument();
+    expect(screen.getByText('0.17 in')).toBeInTheDocument();
+    expect(String(fetchMock.mock.calls[0]![0])).not.toContain('fahrenheit');
+  });
+
+  it('uses the unit system of the project it belongs to, not the open one', async () => {
+    usePreferencesStore.getState().setPreference('measurementSystem', 'metric');
+    fetchMock.mockResolvedValue(answering(forecastBody()));
+
+    render(<ProjectWeather lat={29.7604} lng={-95.3698} unitSystem="imperial" />);
+
+    expect(await screen.findByText('15-day forecast')).toBeInTheDocument();
+    expect(screen.getByText(/57° \/ 75°F/)).toBeInTheDocument();
+    expect(screen.getByText('0.17 in')).toBeInTheDocument();
   });
 });

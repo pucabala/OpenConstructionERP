@@ -94,6 +94,69 @@ export function ellipsePoint(
   return { x: c.x + x * ca - y * sa, y: c.y + x * sa + y * ca };
 }
 
+/** Margin around the 1st-99th percentile box, as a share of its larger side. */
+const CORE_MARGIN = 0.1;
+/** Frame the core only when everything is at least this much larger. */
+const CORE_GAIN = 1.2;
+
+/**
+ * Extents to frame: the drawing, without the strays around it.
+ *
+ * A few entities far from the work (a misplaced block, a point at 1e20, a
+ * survey control point miles away) inflate the full box until the drawing is a
+ * speck at a 1-9% zoom. The box of the central 98% of points, widened by a
+ * quarter, decides which entities are "the drawing"; entities lying wholly
+ * outside it are left out of the frame (never out of the drawing), and the
+ * frame is the full extents of the rest. When that gains little, or there are
+ * too few points to judge, the full box wins. `computeExtents` stays the
+ * "fit all" box.
+ */
+export function fitExtents(entities: DxfEntity[]): Extents {
+  const full = computeExtents(entities);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const e of entities) {
+    if (e.type === 'TEXT' || e.block) continue;
+    for (const p of [e.start, e.end, ...(e.vertices ?? [])]) {
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        xs.push(p.x);
+        ys.push(p.y);
+      }
+    }
+  }
+  if (xs.length < 50) return full;
+  xs.sort((a, b) => a - b);
+  ys.sort((a, b) => a - b);
+  const q = (arr: number[], f: number) => arr[Math.min(arr.length - 1, Math.max(0, Math.round(f * (arr.length - 1))))]!;
+  const core = { minX: q(xs, 0.01), maxX: q(xs, 0.99), minY: q(ys, 0.01), maxY: q(ys, 0.99) };
+  const coreSpan = Math.max(core.maxX - core.minX, core.maxY - core.minY);
+  if (!(coreSpan > 0)) return full;
+  const pad = coreSpan * CORE_MARGIN;
+  const keep = { minX: core.minX - pad, minY: core.minY - pad, maxX: core.maxX + pad, maxY: core.maxY + pad };
+
+  const inside: DxfEntity[] = [];
+  for (const e of entities) {
+    if (e.type === 'TEXT' || e.block) continue;
+    const b = computeExtents([e]);
+    if (!Number.isFinite(b.minX)) continue;
+    if (b.maxX < keep.minX || b.minX > keep.maxX || b.maxY < keep.minY || b.minY > keep.maxY) continue;
+    inside.push(e);
+  }
+  if (inside.length === 0) return full;
+  // Clamp to the keep box: one huge entity overlapping it must not re-inflate the frame.
+  const kept = computeExtents(inside);
+  const fit = {
+    minX: Math.max(kept.minX, keep.minX),
+    minY: Math.max(kept.minY, keep.minY),
+    maxX: Math.min(kept.maxX, keep.maxX),
+    maxY: Math.min(kept.maxY, keep.maxY),
+  };
+  const fitSpan = Math.max(fit.maxX - fit.minX, fit.maxY - fit.minY);
+  const fullSpan = Math.max(full.maxX - full.minX, full.maxY - full.minY);
+  if (!(fitSpan > 0) || fullSpan < fitSpan * CORE_GAIN) return full;
+  return fit;
+}
+
 export function computeExtents(entities: DxfEntity[]): Extents {
   let minX = Infinity;
   let minY = Infinity;
@@ -101,6 +164,7 @@ export function computeExtents(entities: DxfEntity[]): Extents {
   let maxY = -Infinity;
 
   const expand = (x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     if (x < minX) minX = x;
     if (y < minY) minY = y;
     if (x > maxX) maxX = x;
@@ -374,4 +438,14 @@ export function applyPan(vp: ViewportState, dx: number, dy: number): ViewportSta
 export function isImplausibleSpan(span: { w: number; h: number }): boolean {
   const largest = Math.max(span.w, span.h);
   return largest > 0 && (largest < 1 || largest > 100_000);
+}
+
+/** Zoom readout text. A metre-scale plan in millimetres fits below 1 %, and "0%" reads as broken. */
+export function formatZoomPercent(scale: number): string {
+  const pct = scale * 100;
+  if (!Number.isFinite(pct) || pct <= 0) return '<0.01%';
+  if (pct >= 10) return `${Math.round(pct)}%`;
+  if (pct >= 1) return `${Math.round(pct * 10) / 10}%`;
+  if (pct >= 0.01) return `${Number(pct.toPrecision(2))}%`;
+  return '<0.01%';
 }

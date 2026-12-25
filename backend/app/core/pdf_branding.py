@@ -544,7 +544,12 @@ def _draw_page_furniture(
             # Only the "auto" stamp setting keeps the date in this line; the
             # others print it on the line below, or not at all.
             if (appearance.get("print_stamp") or "auto") == "auto":
-                generated = datetime.now(tz=UTC).strftime("%Y-%m-%d")
+                # A document that knows its project country sets ``doc.country``; without
+                # one the date stays ISO.
+                from app.core.regional_format import format_date, sheet_date_pattern
+
+                country = getattr(doc, "country", None)
+                generated = format_date(datetime.now(tz=UTC), country, sheet_date_pattern(country))
                 suffix = f"  |  {furniture_text('generated', date=generated)}"
         else:
             footer_left = ""
@@ -998,13 +1003,15 @@ def _draw_watermark_text(
     unit = stringWidth(text, face, 1.0) or 1.0
     wanted = max(_WATERMARK_MIN_SIZE, min(_WATERMARK_MAX_SIZE, room / unit))
     line, _face, size = pdf_fit_line(text, room, size=wanted, bold=True, base=BOLD_FONT)
+    # The alpha travels in the colour: a paragraph resets the canvas alpha to its text colour's.
+    red, green, blue = colors.HexColor(_WATERMARK_COLOR).rgb()
     style = ParagraphStyle(
         "Watermark",
         fontName=BOLD_FONT,
         fontSize=wanted,
         leading=wanted * 1.2,
         alignment=TA_CENTER,
-        textColor=colors.HexColor(_WATERMARK_COLOR),
+        textColor=colors.Color(red, green, blue, alpha=opacity),
     )
     mark = Paragraph(html.escape(line, quote=True), pdf_fitted_style(style, line, size))
     _, height = mark.wrap(room, page_h)

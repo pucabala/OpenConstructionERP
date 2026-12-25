@@ -21,6 +21,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import prompt_language
 from app.modules.project_intelligence.collector import ProjectState
 from app.modules.project_intelligence.scorer import CriticalGap, ProjectScore
 
@@ -216,21 +217,10 @@ SYSTEM_PROMPTS = {
 }
 
 
-def _response_language(language: str | None) -> str:
-    """The language name for a prompt, from the code the interface sends.
-
-    Same rule as the AI Cost Advisor, so ``pt-BR`` asks for Brazilian
-    Portuguese and an unknown value never reaches the prompt verbatim.
-    """
-    from app.modules.ai.router import advisor_language_name
-
-    return advisor_language_name(language)
-
-
 def _build_system_prompt(role: str, language: str, standard: str) -> str:
     """Build the system prompt for the given role."""
     template = SYSTEM_PROMPTS.get(role, SYSTEM_PROMPTS["estimator"])
-    return template.format(language=_response_language(language), standard=standard or "international")
+    return template.format(language=prompt_language(language), standard=standard or "international")
 
 
 def _build_context_prompt(state: ProjectState, score: ProjectScore) -> str:
@@ -389,7 +379,7 @@ async def explain_gap(
             provider, api_key, model_override = provider_info
             system = (
                 f"You are a construction ERP expert explaining a project issue. "
-                f"Respond in {_response_language(language)}. Be specific, actionable, and concise."
+                f"Respond in {prompt_language(language)}. Be specific, actionable, and concise."
             )
             prompt = (
                 f"Project: {state.project_name} ({state.project_type or 'general'}, "

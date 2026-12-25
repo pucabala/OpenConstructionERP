@@ -29,6 +29,7 @@ import os
 # before any event loop is created.
 import sys as _sys  # noqa: E402
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Full-app fixtures must not discover or execute the developer's installed
@@ -792,6 +793,25 @@ _event_bus.publish_detached = _sync_publish_detached  # type: ignore[method-assi
 _LOCAL_HTTP_HOSTS = frozenset({"", "localhost", "127.0.0.1", "::1", "test", "testserver"})
 
 
+# The one shared clock anchor the suite declares (scripts/check_shared_test_clock.py).
+# A test or module marked ``frozen_clock`` runs with the wall clock pinned here and
+# ticking forward, so datetime.now(), date.today() and time.time() agree with each
+# other and a run that straddles UTC midnight cannot change which day it is.
+SUITE_CLOCK = datetime(2026, 7, 15, 12, 0, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_clock(request):
+    """Pin the clock to SUITE_CLOCK for tests marked ``frozen_clock``; leave the rest alone."""
+    if request.node.get_closest_marker("frozen_clock") is None:
+        yield
+        return
+    import time_machine
+
+    with time_machine.travel(SUITE_CLOCK, tick=True):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _semantic_switch_state_in_tmp(tmp_path, monkeypatch):
     """Keep the semantic search switch file out of the real data directory.
@@ -909,6 +929,14 @@ def _no_outbound_http(request, monkeypatch):
     # covers it and every custom opener along with it.
     monkeypatch.setattr(urllib.request.OpenerDirector, "open", _guarded_open)
     monkeypatch.setattr(urllib.request, "urlretrieve", _guarded_urlretrieve)
+
+
+@pytest.fixture(autouse=True)
+def _no_server_ai_key_from_dotenv(monkeypatch):
+    """A developer's .env AI key must not turn "no key configured" tests green or red."""
+    from app.modules.ai import ai_client
+
+    monkeypatch.setattr(ai_client, "_server_settings_key", lambda _provider: None)
 
 
 @pytest.fixture(autouse=True)

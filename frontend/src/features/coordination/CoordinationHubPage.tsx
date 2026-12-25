@@ -29,7 +29,7 @@ import {
   Sparkles,
   Activity,
   FolderOpen,
-  Upload,
+  Download,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -37,12 +37,13 @@ import { useNavigate } from 'react-router-dom';
 import { useToastStore } from '@/stores/useToastStore';
 
 import { DateDisplay } from '@/shared/ui/DateDisplay';
-import { BetaBanner, Breadcrumb, Button, DismissibleInfo, EmptyState, IntroRichText, ModuleGuideButton, RecoveryCard } from '@/shared/ui';
+import { Breadcrumb, Button, DismissibleInfo, EmptyState, IntroRichText, ModuleGuideButton, RecoveryCard } from '@/shared/ui';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { useActiveProjectProfile } from '@/features/projects/useProjectProfile';
 import { projectsApi } from '@/features/projects/api';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { useHasPermission } from '@/shared/lib/permissionGates';
+import { usePermissionReason } from '@/shared/lib/permissionReason';
 import {
   downloadCoordinationSnapshot,
   fetchCoordinationDashboard,
@@ -58,22 +59,6 @@ import {
   ThresholdAlertBanner,
   ThresholdEditorModal,
 } from './CoordinationThresholds';
-
-/** Roles that satisfy ``coordination.write`` (EDITOR and above, plus the
- *  EDITOR/ADMIN role aliases the backend permission registry maps). Used
- *  only to decide whether to OFFER the threshold editor — the PUT is still
- *  authoritatively gated server-side. */
-const WRITE_ROLES = new Set([
-  'admin',
-  'manager',
-  'editor',
-  'estimator',
-  'quantity_surveyor',
-  'qs',
-  'user',
-  'superuser',
-  'owner',
-]);
 
 /** Pull a numeric HTTP status off any thrown value (ApiError uses ``status``;
  *  other shapes occasionally surface ``response.status``). Returns
@@ -263,8 +248,10 @@ export function CoordinationHubPage() {
     retry: false,
   });
 
-  const userRole = useAuthStore((s) => s.userRole);
-  const canEditThresholds = !!userRole && WRITE_ROLES.has(userRole);
+  // Same permission source as the other write-gated modules; the PUT is still
+  // authoritatively gated server-side.
+  const canEditThresholds = useHasPermission('coordination.write');
+  const writeReason = usePermissionReason('coordination.write');
   const [thresholdEditorOpen, setThresholdEditorOpen] = useState(false);
 
   // CSV snapshot export - one attachable artefact for a coordination
@@ -394,7 +381,6 @@ export function CoordinationHubPage() {
       data-testid="coordination-hub-page"
       className="animate-fade-in"
     >
-      <BetaBanner moduleKey="coordination-hub" className="mt-3" />
       <div className="space-y-5">
         <Breadcrumb
           items={[
@@ -426,26 +412,26 @@ export function CoordinationHubPage() {
                   />
                 </span>
               ) : null}
-              {canEditThresholds ? (
-                <Button
-                  data-testid="coordination-configure-thresholds"
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setThresholdEditorOpen(true)}
-                  icon={<SlidersHorizontal size={16} />}
-                >
-                  {t('coordination_hub.configure_thresholds', {
-                    defaultValue: 'Thresholds',
-                  })}
-                </Button>
-              ) : null}
+              <Button
+                data-testid="coordination-configure-thresholds"
+                type="button"
+                variant="secondary"
+                onClick={() => setThresholdEditorOpen(true)}
+                disabled={!canEditThresholds}
+                disabledReason={writeReason}
+                icon={<SlidersHorizontal size={16} />}
+              >
+                {t('coordination_hub.configure_thresholds', {
+                  defaultValue: 'Thresholds',
+                })}
+              </Button>
               <Button
                 data-testid="coordination-export"
                 type="button"
                 variant="secondary"
                 onClick={handleExport}
                 disabled={exporting}
-                icon={<Upload size={16} />}
+                icon={<Download size={16} />}
               >
                 {t('coordination.export_csv', { defaultValue: 'Export CSV' })}
               </Button>

@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} návrhů výměr stále čeká na kontrolu a zde se neoceňuje",
       "suggestion": "Projděte frontu ke kontrole, aby potvrzené výměry odpovídaly výkresu"
+    },
+    "unsure_accepted": {
+      "fail": "Bylo přijato {count} množství z AI označených jako nejisté",
+      "suggestion": "Před oceněním je ověřte na výkrese"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "Soupis prací nebyl nalezen",
     "session_not_found": "Relace nebyla nalezena",
     "document_not_found": "Dokument nebyl nalezen",
+    "carbon_activity_not_found": "Aktivita nebyla nalezena",
+    "invalid_user": "Neplatný uživatel",
+    "interface_not_found_in_project": "Rozhraní nebylo v tomto projektu nalezeno",
+    "interface_action_not_found": "Akce rozhraní nebyla v tomto projektu nalezena",
+    "interface_reference_exists": "Rozhraní s referencí {reference} již v tomto projektu existuje",
+    "takeoff_invalid_project_id": "Neplatné project_id (musí být UUID)",
+    "takeoff_invalid_job_id": "Neplatné job_id (musí být UUID)",
+    "takeoff_too_many_uploads": "Příliš mnoho nahrávání. Chvíli počkejte a zkuste to znovu.",
+    "takeoff_invalid_batch_id": "Neplatné ID dávky",
+    "ocr_too_many_requests": "Příliš mnoho požadavků OCR, zkuste to znovu za minutu",
+    "takeoff_pick_two_revisions": "Vyberte dvě různé revize",
+    "takeoff_drawing_unanalysable": "Výkres se nepodařilo analyzovat",
+    "takeoff_analyse_first": "Nejprve analyzujte dokument",
+    "takeoff_section_not_found": "Oddíl nebyl v tomto výkazu výměr nalezen",
+    "dwg_drawing_not_retryable": "Zpracování tohoto výkresu nelze v jeho aktuálním stavu opakovat",
+    "dwg_stored_file_missing": "Uložený soubor již neexistuje - nahrajte výkres znovu",
+    "takeoff_pdf_missing_reupload": "Uložený soubor PDF tohoto dokumentu už není na disku. Nahrajte jej znovu, abyste mohli hledat.",
+    "takeoff_page_unreadable": "Tuto stránku se nepodařilo přečíst. Soubor PDF může být poškozený nebo chráněný heslem.",
+    "takeoff_document_not_found": "Takeoff dokument nebyl nalezen",
+    "takeoff_pdf_unreadable": "Tento PDF soubor nelze přečíst. Může být poškozený nebo chráněný heslem.",
+    "takeoff_schedule_file_type": "Rozpis musí být soubor .xlsx nebo .csv",
+    "takeoff_schedule_too_large": "Soubor rozpisu je příliš velký",
+    "tender_package_closed": "Balíček má stav '{status}' a nepřijímá žádné nové nabídky",
+    "boq_variants_min_two": "Zadejte alespoň dvě z variant nízká, střední a vysoká.",
+    "boq_variants_same_project": "Všechny varianty musí patřit do stejného projektu.",
     "documents_batch_delete_referenced": "Jiné záznamy stále odkazují na dokumenty v této dávce. Zkontrolujte, které vazby odstranění přeruší, a potvrďte pomocí acknowledge_references.",
     "invitation_not_found": "Pozvánka nebyla nalezena",
     "agreement_not_found": "Dohoda nebyla nalezena",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "Výkaz výměr nemá žádné položky: není co rozpočtovat.",
     "boq_fix_unit_rate_required": "Je vyžadován nezáporný parametr 'unit_rate'",
     "levy_code_taken": "Poplatek s tímto kódem už v katalogu je.",
-    "role_required": "Tato akce vyžaduje roli {role} nebo vyšší"
+    "role_required": "Tato akce vyžaduje roli {role} nebo vyšší",
+    "file_type_not_allowed": "Tento typ souboru není povolen.",
+    "unknown_role": "Neznámá role {role}.",
+    "menu_not_found": "Firma zatím nemá menu.",
+    "menu_file_too_large": "Soubor je pro menu příliš velký.",
+    "eot_decision_by_action": "Přiznané dny a rozhodnutí o žádosti o prodloužení lhůty se zaznamenávají jejím schválením nebo zamítnutím, ne úpravou žádosti."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "Řádek {line} je označen jako vypuštěné práce, ale neodkazuje na řádek rozpisu smluvní ceny, takže neexistuje smluvní položka k odebrání",
       "modified_needs_contract_line": "Řádek {line} je označen jako upravené práce, ale neodkazuje na řádek rozpisu smluvní ceny, takže neexistuje smluvní položka k úpravě",
       "suggestion": "Opravte druh změny nebo množství ve vazbě řádku, případně uveďte smluvní řádek, kterého se změna týká"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Stav nelze změnit z {current} na {requested} úpravou; použijte akci daného záznamu.",
+      "variation_amount_exceeds_the_high_value": "Částka změny překračuje schvalovací limit pro vysoké částky; vyžaduje se oprávnění 'variations.approve_high_value'.",
+      "daywork_sheet_is_status_and_is": "Výkaz prací na den je ve stavu {status} a již jej nelze upravovat",
+      "site_measurement_is_agreed_with_the": "Zaměření na stavbě je odsouhlaseno s objednatelem a již jej nelze upravovat",
+      "disruption_claim_is_agreed_and_is": "Nárok na narušení prací je odsouhlasen a již jej nelze upravovat",
+      "extension_of_time_claim_is_granted": "Žádost o prodloužení lhůty je schválena a již ji nelze upravovat",
+      "source_id_is_required_for_this": "source_id je pro tento typ zdroje povinný",
+      "field_event_not_found_in_this": "Událost na stavbě nebyla v tomto projektu nalezena",
+      "notice_not_found": "Oznámení nebylo nalezeno",
+      "cannot_transition_notice_from_status_to": "Oznámení nelze přepnout z {status} do {to_status}",
+      "variation_request_not_found": "Požadavek na změnu nebyl nalezen",
+      "variation_request_is_status_and_can": "Požadavek na změnu je ve stavu {status} a již jej nelze upravovat; založte místo něj nový požadavek",
+      "cannot_transition_vr_from_status_to": "PZ nelze přepnout z {status} do {to_status}",
+      "variation_request_is_status_and_is": "Požadavek na změnu je ve stavu {status} a zachovává se jako záznam tohoto rozhodnutí",
+      "no_variation_boq": "Tento požadavek na změnu zatím nemá výkaz BOQ.",
+      "source_position_not_in_project": "Tyto položky nejsou v žádném kalkulačním výkazu tohoto projektu, takže z nich změna v tomto projektu nemůže převzít rozsah. Vlastní výkaz jiné změny není kalkulační rozsah.",
+      "contract_line_not_in_project": "Tyto položky rozpočtu nepatří k žádné smlouvě tohoto projektu, takže k nim nelze v tomto projektu založit změnu.",
+      "variation_boq_exists": "Tento požadavek na změnu již výkaz BOQ má. Upravte tento výkaz místo založení druhého.",
+      "line_not_in_variation_boq": "Tato položka není součástí výkazu BOQ tohoto požadavku na změnu, takže zde nelze zaznamenat její původ.",
+      "variation_request_decided": "O tomto požadavku na změnu již bylo rozhodnuto, takže částku, na jejímž základě bylo rozhodnuto, nelze nahradit.",
+      "mixed_currency_boq": "Tento výkaz BOQ kombinuje měny, takže jeho součet není částka, kterou může požadavek použít. Nejprve sjednoťte položky do jedné měny.",
+      "variation_order_not_found": "Změnový příkaz nebyl nalezen",
+      "variation_order_is_status_and_is": "Změnový příkaz je ve stavu {status} a již jej nelze upravovat",
+      "cannot_transition_vo_from_status_to": "ZP nelze přepnout z {status} do {to_status}",
+      "variation_order_is_status_and_is_2": "Změnový příkaz je ve stavu {status} a zůstává jako uzavřený záznam",
+      "only_approved_vrs_can_be_converted": "Převést lze pouze schválené PZ (aktuálně: {status})",
+      "variation_request_was_concurrently_converted_current": "Požadavek na změnu byl mezitím převeden (aktuálně: {current_status}). Pro jeden schválený PZ lze založit pouze jeden ZP.",
+      "cannot_create_a_change_order_for": "Pro neplatný změnový příkaz nelze založit změnovou objednávku.",
+      "cost_impact_line_not_found": "Položka dopadu na náklady nebyla nalezena",
+      "bulk_payload_exceeds_bulk_lines_max": "Hromadný požadavek přesahuje {bulk_lines_max} položek",
+      "schedule_impact_line_not_found": "Položka dopadu na harmonogram nebyla nalezena",
+      "daywork_sheet_not_found": "Výkaz prací na den nebyl nalezen",
+      "cannot_sign_daywork_in_status_status": "Výkaz prací na den ve stavu {status} nelze podepsat",
+      "cannot_transition_daywork_from_status_to": "Výkaz prací na den nelze přepnout z {status} do {to_status}",
+      "daywork_line_not_found": "Položka výkazu prací na den nebyla nalezena",
+      "disruption_claim_not_found": "Nárok na narušení prací nebyl nalezen",
+      "cannot_transition_disruption_claim_from_status": "Nárok na narušení prací nelze přepnout z {status} do {to_status}",
+      "eot_claim_not_found": "Žádost o prodloužení lhůty nebyla nalezena",
+      "cannot_transition_eot_claim_from_status": "Žádost o prodloužení lhůty nelze přepnout z {status} do {to_status}",
+      "final_account_already_exists_for_this": "Závěrečné vyúčtování pro tento projekt již existuje",
+      "the_final_account_is_closed_and": "Závěrečné vyúčtování je uzavřeno a zůstává na částce, na které bylo uzavřeno.",
+      "cannot_close_final_account_from_status": "Závěrečné vyúčtování nelze uzavřít ze stavu {status}",
+      "the_amount_being_approved_differs_from": "Schvalovaná částka se liší od odeslaného stavu cen, proto schválení vyžaduje odůvodnění. Odešlete agreed_variance_note s popisem, co bylo vyjednáno.",
+      "contracts_module_unavailable": "Položky rozpočtu smluv nelze načíst: modul smluv není nainstalován.",
+      "key_does_not_belong_to_this": "{field} nepatří do tohoto projektu.",
+      "status_cannot_be_changed_by_editing": "Stav nelze změnit úpravou; použijte akci zahájit, dokončit nebo zneplatnit.",
+      "a_reason_is_required_to_void": "Pro zneplatnění změnového příkazu je vyžadováno odůvodnění.",
+      "failed_to_mirror_variation_order_into": "Změnový příkaz se nepodařilo zrcadlit do modulu změnových objednávek; povýšení bylo vráceno zpět.",
+      "this_variation_order_already_has_a": "Tento změnový příkaz již má propojenou změnovou objednávku.",
+      "failed_to_create_linked_change_order": "Propojenou změnovou objednávku se nepodařilo založit; operace byla vrácena zpět.",
+      "a_final_account_is_closed_through": "Závěrečné vyúčtování se uzavírá akcí uzavřít, nikoli úpravou jeho stavu.",
+      "cannot_move_a_final_account_from": "Závěrečné vyúčtování nelze přesunout z {status} do {target}. Povoleno: {detail}.",
+      "the_variation_request_belongs_to_another": "Požadavek na změnu patří do jiného projektu.",
+      "a_new_variation_order_starts_as": "Nový změnový příkaz začíná jako vydaný; použijte akci zahájit, dokončit nebo zneplatnit."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "Slevová dohoda nebyla nalezena",
     "discount_basis": "Zadejte buď procento slevy, nebo pevnou čistou cenu (pevná čistá cena vyžaduje položku)",
     "attachment_not_found": "Příloha nebyla nalezena",
-    "price_missing": "Pro řádek \"{line}\" není platná cena: zadejte jednotkovou cenu nebo importujte ceník dodavatele"
+    "price_missing": "Pro řádek \"{line}\" není platná cena: zadejte jednotkovou cenu nebo importujte ceník dodavatele",
+    "category_code_exists": "Kategorie s kódem {code} již existuje",
+    "warehouse_code_exists": "Sklad s kódem {code} již existuje",
+    "price_list_item_twice": "Položka se v ceníku vyskytuje vícekrát"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Úkol {ref} \"{name}\": druhá vazba od předchůdce {predecessor} je vynechána, pro dvojici zůstává jedna vazba.",
       "self_link": "Úkol {ref} „{name}“ je propojen sám se sebou, vazba se přeskočí.",
       "unknown_link_type": "Úkol {ref} „{name}“: typ vazby {type} je neznámý a čte se jako konec-začátek.",
-      "suggestion": "Zkontrolujte logické vazby ve zdrojovém harmonogramu."
+      "suggestion": "Zkontrolujte logické vazby ve zdrojovém harmonogramu.",
+      "dangling_assignment": "Úkol {ref}: přiřazení odkazuje na zdroj {resource} nebo na úkol, který v souboru není; přeskakuje se."
     },
     "values_in_range": {
       "percent_out_of_range": "Úkol {ref} „{name}“: {value} % dokončení je mimo rozsah 0-100 a je omezeno.",
       "outline_gap": "Úkol {ref} „{name}“ přeskakuje úroveň osnovy ({level}); je zařazen pod nejbližší souhrnný úkol nad ním.",
-      "suggestion": "Zkontrolujte % dokončení a odsazení ve zdrojovém harmonogramu."
+      "suggestion": "Zkontrolujte % dokončení a odsazení ve zdrojovém harmonogramu.",
+      "unnamed_task": "Úkol {ref} nemá název; importuje se jako „{name}“, aby jeho podúkoly a vazby zůstaly na místě.",
+      "unnamed_resource": "Zdroj {ref} nemá název; importuje se jako „{name}“."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Kalendář {calendar} nemá žádný pracovní den.",
@@ -3156,5 +3252,138 @@
       "fail": "Kontejner {name} má kód původce {originator}, ale patří organizaci {org_code}.",
       "suggestion": "Nastavte pole původce na kód vlastnící organizace nebo přesuňte kontejner k správné organizaci."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "Asistent AI není k dispozici: na tomto serveru ERP není nastaven žádný klíč AI. Požádejte správce ERP o jeho přidání, nebo zadejte vlastní klíč v Nastavení > AI.",
+    "rate_limited": "V krátké době jste odeslali příliš mnoho požadavků na AI. Počkejte asi minutu a zkuste to znovu.",
+    "provider_limit": "Služba AI prozatím dosáhla limitu využití. Zkuste to znovu za několik minut; pokud se to opakuje, informujte správce ERP.",
+    "key_refused": "Poskytovatel AI odmítl klíč API uložený ve vašem nastavení. Otevřete Nastavení > AI a zkontrolujte klíč."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Faktura neobsahuje řádek TVA",
+      "suggestion": "Přidejte TVA jako samostatný řádek za mezisoučet, 18 % pro stavební práce"
+    },
+    "tva_rate_known": {
+      "fail": "Řádek TVA účtuje {percent} %, což není ani základní sazba 18 %, ani snížená sazba 10 %",
+      "suggestion": "Nastavte řádek TVA na 18 % nebo na 10 %, kde Code general des impots snížení sazby povoluje"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: částka {amount} má desetinnou část, ale frank CFA nemá nižší jednotku",
+      "suggestion": "Zaokrouhlete částku na celé franky"
+    },
+    "dqe_item_numbering": {
+      "fail": "Položka {ordinal} není číslována ve tvaru kapitola.položka (např. 1.1 nebo 2.3.1)",
+      "suggestion": "Číslujte každý oceněný řádek kapitolou a položkou, jak ceny uvádí DQE, například 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Položka {ordinal} je oceněna kalkulací zdrojů, ale žádný řádek zdroje ji neoceňuje",
+      "suggestion": "Přidejte řádky práce, techniky nebo materiálu, nebo položku přepněte na jednotkovou cenu"
+    },
+    "unit_price_has_rate": {
+      "fail": "Položka {ordinal} je oceněna jednotkovou cenou, ale sazba je nulová",
+      "suggestion": "Zadejte nabídkovou jednotkovou cenu, nebo položku přepněte na kalkulaci zdrojů"
+    },
+    "mode_known": {
+      "fail": "Položka {ordinal} má režim ocenění, který rozpočet nezná",
+      "suggestion": "Nastavte režim ocenění na jednotkovou cenu nebo kalkulaci zdrojů"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Položka {ordinal}: nabídková jednotková cena se liší od uložené kalkulace zdrojů",
+      "suggestion": "Před použitím porovnejte nabídku s vlastní kalkulací, nebo se vraťte ke kalkulaci"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Šablona profese {template} nemá žádné oddíly",
+      "suggestion": "Přidejte do šablony alespoň jeden oddíl"
+    },
+    "section_described": {
+      "fail": "Šablona profese {template}: oddíl {ordinal} nemá popis",
+      "suggestion": "Každému oddílu přidejte popis"
+    },
+    "ordinal_unique": {
+      "fail": "Šablona profese {template}: pořadové číslo {ordinal} je použito dvakrát",
+      "suggestion": "Očíslujte oddíly tak, aby se žádné číslo neopakovalo"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Rozvržení nemá název",
+      "suggestion": "Pojmenujte rozvržení, aby ho firma našla"
+    },
+    "has_columns": {
+      "fail": "Rozvržení nemá žádné sloupce",
+      "suggestion": "Přidejte alespoň jeden vlastní sloupec, nebo rozvržení neukládejte"
+    },
+    "column_name_unique": {
+      "fail": "Sloupec {column} je v rozvržení dvakrát",
+      "suggestion": "Přejmenujte nebo odstraňte duplicitní sloupec"
+    },
+    "column_name_not_reserved": {
+      "fail": "Sloupec {column} používá název, který už rozpočet má",
+      "suggestion": "Zvolte jiný název sloupce"
+    },
+    "column_type_known": {
+      "fail": "Sloupec {column} má typ, který rozpočet nezná",
+      "suggestion": "Použijte text, číslo, datum, výběr nebo vypočítanou hodnotu"
+    },
+    "calculated_has_formula": {
+      "fail": "Vypočítaný sloupec {column} nemá vzorec",
+      "suggestion": "Zadejte vzorec, nebo změňte typ sloupce"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Položka {ordinal}: koeficient množství {factor} je mimo rozsah 0 až 10",
+      "suggestion": "Zadejte koeficient větší než 0 a nejvýše 10"
+    },
+    "no_reason": {
+      "fail": "Položka {ordinal}: koeficient množství {factor} nemá zdůvodnění",
+      "suggestion": "Doplňte poznámku s důvodem: prořez, nakypření, přesahy nebo nadvýlom"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Čerpáno {drawn}, což je více než rezervovaná částka {held}.",
+      "suggestion": "Zvyšte rezervovanou částku, pokud rozsah skutečně narostl, nebo přeneste převis do jiné rezervy či na vícepráce."
+    },
+    "release_exceeds_drawn": {
+      "fail": "Vráceno bylo více, než bylo čerpáno: celkem čerpáno {drawn}.",
+      "suggestion": "Odeberte vrácení, nebo nejprve zadejte čerpání, které vrací."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Časová položka {label} je oceněna nulou: potřebuje sazbu za období i počet období.",
+      "suggestion": "Zadejte sazbu a počet období, nebo položku smažte, pokud není potřeba."
+    },
+    "fixed_ignores_rate": {
+      "fail": "Položka {label} je paušální částka, proto se její sazba a období nepočítají.",
+      "suggestion": "Změňte ji na časovou položku, nebo vymažte sazbu a období."
+    },
+    "time_ignores_fixed": {
+      "fail": "Položka {label} je časová, proto se její paušální částka {amount} nepočítá.",
+      "suggestion": "Změňte ji na paušální částku, nebo vymažte paušální částku."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "Řada již má hodnotu pro {period}.",
+      "suggestion": "Upravte stávající hodnotu pro tento měsíc místo přidání druhé."
+    },
+    "period_gap": {
+      "fail": "V řadě chybí hodnota pro {periods}; valorizaci k těmto měsícům nebo od nich nelze vypočítat.",
+      "suggestion": "Doplňte zveřejněnou hodnotu indexu pro každý chybějící měsíc."
+    },
+    "factor_jump": {
+      "fail": "Index se mění z {previous} v {previous_period} na {factor} v {period}, tedy o {change} %.",
+      "suggestion": "Ověřte hodnotu podle zveřejněného indexu; obvyklou příčinou je posunutá desetinná čárka."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "Tento úvěrový rámec již existuje"
   }
 }

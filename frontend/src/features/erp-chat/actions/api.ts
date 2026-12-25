@@ -71,8 +71,18 @@ export async function patchChatAction(id: string, payload: Record<string, unknow
  * Write the change. Returns the action in status `applied`, or in status
  * `failed` (still HTTP 200) when the domain write itself failed.
  */
-export async function applyChatAction(id: string): Promise<ChatAction> {
-  return normalizeChatAction(await apiPost<ChatAction>(`/v1/erp_chat/actions/${encodeURIComponent(id)}/apply/`));
+const applyInFlight = new Map<string, Promise<ChatAction>>();
+
+export function applyChatAction(id: string): Promise<ChatAction> {
+  // A second click while the first apply is on the wire joins it instead of
+  // sending a second request.
+  const pending = applyInFlight.get(id);
+  if (pending) return pending;
+  const request = apiPost<ChatAction>(`/v1/erp_chat/actions/${encodeURIComponent(id)}/apply/`)
+    .then(normalizeChatAction)
+    .finally(() => applyInFlight.delete(id));
+  applyInFlight.set(id, request);
+  return request;
 }
 
 /** Decline a proposal. Nothing is written to the project. */
@@ -87,12 +97,22 @@ export async function rejectChatAction(id: string, note?: string): Promise<ChatA
  * (a locked bill, a changed record) with the reason.
  */
 export async function applyChatActionsBatch(ids: string[]): Promise<ChatActionBatchResponse> {
-  const raw = await apiPost<{ items?: unknown[]; errors?: unknown[] }>(`/v1/erp_chat/actions/apply-batch/`, { ids });
-  const items = Array.isArray(raw?.items)
-    ? raw.items.filter(isChatAction).map((a) => normalizeChatAction(a))
-    : [];
+  const raw = await apiPost<unknown>(`/v1/erp_chat/actions/apply-batch/`, { ids });
+  return normalizeBatchResponse(raw);
+}
+
+/** Decline several proposals with one shared optional note; same response shape as apply-batch. */
+export async function rejectChatActionsBatch(ids: string[], note?: string): Promise<ChatActionBatchResponse> {
+  const trimmed = note?.trim();
+  const raw = await apiPost<unknown>(`/v1/erp_chat/actions/reject-batch/`, trimmed ? { ids, note: trimmed } : { ids });
+  return normalizeBatchResponse(raw);
+}
+
+function normalizeBatchResponse(rawIn: unknown): ChatActionBatchResponse {
+  const raw = (rawIn ?? {}) as { items?: unknown[]; errors?: unknown[] };
+  const items = Array.isArray(raw.items) ? raw.items.filter(isChatAction).map((a) => normalizeChatAction(a)) : [];
   const errors: ChatActionBatchError[] = [];
-  for (const e of Array.isArray(raw?.errors) ? raw.errors : []) {
+  for (const e of Array.isArray(raw.errors) ? raw.errors : []) {
     if (typeof e !== 'object' || e === null) continue;
     const r = e as Record<string, unknown>;
     if (typeof r.id !== 'string') continue;

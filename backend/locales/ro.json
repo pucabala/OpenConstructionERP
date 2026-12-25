@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Tabelul {table} are rând de antet.",
   "document_tables.rules.header_fail": "Tabelul {table} nu are rând de antet; coloanele sale sunt numerotate.",
   "costs.catalog_name_unavailable": "Acest nume nu poate fi folosit pentru un catalog nou. Alegeți alt nume.",
+  "costs.region_outside_catalog": "Regiunea unui articol dintr-un catalog trebuie să fie regiunea catalogului însuși.",
+  "takeoff.proposal_not_accepted": "Acceptați această măsurătoare sugerată înainte de a o introduce într-un deviz.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Estimare de costuri în construcții open-source"
@@ -187,7 +189,25 @@
         "empty": "Cele două devize sunt identice.",
         "total": "Total"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Niveluri ofertă: defalcarea costurilor pe nivel",
+      "title_positions": "Niveluri ofertă pe poziții",
+      "tier_low": "Nivel scăzut",
+      "tier_mid": "Nivel mediu",
+      "tier_high": "Nivel ridicat",
+      "cat_material_main": "Materiale principale",
+      "cat_material_auxiliary": "Materiale auxiliare",
+      "cat_labour": "Manoperă",
+      "cat_equipment": "Utilaje",
+      "cat_subcontract": "Subcontractare",
+      "cat_site_costs": "Cheltuieli de șantier",
+      "cat_markups": "Adaosuri și taxe",
+      "cat_other": "Altele și nealocate",
+      "col_category": "Categorie de cost",
+      "empty": "Nu există poziții evaluate în aceste devize."
+    },
+    "markup_negative_percentage": "Un procent negativ este permis doar pe o linie de ajustare a ofertei (ofertă sub lista de prețuri)."
   },
   "costs": {
     "title": "Bază de date costuri",
@@ -408,7 +428,11 @@
     "committed": "Angajat",
     "actual": "Real",
     "forecast": "Prognoză",
-    "variance": "Variație"
+    "variance": "Variație",
+    "errors": {
+      "payment_settles_nothing": "Această plată nu ar achita nimic: factura nu mai are nimic de plată sau suma și reținerea sunt ambele zero.",
+      "claim_not_found": "Situația de lucrări nu a fost găsită"
+    }
   },
   "procurement": {
     "title": "Achiziții",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Subcontractor",
       "type_kickoff": "Demarare",
       "type_closeout": "Recepție",
-      "type_commercial": "Comercial"
+      "type_commercial": "Comercial",
+      "meeting_status": "Stare:",
+      "col_name": "Nume",
+      "col_company": "Firmă",
+      "attendee_present": "Prezent",
+      "attendee_absent": "Absent",
+      "attendee_excused": "Motivat",
+      "meeting_status_draft": "Ciornă",
+      "meeting_status_scheduled": "Programată",
+      "meeting_status_in_progress": "În desfășurare",
+      "meeting_status_completed": "Finalizată",
+      "meeting_status_cancelled": "Anulată"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Observații",
         "sig_issued": "Emis de",
         "sig_received": "Primit de",
-        "register_filename": "registru-transmitere-documente"
+        "register_filename": "registru-transmitere-documente",
+        "item_document": "Document",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Nr. licență",
         "offer_subtotal": "Subtotal {name}",
         "offer_net_total": "Total net",
+        "offer_rounding": "Rotunjire",
         "offer_tax_on": "{label} {rate}% din {base}",
+        "offer_inclusions": "Include",
         "offer_exclusions": "Excluderi",
         "offer_assumptions": "Ipoteze",
         "offer_preliminaries": "Lucrări pregătitoare",
@@ -1438,6 +1477,10 @@
         "offer_signing": "La semnare",
         "offer_completion": "La finalizare",
         "offer_days_after": "{days} zile după {event}",
+        "offer_on_acceptance": "La recepția lucrărilor",
+        "offer_days_after_acceptance": "{days} zile după recepția lucrărilor",
+        "offer_on_activity": "După activitatea asociată",
+        "offer_days_after_activity": "{days} zile după activitatea asociată",
         "ai_generated": "Generat de AI",
         "drawing": "Desen",
         "cost_estimate": "DEVIZ ESTIMATIV",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} inclus în prețuri",
         "client": "Client",
         "client_address": "Adresa clientului",
+        "client_tax_id": "Cod fiscal client",
         "project_number": "Număr proiect",
         "payment_terms": "Condiții de plată"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Acest PDF conține o factură electronică EN 16931 încorporată (Factur-X / ZUGFeRD). XML-ul încorporat este documentul oficial.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "FACTURĂ DE STORNARE",
+        "vat_group": "TVA {category} {rate}% la {basis}",
+        "vat_exemption": "Motivul scutirii de TVA: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Niciuna"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Cerere și certificat de plată",
+        "doc_title": "Cerere de plată (ordinea rândurilor G702/G703)",
+        "notice": "Numerotat în ordinea rândurilor G702/G703. Nu este un formular AIA publicat.",
+        "contractor_statement": "Antreprenorul confirmă că această cerere arată lucrările executate și materialele depozitate la sfârșitul perioadei de mai sus, evaluate la prețurile contractului, că subcontractorii și furnizorii și-au primit partea din plățile anterioare și solicită plata rândului 8.",
+        "certifier_statement": "Certificatorul a verificat această cerere față de progresul de pe șantier și evidențele furnizate și recomandă plata sumei certificate. Semnătura nu schimbă niciun drept sau obligație din contract.",
+        "signature": "Semnătura",
+        "name_and_title": "Nume și funcție",
+        "date": "Data",
+        "notary_state": "Stat / comitat",
+        "notary_sworn": "Jurat în fața mea la",
+        "notary_public": "Notar public",
+        "notary_commission": "Mandatul expiră",
+        "change_previous": "Aprobat în perioadele anterioare",
+        "change_this_period": "Aprobat în această perioadă",
+        "change_later": "Aprobat după sfârșitul perioadei",
+        "change_undated": "Fără dată de aprobare înregistrată",
+        "project": "Proiect",
+        "project_address": "Adresa proiectului",
+        "owner": "Beneficiar",
+        "contractor": "Antreprenor",
+        "architect": "Arhitect / inginer",
+        "contract": "Contract",
+        "application_no": "Cererea nr.",
+        "application_date": "Data cererii",
+        "period_from": "Perioada de la",
+        "period_to": "Perioada până la",
+        "contract_date": "Data contractului",
+        "currency": "Moneda",
+        "line_1": "1. Suma inițială a contractului",
+        "line_2": "2. Modificare netă prin ordine de modificare",
+        "line_3": "3. Suma contractului până azi (1 + 2)",
+        "line_4": "4. Total executat și depozitat până azi",
+        "line_5": "5. Rețineri",
+        "line_5a": "a. din lucrările executate",
+        "line_5b": "b. din materialele depozitate",
+        "line_6": "6. Total câștigat minus rețineri (4 - 5)",
+        "line_7": "7. Minus certificatele de plată anterioare",
+        "line_8": "8. Plata curentă datorată",
+        "line_9": "9. Rest de executat inclusiv rețineri",
+        "change_orders": "Ordine de modificare",
+        "additions": "Adaosuri",
+        "deductions": "Deduceri",
+        "totals": "Totaluri",
+        "net_change_line2": "Modificare netă (rândul 2)",
+        "net_change": "Modificare netă",
+        "schedule_note": "Devizul însumează {total}, adică {difference} față de rândul 3.",
+        "certification": "Certificare",
+        "notary": "Notar",
+        "certified_by": "Certificat de",
+        "certified_on": "Certificat la",
+        "architect_certified": "Certificat de arhitect",
+        "owner_certified": "Certificat de beneficiar",
+        "amount_certified": "Suma certificată",
+        "continuation_sheet": "Foaie de continuare",
+        "col_item": "Poz.",
+        "col_description": "Descrierea lucrării",
+        "col_scheduled": "Valoare programată",
+        "col_previous": "Din anterioare",
+        "col_this_period": "Această perioadă",
+        "col_stored": "Depozitat",
+        "col_total_completed": "Total executat",
+        "col_balance": "Rest de executat",
+        "col_retainage": "Rețineri",
+        "col_retainage_work": "I, din lucrările executate",
+        "col_retainage_stored": "I, din materialele depozitate",
+        "grand_total": "Total general",
+        "schedule_less_line3": "Deviz minus rândul 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Pachet de predare",
+        "default_title": "Predare digitală și pachet de predare",
+        "default_project": "Proiect",
+        "project_type": "Tip proiect",
+        "built": "Generat",
+        "banner_ready": "GATA - {pct}% finalizat - toate elementele obligatorii verificate",
+        "banner_open": "{pct}% finalizat - {missing} element(e) obligatoriu/obligatorii rămas/rămase",
+        "required_items": "Elemente obligatorii",
+        "delivered": "Livrate",
+        "checklist": "Listă de verificare",
+        "col_item": "Element",
+        "col_status": "Stare",
+        "col_evidence": "Dovadă",
+        "col_verified": "Verificat",
+        "outstanding": "Elemente obligatorii rămase",
+        "name_punch": "Remedierea defectelor",
+        "title_punch": "Dovada remedierii defectelor",
+        "name_inspection": "Certificate de inspecție finală",
+        "title_inspection": "Certificate de inspecție finală",
+        "name_commissioning": "Certificate de punere în funcțiune",
+        "title_commissioning": "Certificate de probe și punere în funcțiune"
+      },
+      "labels": {
+        "status": {
+          "empty": "Gol",
+          "bound": "Asociat",
+          "verified": "Verificat"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Evaluarea variantelor",
+        "sheet_trade": "Pe meserii",
+        "title_appraisal": "Evaluarea variantelor de proiect - {name}",
+        "file_prefix": "Evaluarea variantelor de proiect",
+        "file_fallback": "evaluare",
+        "meta_matrix": "Moneda de comparație: {ccy}    Bază: {baseline}    Variante: {count}    Generat: {generated}",
+        "section_options": "Variante",
+        "h_no": "Nr.",
+        "h_option": "Variantă",
+        "h_direct": "Cost direct",
+        "h_markups": "Majorări",
+        "h_total": "Total general",
+        "h_delta": "Diferență față de bază",
+        "h_delta_pct": "Diferență %",
+        "h_cost_m2": "Cost pe m2",
+        "h_gfa": "Suprafață desfășurată (m2)",
+        "h_duration": "Durată (zile)",
+        "h_finish": "Finalizare",
+        "h_delta_days": "Diferență în zile față de bază",
+        "h_carbon": "Carbon încorporat A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Carbon pe m2 (kgCO2e/m2)",
+        "h_elements": "Elemente",
+        "h_positions": "Poziții",
+        "h_validation": "Validare",
+        "h_note": "Notă",
+        "role_baseline": "Bază",
+        "role_recommended": "Recomandată",
+        "role_linked": "Deviz asociat",
+        "no_options": "Încă nu există variante în acest set.",
+        "section_recommendation": "Recomandare",
+        "recommended_option": "Varianta recomandată",
+        "none": "Niciuna",
+        "confidence": "Încredere (0-1)",
+        "basis": "Temei",
+        "fairness_heading": "Verificare de echitate: {status}",
+        "h_severity": "Gravitate",
+        "h_check": "Verificare",
+        "fairness_ok": "OK",
+        "fairness_none": "Nu s-au ridicat obiecții de echitate.",
+        "title_trade": "Cost pe meserii - {name}",
+        "meta_trade": "Moneda de comparație: {ccy}    Meserii: {count}    Generat: {generated}",
+        "section_trade": "Cost pe meserii (o coloană pe variantă)",
+        "h_trade": "Meserie",
+        "h_classification": "Clasificare",
+        "h_base_qty": "Cantitate de bază",
+        "h_base_unit": "Unitate de bază",
+        "total": "TOTAL",
+        "no_trade_rows": "Încă nu există poziții evaluate în nicio variantă.",
+        "unclassified": "Neclasificat",
+        "reason.lowestCostPerM2": "Cel mai mic cost pe m2 dintre variantele evaluate.",
+        "reason.lowestTotal": "Cel mai mic total general dintre variantele evaluate.",
+        "reason.onlyOption": "Singura variantă evaluată din set.",
+        "reason.none": "Nicio variantă nu a putut fi evaluată, deci încă nu se recomandă nimic.",
+        "fairness.singleOption": "În set există o singură variantă, deci nu există cu ce compara.",
+        "fairness.noBaseline": "Nu s-a ales nicio variantă de bază, deci diferențele nu sunt afișate.",
+        "fairness.unpricedOptions": "{count} variantă/variante nu sunt încă evaluate și se consideră zero.",
+        "fairness.mixedCurrencyOption": "{count} variantă/variante amestecă monede în propriul deviz; fiecare total a fost convertit în moneda de comparație înainte de însumare, niciodată amestecat.",
+        "fairness.comparisonCurrencyUnavailable": "Moneda de comparație cerută {requested} nu a putut fi aplicată; sumele sunt afișate în {used}.",
+        "fairness.missingGfa": "Cel puțin o variantă evaluată nu are suprafață desfășurată, deci costul ei pe m2 nu este relevant.",
+        "fairness.mixedGfa": "Variantele folosesc suprafețe desfășurate diferite, deci citiți costul pe m2 cu atenție.",
+        "fairness.validationPending": "Nicio variantă nu a fost încă validată.",
+        "fairness.partialProgramme": "{answered} din {total} variante leagă un grafic, deci coloana de durată nu ordonează întregul set.",
+        "fairness.partialCarbon": "{answered} din {total} variante leagă un inventar de carbon, deci coloana de carbon nu ordonează întregul set."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Avertismente",
+          "error": "Necesită atenție",
+          "pending": "În așteptare"
+        },
+        "severity": {
+          "error": "Eroare",
+          "warning": "Avertisment",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Meserie",
+          "none": "Neclasificat"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Transmitere {number}",
+        "heading": "FOAIE DE ÎNSOȚIRE A TRANSMITERII",
+        "number": "Număr",
+        "subject": "Subiect",
+        "reason": "Motiv",
+        "sent_at": "Trimis la",
+        "status": "Stare",
+        "notes": "Note",
+        "items": "Elemente",
+        "recipients": "Destinatari",
+        "no_items": "Fără elemente.",
+        "no_recipients": "Fără destinatari.",
+        "col_kind": "Tip",
+        "col_name": "Nume",
+        "col_version": "Versiune",
+        "col_email": "E-mail",
+        "col_role": "Rol",
+        "generated_by": "Generat de OpenConstructionERP - Transmiteri de fișiere."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Generat {timestamp}",
+        "no_data": "(fără date)",
+        "no_rows": "(fără rânduri)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Butonul de mai jos deschide lista de cantități. Introduceți online prețurile unitare, salvați o ciornă oricând doriți și depuneți oferta înainte de termen. Nu este nevoie de cont.",
       "link_personal": "Acest link este personal pentru firma dumneavoastră. Vă rugăm să nu îl transmiteți mai departe.",
       "cta": "Deschide lista și introdu prețurile",
-      "no_link": "Vă rugăm să consultați detaliile pachetului și să ne transmiteți oferta înainte de termenul de mai sus."
+      "no_link": "Vă rugăm să consultați detaliile pachetului și să ne transmiteți oferta înainte de termenul de mai sus.",
+      "reminder": "Vă reamintim că termenul de depunere a ofertelor se apropie, iar oferta dumneavoastră nu a fost încă primită."
     },
     "notification_email": {
       "greeting": "Bună ziua, {name},",
@@ -2566,6 +2832,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Cheia API pentru AI este invalidă sau a expirat. Deschideți Setări > AI și actualizați cheia.",
       "model_outdated": "Numele modelului AI este învechit sau indisponibil. Deschideți Setări > AI și introduceți un nume de model valid pentru furnizorul dvs.",
       "not_configured": "AI nu este configurat. Configurați un furnizor AI în Setări."
     }
@@ -2907,6 +3174,7 @@
       "row": {
         "envelope": "Buget anual",
         "demand": "Cerere",
+        "restricted_demand": "din care în proiecte pe care nu le puteți deschide",
         "gap": "Diferență"
       }
     }
@@ -2941,5 +3209,71 @@
     "unassigned": "Problema '{title}' este deschisă fără persoană alocată",
     "stale": "Problema '{title}' a fost ridicată la {raised}; revizia curentă este {current}",
     "urgent_no_due": "Problema urgentă '{title}' nu are termen"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Acest lead a fost deja convertit.",
+    "portal_document_no_access": "Nu aveți acces la acest document.",
+    "portal_document_file_missing": "Acest fișier nu mai există.",
+    "portal_document_file_gone": "Acest fișier nu mai este stocat pe server.",
+    "crm_stage_not_found": "Etapa din pipeline nu a fost găsită",
+    "crm_deal_created_closed": "O oportunitate se creează deschisă. Folosiți Câștigată sau Pierdută pentru a o închide.",
+    "crm_closing_stage": "O oportunitate deschisă nu poate fi într-o etapă câștigată sau pierdută. Folosiți Câștigată sau Pierdută.",
+    "portal_user_suspended": "Acest utilizator al portalului este suspendat. Reactivați-l mai întâi.",
+    "portal_document_not_found": "Documentul nu a fost găsit",
+    "portal_handover_item_not_found": "Elementul de predare nu a fost găsit",
+    "po_number_locked": "Comanda {number} are starea {status}; numărul ei poate fi schimbat doar cât timp este ciornă.",
+    "po_number_taken": "Numărul de comandă '{number}' există deja în acest proiect.",
+    "po_invoice_already_created": "Factura {number} a fost deja creată din comanda de achiziție {po_number}. Deschideți-o în Finanțe în loc să o creați din nou.",
+    "position_not_found": "Poziția nu a fost găsită",
+    "trade_template_unknown": "Șablon de lucrare necunoscut",
+    "layout_not_found": "Layoutul nu a fost găsit",
+    "document_kind_unknown": "Tip de document necunoscut",
+    "chat_session_not_found": "Sesiunea de chat nu a fost găsită",
+    "chat_message_not_found": "Mesajul de chat nu a fost găsit",
+    "award_package_no_boq": "Pachetul nu are un BOQ asociat în care să fie scrise înapoi prețurile",
+    "award_package_status": "Un pachet cu statusul {status} nu poate fi atribuit",
+    "award_bid_status": "O ofertă cu statusul {status} nu poate fi atribuită",
+    "upload_lost": "Încărcarea s-a pierdut. Trimiteți din nou fișierul.",
+    "rfi_answer_via_respond": "Folosiți acțiunea Răspunde pentru a răspunde la o cerere de clarificare (RFI).",
+    "rfi_close_needs_response": "O cerere de clarificare (RFI) nu poate fi închisă fără un răspuns oficial.",
+    "rfi_close_bad_status": "O cerere de clarificare (RFI) cu starea '{status}' nu poate fi închisă.",
+    "ncr_close_via_action": "Închideți o neconformitate (NCR) cu acțiunea Închide, nu modificând starea.",
+    "submittal_submit_via_action": "Transmiteți un document cu acțiunea Trimite, nu modificând starea.",
+    "diary_already_exists": "Jurnalul de șantier al proiectului {project_id} din {diary_date} există deja.",
+    "punch_reopen_reason_required": "Indicați de ce acest element este redeschis.",
+    "bid_status_fixed_after_award": "Acest pachet de licitație are starea {status}, deci starea ofertei câștigătoare nu mai poate fi modificată.",
+    "bid_has_no_price": "Această ofertă nu conține niciun preț și nu poate fi atribuită.",
+    "change_order_link_other_project": "O comandă de achiziție sau un RFI asociat aparține altui proiect.",
+    "locale_unsupported": "Limba '{locale_code}' nu este disponibilă. Alegeți una dintre limbile oferite în Setări.",
+    "timezone_unknown": "Fusul orar '{zone}' este necunoscut. Folosiți un nume IANA, de exemplu Europe/Berlin.",
+    "duplicate_record": "Această înregistrare există deja. Modificați valoarea care trebuie să fie unică sau editați înregistrarea existentă.",
+    "validation_rules_not_loaded": "Regulile de validare '{rule_set}' nu sunt încărcate în această instalare.",
+    "propdev_payment_on_cancelled_schedule": "Graficul de plăți este anulat, deci nu se pot înregistra plăți pentru ratele sale.",
+    "timesheet_changed_concurrently": "Această fișă de pontaj tocmai a fost modificată de altcineva. Reîncărcați-o pentru a vedea starea actuală.",
+    "document_revision_archived": "Acest document este arhivat. Documentele arhivate nu pot primi o revizie nouă.",
+    "attachment_too_large": "Atașamentul este prea mare (maximum {max_mb} MB).",
+    "transmittal_item_outside_project": "Un element al borderoului indică un document sau o revizie care nu se află în acest proiect.",
+    "permit_window_ended": "Perioada de lucru a acestui permis s-a încheiat. Emiteți un permis nou pentru lucrări.",
+    "permit_self_approval": "Un permis nu poate fi aprobat de persoana care l-a solicitat.",
+    "permit_jsa_other_project": "Analiza de securitate a lucrării asociată aparține altui proiect.",
+    "gaeb_file_type_unsupported": "Tip de fișier neacceptat. Încărcați un fișier GAEB XML (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Fișierul încărcat este gol.",
+    "ai_agents_project_halted": "Toți agenții sunt opriți în acest proiect. Nicio rulare nu poate porni.",
+    "ai_agents_run_already_applied": "Aceste propuneri au fost deja aplicate acestui antemăsurător. Reaplicarea lor ar dubla fiecare rând.",
+    "photo_too_large": "Fotografia este prea mare (max. {max_mb} MB). Micșorați imaginea sau încărcați-o la o rezoluție mai mică.",
+    "user_not_found": "Utilizatorul nu a fost găsit",
+    "form_template_archived": "Un șablon arhivat nu poate fi completat.",
+    "calibration_tenant_write_required": "Modificarea unei calibrări valabile la nivel de organizație necesită qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Codul de specificație '{code}' există deja",
+      "procured_no_delete": "O specificație comandată nu poate fi ștearsă",
+      "positions_not_in_project": "Unele poziții nu aparțin acestui proiect",
+      "already_candidate": "Acest articol este deja un candidat",
+      "reject_approved_candidate": "Aprobați alt candidat înainte de a-l respinge pe acesta",
+      "attachment_not_of_item": "Atașamentul nu aparține acestui articol",
+      "procure_needs_approval": "Doar o specificație aprobată poate fi marcată drept comandată"
+    }
   }
 }

@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "לטבלה {table} יש שורת כותרות.",
   "document_tables.rules.header_fail": "לטבלה {table} אין שורת כותרות; העמודות ממוספרות.",
   "costs.catalog_name_unavailable": "אי אפשר להשתמש בשם זה לקטלוג חדש. בחרו שם אחר.",
+  "costs.region_outside_catalog": "אזור הפריט בקטלוג חייב להיות אזור הקטלוג עצמו.",
+  "takeoff.proposal_not_accepted": "אשרו את המדידה המוצעת לפני הכנסתה לכתב כמויות.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "אומדן עלויות בנייה בקוד פתוח"
@@ -187,7 +189,25 @@
         "empty": "שני האומדנים זהים.",
         "total": "סה\"כ"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "רמות הצעת מחיר: פילוח עלויות לפי רמה",
+      "title_positions": "רמות הצעת מחיר לפי סעיף",
+      "tier_low": "רמה נמוכה",
+      "tier_mid": "רמה בינונית",
+      "tier_high": "רמה גבוהה",
+      "cat_material_main": "חומרים עיקריים",
+      "cat_material_auxiliary": "חומרי עזר",
+      "cat_labour": "עבודה",
+      "cat_equipment": "ציוד",
+      "cat_subcontract": "קבלני משנה",
+      "cat_site_costs": "עלויות אתר",
+      "cat_markups": "תוספות ומיסים",
+      "cat_other": "אחר ולא מוקצה",
+      "col_category": "קטגוריית עלות",
+      "empty": "אין סעיפים מתומחרים באומדנים אלה."
+    },
+    "markup_negative_percentage": "אחוז שלילי מותר רק בשורת התאמת הצעה (הצעה מתחת למחירון)."
   },
   "costs": {
     "title": "מאגר עלות",
@@ -408,7 +428,11 @@
     "committed": "מחויב",
     "actual": "בפועל",
     "forecast": "תחזית",
-    "variance": "סטייה"
+    "variance": "סטייה",
+    "errors": {
+      "payment_settles_nothing": "תשלום זה לא יסלק דבר: לא נותרה בחשבונית יתרה פתוחה, או שהסכום והניכוי שניהם אפס.",
+      "claim_not_found": "חשבון חלקי לא נמצא"
+    }
   },
   "procurement": {
     "title": "רכש",
@@ -510,7 +534,18 @@
       "type_subcontractor": "קבלן משנה",
       "type_kickoff": "פתיחה",
       "type_closeout": "סגירה",
-      "type_commercial": "מסחרי"
+      "type_commercial": "מסחרי",
+      "meeting_status": "סטטוס:",
+      "col_name": "שם",
+      "col_company": "חברה",
+      "attendee_present": "נוכח",
+      "attendee_absent": "נעדר",
+      "attendee_excused": "נעדר באישור",
+      "meeting_status_draft": "טיוטה",
+      "meeting_status_scheduled": "מתוזמן",
+      "meeting_status_in_progress": "בתהליך",
+      "meeting_status_completed": "הושלם",
+      "meeting_status_cancelled": "בוטל"
     }
   },
   "inspections": {
@@ -1163,7 +1198,9 @@
         "item_notes": "הערות",
         "sig_issued": "הנפקה",
         "sig_received": "קבלה",
-        "register_filename": "reshimat-te-udot-mishlo-ach"
+        "register_filename": "reshimat-te-udot-mishlo-ach",
+        "item_document": "מסמך",
+        "item_revision": "מהדורה"
       },
       "labels": {
         "status": {
@@ -1434,7 +1471,9 @@
         "offer_licence": "מס' רישיון",
         "offer_subtotal": "סכום ביניים {name}",
         "offer_net_total": "סה\"כ נטו",
+        "offer_rounding": "עיגול",
         "offer_tax_on": "{label} {rate}% על {base}",
+        "offer_inclusions": "כולל",
         "offer_exclusions": "החרגות",
         "offer_assumptions": "הנחות יסוד",
         "offer_preliminaries": "עבודות הכנה",
@@ -1445,6 +1484,10 @@
         "offer_signing": "בחתימה",
         "offer_completion": "בסיום",
         "offer_days_after": "{days} ימים לאחר {event}",
+        "offer_on_acceptance": "עם קבלת העבודות",
+        "offer_days_after_acceptance": "{days} ימים לאחר קבלת העבודות",
+        "offer_on_activity": "לאחר הפעילות המקושרת",
+        "offer_days_after_activity": "{days} ימים לאחר הפעילות המקושרת",
         "ai_generated": "נוצר בבינה מלאכותית",
         "drawing": "שרטוט",
         "cost_estimate": "אומדן עלויות",
@@ -1487,6 +1530,7 @@
         "tax_included_in_prices": "{tax} כלול במחירים",
         "client": "לקוח",
         "client_address": "כתובת הלקוח",
+        "client_tax_id": "מספר עוסק של הלקוח",
         "project_number": "מספר פרויקט",
         "payment_terms": "תנאי תשלום"
       }
@@ -1519,7 +1563,10 @@
         "footer": "קובץ PDF זה כולל חשבונית אלקטרונית לפי EN 16931 (Factur-X / ZUGFeRD). קובץ ה-XML המוטמע הוא המסמך המחייב.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "חשבונית זיכוי",
+        "vat_group": "מע\"מ {category} {rate}% על {basis}",
+        "vat_exemption": "סיבת פטור ממע\"מ: {value}"
       }
     },
     "report": {
@@ -1823,6 +1870,224 @@
           "none": "ללא"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "בקשת תשלום ואישור תשלום",
+        "doc_title": "בקשת תשלום (סדר שורות G702/G703)",
+        "notice": "ממוספר לפי סדר השורות G702/G703. זהו אינו טופס AIA שפורסם.",
+        "contractor_statement": "הקבלן מאשר כי בקשה זו מציגה את העבודה שבוצעה ואת החומרים שאוחסנו בסוף התקופה לעיל, במחירי החוזה, כי קבלני המשנה והספקים קיבלו את חלקם מהתשלומים הקודמים, ומבקש לשלם את שורה 8.",
+        "certifier_statement": "המאשר בדק בקשה זו מול ההתקדמות באתר והרישומים שהוגשו, וממליץ לשלם את הסכום המאושר. החתימה אינה משנה זכות או חובה לפי החוזה.",
+        "signature": "חתימה",
+        "name_and_title": "שם ותפקיד",
+        "date": "תאריך",
+        "notary_state": "מדינה / מחוז",
+        "notary_sworn": "הושבע בפניי ביום",
+        "notary_public": "נוטריון",
+        "notary_commission": "תוקף הסמכה עד",
+        "change_previous": "אושר בתקופות קודמות",
+        "change_this_period": "אושר בתקופה זו",
+        "change_later": "אושר לאחר סוף התקופה",
+        "change_undated": "ללא תאריך אישור רשום",
+        "project": "פרויקט",
+        "project_address": "כתובת הפרויקט",
+        "owner": "מזמין",
+        "contractor": "קבלן",
+        "architect": "אדריכל / מהנדס",
+        "contract": "חוזה",
+        "application_no": "מס' בקשה",
+        "application_date": "תאריך הבקשה",
+        "period_from": "תקופה מ-",
+        "period_to": "תקופה עד",
+        "contract_date": "תאריך החוזה",
+        "currency": "מטבע",
+        "line_1": "1. סכום החוזה המקורי",
+        "line_2": "2. שינוי נטו לפי הוראות שינוי",
+        "line_3": "3. סכום החוזה עד היום (1 + 2)",
+        "line_4": "4. סך שבוצע ואוחסן עד היום",
+        "line_5": "5. עיכבון",
+        "line_5a": "א. מעבודה שבוצעה",
+        "line_5b": "ב. מחומרים שאוחסנו",
+        "line_6": "6. סך הרווח בניכוי עיכבון (4 - 5)",
+        "line_7": "7. בניכוי אישורי תשלום קודמים",
+        "line_8": "8. התשלום הנוכחי לתשלום",
+        "line_9": "9. יתרה להשלמה כולל עיכבון",
+        "change_orders": "הוראות שינוי",
+        "additions": "תוספות",
+        "deductions": "ניכויים",
+        "totals": "סיכומים",
+        "net_change_line2": "שינוי נטו (שורה 2)",
+        "net_change": "שינוי נטו",
+        "schedule_note": "כתב הכמויות מסתכם ב-{total}, כלומר {difference} משורה 3.",
+        "certification": "אישור",
+        "notary": "נוטריון",
+        "certified_by": "אושר על ידי",
+        "certified_on": "אושר בתאריך",
+        "architect_certified": "אושר על ידי האדריכל",
+        "owner_certified": "אושר על ידי המזמין",
+        "amount_certified": "סכום מאושר",
+        "continuation_sheet": "דף המשך",
+        "col_item": "סעיף",
+        "col_description": "תיאור העבודה",
+        "col_scheduled": "ערך מתוכנן",
+        "col_previous": "מקודם",
+        "col_this_period": "תקופה זו",
+        "col_stored": "אוחסן",
+        "col_total_completed": "סך שבוצע",
+        "col_balance": "יתרה להשלמה",
+        "col_retainage": "עיכבון",
+        "col_retainage_work": "I, מעבודה שבוצעה",
+        "col_retainage_stored": "I, מחומרים שאוחסנו",
+        "grand_total": "סך הכול",
+        "schedule_less_line3": "כתב כמויות בניכוי שורה 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "חבילת מסירה",
+        "default_title": "מסירה דיגיטלית וחבילת מסירה",
+        "default_project": "פרויקט",
+        "project_type": "סוג פרויקט",
+        "built": "נוצר",
+        "banner_ready": "מוכן - הושלם {pct}% - כל הפריטים הנדרשים אומתו",
+        "banner_open": "הושלם {pct}% - פריטים נדרשים פתוחים: {missing}",
+        "required_items": "פריטים נדרשים",
+        "delivered": "נמסרו",
+        "checklist": "רשימת בדיקה",
+        "col_item": "פריט",
+        "col_status": "סטטוס",
+        "col_evidence": "ראיה",
+        "col_verified": "אומת",
+        "outstanding": "פריטים נדרשים פתוחים",
+        "name_punch": "תיקון ליקויים",
+        "title_punch": "ראיה לתיקון ליקויים",
+        "name_inspection": "תעודות בדיקה סופית",
+        "title_inspection": "תעודות בדיקה סופית",
+        "name_commissioning": "תעודות הרצה",
+        "title_commissioning": "תעודות בדיקות והרצה"
+      },
+      "labels": {
+        "status": {
+          "empty": "ריק",
+          "bound": "מקושר",
+          "verified": "אומת"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "הערכת חלופות",
+        "sheet_trade": "לפי מקצוע",
+        "title_appraisal": "הערכת חלופות תכנון - {name}",
+        "file_prefix": "הערכת חלופות תכנון",
+        "file_fallback": "haarachat",
+        "meta_matrix": "מטבע השוואה: {ccy}    בסיס: {baseline}    חלופות: {count}    נוצר: {generated}",
+        "section_options": "חלופות",
+        "h_no": "מס'",
+        "h_option": "חלופה",
+        "h_direct": "עלות ישירה",
+        "h_markups": "תוספות",
+        "h_total": "סכום כולל",
+        "h_delta": "הפרש מהבסיס",
+        "h_delta_pct": "הפרש %",
+        "h_cost_m2": "עלות למ\"ר",
+        "h_gfa": "שטח ברוטו (מ\"ר)",
+        "h_duration": "משך (ימים)",
+        "h_finish": "סיום",
+        "h_delta_days": "הפרש בימים מהבסיס",
+        "h_carbon": "פחמן מגולם A1-A5 (kgCO2e)",
+        "h_carbon_m2": "פחמן למ\"ר (kgCO2e/מ\"ר)",
+        "h_elements": "רכיבים",
+        "h_positions": "סעיפים",
+        "h_validation": "אימות",
+        "h_note": "הערה",
+        "role_baseline": "בסיס",
+        "role_recommended": "מומלצת",
+        "role_linked": "אומדן מקושר",
+        "no_options": "אין עדיין חלופות בקבוצה זו.",
+        "section_recommendation": "המלצה",
+        "recommended_option": "חלופה מומלצת",
+        "none": "אין",
+        "confidence": "רמת ביטחון (0-1)",
+        "basis": "נימוק",
+        "fairness_heading": "בדיקת הוגנות: {status}",
+        "h_severity": "חומרה",
+        "h_check": "בדיקה",
+        "fairness_ok": "OK",
+        "fairness_none": "לא עלו חששות בנוגע להוגנות.",
+        "title_trade": "עלות לפי מקצוע - {name}",
+        "meta_trade": "מטבע השוואה: {ccy}    מקצועות: {count}    נוצר: {generated}",
+        "section_trade": "עלות לפי מקצוע (עמודה אחת לכל חלופה)",
+        "h_trade": "מקצוע",
+        "h_classification": "סיווג",
+        "h_base_qty": "כמות בסיס",
+        "h_base_unit": "יחידת בסיס",
+        "total": "סה\"כ",
+        "no_trade_rows": "אין עדיין סעיפים מתומחרים באף חלופה.",
+        "unclassified": "לא מסווג",
+        "reason.lowestCostPerM2": "העלות הנמוכה ביותר למ\"ר בין החלופות המתומחרות.",
+        "reason.lowestTotal": "הסכום הכולל הנמוך ביותר בין החלופות המתומחרות.",
+        "reason.onlyOption": "החלופה המתומחרת היחידה בקבוצה.",
+        "reason.none": "לא ניתן היה לתמחר אף חלופה, ולכן אין עדיין המלצה.",
+        "fairness.singleOption": "יש חלופה אחת בלבד בקבוצה, ולכן אין עם מה להשוות.",
+        "fairness.noBaseline": "לא נבחרה חלופת בסיס, ולכן ההפרשים אינם מוצגים.",
+        "fairness.unpricedOptions": "{count} חלופות עדיין לא תומחרו ונחשבות כאפס.",
+        "fairness.mixedCurrencyOption": "{count} חלופות מערבבות מטבעות בכתב הכמויות שלהן; כל סכום הומר למטבע ההשוואה לפני החיבור ולא עורבב מעולם.",
+        "fairness.comparisonCurrencyUnavailable": "לא ניתן היה להחיל את מטבע ההשוואה המבוקש {requested}; הסכומים מוצגים ב-{used}.",
+        "fairness.missingGfa": "לפחות לחלופה מתומחרת אחת אין שטח ברוטו, ולכן העלות שלה למ\"ר אינה משמעותית.",
+        "fairness.mixedGfa": "החלופות משתמשות בשטחי ברוטו שונים, ולכן יש לקרוא את העלות למ\"ר בזהירות.",
+        "fairness.validationPending": "אף חלופה עדיין לא אומתה.",
+        "fairness.partialProgramme": "{answered} מתוך {total} חלופות מקשרות לוח זמנים, ולכן עמודת המשך אינה מדרגת את כל הקבוצה.",
+        "fairness.partialCarbon": "{answered} מתוך {total} חלופות מקשרות מלאי פחמן, ולכן עמודת הפחמן אינה מדרגת את כל הקבוצה."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "אזהרות",
+          "error": "דורש תשומת לב",
+          "pending": "ממתין"
+        },
+        "severity": {
+          "error": "שגיאה",
+          "warning": "אזהרה",
+          "info": "מידע"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "מקצוע",
+          "none": "לא מסווג"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "העברה {number}",
+        "heading": "דף שער להעברה",
+        "number": "מספר",
+        "subject": "נושא",
+        "reason": "סיבה",
+        "sent_at": "נשלח ב",
+        "status": "סטטוס",
+        "notes": "הערות",
+        "items": "פריטים",
+        "recipients": "נמענים",
+        "no_items": "אין פריטים.",
+        "no_recipients": "אין נמענים.",
+        "col_kind": "סוג",
+        "col_name": "שם",
+        "col_version": "גרסה",
+        "col_email": "דוא\"ל",
+        "col_role": "תפקיד",
+        "generated_by": "נוצר על ידי OpenConstructionERP - העברות קבצים."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "נוצר {timestamp}",
+        "no_data": "(אין נתונים)",
+        "no_rows": "(אין שורות)"
+      }
     }
   },
   "cost_control": {
@@ -1998,7 +2263,8 @@
       "link_help": "הכפתור שלהלן פותח את כתב הכמויות. הזינו מחירי יחידה באופן מקוון, שמרו טיוטה בכל עת והגישו את ההצעה לפני המועד האחרון. אין צורך בחשבון משתמש.",
       "link_personal": "הקישור הזה אישי לחברתכם. נא לא להעבירו הלאה.",
       "cta": "פתיחת כתב הכמויות והזנת מחירים",
-      "no_link": "נא לעיין בפרטי החבילה ולשלוח את הצעתכם לפני המועד האחרון שצוין לעיל."
+      "no_link": "נא לעיין בפרטי החבילה ולשלוח את הצעתכם לפני המועד האחרון שצוין לעיל.",
+      "reminder": "תזכורת: המועד האחרון להגשת ההצעות מתקרב, ועדיין לא קיבלנו את הצעתכם."
     },
     "notification_email": {
       "greeting": "שלום {name},",
@@ -2568,6 +2834,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "מפתח ה-API של הבינה המלאכותית אינו תקין או שפג תוקפו. פתחו הגדרות > בינה מלאכותית ועדכנו את המפתח.",
       "model_outdated": "שם מודל ה-AI אינו מעודכן או אינו זמין. פתחו הגדרות > AI והגדירו שם מודל תקף לספק שלכם.",
       "not_configured": "ה-AI אינו מוגדר. אנא הגדירו ספק AI בהגדרות."
     }
@@ -2909,6 +3176,7 @@
       "row": {
         "envelope": "מסגרת תקציב",
         "demand": "דרישה",
+        "restricted_demand": "מתוכו בפרויקטים שאינך יכול לפתוח",
         "gap": "פער"
       }
     }
@@ -2943,5 +3211,71 @@
     "unassigned": "הבעיה '{title}' פתוחה ואינה משויכת לאיש",
     "stale": "הבעיה '{title}' דווחה ב-{raised}; הגרסה הנוכחית היא {current}",
     "urgent_no_due": "לבעיה הדחופה '{title}' אין מועד יעד"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "ליד זה כבר הומר.",
+    "portal_document_no_access": "אין לך גישה למסמך זה.",
+    "portal_document_file_missing": "הקובץ הזה כבר לא קיים.",
+    "portal_document_file_gone": "הקובץ הזה כבר לא שמור בשרת.",
+    "crm_stage_not_found": "שלב צינור המכירות לא נמצא",
+    "crm_deal_created_closed": "עסקה נוצרת פתוחה. השתמש בזכייה או הפסד כדי לסגור אותה.",
+    "crm_closing_stage": "עסקה פתוחה אינה יכולה להיות בשלב זכייה או הפסד. השתמש בזכייה או הפסד.",
+    "portal_user_suspended": "משתמש הפורטל הזה מושעה. הפעל אותו מחדש תחילה.",
+    "portal_document_not_found": "המסמך לא נמצא",
+    "portal_handover_item_not_found": "פריט המסירה לא נמצא",
+    "po_number_locked": "הזמנת רכש {number} במצב {status}; ניתן לשנות את מספרה רק כל עוד היא טיוטה.",
+    "po_number_taken": "מספר הזמנת הרכש '{number}' כבר קיים בפרויקט זה.",
+    "po_invoice_already_created": "החשבונית {number} כבר נוצרה מהזמנת הרכש {po_number}. פתחו אותה בכספים במקום ליצור אותה שוב.",
+    "position_not_found": "הסעיף לא נמצא",
+    "trade_template_unknown": "תבנית מקצוע לא מוכרת",
+    "layout_not_found": "התבנית לא נמצאה",
+    "document_kind_unknown": "סוג מסמך לא מוכר",
+    "chat_session_not_found": "שיחת הצ'אט לא נמצאה",
+    "chat_message_not_found": "הודעת הצ'אט לא נמצאה",
+    "award_package_no_boq": "לחבילה אין כתב כמויות מקושר שאליו ניתן להחזיר את המחירים",
+    "award_package_status": "לא ניתן לזכות חבילה בסטטוס {status}",
+    "award_bid_status": "לא ניתן לזכות הצעה בסטטוס {status}",
+    "upload_lost": "ההעלאה אבדה. נא לשלוח את הקובץ שוב.",
+    "rfi_answer_via_respond": "השתמשו בפעולה מענה כדי להשיב לבקשת מידע (RFI).",
+    "rfi_close_needs_response": "לא ניתן לסגור בקשת מידע (RFI) ללא תשובה רשמית.",
+    "rfi_close_bad_status": "לא ניתן לסגור בקשת מידע (RFI) בסטטוס '{status}'.",
+    "ncr_close_via_action": "סגרו דוח אי-התאמה (NCR) בפעולת סגירה ולא על ידי עריכת הסטטוס.",
+    "submittal_submit_via_action": "הגישו מסמך בפעולת שליחה ולא על ידי עריכת הסטטוס.",
+    "diary_already_exists": "יומן העבודה של פרויקט {project_id} לתאריך {diary_date} כבר קיים.",
+    "punch_reopen_reason_required": "ציינו מדוע פריט זה נפתח מחדש.",
+    "bid_status_fixed_after_award": "חבילת המכרז הזו במצב {status}, ולכן לא ניתן עוד לשנות את מצב ההצעה הזוכה.",
+    "bid_has_no_price": "הצעה זו אינה כוללת מחיר ולא ניתן לזכות בה.",
+    "change_order_link_other_project": "הזמנת רכש או RFI מקושרים שייכים לפרויקט אחר.",
+    "locale_unsupported": "השפה '{locale_code}' אינה זמינה. בחרו אחת מהשפות המוצעות בהגדרות.",
+    "timezone_unknown": "אזור הזמן '{zone}' אינו מוכר. השתמשו בשם IANA כגון Europe/Berlin.",
+    "duplicate_record": "הרשומה כבר קיימת. שנו את הערך שחייב להיות ייחודי, או ערכו את הרשומה הקיימת.",
+    "validation_rules_not_loaded": "כללי האימות '{rule_set}' אינם טעונים בהתקנה זו.",
+    "propdev_payment_on_cancelled_schedule": "לוח התשלומים בוטל, ולכן לא ניתן לרשום תשלום על התשלומים שלו.",
+    "timesheet_changed_concurrently": "גיליון השעות הזה שונה זה עתה על ידי מישהו אחר. טען אותו מחדש כדי לראות את מצבו הנוכחי.",
+    "document_revision_archived": "מסמך זה הועבר לארכיון. לא ניתן להוסיף מהדורה חדשה למסמכים בארכיון.",
+    "attachment_too_large": "הקובץ המצורף גדול מדי (עד {max_mb} MB).",
+    "transmittal_item_outside_project": "פריט במכתב ההעברה מפנה למסמך או למהדורה שאינם בפרויקט זה.",
+    "permit_window_ended": "חלון העבודה של היתר זה הסתיים. הנפיקו היתר חדש לעבודה.",
+    "permit_self_approval": "לא ניתן לאשר היתר על ידי מי שביקש אותו.",
+    "permit_jsa_other_project": "ניתוח בטיחות העבודה המקושר שייך לפרויקט אחר.",
+    "gaeb_file_type_unsupported": "סוג הקובץ אינו נתמך. העלו קובץ GAEB XML (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "הקובץ שהועלה ריק.",
+    "ai_agents_project_halted": "כל הסוכנים עצורים בפרויקט זה. לא ניתן להתחיל הרצה.",
+    "ai_agents_run_already_applied": "ההצעות האלה כבר הוחלו על כתב הכמויות הזה. החלה חוזרת תשכפל כל שורה.",
+    "photo_too_large": "התמונה גדולה מדי (עד {max_mb} MB). הקטינו את התמונה או העלו אותה ברזולוציה נמוכה יותר.",
+    "user_not_found": "המשתמש לא נמצא",
+    "form_template_archived": "לא ניתן למלא תבנית שהועברה לארכיון.",
+    "calibration_tenant_write_required": "שינוי כיול ברמת הארגון דורש את ההרשאה qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "קוד המפרט '{code}' כבר קיים",
+      "procured_no_delete": "לא ניתן למחוק מפרט שהוזמן",
+      "positions_not_in_project": "חלק מהסעיפים אינם שייכים לפרויקט זה",
+      "already_candidate": "פריט זה כבר מועמד",
+      "reject_approved_candidate": "אשרו מועמד אחר לפני דחיית מועמד זה",
+      "attachment_not_of_item": "הקובץ המצורף אינו שייך לפריט זה",
+      "procure_needs_approval": "רק מפרט מאושר ניתן לסמן כמוזמן"
+    }
   }
 }

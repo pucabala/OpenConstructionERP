@@ -22,22 +22,26 @@ import {
   Ruler,
   Box,
   Link2,
+  ArrowLeft,
   ArrowRight,
   Pin,
   PinOff,
   GitCompare,
-  BrainCircuit,
   FolderOpen,
   RotateCw,
   Scan,
 } from 'lucide-react';
 
+import { ProcessingBadge } from '@/shared/ui/ProcessingBadge';
 import { Button, Card, Badge, Input, Skeleton, DismissibleInfo, IntroRichText, Breadcrumb, ModuleGuideButton, ProjectFilePicker, TabBar, tabIds, ErrorState, EmptyState, ConfirmDialog, type PickedProjectFile } from '@/shared/ui';
 import { useConfirm } from '@/shared/hooks/useConfirm';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { TakeoffIoMenu } from './components/io/TakeoffIoMenu';
 import { PDF_TAKEOFF_FORMATS } from '@/shared/lib/projectFileFormats';
 import type { FileKind } from '@/features/file-manager/types';
 import { PdfCompareDrawer } from './PdfCompareDrawer';
+import { ProjectFilesRail, type ProjectFileItem } from '@/shared/ui/ProjectFilesRail';
+import { useOtherProjectDrawings } from './hooks/useOtherProjectDrawings';
 import { takeoffGuide } from './takeoffGuide';
 import { apiGet, apiPost } from '@/shared/lib/api';
 import { fetchProjectList } from '@/shared/lib/projectList';
@@ -108,6 +112,12 @@ interface UploadedDocument {
   uploading?: boolean;
   /** Server-side status; `needs_ocr` marks a scanned set with no text layer. */
   status?: string;
+  /** Server stage while status is `processing`, and why a failed document failed. */
+  stage?: string | null;
+  processingStartedAt?: string | null;
+  /** Parses ahead of this one while it waits on a one-parse-at-a-time server. */
+  queueAhead?: number | null;
+  errorCode?: string | null;
 }
 
 interface QuickMeasurement {
@@ -155,9 +165,7 @@ const UNIT_OPTIONS: UnitOption[] = [
   'sq',
 ];
 
-// No upload size cap — kept Number.POSITIVE_INFINITY as a sentinel so
-// the existing filter expressions still type-check while allowing any
-// payload through. Per product policy.
+// The server decides: an administrator sets the upload limit and a 413 names it.
 const MAX_FILE_SIZE_BYTES = Number.POSITIVE_INFINITY;
 
 /* ── Helpers ───────────────────────────────────────────────────────────── */
@@ -427,8 +435,10 @@ function DocumentCard({
     : 0;
   const totalCount = doc.analysis ? doc.analysis.elements.length : 0;
 
-  const hasError = !!doc.uploadError;
-  const isUploading = !!doc.uploading;
+  const serverFailed = doc.status === 'error';
+  const serverProcessing = doc.status === 'processing';
+  const hasError = !!doc.uploadError || serverFailed;
+  const isUploading = !!doc.uploading || serverProcessing;
   const needsOcr = doc.status === 'needs_ocr';
   const busy = doc.analyzing || doc.extractingTables;
   const ready = !isUploading && !hasError;
@@ -494,7 +504,9 @@ function DocumentCard({
             )}
             role={hasError || isUploading ? 'status' : undefined}
           >
-            {hasError
+            {serverFailed || serverProcessing
+              ? null
+              : hasError
               ? `${t('takeoff.upload_failed', 'Upload failed')}: ${doc.uploadError}`
               : isUploading
                 ? t('takeoff.uploading_reading', { defaultValue: 'Uploading and reading pages...' })
@@ -510,6 +522,18 @@ function DocumentCard({
                         .filter(Boolean)
                         .join(' · ')}
           </p>
+          {(serverFailed || serverProcessing) && (
+            <div className="mt-1">
+              <ProcessingBadge
+                state={serverFailed ? 'error' : doc.stage === 'queued' ? 'queued' : 'processing'}
+                stage={doc.stage}
+                startedAt={doc.processingStartedAt}
+                queueAhead={doc.queueAhead}
+                errorCode={doc.errorCode}
+                onRetry={serverFailed && onRetry ? () => onRetry(doc.id) : undefined}
+              />
+            </div>
+          )}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {hasError && onRetry && (
@@ -1113,7 +1137,7 @@ function AiTakeoffNotice({ connected }: { connected: boolean }) {
       className="rounded-xl border border-border-light bg-surface-primary p-3"
     >
       <div className="flex items-start gap-2.5">
-        <BrainCircuit size={16} className="mt-0.5 shrink-0 text-oe-blue-text" aria-hidden />
+        <Sparkles size={16} className="mt-0.5 shrink-0 text-oe-purple-text" aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-medium text-content-primary">
             {t('takeoff.ai_setup.title', { defaultValue: 'Connect an AI provider to use AI takeoff' })}
@@ -1704,8 +1728,10 @@ export function TakeoffPage() {
             refetchServerDocuments();
           },
           onError: (err) => {
-            // Keep the entry visible with error state instead of removing it
+            // Keep the entry visible with error state instead of removing it;
+            // the refetch shows the server row when the parse is still running.
             const msg = err instanceof Error ? err.message : 'Upload failed';
+            refetchServerDocuments();
             setDocuments((prev) =>
               prev.map((d) =>
                 d.id === tempId ? { ...d, uploading: false, uploadError: msg } : d,
@@ -2010,14 +2036,56 @@ export function TakeoffPage() {
         size_bytes: d.size_bytes,
         uploaded_at: d.uploaded_at ?? new Date().toISOString(),
         status: d.status,
+        stage: d.stage,
+        processingStartedAt: d.processing_started_at,
+        queueAhead: d.queue_ahead ?? null,
+        errorCode: d.error_code,
         analysis: null,
         analyzing: false,
         extractingTables: false,
       });
     });
-    documents.forEach((d) => byId.set(d.id, d));
+    // A request that died at a proxy while the server kept parsing is not a failed upload:
+    // the server row (processing or ready) is the truth for that file.
+    const onServer = (d: UploadedDocument) =>
+      (serverDocuments ?? []).some(
+        (s: TakeoffDocumentResponse) => s.filename === d.filename && s.size_bytes === d.size_bytes && s.status !== 'error',
+      );
+    documents.forEach((d) => {
+      if (d.uploadError && onServer(d)) return;
+      byId.set(d.id, d);
+    });
     return Array.from(byId.values());
   }, [serverDocuments, documents]);
+
+  /* ── Project files rail: this project's PDFs, then its DWG drawings and models ── */
+  const otherDrawings = useOtherProjectDrawings(selectedProjectId);
+  const railFiles = useMemo<ProjectFileItem[]>(() => {
+    const pdfs = filmstripDocuments.map((d): ProjectFileItem => {
+      const failed = !!d.uploadError || d.status === 'failed' || d.status === 'error';
+      const busy = !!d.uploading || d.status === 'processing';
+      const ocr = d.status === 'needs_ocr';
+      return {
+        id: d.id,
+        name: d.filename,
+        format: 'pdf',
+        facts: [
+          d.pages > 0 ? `${d.pages} ${t('takeoff.pages_short', { defaultValue: 'p' })}` : null,
+          d.size_bytes > 0 ? formatFileSize(d.size_bytes) : null,
+          d.uploaded_at ? formatTimeAgo(d.uploaded_at, t) : null,
+        ].filter((x): x is string => !!x),
+        status: failed ? 'failed' : busy ? 'processing' : ocr ? 'attention' : 'ready',
+        statusLabel: failed
+          ? (d.uploadError ?? t('project_files.status_failed', { defaultValue: 'Conversion failed' }))
+          : busy
+            ? t('project_files.status_processing', { defaultValue: 'Processing' })
+            : ocr
+              ? t('project_files.status_needs_ocr', { defaultValue: 'Scanned sheets, text needs OCR' })
+              : undefined,
+      };
+    });
+    return [...pdfs, ...otherDrawings.items];
+  }, [filmstripDocuments, otherDrawings.items, t]);
 
   /** Open a server-side document in the Measurements viewer. */
   const handleOpenDocInViewer = useCallback(
@@ -2129,6 +2197,12 @@ export function TakeoffPage() {
             >
               {t('takeoff_compare.compare_short', { defaultValue: 'Compare' })}
             </Button>
+            <TakeoffIoMenu
+              projectId={selectedProjectId}
+              documents={serverDocuments ?? []}
+              currentDocumentId={activeDocId}
+              onChanged={() => void refetchServerDocuments()}
+            />
             <ModuleGuideButton content={takeoffGuide} onCta={() => setActiveTab('documents')} />
           </>
         }
@@ -2423,7 +2497,7 @@ export function TakeoffPage() {
                       "The annotation references a document that isn't in this project's takeoff library. It may have been deleted or belong to a different project.",
                   })}
                   action={
-                    <Button variant="secondary" icon={<ArrowRight size={16} className="rotate-180" />} onClick={() => navigate('/markups')}>
+                    <Button variant="secondary" icon={<ArrowLeft size={16} aria-hidden />} onClick={() => navigate('/markups')}>
                       {t('takeoff.back_to_markups', { defaultValue: 'Back to Markups' })}
                     </Button>
                   }
@@ -2441,6 +2515,22 @@ export function TakeoffPage() {
                   </div>
                 }
               >
+                <div className="flex flex-1 min-h-0 gap-3">
+                <ProjectFilesRail
+                  files={railFiles}
+                  activeId={viewerDoc?.id ?? activeDocId}
+                  isLoading={serverDocumentsLoading || otherDrawings.isLoading}
+                  storageKey="oe_takeoff_files_rail_collapsed"
+                  onOpen={(f) => {
+                    const other = otherDrawings.items.find((o) => o.id === f.id);
+                    if (other) navigate(other.href);
+                    else handleOpenDocInViewer(f.id);
+                  }}
+                  onUpload={() => filmstripUploadRef.current?.click()}
+                  uploadLabel={t('takeoff.upload_pdf', 'Upload PDF')}
+                  onBrowseProjectFiles={selectedProjectId ? () => setShowProjectFilePicker(true) : undefined}
+                />
+                <div className="flex min-w-0 flex-1 min-h-0 flex-col">
                 <TakeoffViewerModule
                   // Key by the open document id so switching documents REMOUNTS
                   // the viewer (issue #281). Without this the component instance
@@ -2477,6 +2567,8 @@ export function TakeoffPage() {
                     />
                   }
                 />
+                </div>
+                </div>
               </Suspense>
             )}
 

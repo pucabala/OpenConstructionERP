@@ -25,11 +25,14 @@
  * (the band is `sticky z-20`; the grid creates competing stacking contexts).
  */
 
+import { anchoredMenuPlacement, type AnchoredMenuPlacement } from './anchoredMenuPlacement';
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ExportEmbeddingPanel } from './ExportEmbeddingPanel';
 import { PdfDetailsPanel } from './PdfDetailsPanel';
+import { ExportImageOptions } from './ExportImageOptions';
+import { SourceWorkbookExportItem } from './SourceWorkbookExportItem';
 import { BOQColumnPicker } from './BOQColumnPicker';
 import {
   Plus,
@@ -42,18 +45,22 @@ import {
   Sparkles,
   Undo2,
   Redo2,
-  Clock,
   Columns3,
   ListOrdered,
   Repeat,
   Variable as VariableIcon,
   FileSpreadsheet,
+  FileBadge2,
+  FileCode2,
+  FolderPlus,
+  BotMessageSquare,
+  History,
+  Scaling,
   FileText,
   RefreshCw,
   AlertTriangle,
   SearchCheck,
   Check,
-  Brain,
   ChevronDown,
   Keyboard,
   Leaf,
@@ -63,7 +70,6 @@ import {
   UnfoldVertical,
   ListTree,
   ListCollapse,
-  Ruler,
   FileSearch,
   FileUp,
   Download,
@@ -150,6 +156,9 @@ export interface BOQToolbarProps {
   onCycleResourceSplit?: () => void;
   // Per-BOQ named variables ($GFA, $LABOR_RATE, …)
   onManageVariables?: () => void;
+  /** The bill's default quantity factor, and the action that edits it. */
+  defaultQuantityFactor?: string | null;
+  onSetDefaultQuantityFactor?: () => void;
   // Renumber positions (gap-of-10 scheme)
   onRenumber?: () => void;
   /** Open the dialog that sets a level per row and rebuilds sections. */
@@ -265,6 +274,8 @@ export function BOQToolbar({
   onCycleResourceSplit,
   customColumnCount,
   onManageVariables,
+  defaultQuantityFactor,
+  onSetDefaultQuantityFactor,
   onRenumber,
   onStructure,
   onRecurringLines,
@@ -288,7 +299,7 @@ export function BOQToolbar({
   /* ── Export dropdown (portaled so it floats above the grid) ────────── */
   const [showExportMenu, setShowExportMenu] = useState(false);
   const exportBtnRef = useRef<HTMLButtonElement>(null);
-  const exportMenuPos = useAnchoredMenu(showExportMenu, exportBtnRef, 'left');
+  const exportMenuPos = useAnchoredMenu(showExportMenu, exportBtnRef, 'left', 288);
 
   // Close the export menu on outside click / Escape (the panel lives in a
   // portal, so an "outside" click must be measured against both the trigger
@@ -364,7 +375,7 @@ export function BOQToolbar({
             >
               {t('boq.add_position')}
             </Button>
-            <Button variant="secondary" size="sm" icon={<Layers size={16} />} onClick={onAddSection} title={t('boq.add_section')}>
+            <Button variant="secondary" size="sm" icon={<FolderPlus size={16} aria-hidden />} onClick={onAddSection} title={t('boq.add_section')}>
               <span className="hidden lg:inline">{t('boq.add_section')}</span>
             </Button>
             <Button
@@ -421,7 +432,7 @@ export function BOQToolbar({
               variant={aiChatOpen ? 'secondary' : 'ghost'}
               size="sm"
               aria-pressed={!!aiChatOpen}
-              icon={<Sparkles size={16} className={aiChatOpen ? 'text-violet-600' : 'text-violet-500'} />}
+              icon={<BotMessageSquare size={16} aria-hidden className={aiChatOpen ? 'text-oe-purple-text' : 'text-content-tertiary'} />}
               onClick={onToggleAiChat}
               title={t('boq.ai_assistant_tooltip', {
                 defaultValue:
@@ -462,7 +473,7 @@ export function BOQToolbar({
           {/* History */}
           <IconBtn icon={<Undo2 size={16} />} title={t('boq.undo', { defaultValue: 'Undo (Ctrl+Z)' })} onClick={onUndo} disabled={!canUndo} />
           <IconBtn icon={<Redo2 size={16} />} title={t('boq.redo', { defaultValue: 'Redo (Ctrl+Y)' })} onClick={onRedo} disabled={!canRedo} />
-          <IconBtn icon={<Clock size={16} />} title={t('boq.version_history', { defaultValue: 'Version History' })} onClick={onShowVersionHistory} />
+          <IconBtn icon={<History size={16} />} title={t('boq.version_history', { defaultValue: 'Version History' })} onClick={onShowVersionHistory} />
           {onToggleCollapseAll && (
             <IconBtn
               icon={allSectionsCollapsed ? <UnfoldVertical size={16} /> : <FoldVertical size={16} />}
@@ -506,7 +517,7 @@ export function BOQToolbar({
           {/* File: import / export / paste / density / carbon */}
           {!readOnly && canImport && (
             <IconBtn
-              icon={isImporting ? <RefreshCw size={16} className="animate-spin" /> : <Download size={16} />}
+              icon={isImporting ? <RefreshCw size={16} className="animate-spin" /> : <Upload size={16} />}
               title={t('common.import')}
               onClick={onImportClick}
               disabled={isImporting}
@@ -515,7 +526,7 @@ export function BOQToolbar({
           <input ref={importInputRef as React.RefObject<HTMLInputElement>} type="file" accept=".xlsx,.xls,.csv,.pdf,.jpg,.jpeg,.png,.tiff,.rvt,.ifc,.dwg,.x81,.x83,.x84,.x85,.x86,.x31,.x89,.xml,.bc3,.xpwe,.pwe,.dcf,.ods,.json,.yaml,.yml" className="hidden" onChange={onImportInputChange} aria-label={t('common.import')} />
           {onOpenGaebSiteExchange && (
             <IconBtn
-              icon={<Ruler size={16} />}
+              icon={<FileCode2 size={16} />}
               title={t('boq.gaeb_site.toolbar', { defaultValue: 'GAEB X31 / X89: measured quantities and invoices' })}
               onClick={onOpenGaebSiteExchange}
               testId="boq-gaeb-site-exchange"
@@ -536,23 +547,41 @@ export function BOQToolbar({
                   : 'text-content-secondary hover:bg-surface-secondary hover:text-content-primary'
               }`}
             >
-              <Upload size={16} />
+              <Download size={16} />
             </button>
             {showExportMenu && exportMenuPos &&
               createPortal(
                 <div
                   ref={exportMenuRef}
                   role="menu"
-                  style={{ position: 'fixed', top: exportMenuPos.top, left: exportMenuPos.left, zIndex: 1000 }}
-                  className="w-72 rounded-lg border border-border-light bg-surface-elevated shadow-md animate-fade-in"
+                  style={{ position: 'fixed', top: exportMenuPos.top, left: exportMenuPos.left, maxHeight: exportMenuPos.maxHeight, zIndex: 1000 }}
+                  className="w-72 overflow-y-auto rounded-lg border border-border-light bg-surface-elevated shadow-md animate-fade-in"
                   data-portal="boq-export-menu"
                 >
+                  <Link
+                    role="menuitem"
+                    to={`/boq/${encodeURIComponent(boqId)}/offer?project=${encodeURIComponent(projectId)}`}
+                    onClick={() => setShowExportMenu(false)}
+                    className="flex w-full flex-col border-b border-border-light px-3 py-2.5 text-left text-sm leading-snug text-content-primary hover:bg-surface-secondary transition-colors"
+                  >
+                    <span className="flex items-start gap-2">
+                      <FileBadge2 size={16} className="mt-0.5 shrink-0 text-content-tertiary" aria-hidden />
+                      <span className="flex flex-col">
+                        <span>{t('offers.export_menu_item', { defaultValue: 'Customer offer...' })}</span>
+                        <span className="text-xs text-content-tertiary">
+                          {t('offers.export_menu_hint', { defaultValue: 'Selling prices, terms, signature' })}
+                        </span>
+                      </span>
+                    </span>
+                  </Link>
                   <ExportEmbeddingPanel t={t} boqId={boqId} enabled={exportEmbedMarkups} currency={summary?.currencyCode} readOnly={readOnly} />
                   <PdfDetailsPanel t={t} projectId={projectId} readOnly={readOnly} />
+                  <ExportImageOptions t={t} />
                   <button role="menuitem" onClick={() => handleExportItem('excel')} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm text-content-primary hover:bg-surface-secondary transition-colors">
                     <FileSpreadsheet size={16} className="text-content-tertiary" />
                     {t('boq.export_format_excel', { defaultValue: 'Excel (.xlsx)' })}
                   </button>
+                  <SourceWorkbookExportItem t={t} boqId={boqId} onExport={() => handleExportItem('source_xlsx')} />
                   <button role="menuitem" onClick={() => handleExportItem('csv')} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm text-content-primary hover:bg-surface-secondary transition-colors">
                     <FileText size={16} className="text-content-tertiary" />
                     {t('boq.export_format_csv', { defaultValue: 'CSV (.csv)' })}
@@ -612,17 +641,6 @@ export function BOQToolbar({
                       </Link>
                     </>
                   )}
-                  <Link
-                    role="menuitem"
-                    to={`/boq/${encodeURIComponent(boqId)}/offer?project=${encodeURIComponent(projectId)}`}
-                    onClick={() => setShowExportMenu(false)}
-                    className="flex w-full flex-col border-t border-border-light px-3 py-2.5 text-left text-sm leading-snug text-content-primary hover:bg-surface-secondary transition-colors"
-                  >
-                    <span>{t('offers.export_menu_item', { defaultValue: 'Customer offer...' })}</span>
-                    <span className="text-xs text-content-tertiary">
-                      {t('offers.export_menu_hint', { defaultValue: 'Selling prices, terms, signature' })}
-                    </span>
-                  </Link>
                   {ownerScheduleEnabled && (
                     <Link
                       role="menuitem"
@@ -704,6 +722,22 @@ export function BOQToolbar({
               title={t('boq.manage_variables', { defaultValue: 'Manage Variables' })}
               onClick={onManageVariables}
               testId="boq-manage-variables-button"
+            />
+          )}
+          {onSetDefaultQuantityFactor && !readOnly && (
+            <IconBtn
+              icon={<Scaling size={16} />}
+              title={
+                defaultQuantityFactor
+                  ? t('boq.qty_factor_boq_default_set', {
+                      defaultValue: 'Default quantity factor: {{factor}} (bill default)',
+                      factor: defaultQuantityFactor,
+                    })
+                  : t('boq.qty_factor_boq_default', { defaultValue: 'Default quantity factor for the bill' })
+              }
+              onClick={onSetDefaultQuantityFactor}
+              active={!!defaultQuantityFactor}
+              testId="boq-default-qty-factor-button"
             />
           )}
           {onRenumber && !readOnly && (
@@ -893,7 +927,7 @@ export function BOQToolbar({
               <span className="inline-flex items-center whitespace-nowrap rounded-full
                                bg-semantic-warning-bg px-2 py-0.5 text-2xs font-semibold
                                text-semantic-warning dark:bg-amber-500/15">
-                {summary.warningCount} {t('boq.warnings', { defaultValue: 'warnings' })}
+                {t('boq.validation_warnings', { defaultValue: '{{count}} warnings', count: summary.warningCount })}
               </span>
             )}
           </div>
@@ -912,8 +946,9 @@ function useAnchoredMenu(
   open: boolean,
   triggerRef: React.RefObject<HTMLElement | null>,
   align: 'left' | 'right',
-): { top: number; left?: number; right?: number } | null {
-  const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
+  menuWidth = 0,
+): AnchoredMenuPlacement | null {
+  const [pos, setPos] = useState<AnchoredMenuPlacement | null>(null);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -923,12 +958,14 @@ function useAnchoredMenu(
     const compute = () => {
       const el = triggerRef.current;
       if (!el) return;
-      const r = el.getBoundingClientRect();
-      if (align === 'right') {
-        setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
-      } else {
-        setPos({ top: r.bottom + 6, left: Math.max(8, r.left) });
-      }
+      setPos(
+        anchoredMenuPlacement(
+          el.getBoundingClientRect(),
+          { width: window.innerWidth, height: window.innerHeight },
+          align,
+          menuWidth,
+        ),
+      );
     };
     compute();
     window.addEventListener('resize', compute);
@@ -937,7 +974,7 @@ function useAnchoredMenu(
       window.removeEventListener('resize', compute);
       window.removeEventListener('scroll', compute, true);
     };
-  }, [open, triggerRef, align]);
+  }, [open, triggerRef, align, menuWidth]);
 
   return pos;
 }
@@ -1092,7 +1129,7 @@ function QualityAiMenu(props: QualityAiMenuProps) {
             {/* AI section */}
             <div className="px-3 pt-2.5 pb-1 border-b border-t border-border-light dark:border-border-dark bg-gradient-to-r from-violet-50/40 to-blue-50/40 dark:from-violet-950/20 dark:to-blue-950/20">
               <span className="oe-overline text-violet-700 dark:text-violet-300 inline-flex items-center gap-1">
-                <Sparkles size={10} /> AI
+                AI
               </span>
             </div>
             <div className="py-1">
@@ -1104,7 +1141,7 @@ function QualityAiMenu(props: QualityAiMenuProps) {
                 onClick={fire(onToggleCostFinder, false)}
               />
               <MenuRow
-                icon={<Brain size={14} className={smartPanelOpen ? 'text-fuchsia-600' : 'text-content-tertiary'} />}
+                icon={<Sparkles size={14} className={smartPanelOpen ? 'text-oe-purple-text' : 'text-content-tertiary'} />}
                 label={t('boq.ai_smart_short', { defaultValue: 'Analyze' })}
                 hint={t('boq.ai_smart_tooltip', { defaultValue: 'Enhance descriptions, find missing items, check scope completeness, escalate rates to current prices.' })}
                 active={smartPanelOpen}

@@ -13,9 +13,11 @@ export type PdfOptionalColumn = 'qty_unit' | 'rate';
 export interface PdfDetails {
   client_name: string;
   client_address: string;
+  client_tax_id: string;
   project_number: string;
   site_address: string;
   payment_terms: string;
+  footer_note: string;
   hidden_columns: PdfOptionalColumn[];
 }
 
@@ -118,6 +120,11 @@ export interface Position {
   description: string;
   unit: string;
   quantity: number;
+  /** Measured net quantity; null = quantity entered directly, no factor applied. */
+  net_quantity?: string | null;
+  /** The line's own factor; null inherits section, then bill default, then 1. */
+  quantity_factor?: string | null;
+  quantity_factor_note?: string | null;
   unit_rate: number;
   total: number;
   net_cost_rate?: string | null;
@@ -147,6 +154,8 @@ export interface Position {
   validation_status: string;
   /** Optimistic concurrency token; the sheet edit sends it back unchanged. */
   version?: number;
+  /** Representative image of a commercial position; null or absent = none. */
+  image_document_id?: string | null;
   /** BIM element IDs linked to this position (cross-highlight source). */
   cad_element_ids?: string[];
   /**
@@ -431,6 +440,7 @@ export interface CreatePositionData {
    *  linked instance (own ordinal + own quantity) instead of a 409. */
   reference_code?: string | null;
   link_mode?: LinkMode | null;
+  image_document_id?: string | null;
   /** Issue #139 — UUID of the row the user had selected when they hit
    *  "Add position". The new partida slots in directly *after* that
    *  sibling (sort_order = anchor + 1, later rows shift down) instead of
@@ -527,15 +537,22 @@ export interface UpdatePositionData {
   description?: string;
   unit?: string;
   quantity?: number;
+  net_quantity?: string | null;
+  quantity_factor?: string | null;
+  quantity_factor_note?: string | null;
   unit_rate?: number;
   classification?: Record<string, string>;
   parent_id?: string | null;
   source?: string;
+  /** Rewrites the line's mirrored BIM element ids (the unlink action sends []). */
+  cad_element_ids?: string[];
   metadata?: Record<string, unknown>;
   sort_order?: number;
   /** Issue #127 — set/change the reusable code on an existing position. */
   reference_code?: string | null;
   link_mode?: LinkMode | null;
+  /** Omitted = unchanged, null = remove the image. */
+  image_document_id?: string | null;
   /** Langtext of a position or section, stored as metadata.gaeb_long_text;
    *  an empty string removes it. */
   long_text?: string;
@@ -560,7 +577,7 @@ export interface FindReplaceSpec {
  */
 export interface BulkPositionUpdateData {
   ids: string[];
-  /** Allow-listed keys only: 'unit' | 'classification' | 'validation_status' | 'source'. */
+  /** Allow-listed keys only: 'unit' | 'classification' | 'validation_status' | 'source' | 'quantity_factor' | 'quantity_factor_note'. */
   updates?: Record<string, unknown>;
   rate_factor?: number;
   quantity_factor?: number;
@@ -1124,91 +1141,12 @@ export interface AIChatResponse {
   message: string;
 }
 
-/* ── Per-position AI copilot types ───────────────────────────────────── */
-
-/**
- * A single concrete change the copilot proposes for one BOQ position. Every
- * priced action is catalog-sourced — ``source`` carries the cost row's
- * code/description. Chat never writes: every action arrives ``needs_review``
- * and lands only when the estimator accepts it through the review endpoint.
- * ``confidence`` (0..1) is shown and decides what the review list preselects.
- * ``auto_applied`` only appears in threads stored before 18.1.
- *
- * ``payload`` carries the after-state and ``before`` the prior values, so the
- * dock can render a clean before -> after diff AND the editor can mirror the
- * change into the local cache + undo stack without re-deriving it.
- */
-export type CopilotActionType =
-  | 'update_description'
-  | 'set_quantity'
-  | 'set_unit_rate'
-  | 'add_resources';
-
-export type CopilotActionStatus =
-  | 'auto_applied'
-  | 'needs_review'
-  | 'applied'
-  | 'dismissed'
-  | 'failed';
-
-/** One catalog-sourced resource line proposed by an ``add_resources`` action. */
-export interface CopilotResource {
-  name: string;
-  type: string;
-  unit: string;
-  quantity: number;
-  unit_rate: number;
-  code?: string;
-  currency?: string;
-}
-
-export interface CopilotAction {
-  action_type: CopilotActionType;
-  /**
-   * The after-state. Shape depends on ``action_type``:
-   *  - update_description -> { description: string }
-   *  - set_quantity       -> { quantity: number; unit?: string }
-   *  - set_unit_rate      -> { unit_rate: number; currency?: string }
-   *  - add_resources      -> { resources: CopilotResource[] }
-   */
-  payload: Record<string, unknown>;
-  /** Prior values for the touched fields — drives the diff + undo oldData. */
-  before: Record<string, unknown>;
-  /** Model/catalog confidence (0..1). >= 0.85 is preselected for review. */
-  confidence: number;
-  /** Catalog provenance — code + human label of the source cost row. */
-  source: { code?: string; description?: string } | null;
-  status: CopilotActionStatus;
-  /** Human-readable failure note when ``status === 'failed'`` (empty otherwise). */
-  error?: string;
-}
-
-export interface CopilotMessage {
+/** A stored message of the former per-position chat; shown read only in the global chat. */
+export interface PositionThreadMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  /** Actions attached to an assistant turn — null/absent for plain chat. */
-  actions: CopilotAction[] | null;
   created_at: string;
-}
-
-/** POST chat response: the assistant turn plus the actions it produced. */
-export interface CopilotChatResponse {
-  assistant_message: CopilotMessage;
-  actions: CopilotAction[];
-}
-
-/** POST apply response: the updated position plus the action (status flipped). */
-export interface CopilotApplyResponse {
-  position: Position;
-  action: CopilotAction;
-}
-
-/** POST review response: the position after the accepted actions, plus the
- *  assistant turn with each action's new status. */
-export interface CopilotReviewResponse {
-  position: Position;
-  message: CopilotMessage;
 }
 
 /* ── Cost Breakdown types ─────────────────────────────────────────── */
@@ -2188,6 +2126,13 @@ export const boqApi = {
    * applies the same direct-set / rate-factor / quantity-factor mutation
    * to every row and writes a single umbrella activity-log entry.
    */
+  /** Set or clear the bill's default quantity factor; lines with a net quantity are re-priced. */
+  setQuantityFactor: (boqId: string, quantityFactor: string | null) =>
+    apiPut<{ quantity_factor: string | null; repriced: number }, { quantity_factor: string | null }>(
+      `/v1/boq/boqs/${boqId}/quantity-factor/`,
+      { quantity_factor: quantityFactor },
+    ),
+
   bulkUpdatePositions: (boqId: string, data: BulkPositionUpdateData) =>
     apiPatch<BulkUpdateResult, BulkPositionUpdateData>(
       `/v1/boq/boqs/${boqId}/positions/bulk-update/`,
@@ -2347,49 +2292,16 @@ export const boqApi = {
   /* ── Per-position AI copilot ──────────────────────────────────────── */
   /**
    * Replay the persisted chat history for a position. The backend returns a
-   * bare ``CopilotMessage[]``; we tolerate the ``{ messages: [...] }`` envelope
-   * too so the dock keeps working whichever shape the backend settles on.
+   * bare array; we tolerate the ``{ messages: [...] }`` envelope
+   * too.
    */
-  positionCopilotHistory: async (positionId: string): Promise<CopilotMessage[]> => {
-    const raw = await apiGet<CopilotMessage[] | { messages?: CopilotMessage[] }>(
+  positionCopilotHistory: async (positionId: string): Promise<PositionThreadMessage[]> => {
+    const raw = await apiGet<PositionThreadMessage[] | { messages?: PositionThreadMessage[] }>(
       `/v1/boq/positions/${positionId}/copilot/`,
     );
     if (Array.isArray(raw)) return raw;
     return raw?.messages ?? [];
   },
-  /** Send one user turn — returns the assistant turn plus its actions. */
-  positionCopilotChat: (positionId: string, message: string) =>
-    apiPost<CopilotChatResponse, { message: string }>(
-      `/v1/boq/positions/${positionId}/copilot/`,
-      { message },
-      { longRunning: true },
-    ),
-  /** Human-confirmed apply of a single ``needs_review`` action (server write). */
-  positionCopilotApply: (positionId: string, action: CopilotAction) =>
-    apiPost<CopilotApplyResponse, { action: CopilotAction }>(
-      `/v1/boq/positions/${positionId}/copilot/apply`,
-      { action },
-    ),
-  /**
-   * Accept and reject actions of one assistant turn by index. The server
-   * applies the accepted ones from what it stored with the turn and marks the
-   * rejected ones dismissed; indices in neither list stay pending.
-   */
-  positionCopilotReview: (
-    positionId: string,
-    messageId: string,
-    accept: number[],
-    reject: number[],
-  ) =>
-    apiPost<
-      CopilotReviewResponse,
-      { message_id: string; accept: number[]; reject: number[] }
-    >(`/v1/boq/positions/${positionId}/copilot/review`, {
-      message_id: messageId,
-      accept,
-      reject,
-    }),
-
   /* Recalculate rates from resource breakdowns */
   recalculateRates: (boqId: string) =>
     apiPost<{ updated: number; skipped: number; total: number }>(
@@ -2492,7 +2404,9 @@ export const boqApi = {
       section_count: number;
       direct_cost: string;
       grand_total: string;
-      avg_unit_rate: string;
+      /** Null when the priced lines span more than one unit or currency. */
+      avg_unit_rate: string | null;
+      avg_unit_rate_by_unit: Array<{ unit: string; currency: string; avg_unit_rate: string; position_count: number }>;
       completion_pct: number;
       unit_breakdown: Record<string, number>;
       source_breakdown: Record<string, number>;

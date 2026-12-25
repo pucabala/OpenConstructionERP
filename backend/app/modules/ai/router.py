@@ -17,6 +17,7 @@ Endpoints:
 import logging
 import time
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Response, UploadFile, status
@@ -32,7 +33,8 @@ from app.core.file_signature import (
 from app.core.file_signature import (
     require as require_signature,
 )
-from app.core.i18n import get_locale, locale_candidates, t
+from app.core.i18n import get_locale, prompt_language, t
+from app.core.upload_limits import read_upload_limited
 from app.core.validation.messages import translate
 from app.dependencies import (
     CurrentUserId,
@@ -44,6 +46,8 @@ from app.dependencies import (
 from app.modules.ai.ai_client import (
     DEFAULT_MODELS,
     SELF_HOSTED_PROVIDERS,
+    ai_enabled,
+    ai_error_message,
     call_ai,
     default_model_for,
     resolve_provider_key_model,
@@ -62,10 +66,6 @@ from app.modules.ai.service import AIService
 
 router = APIRouter(tags=["ai"])
 
-# Maximum upload size for photos: 50 MB
-MAX_PHOTO_SIZE = 50 * 1024 * 1024
-# Maximum upload size for documents: 200 MB
-MAX_FILE_SIZE = 200 * 1024 * 1024
 
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg",
@@ -182,6 +182,35 @@ async def list_ai_providers() -> list[dict[str, Any]]:
     return _AI_PROVIDERS
 
 
+# ── AI transparency ─────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/transparency/",
+    summary="AI switch and provider status",
+    description="Whether AI features are on for this installation and which provider "
+    "this user's requests would go to. Backs the 'AI in this product' page.",
+)
+async def get_ai_transparency(
+    user_id: CurrentUserId,
+    service: AIService = Depends(_get_service),
+) -> dict[str, Any]:
+    """Return the global AI switch and the provider the caller's AI requests use."""
+    enabled = ai_enabled()
+    provider: str | None = None
+    if enabled:
+        settings = await service.settings_repo.get_by_user_id(uuid.UUID(user_id))
+        try:
+            provider = resolve_provider_key_model(settings)[0]
+        except ValueError:
+            provider = None
+    return {
+        "enabled": enabled,
+        "provider": provider,
+        "self_hosted": provider in SELF_HOSTED_PROVIDERS if provider else False,
+    }
+
+
 # ── AI Settings ──────────────────────────────────────────────────────────────
 
 
@@ -240,7 +269,7 @@ async def update_ai_settings(
 async def test_ai_connection(
     body: dict,
     user_id: CurrentUserId,
-    service: AIService = Depends(_get_service),
+    service: AIService = Depends(_get_service),  # noqa: PT028 - route handler, not a test
 ) -> dict:
     """Test an AI provider connection by sending a minimal request.
 
@@ -301,10 +330,33 @@ async def test_ai_connection(
     # falling back to the built-in default. Testing with the SAME model the
     # real estimate calls use is what makes "stale model name" failures
     # surface here instead of mid-estimate (issue #129).
-    from app.modules.ai.ai_client import _model_override_for
+    from app.modules.ai.ai_client import _model_override_for, resolve_anthropic_model
 
     model_override = _model_override_for(settings, provider)
+    if model_override is None and provider == "anthropic" and settings and settings.preferred_model:
+        # The dropdown alias is what real calls send for Anthropic.
+        alias = settings.preferred_model.strip()
+        model_override = alias if alias.startswith("claude") else None
     effective_model = model_override or default_model_for(provider)
+    if provider == "anthropic":
+        effective_model = resolve_anthropic_model(model_override)
+
+    async def _remember(result: dict) -> dict:
+        # The settings card shows this as the connection status until key or model change.
+        # Best effort: failing to store the outcome must not change the outcome.
+        if settings is not None:
+            meta = dict(settings.metadata_) if isinstance(settings.metadata_, dict) else {}
+            meta["last_test"] = {
+                "provider": provider,
+                "model": effective_model,
+                "ok": bool(result["success"]),
+                "at": datetime.now(UTC).isoformat(),
+            }
+            try:
+                await service.settings_repo.update_fields(settings.id, metadata_=meta)
+            except Exception:
+                logger.warning("AI test outcome for %s not stored", provider, exc_info=True)
+        return result
 
     # Self-hosted endpoints may carry a user-supplied URL in the saved
     # metadata; everything else uses the built-in URL. Read through the helper
@@ -315,12 +367,13 @@ async def test_ai_connection(
     # Make a minimal test call
     try:
         t0 = time.monotonic()
-        await call_ai(
+        reply, _tokens = await call_ai(
             provider=provider,
             api_key=api_key,
             system="You are a test assistant.",
             prompt="Reply with exactly: OK",
-            max_tokens=10,
+            max_tokens=16,
+            recover=False,
             base_url=resolved_url,
             model=model_override,
             # Cap how long a connection test can hold a server-side request to a
@@ -329,22 +382,24 @@ async def test_ai_connection(
             timeout=15.0,
         )
         latency_ms = int((time.monotonic() - t0) * 1000)
-        return {
+        reply_text = (reply or "").strip()[:200]
+        result = {
             "success": True,
-            "message": f"{provider.title()} API is working (model: {effective_model}).",
+            "message": f'{provider.title()} API is working (model: {effective_model}). Reply: "{reply_text}"',
             "latency_ms": latency_ms,
             "model": effective_model,
+            "reply": reply_text,
         }
     except ValueError as exc:
-        return {
+        result = {
             "success": False,
             "message": str(exc),
             "latency_ms": None,
             "model": effective_model,
         }
-    except Exception as exc:
+    except Exception:
         logger.warning("AI test failed for %s", provider, exc_info=True)
-        return {
+        result = {
             "success": False,
             "message": (
                 f"Connection to {provider} failed. Check the endpoint, key and model; the server log has details."
@@ -352,6 +407,39 @@ async def test_ai_connection(
             "latency_ms": None,
             "model": effective_model,
         }
+    return await _remember(result)
+
+
+@router.get(
+    "/settings/models/",
+    dependencies=[Depends(RequirePermission("ai.settings.read"))],
+)
+async def list_ai_models(
+    provider: str,
+    user_id: CurrentUserId,
+    service: AIService = Depends(_get_service),
+) -> dict:
+    """Model ids the provider offers now, for the model field of the settings card.
+
+    Uses the saved key where the provider's list needs one. An empty list means the
+    provider publishes none; the field then stays free text.
+    """
+    from app.core.crypto import decrypt_secret
+    from app.modules.ai.ai_client import list_provider_models
+
+    if provider not in DEFAULT_MODELS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unknown provider: {provider}")
+    settings = await service.settings_repo.get_by_user_id(uuid.UUID(user_id))
+    raw = getattr(settings, f"{provider}_api_key", None) if settings else None
+    api_key = (decrypt_secret(raw) or "") if raw else ""
+    if provider != "openrouter" and not api_key:
+        return {"provider": provider, "models": [], "default": default_model_for(provider)}
+    try:
+        models = await list_provider_models(provider, api_key)
+    except Exception:  # any provider or transport failure leaves the field free text
+        logger.warning("Model list of %s unavailable", provider)
+        models = []
+    return {"provider": provider, "models": models, "default": default_model_for(provider)}
 
 
 # ── Quick Estimate (text -> AI -> BOQ) ───────────────────────────────────────
@@ -423,13 +511,8 @@ async def photo_estimate(
     2. Estimate quantities based on visible elements
     3. Generate a BOQ with realistic unit prices
 
-    Accepted formats: JPEG, PNG, WebP, GIF. No upload size cap is enforced.
+    Accepted formats: JPEG, PNG, WebP, GIF. An administrator sets the size limit for photos.
     """
-    # This docstring used to promise a 10 MB maximum a few lines above the
-    # comment that says there is no cap, so the published contract refused
-    # nothing it advertised as refused. Sizes named here are checked against
-    # the enforcing constant by
-    # ``tests/unit/test_upload_endpoints_advertise_what_they_enforce.py``.
     response.headers["X-RateLimit-Remaining"] = str(remaining)
     # Validate file type
     content_type = file.content_type or ""
@@ -439,8 +522,7 @@ async def photo_estimate(
             detail=(f"Unsupported image type: {content_type}. Accepted: {', '.join(sorted(ALLOWED_IMAGE_TYPES))}"),
         )
 
-    # No upload size cap - per product policy.
-    image_bytes = await file.read()
+    image_bytes = await read_upload_limited(file, "photo", what="Photo")
     if not image_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -525,7 +607,7 @@ async def photo_category_suggest(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(f"Unsupported image type: {content_type}. Accepted: {', '.join(sorted(ALLOWED_IMAGE_TYPES))}"),
         )
-    image_bytes = await file.read()
+    image_bytes = await read_upload_limited(file, "photo", what="Photo")
     if not image_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
     try:
@@ -596,8 +678,7 @@ async def file_estimate(
             detail=(f"Unsupported file type: .{ext}. Accepted: {', '.join(f'.{e}' for e in sorted(_EXT_CATEGORY))}"),
         )
 
-    # No upload size cap - per product policy.
-    content = await file.read()
+    content = await read_upload_limited(file, "document", what="File")
     if not content:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File is empty.")
 
@@ -902,82 +983,6 @@ async def get_estimate_job(
     return _build_job_response(job)
 
 
-# Language the advisor is told to answer in, by the code the UI sends
-# (``i18next.language``). Regional codes the UI offers carry their own entry
-# where the variety matters; every other regional code resolves through its
-# base language, so ``pt-BR`` never falls through to English.
-_ADVISOR_LANGUAGE_NAMES: dict[str, str] = {
-    "en": "English",
-    "de": "German",
-    "fr": "French",
-    "es": "Spanish",
-    "pt": "Portuguese",
-    "ru": "Russian",
-    "zh": "Chinese",
-    "ar": "Arabic",
-    "hi": "Hindi",
-    "tr": "Turkish",
-    "it": "Italian",
-    "nl": "Dutch",
-    "pl": "Polish",
-    "cs": "Czech",
-    "ja": "Japanese",
-    "ko": "Korean",
-    "sv": "Swedish",
-    "no": "Norwegian",
-    "da": "Danish",
-    "fi": "Finnish",
-    "bg": "Bulgarian",
-    "hu": "Hungarian",
-    "hr": "Croatian",
-    "id": "Indonesian",
-    "ro": "Romanian",
-    "th": "Thai",
-    "vi": "Vietnamese",
-    "uk": "Ukrainian",
-    "uz": "Uzbek",
-    "et": "Estonian",
-    "ky": "Kyrgyz",
-    "bn": "Bengali",
-    "kk": "Kazakh",
-    "fil": "Filipino",
-    "ur": "Urdu",
-    "fa": "Persian",
-    "he": "Hebrew",
-    "el": "Greek",
-}
-
-_ADVISOR_REGIONAL_NAMES: dict[str, str] = {
-    "pt-br": "Brazilian Portuguese (use Brazilian spelling and construction terminology)",
-    "es-mx": "Mexican Spanish",
-    "es-cl": "Chilean Spanish",
-    "es-co": "Colombian Spanish",
-    "en-us": "American English",
-    "en-gb": "British English",
-    "zh-hk": "Traditional Chinese (Hong Kong)",
-}
-
-
-def advisor_language_name(locale: str | None) -> str:
-    """The language name the advisor prompt asks the model to answer in.
-
-    ``locale`` is whatever the client sent: a base code (``pt``), a regional
-    one (``pt-BR``, ``pt_br``), in any case, or nothing. A regional variety the
-    product offers is named as such; any other region answers in its base
-    language; only a code nobody ships falls back to English.
-    """
-    if not isinstance(locale, str) or not locale.strip():
-        return "English"
-    candidates = locale_candidates(locale)
-    for code in candidates:
-        if code in _ADVISOR_REGIONAL_NAMES:
-            return _ADVISOR_REGIONAL_NAMES[code]
-    for code in candidates:
-        if code in _ADVISOR_LANGUAGE_NAMES:
-            return _ADVISOR_LANGUAGE_NAMES[code]
-    return "English"
-
-
 # ── AI Cost Advisor chat ──────────────────────────────────────────────────
 
 
@@ -1100,7 +1105,7 @@ async def advisor_chat(
             logger.debug("AI advisor: project context lookup failed", exc_info=True)
 
     # 4. Build prompt - locale-aware, allows general knowledge
-    lang_name = advisor_language_name(locale)
+    lang_name = prompt_language(locale)
 
     system_prompt = (
         f"You are an AI Cost Advisor for construction projects - a smart, interactive "
@@ -1201,7 +1206,7 @@ async def advisor_chat(
         if is_model_problem:
             answer = t("ai.advisor.model_outdated", locale)
         else:
-            answer = str(exc)
+            answer = ai_error_message(exc, locale)
         used_db = False
     except Exception as exc:
         # Truly unexpected (non-ValueError) failure - body may carry raw
@@ -1243,3 +1248,10 @@ async def advisor_chat(
         "sources": sources,
         "query": message,
     }
+
+
+# ── Instance-wide defaults (R16) ─────────────────────────────────────────────
+
+from app.modules.ai.tenant_router import router as _tenant_router  # noqa: E402
+
+router.include_router(_tenant_router)

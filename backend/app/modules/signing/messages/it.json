@@ -1,0 +1,30 @@
+{
+  "signing": {
+    "locked": "Il documento è firmato integralmente e bloccato.",
+    "consent_required": "Per firmare è richiesto il consenso esplicito.",
+    "not_a_signer": "Lei non è un firmatario designato di questo documento.",
+    "role_ambiguous": "Lei ricopre più ruoli qui; indichi con quale ruolo firma.",
+    "document_changed": "Il documento è stato modificato dopo la sua apertura; lo rivaluti.",
+    "already_signed": "Ha già firmato questa versione."
+  },
+  "certificate": {
+    "title": "Certificato di firma",
+    "intro": "Documento {ref}. {state}.",
+    "state_locked": "Bloccato: interamente firmato",
+    "state_status": "Stato: {status}",
+    "col_document": "Documento",
+    "col_signer": "Firmatario",
+    "col_signed_at": "Firmato il (UTC)",
+    "col_ip": "Indirizzo IP",
+    "col_validity": "Validità",
+    "valid": "valida",
+    "stale": "obsoleta",
+    "st_pending": "in attesa",
+    "st_declined": "rifiutata",
+    "st_expired": "scaduta",
+    "st_draft": "bozza",
+    "st_awaiting_signatures": "in attesa di firme",
+    "st_partially_signed": "parzialmente firmato",
+    "st_fully_signed": "interamente firmato"
+  }
+}

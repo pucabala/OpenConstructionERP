@@ -49,9 +49,10 @@ script.
 
 from __future__ import annotations
 
+import re
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Final
 
@@ -408,6 +409,110 @@ def format_date(
     return transliterate_digits(text, _chosen_digits(country_code, digits))
 
 
+def sheet_date_pattern(country_code: str | None) -> str:
+    """The date pattern for a spreadsheet: the country's own, ISO when the country is unknown."""
+    code = (country_code or "").strip().upper()
+    if code not in COUNTRY_DEFAULTS:
+        return "YYYY-MM-DD"
+    return date_format_for_country(code)
+
+
+def format_date_text(value: object, country_code: str | None = None, *, empty: str = "") -> str:
+    """A stored date (ISO text, date or datetime) in the country's order; other text comes back as it is.
+
+    ``None`` and blank text give ``empty``. ISO text is read as year, month, day,
+    so the stored value is never mistaken for day-first or month-first. A country
+    that is not on file keeps ISO.
+    """
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return empty
+    day = parse_sheet_date(value, country_code) if not isinstance(value, (int, float)) else None
+    return format_day(day, country_code) if day else str(value)
+
+
+def project_country(project: object | None) -> str | None:
+    """The country a project's documents are written for, ``None`` when the project is missing or names none."""
+    if project is None:
+        return None
+    code = document_country(
+        getattr(project, "country_code", None), getattr(project, "region", None), getattr(project, "currency", None)
+    )
+    return code or None
+
+
+def format_timestamp(
+    value: datetime,
+    country_code: str | None = None,
+    pattern: str | None = None,
+    *,
+    suffix: str = " UTC",
+) -> str:
+    """A "generated at" stamp: the country's date order, then ``HH:MM`` and ``suffix``.
+
+    A project with no country on file (or one the table does not know) keeps
+    the ISO date, as sheets do (:func:`sheet_date_pattern`). The time is UTC
+    because a project header carries no time zone, and the suffix says so.
+    """
+    stamp = value.astimezone(UTC) if value.tzinfo else value
+    chosen = pattern or sheet_date_pattern(country_code)
+    return f"{format_date(stamp, country_code, chosen)} {stamp:%H:%M}{suffix}"
+
+
+def format_day(value: date | datetime, country_code: str | None = None) -> str:
+    """A day in the country's order, ISO when the country is not on file (what sheets and logs always printed)."""
+    return format_date(value, country_code, sheet_date_pattern(country_code))
+
+
+def excel_date_number_format(pattern: str) -> str:
+    """An Excel ``number_format`` for a ``DD``/``MM``/``YYYY`` pattern (``MM/DD/YYYY`` -> ``mm/dd/yyyy``)."""
+    return pattern.replace("YYYY", "yyyy").replace("MM", "mm").replace("DD", "dd")
+
+
+_EXCEL_EPOCH: Final = date(1899, 12, 30)
+_DATE_TEXT: Final = re.compile(r"^\s*(\d{1,4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,4})\.?\s*(?:[T ].*)?$")
+
+
+def parse_sheet_date(value: object, country_code: str | None = None) -> date | None:
+    """Read a date cell written by a spreadsheet app, or ``None`` when it is not a date.
+
+    Takes a date or datetime, an Excel serial number, ISO text and day/month/year
+    text with ``-``, ``.`` or ``/``. Year-first text is read as year, month, day.
+    For year-last text the country's date order decides; when a part is above 12
+    the order is unambiguous and wins over the country.
+    """
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        if not 1 <= value < 2958466:
+            return None
+        return _EXCEL_EPOCH + timedelta(days=int(value))
+    text = str(value).strip()
+    if text.isdigit() and len(text) <= 6:
+        return parse_sheet_date(int(text))
+    match = _DATE_TEXT.match(text)
+    if not match:
+        return None
+    first, second, third = (int(g) for g in match.groups())
+    try:
+        if len(match.group(1)) == 4:
+            return date(first, second, third)
+        if len(match.group(3)) != 4:
+            return None
+        month_first = sheet_date_pattern(country_code).startswith("MM")
+        if first > 12:
+            month_first = False
+        elif second > 12:
+            month_first = True
+        month, day = (first, second) if month_first else (second, first)
+        return date(third, month, day)
+    except ValueError:
+        return None
+
+
 #: Languages with no country row in ``COUNTRY_DEFAULTS``: the number pattern
 #: and date order their readers expect (CLDR conventions).
 _LANGUAGE_FORMATS: Final[dict[str, tuple[str, str]]] = {
@@ -480,10 +585,17 @@ __all__ = [
     "country_for_language",
     "date_format_for_country",
     "date_format_for_language",
+    "excel_date_number_format",
+    "parse_sheet_date",
+    "sheet_date_pattern",
     "digit_system_for_country",
     "document_country",
     "document_digits",
     "format_date",
+    "format_day",
+    "format_date_text",
+    "format_timestamp",
+    "project_country",
     "format_number",
     "normalise_digit_system",
     "number_style",

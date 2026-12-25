@@ -311,7 +311,27 @@ export const useTranslation = useI18nTranslation;
 // English ships in the main bundle as the i18next fallback. Every other
 // locale lives in its own per-language chunk and is fetched on demand —
 // see ``loadLocaleResource`` below.
-import enResource from './locales/en';
+import baseEnResource from './locales/en';
+
+// A feature can ship its own strings under ``features/<name>/locales/<code>.ts``
+// instead of editing the shared locale files. They overlay the shared bundle of
+// the same language, English eagerly and every other language with its chunk.
+type FeatureLocale = { default: { translation: Record<string, string> } };
+const featureEnglish = import.meta.glob<FeatureLocale>('../features/*/locales/en.ts', { eager: true });
+const featureLocaleLoaders = import.meta.glob<FeatureLocale>([
+  '../features/*/locales/*.ts',
+  '!../features/*/locales/en.ts',
+  '!../features/*/locales/mn.ts',
+  '!../features/*/locales/*.test.ts',
+]);
+const enResource = {
+  ...baseEnResource,
+  translation: Object.assign(
+    {},
+    baseEnResource.translation,
+    ...Object.values(featureEnglish).map((m) => m.default.translation),
+  ),
+};
 
 // Module translations applied at runtime
 const moduleTranslations: Record<string, Record<string, Record<string, string>>> = {};
@@ -353,6 +373,11 @@ async function loadLocaleChunk(code: string): Promise<boolean> {
     // lookup the rest of the app expects (and breaks Header/Sidebar
     // translations for any locale loaded after init).
     i18n.addResourceBundle(code, 'translation', resource.translation, false, true);
+    for (const [path, loadFeature] of Object.entries(featureLocaleLoaders)) {
+      if (!path.endsWith(`/locales/${code}.ts`)) continue;
+      const feature = await loadFeature();
+      i18n.addResourceBundle(code, 'translation', feature.default.translation, false, true);
+    }
     loadedLocales.add(code);
     return true;
   } catch (err) {
@@ -477,6 +502,17 @@ export function applyModuleTranslations(
 }
 
 /**
+ * The UI language a country's market opens in when nothing else chose one, or
+ * null when the country has no opinion. Only the United States has one: US
+ * English, whose dates and spelling differ from the neutral entry.
+ */
+export function defaultLanguageForCountry(country: string | null | undefined): string | null {
+  return (country ?? '').toLowerCase() === 'us' && SUPPORTED_LANGUAGES.some((l) => l.code === 'en-US')
+    ? 'en-US'
+    : null;
+}
+
+/**
  * Resolve the initial UI language.
  *
  * Priority chain (first match wins):
@@ -529,6 +565,11 @@ export function resolveInitialLanguage(): string {
   //    to "de", because we ship no de-CH.
   const browserMatch = matchSupportedLanguage(navigator.language);
   if (browserMatch) return browserMatch;
+
+  // 3b. A browser in the United States whose own language we do not ship
+  //    opens in US English, not in a language chosen for it by default.
+  const regionDefault = defaultLanguageForCountry(detectBrowserRegion());
+  if (regionDefault) return regionDefault;
 
   // 4. Final fallback.
   return 'en';

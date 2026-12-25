@@ -203,6 +203,9 @@ class InferenceDeclaration:
         return missing
 
 
+MATURITY_LEVELS = ("stable", "beta", "experimental")
+
+
 @dataclass
 class ModuleManifest:
     """Metadata for a module. Defined in each module's manifest.py."""
@@ -243,6 +246,13 @@ class ModuleManifest:
     # Where this module's data comes from and goes to; None = nobody has declared it
     # yet (only auto-derived links show), see app.core.data_paths.
     data_paths: DataPaths | None = None
+    # Menu Studio tier: "essentials", "common" or "advanced"; None reads as "common".
+    # It only orders suggestions in Menu Studio and never enables or hides a module.
+    tier: str | None = None
+    # Release maturity: "stable", "beta" or "experimental". Every shipped manifest
+    # must declare it (scripts/module_maturity.py --check). None only means a
+    # third-party manifest that has not said; the API reports that as "experimental".
+    maturity: str | None = None
 
     def inference_declarations(self) -> tuple[InferenceDeclaration, ...]:
         """Every declaration this manifest carries, in one shape.
@@ -409,8 +419,16 @@ class ModuleLoader:
                     )
                 else:
                     logger.warning("No valid manifest in %s", module_dir.name)
-            except Exception:
+            except Exception as exc:
                 logger.exception("Failed to load manifest from %s", module_dir.name)
+                # An installed module whose manifest breaks on import (written
+                # against an older platform) is shown as failed and kept off,
+                # instead of vanishing from the module list with only a log line.
+                if root_rank > 0:
+                    reason = f"manifest.py failed to load: {type(exc).__name__}: {exc}"
+                    refused = self._register_refused(module_dir, manifest_file, root_rank, reason)
+                    if refused is not None:
+                        manifests.append(refused)
 
         return manifests
 
@@ -420,11 +438,23 @@ class ModuleLoader:
         The manifest is read as source, not imported: code written against an
         older platform may fail, or worse, half-work, on import.
         """
-        from app.core.module_package import platform_incompatibility, read_manifest_fields
+        from app.core.module_package import platform_incompatibility
 
         reason = platform_incompatibility(module_dir)
         if reason is None:
             return None
+        return self._register_refused(module_dir, manifest_file, root_rank, reason)
+
+    def _register_refused(
+        self, module_dir: Path, manifest_file: Path, root_rank: int, reason: str
+    ) -> ModuleManifest | None:
+        """Record an installed module that will not be loaded, so it stays visible and off.
+
+        The name is read from the manifest source with ``ast``; a manifest that
+        cannot even be parsed has no readable name and is only logged.
+        """
+        from app.core.module_package import read_manifest_fields
+
         try:
             fields = read_manifest_fields(manifest_file.read_text(encoding="utf-8"))
         except OSError:
@@ -791,6 +821,7 @@ class ModuleLoader:
                     "enabled": name not in self._disabled,
                     "is_core": manifest.category == "core",
                     "markets": list(manifest.markets),
+                    "maturity": manifest.maturity if manifest.maturity in MATURITY_LEVELS else "experimental",
                     "failed": name in self._failed,
                     "failure_reason": self._failed.get(name),
                 }

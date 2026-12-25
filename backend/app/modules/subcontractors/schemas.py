@@ -1040,6 +1040,8 @@ class PaymentReleaseCheck(BaseModel):
     """
 
     payment_application_id: UUID
+    # Who the upload is filed under.
+    subcontractor_id: UUID | None = None
     waiver_required: bool
     blocked: bool
     reasons: list[str] = Field(default_factory=list)
@@ -1207,6 +1209,22 @@ _VALID_WAIVER_TYPES: frozenset[str] = frozenset(
 )
 
 
+# A progress waiver is stored as ``partial``; the progress spelling is accepted on input.
+_WAIVER_TYPE_ALIASES = {
+    "conditional_progress": "conditional_partial",
+    "unconditional_progress": "unconditional_partial",
+}
+
+
+class LienWaiverListResponse(BaseModel):
+    """Lien waivers of one pay application or invoice."""
+
+    items: list[LienWaiverResponse]
+    total: int
+    offset: int = 0
+    limit: int = 0
+
+
 class LienWaiverResponse(BaseModel):
     """Lien waiver / W-9 / W-8 record."""
 
@@ -1215,6 +1233,7 @@ class LienWaiverResponse(BaseModel):
     id: UUID
     subcontractor_id: UUID
     payment_application_id: UUID | None = None
+    invoice_id: UUID | None = None
     waiver_type: str
     document_url: str
     mime_type: str | None = None
@@ -1250,6 +1269,7 @@ class LienWaiverFormFields(BaseModel):
     @field_validator("waiver_type")
     @classmethod
     def _check_waiver_type(cls, v: str) -> str:
+        v = _WAIVER_TYPE_ALIASES.get(v, v)
         if v not in _VALID_WAIVER_TYPES:
             raise ValueError(
                 f"waiver_type must be one of {sorted(_VALID_WAIVER_TYPES)}",
@@ -1691,6 +1711,42 @@ class StatementFinding(BaseModel):
     message: str
     element_ref: str | None = None
     suggestion: str | None = None
+
+
+class ProgressSuggestionItem(BaseModel):
+    """One work package with a billable amount derived from measured progress."""
+
+    work_package_id: UUID
+    name: str = ""
+    contract_line_id: UUID | None = None
+    percent: Decimal5_2
+    period_label: str | None = None
+    recorded_at: datetime | None = None
+    scheduled_value: Decimal18_2
+    earned_to_date: Decimal18_2
+    billed_to_date: Decimal18_2
+    suggested_amount: Decimal18_2
+    over_billed: bool = False
+
+
+class ProgressSuggestionSkipped(BaseModel):
+    """A work package with no suggestion, and the reason code."""
+
+    work_package_id: UUID
+    name: str = ""
+    contract_line_id: UUID | None = None
+    reason: str
+
+
+class ProgressSuggestionResponse(BaseModel):
+    """Lines a pay application could carry, from site progress. A suggestion only."""
+
+    agreement_id: UUID
+    as_of: date
+    currency: str = ""
+    items: list[ProgressSuggestionItem] = Field(default_factory=list)
+    skipped: list[ProgressSuggestionSkipped] = Field(default_factory=list)
+    total_suggested: Decimal = Decimal("0")
 
 
 class PayAppStatementResponse(BaseModel):

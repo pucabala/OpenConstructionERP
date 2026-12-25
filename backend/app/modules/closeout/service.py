@@ -31,6 +31,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.job_runner import submit_job
 from app.core.json_merge import merge_metadata
+from app.core.regional_format import format_timestamp
+from app.core.register_context import load_project_country
 from app.core.storage import find_existing_upload
 from app.modules.closeout import checklist_templates as templates
 from app.modules.closeout.cover_pdf import render_cover_pdf
@@ -698,7 +700,7 @@ class CloseoutService:
         digest = hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
         return digest[:16]
 
-    async def build_package(self, package: CloseoutPackage) -> Any:
+    async def build_package(self, package: CloseoutPackage, locale: str | None = None) -> Any:
         """Submit the idempotent ZIP build job and return the JobRun.
 
         Re-clicking Build with no slot / binding changes returns the same
@@ -709,8 +711,8 @@ class CloseoutService:
         rev = self._slot_revision_hash(slots, bindings)
         job = await submit_job(
             JOB_KIND,
-            {"package_id": str(package.id), "project_id": str(package.project_id)},
-            idempotency_key=f"closeout-build:{package.id}:{rev}",
+            {"package_id": str(package.id), "project_id": str(package.project_id), "locale": locale},
+            idempotency_key=f"closeout-build:{package.id}:{rev}" + (f":{locale}" if locale and locale != "en" else ""),
         )
         # Stamp the in-flight job id so the UI can poll without re-deriving it.
         package.last_built_job_id = job.id
@@ -718,7 +720,9 @@ class CloseoutService:
         await self.session.commit()
         return job
 
-    async def _build_zip_blob(self, package: CloseoutPackage) -> tuple[bytes, dict[str, Any]]:
+    async def _build_zip_blob(
+        self, package: CloseoutPackage, locale: str | None = None
+    ) -> tuple[bytes, dict[str, Any]]:
         """Assemble the closeout ZIP and return ``(zip_bytes, build_summary)``.
 
         ZIP layout:
@@ -734,13 +738,14 @@ class CloseoutService:
         Degrades gracefully: missing files / a model-less project / a render
         failure are recorded in the manifest and never abort the export.
         """
-        parts = await self._collect_package(package)
+        parts = await self._collect_package(package, locale)
         documents = parts["documents"]
         generated = parts["generated"]
         slot_summaries = parts["slot_summaries"]
         notes = parts["notes"]
         project_name = parts["project_name"]
         date_iso = parts["date_iso"]
+        built_at_text = parts["built_at_text"]
         required_count = parts["required_count"]
         delivered_count = parts["delivered_count"]
         completeness_pct = parts["completeness_pct"]
@@ -759,11 +764,11 @@ class CloseoutService:
             "ready": ready,
             "gaps": gaps,
             "slots": slot_summaries,
-            "built_at": date_iso,
+            "built_at": built_at_text,
         }
         cover_pdf: bytes | None = None
         try:
-            cover_pdf = await asyncio.to_thread(render_cover_pdf, cover_summary)
+            cover_pdf = await asyncio.to_thread(render_cover_pdf, cover_summary, locale)
         except Exception as exc:  # noqa: BLE001 - never abort the export
             logger.warning("closeout: cover PDF render failed for package %s: %s", package.id, exc)
             notes.append(f"cover.pdf not generated ({exc.__class__.__name__})")
@@ -813,7 +818,7 @@ class CloseoutService:
         }
         return zip_bytes, build_summary
 
-    async def _collect_package(self, package: CloseoutPackage) -> dict[str, Any]:
+    async def _collect_package(self, package: CloseoutPackage, locale: str | None = None) -> dict[str, Any]:
         """Gather the package's bound documents, generated artifacts and counts.
 
         Shared by the package build and the handover dossier, which adds its
@@ -827,7 +832,10 @@ class CloseoutService:
         bindings = await self.repo.list_bindings_for_package(package.id)
         project_name = await self._project_name(package.project_id)
 
-        date_iso = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+        now = datetime.now(UTC)
+        date_iso = now.strftime("%Y-%m-%d %H:%M UTC")
+        # The manifest keeps ISO; the printed cover follows the project country.
+        built_at_text = format_timestamp(now, await load_project_country(self.session, package.project_id))
 
         documents: list[tuple[str, bytes]] = []
         generated: list[tuple[str, bytes]] = []
@@ -875,12 +883,12 @@ class CloseoutService:
                 generated.append(("generated/cobie_asset_register.xlsx", blob))
         if "punch_closure_report" in wants:
             try:
-                punch_blob = await self._render_punch_report(package.project_id)
+                punch_blob = await self._render_punch_report(package.project_id, locale)
                 generated.append(("generated/punch_closure_report.pdf", punch_blob))
             except Exception as exc:  # noqa: BLE001 - never abort the export
                 notes.append(f"punch closure report not generated ({exc.__class__.__name__})")
         if "inspection_cert_pdf" in wants:
-            blob = await self._render_inspection_certs(package.project_id, notes)
+            blob = await self._render_inspection_certs(package.project_id, notes, locale)
             if blob is not None:
                 generated.append(("generated/final_inspection_certificates.pdf", blob))
 
@@ -910,6 +918,7 @@ class CloseoutService:
             "notes": notes,
             "project_name": project_name,
             "date_iso": date_iso,
+            "built_at_text": built_at_text,
             "required_count": required_count,
             "delivered_count": delivered_count,
             "completeness_pct": completeness_pct,
@@ -1069,7 +1078,7 @@ class CloseoutService:
             notes.append(f"COBie not generated ({exc.__class__.__name__})")
             return None
 
-    async def _render_punch_report(self, project_id: uuid.UUID) -> bytes:
+    async def _render_punch_report(self, project_id: uuid.UUID, locale: str | None = None) -> bytes:
         """Render a punch / snag closure report PDF from punchlist items."""
         from app.modules.punchlist.models import PunchItem
 
@@ -1088,9 +1097,8 @@ class CloseoutService:
             for it in items
         ]
         summary = {
-            "project_name": "Punch / snag closure",
+            "kind": "punch",
             "project_type": "punch_closure",
-            "title": "Punch and snag closure evidence",
             "completeness_pct": 100 if total == 0 else round(closed * 100 / total),
             "required_slot_count": total,
             "delivered_slot_count": closed,
@@ -1098,9 +1106,11 @@ class CloseoutService:
             "gaps": [it.title for it in items if (it.status or "").lower() not in ("closed", "verified")][:50],
             "slots": rows,
         }
-        return await asyncio.to_thread(render_cover_pdf, summary)
+        return await asyncio.to_thread(render_cover_pdf, summary, locale)
 
-    async def _render_inspection_certs(self, project_id: uuid.UUID, notes: list[str]) -> bytes | None:
+    async def _render_inspection_certs(
+        self, project_id: uuid.UUID, notes: list[str], locale: str | None = None
+    ) -> bytes | None:
         """Render a final-inspection certificate PDF from passed inspections."""
         try:
             from app.modules.inspections.models import QualityInspection
@@ -1127,9 +1137,8 @@ class CloseoutService:
             for i in inspections
         ]
         summary = {
-            "project_name": "Final inspection certificates",
+            "kind": "inspection",
             "project_type": "inspection",
-            "title": "Final inspection certificates",
             "completeness_pct": 100 if not inspections else round(len(passed) * 100 / len(inspections)),
             "required_slot_count": len(inspections),
             "delivered_slot_count": len(passed),
@@ -1139,7 +1148,7 @@ class CloseoutService:
             ],
             "slots": rows,
         }
-        return await asyncio.to_thread(render_cover_pdf, summary)
+        return await asyncio.to_thread(render_cover_pdf, summary, locale)
 
     async def _project_name(self, project_id: uuid.UUID) -> str:
         try:

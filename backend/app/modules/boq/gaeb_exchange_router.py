@@ -33,6 +33,7 @@ from sqlalchemy import select
 
 from app.core.content_disposition import attachment_disposition
 from app.core.i18n import get_locale
+from app.core.upload_limits import read_upload_limited
 from app.core.validation.messages import translate
 from app.dependencies import (
     CurrentUserId,
@@ -103,7 +104,7 @@ async def _read_upload(file: UploadFile, *, extensions: tuple[str, ...], label: 
                 params={"format": label, "extensions": ", ".join(extensions)},
             ).as_detail(),
         )
-    content = await file.read()
+    content = await read_upload_limited(file, "estimate", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

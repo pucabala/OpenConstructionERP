@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import event_bus
+from app.core.i18n import t as i18n_t
 from app.core.money import money_quantum
 from app.modules.finance import gaap
 from app.modules.finance.account_statement import STATEMENT_STATUSES, AccountStatement, build_statement
@@ -520,11 +521,30 @@ def _q2(value: Decimal) -> Decimal:
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+def _settled_totals(rows: Sequence[Any]) -> tuple[Decimal, Decimal]:
+    """Gross settled and retention held by an invoice's payment rows.
+
+    A refund gives cash back, so it reopens what it returns: the settle-the-rest
+    default and the row button's own reading of what is open must agree.
+    """
+    settled = Decimal("0")
+    held = Decimal("0")
+    for r in rows:
+        if getattr(r, "is_refund", False):
+            settled -= _safe_decimal(r.amount)
+            continue
+        withheld = _safe_decimal(r.withholding_amount)
+        held += withheld
+        settled += _safe_decimal(r.amount) + withheld
+    return settled, held
+
+
 def compute_payment_withholding(
     gross: object,
     *,
     retention_pct: object = Decimal("0"),
     withholding_amount: object | None = None,
+    currency: str | None = None,
 ) -> tuple[Decimal, Decimal]:
     """Split a certified gross into (cash to pay, retainage withheld).
 
@@ -535,7 +555,8 @@ def compute_payment_withholding(
     gross can never produce a negative cash payment (which would be a phantom
     refund) nor a withholding larger than the claim.
 
-    Returns ``(amount_to_pay, withheld)`` at 2dp. Retainage is rounded half-up;
+    Returns ``(amount_to_pay, withheld)`` at the minor unit of ``currency``
+    (two places when it is blank). Retainage is rounded half-up;
     cash is the rounded gross less that rounded retainage, so the two legs
     conserve the rounded gross. Percentages use the original gross. Pure
     function: no DB, no I/O - the unit suite asserts exact Decimals against it.
@@ -553,8 +574,9 @@ def compute_payment_withholding(
         withheld = Decimal("0")
     if withheld > g:
         withheld = g
-    rounded_withheld = _q2(withheld)
-    return _q2(g) - rounded_withheld, rounded_withheld
+    quantum = money_quantum(currency)
+    rounded_withheld = withheld.quantize(quantum, rounding=ROUND_HALF_UP)
+    return g.quantize(quantum, rounding=ROUND_HALF_UP) - rounded_withheld, rounded_withheld
 
 
 def _line_item_from(
@@ -660,7 +682,7 @@ async def reapply_vat_rate_to_draft_invoices(
     draft, a line moves when it carries no rate or carries the previous
     default; a line at any other rate (reduced, zero-rated, reverse charge)
     was set on purpose and keeps it. The header tax is then the sum of the
-    line VAT, half-up to the cent per line, the way the lines are read by the
+    line VAT, half-up to the currency's minor unit per line, the way the lines are read by the
     e-invoice and the VAT return, and the total is subtotal plus tax.
 
     Returns how many invoices actually changed.
@@ -689,9 +711,12 @@ async def reapply_vat_rate_to_draft_invoices(
                 moved = True
         if not moved:
             continue
+        quantum = money_quantum(invoice.currency_code)
         tax = sum(
             (
-                _q2(_safe_decimal(line.amount) * _safe_decimal(line.vat_rate) / Decimal("100"))
+                (_safe_decimal(line.amount) * _safe_decimal(line.vat_rate) / Decimal("100")).quantize(
+                    quantum, rounding=ROUND_HALF_UP
+                )
                 for line in lines
                 if line.vat_rate is not None
             ),
@@ -931,6 +956,7 @@ class FinanceService:
                 },
                 exclude_invoice_id=None,
             )
+        await self._require_project_documents(data.project_id, data.document_ids)
         actor = _actor_uuid(user_id)
         now = _utcnow_iso()
 
@@ -957,6 +983,8 @@ class FinanceService:
             status=data.status,
             payment_terms_days=data.payment_terms_days,
             notes=data.notes,
+            category=data.category,
+            document_ids=[str(d) for d in data.document_ids],
             created_by=uuid.UUID(user_id) if user_id else None,
             metadata_=data.metadata,
         )
@@ -1056,6 +1084,7 @@ class FinanceService:
         project_ids: set[uuid.UUID] | None = None,
         direction: str | None = None,
         invoice_status: str | None = None,
+        category: str | None = None,
         legal_entity_id: uuid.UUID | None = None,
         limit: int = 50,
         offset: int = 0,
@@ -1080,9 +1109,33 @@ class FinanceService:
             project_ids=project_ids,
             direction=direction,
             status=invoice_status,
+            category=category,
             limit=limit,
             offset=offset,
         )
+
+    async def _require_project_documents(self, project_id: uuid.UUID, document_ids: Sequence[Any]) -> None:
+        """Refuse attachments that are not documents of the invoice's own project."""
+        wanted = {uuid.UUID(str(d)) for d in document_ids}
+        if not wanted:
+            return
+        from app.modules.documents.models import Document
+
+        found = set(
+            (
+                await self.session.execute(
+                    select(Document.id).where(Document.id.in_(wanted), Document.project_id == project_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        missing = sorted(str(d) for d in wanted - found)
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"document_ids reference documents that do not belong to this project: {missing}",
+            )
 
     async def update_invoice(
         self,
@@ -1258,6 +1311,12 @@ class FinanceService:
                 fields["submitted_by"] = _actor_uuid(actor_id)
                 fields["submitted_at"] = _utcnow_iso()
 
+        if fields.get("document_ids") is not None:
+            await self._require_project_documents(invoice.project_id, fields["document_ids"])
+            fields["document_ids"] = [str(d) for d in fields["document_ids"]]
+        elif "document_ids" in fields:
+            del fields["document_ids"]  # null means "unchanged"; [] detaches
+
         if fields:
             await self.invoices.update(invoice_id, **fields)
 
@@ -1365,6 +1424,7 @@ class FinanceService:
             return
         raw_meta = getattr(invoice, "metadata_", None)
         meta = raw_meta if isinstance(raw_meta, dict) else {}
+        await self._check_lien_waiver(meta)
         po_id = getattr(invoice, "purchase_order_id", None) or meta.get("po_id")
         if not po_id:
             return
@@ -1373,6 +1433,27 @@ class FinanceService:
         except ImportError:  # pragma: no cover - procurement is optional for finance
             return
         await check_payment_release(self.session, po_id, invoice_ref=getattr(invoice, "invoice_number", "") or "")
+
+    async def _check_lien_waiver(self, meta: dict[str, Any]) -> None:
+        """Hold the payable raised from a subcontractor pay application to the lien-waiver gate.
+
+        The pay application's own approve/pay steps run the gate; this keeps the invoice from being
+        released around them (payment run, PATCH, mark-paid) once a waiver is withdrawn or short.
+        """
+        pay_app_id = (
+            meta.get("payment_application_id") if meta.get("source") == "subcontract_payment_application" else None
+        )
+        if not pay_app_id:
+            return
+        try:
+            from app.modules.subcontractors.service import SubcontractorService
+        except ImportError:  # pragma: no cover - subcontractors is optional for finance
+            return
+        try:
+            await SubcontractorService(self.session)._assert_lien_waiver_ok(uuid.UUID(str(pay_app_id)))  # noqa: SLF001
+        except HTTPException as exc:
+            if exc.status_code != status.HTTP_404_NOT_FOUND:  # a pay application that is gone gates nothing
+                raise
 
     async def _check_po_lines(self, purchase_order_id: uuid.UUID | None, items: Sequence[Any] | None) -> None:
         """Refuse (422) an invoice line naming an order line that is not on the invoice's order."""
@@ -1422,6 +1503,13 @@ class FinanceService:
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="The subcontract agreement is with a different subcontractor than this invoice.",
             )
+
+    async def po_line_billing(self, po_id: uuid.UUID) -> tuple[uuid.UUID, list[dict[str, str | None]]] | None:
+        """An order's lines as billed so far: ``(project_id, rows)``, or ``None`` when no such order."""
+        commitment = await load_commitment(self.session, purchase_order_id=po_id)
+        if commitment is None:
+            return None
+        return commitment.project_id, await po_line_statement(self.session, commitment, [])
 
     async def commitments_for(self, project_id: uuid.UUID, contact_id: str | None) -> list[Commitment]:
         """The orders and agreements an invoice from ``contact_id`` on this project may bill."""
@@ -2340,9 +2428,19 @@ class FinanceService:
 
         # ── 3. Refund guard ───────────────────────────────────────────────────
         if data.is_refund:
-            all_payments, _ = await self.payments_repo.list(invoice_id=data.invoice_id)
-            total_forward = sum(_safe_decimal(p.amount) for p in all_payments if not getattr(p, "is_refund", False))
-            total_refunds = sum(_safe_decimal(p.amount) for p in all_payments if getattr(p, "is_refund", False))
+            all_payments, _ = await self.payments_repo.list(invoice_id=data.invoice_id, limit=None)
+            # A refund is weighed against what was paid in its own currency: a
+            # dinar paid is no headroom for a refund in yen.
+            refund_currency = (pay_currency or inv_currency).strip().upper()
+
+            def _same_currency(p: Any) -> bool:
+                return ((getattr(p, "currency_code", "") or inv_currency).strip().upper()) == refund_currency
+
+            same = [p for p in all_payments if _same_currency(p)]
+            total_forward = sum(
+                (_safe_decimal(p.amount) for p in same if not getattr(p, "is_refund", False)), Decimal("0")
+            )
+            total_refunds = sum((_safe_decimal(p.amount) for p in same if getattr(p, "is_refund", False)), Decimal("0"))
             refund_amount = _safe_decimal(data.amount)
             if total_forward - total_refunds - refund_amount < Decimal("0"):
                 raise HTTPException(
@@ -2526,6 +2624,16 @@ class FinanceService:
         rate = Decimal(str(calc.vat_rate_pct)) if calc.vat_rate_pct is not None else None
         return (vat.amount if vat.status == "value" and vat.amount is not None else Decimal("0")), rate
 
+    async def project_of_claim(self, claim_id: uuid.UUID) -> uuid.UUID | None:
+        """The project a progress claim's contract belongs to, or None when either is missing."""
+        from app.modules.contracts.repository import ContractRepository, ProgressClaimRepository
+
+        claim = await ProgressClaimRepository(self.session).get_by_id(claim_id)
+        if claim is None:
+            return None
+        contract = await ContractRepository(self.session).get_by_id(claim.contract_id)
+        return contract.project_id if contract is not None else None
+
     async def create_receivable_from_claim(
         self,
         claim_id: uuid.UUID,
@@ -2581,6 +2689,14 @@ class FinanceService:
             )
 
         # ── Idempotency: one AR invoice per claim ────────────────────────────
+        # Certifying a claim raises its invoice from a detached handler while a
+        # person may press "invoice" at the same moment. Locking the claim row
+        # serialises the two, so the second sees the first's invoice.
+        from sqlalchemy import select as _lock_select
+
+        from app.modules.contracts.models import ProgressClaim as _LockClaim
+
+        await self.session.execute(_lock_select(_LockClaim.id).where(_LockClaim.id == claim_id).with_for_update())
         existing = await self.invoices.find_by_source_claim(claim_id)
         if existing is not None:
             return existing
@@ -2646,6 +2762,17 @@ class FinanceService:
         retention_base = _to_base(claim.retention_amount)
         if gross_base <= 0 < (net_base + retention_base):
             gross_base = net_base + retention_base
+        # The claim's gross is its work alone; its net due also pays for what
+        # changed in the materials stored on site. Without that difference the
+        # invoice would ask for less than the claim was certified for.
+        from app.modules.contracts.service import ContractsService
+
+        work_base = gross_base
+        gross_base = max(
+            work_base + _to_base(await ContractsService(self.session).materials_stored_change(claim)),
+            Decimal("0"),
+        )
+        stored_base = gross_base - work_base
         invoice_currency = base_currency or claim_currency
 
         # ── Map claim lines → invoice line items ─────────────────────────────
@@ -2678,7 +2805,7 @@ class FinanceService:
         contract_einvoice = dict((contract.metadata_ or {}).get("einvoice") or {})
         vat_rate = _safe_decimal(contract_einvoice.get("vat_rate"), Decimal("0"))
         tax_base = (
-            (gross_base * vat_rate / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            (gross_base * vat_rate / Decimal("100")).quantize(money_quantum(invoice_currency), rounding=ROUND_HALF_UP)
             if vat_rate > 0
             else Decimal("0")
         )
@@ -2762,6 +2889,20 @@ class FinanceService:
                     sort_order=idx,
                     # Only a certificate invoice states the rate per line: it is
                     # the rate its confirmed taxes were computed with.
+                    **({"vat_rate": line_vat_rate} if line_vat_rate is not None else {}),
+                )
+            )
+
+        if stored_base:
+            await self.line_items.create(
+                InvoiceLineItem(
+                    invoice_id=invoice.id,
+                    description=f"{claim.claim_number}, change in materials stored on site",
+                    quantity=Decimal("1"),
+                    unit="psch",
+                    unit_rate=stored_base,
+                    amount=stored_base,
+                    sort_order=len(claim_lines),
                     **({"vat_rate": line_vat_rate} if line_vat_rate is not None else {}),
                 )
             )
@@ -2880,17 +3021,15 @@ class FinanceService:
         return await self.invoices.find_by_source_claim(claim_id)
 
     async def _settled_on_invoice(self, invoice_id: uuid.UUID) -> tuple[Decimal, Decimal]:
-        """Gross settled (cash plus retention held) and retention held by the invoice's forward payments."""
+        """Gross settled (cash plus retention held, less refunds) and retention held on an invoice."""
         rows = (
             await self.session.execute(
-                select(Payment.amount, Payment.withholding_amount).where(
-                    Payment.invoice_id == invoice_id, Payment.is_refund.is_(False)
+                select(Payment.amount, Payment.withholding_amount, Payment.is_refund).where(
+                    Payment.invoice_id == invoice_id
                 )
             )
         ).all()
-        held = sum((_safe_decimal(r.withholding_amount) for r in rows), Decimal("0"))
-        cash = sum((_safe_decimal(r.amount) for r in rows), Decimal("0"))
-        return cash + held, held
+        return _settled_totals(rows)
 
     async def record_payment_with_withholding(
         self,
@@ -2966,7 +3105,14 @@ class FinanceService:
             gross = max(inv_total - settled_gross, Decimal("0"))
             withheld = explicit_withholding if explicit_withholding is not None else retention_left
 
-        amount_to_pay, withholding = compute_payment_withholding(gross, withholding_amount=withheld)
+        amount_to_pay, withholding = compute_payment_withholding(
+            gross, withholding_amount=withheld, currency=invoice.currency_code
+        )
+        if amount_to_pay == 0 and withholding == 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=i18n_t("finance.errors.payment_settles_nothing"),
+            )
 
         pay_currency = data.currency_code or invoice.currency_code or ""
         payment = Payment(
@@ -2983,14 +3129,23 @@ class FinanceService:
             source_claim_id=invoice.source_claim_id,
             metadata_=data.metadata,
         )
+        project_id, direction, invoice_status = invoice.project_id, invoice.invoice_direction, invoice.status
         payment = await self.payments_repo.create(payment)
 
-        # Nothing here reaches the cost spine. A supplier invoice's cost gets
-        # there once, at its net with retention included, when it is marked
-        # paid (``_post_paid_invoices_to_spine``), and a payment on a client
-        # invoice is money received: income, not a cost actual.
-        if invoice.invoice_direction == "payable":
-            await self._sync_budget_quietly(invoice.project_id)
+        # Cash plus the retention held now covers the invoice: it is paid, and
+        # paying it is what posts a supplier invoice's cost to the spine.
+        settled_now, _held = await self._settled_on_invoice(invoice_id)
+        marked_paid = False
+        if settled_now >= inv_total > 0 and invoice_status in ("approved", "sent"):
+            try:
+                await self.pay_invoice(invoice_id, actor_id=actor_id, reason="Settled by its payments")
+                marked_paid = True
+            except HTTPException as exc:
+                # A payment release still pending keeps the invoice open; the payment stands.
+                logger.info("Settled invoice %s not marked paid: %s", invoice_id, exc.detail)
+        if not marked_paid and direction == "payable":
+            # A part payment reaches no cost actual; the budget still follows it.
+            await self._sync_budget_quietly(project_id)
 
         # Audit row - best-effort.
         try:
@@ -3543,7 +3698,9 @@ class FinanceService:
         # them to two places regardless of currency does not change how a
         # number looks, it changes what is stored.
         if cpi != 0:
-            eac = ac + (bac - ev) / cpi
+            # (BAC - EV) / CPI on the raw amounts: dividing by the 4-place
+            # CPI above moves a large EAC by whole currency units.
+            eac = ac + (bac - ev) * ac / ev
         else:
             eac = ac + (bac - ev)
         eac = eac.quantize(money_q)
@@ -3557,17 +3714,19 @@ class FinanceService:
         # doesn't render a misleading negative figure.
         etc = max(eac - ac, Decimal("0")).quantize(money_q)
 
-        # TCPI: performance needed on remaining work to stay within BAC.
-        # Clamp when over budget (bac - ac <= 0): the index is undefined
-        # because no remaining budget exists, and a negative denominator
-        # would flip the sign and report misleading positive performance.
+        # TCPI = (BAC - EV) / (BAC - AC), the same rule as the full_evm forecast:
+        # negative once the budget is overspent (no efficiency can recover it),
+        # "inf" when it is exactly used up with work left, 0 when nothing is left.
+        # It used to be clamped to 0 here, which the screen read as on track.
         remaining_budget = bac - ac
-        if remaining_budget > 0:
-            # No .normalize() - see spi/cpi note above; it would render
-            # integer-magnitude indices in scientific notation via str().
-            tcpi = ((bac - ev) / remaining_budget).quantize(Decimal("0.0001"))
+        remaining_work = bac - ev
+        if remaining_budget != 0:
+            # No .normalize() - see spi/cpi note above.
+            tcpi_text = str((remaining_work / remaining_budget).quantize(Decimal("0.0001")))
+        elif remaining_work > 0:
+            tcpi_text = "inf"
         else:
-            tcpi = Decimal("0")
+            tcpi_text = "0"
 
         # One figure per project per day. A snapshot a person records replaces
         # the automatic one the schedule progress subscriber wrote for the same
@@ -3590,7 +3749,7 @@ class FinanceService:
             eac=str(eac),
             vac=str(vac),
             etc=str(etc),
-            tcpi=str(tcpi),
+            tcpi=tcpi_text,
             metadata_=data.metadata,
         )
         snapshot = await self.evm.create(snapshot)
@@ -4086,6 +4245,9 @@ class FinanceService:
         payments_by_currency = await self.payments_repo.aggregate_by_currency(
             project_id=project_id, project_ids=project_ids
         )
+        cash_by_direction = await self.payments_repo.aggregate_net_cash_by_direction(
+            project_id=project_id, project_ids=project_ids
+        )
         # Committed, invoiced and paid come from the records themselves, not
         # from the ``committed`` / ``actual`` columns the budget rows carry;
         # ``cost_position`` explains why and names the basis of each figure.
@@ -4183,30 +4345,38 @@ class FinanceService:
         # ── Payments ───────────────────────────────────────────────────
         total_payments = _to_base(payments_by_currency)
 
-        # Net cash flow: receivable payments received minus payable payments made
-        cash_flow_net = total_receivable - total_payable
+        # Net cash flow is money that moved: received on client invoices less
+        # paid on supplier invoices, refunds netted. Open balances are not cash.
+        cash_flow_net = _to_base(cash_by_direction.get("receivable", {})) - _to_base(
+            cash_by_direction.get("payable", {})
+        )
+
+        def _money(value: Decimal) -> Decimal:
+            # The dashboard's own currency sets the places, half up like every
+            # other money figure; round() would bank half-even at two places.
+            return value.quantize(money_quantum(currency), rounding=ROUND_HALF_UP)
 
         return FinanceDashboardResponse(
-            total_payable=round(total_payable, 2),
-            total_receivable=round(total_receivable, 2),
-            total_overdue=round(total_overdue, 2),
+            total_payable=_money(total_payable),
+            total_receivable=_money(total_receivable),
+            total_overdue=_money(total_overdue),
             overdue_count=overdue_count,
             invoices_draft=status_counts["draft"],
             invoices_pending=status_counts["pending"],
             invoices_approved=status_counts["approved"] + status_counts.get("sent", 0),
             invoices_paid=status_counts["paid"],
-            total_budget_original=round(total_budget_original, 2),
-            total_budget_revised=round(total_budget_revised, 2),
-            total_committed=round(total_committed, 2),
-            total_invoiced=round(total_invoiced, 2),
-            total_actual=round(total_actual, 2),
-            total_paid=round(total_paid, 2),
-            total_over_commitment=round(total_over_commitment, 2),
-            total_variance=round(total_variance, 2),
+            total_budget_original=_money(total_budget_original),
+            total_budget_revised=_money(total_budget_revised),
+            total_committed=_money(total_committed),
+            total_invoiced=_money(total_invoiced),
+            total_actual=_money(total_actual),
+            total_paid=_money(total_paid),
+            total_over_commitment=_money(total_over_commitment),
+            total_variance=_money(total_variance),
             budget_consumed_pct=round(budget_consumed_pct, 1),
             budget_warning_level=warning_level,
-            total_payments=round(total_payments, 2),
-            cash_flow_net=round(cash_flow_net, 2),
+            total_payments=_money(total_payments),
+            cash_flow_net=_money(cash_flow_net),
             currency=currency,
             mixed_currencies=mixed_currencies,
             missing_fx_rates=sorted(missing),

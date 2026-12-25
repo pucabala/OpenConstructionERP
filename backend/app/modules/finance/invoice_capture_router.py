@@ -210,8 +210,8 @@ async def test_mailbox(
     data: MailboxTest,
     session: SessionDep,
     user_id: CurrentUserId,
-    project_id: uuid.UUID = Query(...),
-    _perm: None = Depends(RequirePermission("finance.capture.configure")),
+    project_id: uuid.UUID = Query(...),  # noqa: PT028 - route handler, not a test
+    _perm: None = Depends(RequirePermission("finance.capture.configure")),  # noqa: PT028 - route handler, not a test
 ) -> MailboxTestResult:
     await _require_project_access(session, project_id, user_id)
     return MailboxTestResult(**await InvoiceMailboxService(session).test(project_id, data))
@@ -405,7 +405,12 @@ async def approve_capture(
     if not allowed:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Rate limit exceeded. Try again later.")
     await _require_capture_access(session, capture_id, user_id)
-    row = await service.approve(capture_id, user_id, acknowledge_match=bool(data and data.acknowledge_match))
+    row = await service.approve(
+        capture_id,
+        user_id,
+        acknowledge_match=bool(data and data.acknowledge_match),
+        match_reason=(data.match_reason or "").strip() or None if data else None,
+    )
     return await _detailed_response(service, row)
 
 

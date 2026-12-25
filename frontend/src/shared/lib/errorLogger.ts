@@ -140,6 +140,18 @@ export const RECORDING_WHITELIST: readonly RecordingFilter[] = [
     path: /\/v1\/design\/projects\/[0-9a-f-]+\/brief\/?(?:$|\?)/i,
     status: 404,
   },
+  // 7) GET /v1/schedule/schedules/{uuid}/import-source 404: a schedule built in the app was never imported
+  // from a file, so there is no source to compare; the panel renders nothing. Accept/restore subpaths still report.
+  {
+    path: /\/v1\/schedule\/schedules\/[0-9a-f-]+\/import-source\/?(?:$|\?)/i,
+    status: 404,
+  },
+  // 8) 401 on the startup probes after an update: a WebView that kept a token from the previous build asks
+  // /system/status and /users/me/* once before it is signed out and sent to login. Not a bug to report.
+  {
+    path: /\/(?:system\/status|v1\/users\/me(?:\/|\?|$))/i,
+    status: 401,
+  },
 ];
 
 /**

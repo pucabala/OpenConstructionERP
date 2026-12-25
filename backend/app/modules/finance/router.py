@@ -52,6 +52,7 @@ from app.core.file_signature import (
 from app.core.file_signature import (
     require as require_signature,
 )
+from app.core.i18n import t as i18n_t
 from app.core.pdf_appearance import resolve_sections
 from app.core.rate_limiter import approval_limiter
 from app.core.register_context import (
@@ -60,6 +61,7 @@ from app.core.register_context import (
     record_download,
 )
 from app.core.upload_guards import reject_if_xlsx_bomb
+from app.core.upload_limits import read_upload_limited
 from app.dependencies import (
     CurrentUserId,
     CurrentUserPayload,
@@ -92,6 +94,7 @@ from app.modules.finance.einvoice_tr_schemas import TrEInvoiceFields
 from app.modules.finance.models import EVMSnapshot, Invoice, InvoiceLineItem, Payment, ProjectBudget
 from app.modules.finance.retention_ledger import RetentionRollup
 from app.modules.finance.schemas import (
+    INVOICE_CATEGORY_PATTERN,
     AccountStatementLineResponse,
     AccountStatementResponse,
     AgeingInvoiceLine,
@@ -441,6 +444,7 @@ async def list_invoices(
     project_id: uuid.UUID | None = Query(default=None),
     direction: str | None = Query(default=None),
     status: str | None = Query(default=None),
+    category: str | None = Query(default=None, pattern=INVOICE_CATEGORY_PATTERN),
     legal_entity_id: uuid.UUID | None = Query(default=None),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
@@ -458,6 +462,7 @@ async def list_invoices(
         project_ids=scope,
         direction=direction,
         invoice_status=status,
+        category=category,
         legal_entity_id=legal_entity_id,
         offset=offset,
         limit=limit,
@@ -493,6 +498,26 @@ async def list_invoice_commitments(
     found = await service.commitments_for(project_id, contact_id)
     items = [CommitmentResponse.model_validate(c.as_dict()) for c in found]
     return CommitmentListResponse(items=items, total=len(items), offset=0, limit=len(items))
+
+
+@router.get(
+    "/purchase-orders/{po_id}/line-billing/",
+    summary="An order's lines with billed-to-date and balance",
+)
+async def purchase_order_line_billing(
+    po_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    _perm: None = Depends(RequirePermission("finance.read")),
+    service: FinanceService = Depends(_get_service),
+) -> dict[str, Any]:
+    """Per order line: scheduled value, invoiced and paid to date, percent complete and balance (net)."""
+    found = await service.po_line_billing(po_id)
+    if found is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Purchase order not found.")
+    project_id, rows = found
+    await _require_project_access(session, project_id, user_id)
+    return {"po_id": str(po_id), "lines": rows}
 
 
 @router.post(
@@ -638,6 +663,7 @@ def _render_invoices_xlsx(rows: list[tuple[Any, ...]]) -> io.BytesIO:
         "Tax",
         "Total",
         "Status",
+        "Category",
     ]
     for i, h in enumerate(headers, 1):
         cell = ws.cell(row=1, column=i, value=h)
@@ -658,7 +684,18 @@ def _render_invoices_xlsx(rows: list[tuple[Any, ...]]) -> io.BytesIO:
             return Decimal("0")
         return d if d.is_finite() else Decimal("0")
 
-    for row_idx, (number, direction, inv_date, due, contact, subtotal, tax, total, inv_status) in enumerate(rows, 2):
+    for row_idx, (
+        number,
+        direction,
+        inv_date,
+        due,
+        contact,
+        subtotal,
+        tax,
+        total,
+        inv_status,
+        inv_category,
+    ) in enumerate(rows, 2):
         ws.cell(row=row_idx, column=1, value=number)
         ws.cell(row=row_idx, column=2, value=direction)
         ws.cell(row=row_idx, column=3, value=inv_date)
@@ -668,6 +705,7 @@ def _render_invoices_xlsx(rows: list[tuple[Any, ...]]) -> io.BytesIO:
         ws.cell(row=row_idx, column=7, value=_safe_decimal(tax))
         ws.cell(row=row_idx, column=8, value=_safe_decimal(total))
         ws.cell(row=row_idx, column=9, value=inv_status)
+        ws.cell(row=row_idx, column=10, value=inv_category)
 
     # Company letterhead above the table; a no-op without a company profile.
     store_strings_as_text(ws)
@@ -691,6 +729,7 @@ async def export_invoices(
     _user_id: CurrentUserId,
     project_id: uuid.UUID = Query(...),
     direction: str | None = Query(default=None),
+    category: str | None = Query(default=None, pattern=INVOICE_CATEGORY_PATTERN),
     _perm: None = Depends(RequirePermission("finance.read")),
 ) -> StreamingResponse:
     """Export invoices for a project as Excel file."""
@@ -699,6 +738,8 @@ async def export_invoices(
     stmt = select(Invoice).where(Invoice.project_id == project_id)
     if direction:
         stmt = stmt.where(Invoice.invoice_direction == direction)
+    if category:
+        stmt = stmt.where(Invoice.category == category)
     stmt = stmt.limit(50000)
 
     result = await session.execute(stmt)
@@ -714,6 +755,7 @@ async def export_invoices(
             inv.tax_amount,
             inv.amount_total,
             inv.status,
+            inv.category or "",
         )
         for inv in items
     ]
@@ -944,7 +986,7 @@ async def list_einvoice_profiles(
         "profiles": [
             {
                 "key": key,
-                # Standard names (XRechnung 3.0, ZUGFeRD 2.1) are proper nouns
+                # Standard names (XRechnung 3.0, ZUGFeRD 2.4) are proper nouns
                 # and stay untranslated, so the label ships from the registry.
                 "label": profile.label,
                 "syntax": profile.syntax,
@@ -1181,8 +1223,8 @@ async def write_invoice_tr_einvoice_fields(
     description=(
         "Render the invoice as an EN 16931 electronic invoice. EN 16931 is the "
         "international semantic standard, so the same invoice can be issued in "
-        "any supported country flavour and either syntax: CII for ZUGFeRD 2.1, "
-        "Factur-X 1.0 and XRechnung 3.0 (DACH/EU), or UBL for Peppol BIS "
+        "any supported country flavour and either syntax: CII for ZUGFeRD 2.4, "
+        "Factur-X 1.08 and XRechnung 3.0 (DACH/EU), or UBL for Peppol BIS "
         "Billing 3.0 and plain EN 16931 UBL (worldwide - EU, UK, Australia, New "
         "Zealand, Singapore and more). Choose with "
         "?format=peppol|ubl|xrechnung|zugferd|facturx|en16931. Seller and buyer "
@@ -1502,13 +1544,17 @@ async def create_invoice_from_claim(
     returned (idempotent retry). The 200/201 distinction is set on the
     response after the service resolves whether the invoice already existed.
     """
+    # Authorise against the claim's project before anything is read back or
+    # written: the invoice, its status hint and its event are all project data.
+    project_id = await service.project_of_claim(data.claim_id)
+    if project_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=i18n_t("finance.errors.claim_not_found"))
+    await _require_project_access(session, project_id, user_id)
     pre_existing = await service.get_receivable_for_claim(data.claim_id)
     invoice = await service.create_receivable_from_claim(
         data.claim_id,
         actor_id=str(user_id) if user_id else None,
     )
-    # Authorise against the resolved project (the claim's contract project).
-    await _require_project_access(session, invoice.project_id, user_id)
     response.status_code = status.HTTP_200_OK if pre_existing is not None else status.HTTP_201_CREATED
     names = await _fetch_counterparty_names(session, [invoice.contact_id])
     await _add_people_names(session, names, [invoice])
@@ -2045,7 +2091,7 @@ async def import_open_items(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported file type. Please upload an Excel (.xlsx) or CSV (.csv) file.",
         )
-    content = await file.read()
+    content = await read_upload_limited(file, "list", what="File")
     if not content:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
     if filename.endswith(".xlsx"):
@@ -2335,7 +2381,7 @@ async def import_budgets_file(
         )
 
     # Read file content
-    content = await file.read()
+    content = await read_upload_limited(file, "list", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

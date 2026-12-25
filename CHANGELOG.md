@@ -7,6 +7,459 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **Tip:** This file is long. Use your browser's **Find** (Ctrl+F) to jump to a version number, or see the [Releases page](https://github.com/datadrivenconstruction/OpenConstructionERP/releases) for a per-release view with download links.
 
+## [21.1.0] - 2026-12-25
+
+Sign-in gains a second factor, the requirement specification, resource levelling and solicitations arrive, and money, dates and access checks are tightened across finance, contracts, procurement and site modules.
+
+### Added
+
+- Sign-in: a built-in second factor with an authenticator app (TOTP), single-use recovery codes, a lockout after repeated wrong codes, and an option for an administrator to require it for chosen roles.
+- Accounting sync: a connection to a cloud accounting system, purchase commitments and approved change orders where the provider has a matching document, a DATEV batch that emits each record once, and a reconciliation view per connection. That connection has not yet been checked against a live company.
+- US lien waivers on the payment application page: upload your own waiver form with its type, through date and amount, follow its status and see why a release is blocked; a waiver is linked to its invoice, and releasing a payable runs the waiver check again. The platform does not provide, fill in or check the wording.
+- Resources: bulk editing of assignments. In the API: a labour budget (planned, actual, estimate at completion and gap per project and currency), effort suggestions from completed work and an assignment feed for ERP and BI (#594).
+- Requirement specification: a bill of quantities can be a requirement source, the change impact of a requirement is shown, and there is a change feed with connector events (#603).
+- Solicitations (API): all bidders and offers, award by lot, estimating before a project exists, pursuit bid bonds and surety capacity (#860, #861, #862).
+- Puerto Rico regional pack: municipal charges, dated local rates and EPSG:32161 as the survey default. No municipal rates are shipped (#863).
+- Country packs: every pack declares currency, locale, units, VAT and formats; calendars and onboarding for eleven packs.
+- GAEB: model links travel as BIM catalogue assignments (IFC GlobalId), an X85 can be imported as an alternate bid, and X31 sketches and photos can be read and written at library level.
+- A `security.txt` file and a written vulnerability disclosure policy.
+- Rebar schedule: read bar marks from a converted DWG or DXF drawing. Callouts such as `12 T16-200`, `12H16-01-200 B1`, `5 Ø12 L=3400`, `Ø12/20`, `#5 @ 12"` or `10-15M@300` become suggestions with count, diameter, spacing, length, weight and a confidence score; Use fills the bar bending schedule form and nothing is added until the estimator confirms.
+- Product specifications: price a bill line on a neutral spec, compare candidate products parameter by parameter, and approve an equivalent product later with a reason, evidence, client sign-off and a full swap history; exposure is shown per currency and checked by validation rules.
+- AI agents: an agent can now run when a BOQ position is added, edited or deleted, next to the existing RFI and document triggers. Events that arrive together are grouped into one run, each agent runs at most 12 times an hour from events, and a run only happens in projects the agent's owner can open. Triggered runs are listed with manual runs and only suggest; nothing is applied without a person confirming it.
+- Requirement specification workspace (Model Coordination menu, `/requirement-spec`): source profiles, reading a CSV or JSON specification table, a review step a person confirms, articles with linked requirements, releases with their issue date, and verification of the current release (#603).
+- Requirement specification: an "Element matching" tab lists requirements whose elements are ambiguous, only suggested (with confidence) or missing, and lets a coordinator confirm a suggestion, pick the elements, or mark the requirement not applicable with a reason. Requirements can be imported from Excel (.xlsx) with header mapping and a preview that names the problem of each bad row before anything is saved.
+- Capacity Planning has a "Level resources" action: a finite-capacity scheduler previews a levelled plan (old and new dates, delay per activity, load per resource before and after, what could not be resolved and why) and changes nothing until a planner applies it. A preview can be saved as a named scenario and applied later only if the plan has not changed since; an applied plan can be undone (#594).
+- Level resources can rank projects: when projects compete for the same resource, the planner moves one project to the top of the list, it keeps its dates and the projects below it wait. The order is saved with the scenario; without an order the result is the same as before (#594).
+- The purchase order form has a PO number field. Empty keeps automatic numbering and shows the next number; a draft can be renumbered, a duplicate in the project is refused.
+- Takeoff: the project's drawings and models are listed beside the viewer.
+- Field diary: a manager can invite a field worker from the diary page (link by SMS or copied), the worker chooses the PIN, and managers can reset or revoke access.
+- BIM: a completeness report shows model elements without a position and positions without elements, with click-through to each.
+- Sign-in: passkeys (WebAuthn) as a second factor beside the authenticator app. They need a domain name, so the desktop app and an installation opened by its IP address offer the authenticator app only. Behind a proxy that rewrites the Host header, `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGINS` set the address they are bound to.
+- Solicitations page: offers, award by lot, pre-bid estimate, bid bonds and surety capacity. Amounts of offers and estimate lines are read by your number format, a pre-bid estimate is carried into a project once and only in the same currency, lines without a price need a confirmation, awards can be deleted, and the page lists validation findings.
+- Subcontractor lien waivers: the uploaded file can be downloaded from the list.
+- Upload limits are administrator settings: eight limits by kind of upload on the Settings page, with the previous values as defaults; an oversize upload names the limit and its value.
+- E-invoices: a GAEB X31 file can be attached to an invoice (through the e-invoice data; there is no file picker yet), a provider-neutral Peppol Access Point interface is in place (no provider is connected and nothing is sent), and there is a guide for issuing e-invoices from 1 January 2027 in English, German and Russian.
+- Indonesia: PPN at 12 % on a tax base of 11/12, marked for expert review.
+- Every module carries a Stable, Beta or Experimental label with a filter; all modules stay available.
+
+### Changed
+
+- E-invoices now target ZUGFeRD 2.4 / Factur-X 1.08.
+- E-invoices: a final construction invoice is written as type 877 instead of 876 (partial final). Issued invoices keep their code. An attachment that cannot be decoded is refused instead of being dropped.
+- Capacity planning: the capacity grid, its CSV and the portfolio levelling grid follow your project access (other projects' load still counts, without their names), only active projects are moved, free resources are listed, and the page says when the list is cut (#594).
+- COPQ: NCR costs are shown per currency and converted only with a project exchange rate; currencies without one are listed, not added.
+- The audit log is offered to administrators only, matching what the server allows.
+- Updated the PDF library (pypdf 7.4.2).
+- Allowances, preliminaries and cost-index series now check every save against their own validation rules. An allowance needs a label and drawdowns that move money, and releases cannot exceed what was drawn; over-drawing, a missing currency, a preliminaries line priced at zero or carrying figures its type ignores, a missing month and an implausible month-on-month jump in an index come back as warnings. A second index value for the same month is refused with a clear message instead of a server error.
+- The payment application (PDF and workbook) prints its labels in the requested language (`?locale=` or `Accept-Language`): English, German, Russian, French and Spanish, with amounts and dates in that language's order. Other languages print English.
+- Exports follow your language: the closeout cover sheet and its generated reports, the design option appraisal workbook, the transmittal cover sheet and the dashboard report files are now written in English, German, Russian, French or Spanish, picked by `?locale=` or the browser language, English otherwise.
+- AI agents: an automated run that cannot start because no AI provider is configured, or because the hourly limit was reached, is recorded as skipped with the reason instead of failed. Triggers that do not fire yet are no longer shown in the agent builder.
+- The PyPI wheel packs each regional locale chunk (es-MX, es-CO, es-CL, pt-BR, zh-HK, en-GB, en-US) together with its base language, which takes about 3 MiB off the wheel; the server still serves every chunk byte for byte.
+- Replacing a project from an older archive is refused while the project holds positions, markups or activities that the archive cannot restore.
+- The legal files name DataDrivenConstruction UG (haftungsbeschränkt) as licensor, which grants the commercial licences. The open-source licences are unchanged.
+- Solicitations roles: approving a pre-bid estimate, recording, changing or deleting an award and confirming the release of a bond now need the Manager role. Editors keep everything else, viewers still read the whole module.
+
+### Fixed
+
+- Surety capacity: saving over a limit asks first, the single-job limit is compared with the bid amount, lost or cancelled pursuits flag their bonds for release, and a program can be linked to a credit line.
+- GAEB export: a position with no unit writes an empty `QU` element, so X83 and X85 files pass the published schema.
+- BC3 import: measurement lines with an empty units field are kept as reference lines and no longer counted.
+- BOQ: a position can be dragged back to the root level (#870).
+- Surveys: building a terrain surface from points with fractional coordinates no longer fails (#868).
+- Maps: the production build no longer fails with `e is not defined` in the map worker (#869).
+- Invoice inbox: confirming a booking no longer fails with a server error, the currency is read from the document or the project instead of showing EUR, and the over-order warning counts draft invoices.
+- Reporting: the report currency falls back to the tenant market before EUR.
+- Supplier catalogues and guarantees: amounts follow the currency's own minor unit (guarantee credit lines count only their own currency), duplicate codes answer with a conflict, and catalogue search also matches SKU, MPN, manufacturer and GTIN.
+- QMS, forms and document templates: links stay inside the project, hidden form branches no longer decide the result, and load failures offer a retry.
+- BOQ markups: a banded (tiered) line in a bill with section-scoped markups now applies its rate card once to its own base, the whole bill or its section, instead of charging the lower bands again in every section; the editor and the server agree.
+- Schedule import and export: XER lags are read and written on the lag calendar the project names (predecessor, successor, project default or 24-hour), and MS Project elapsed lags (such as `edays`) are kept as calendar days instead of being converted as working time.
+- Accounting sync: the document preview, findings, file exports and sync log of a connection show only documents of projects the user can open, and a failed entry of another project can no longer be retried by them.
+- Client portal: granting or revoking a portal user's access to a project, document, model, invoice, contract, agreement or purchase order now needs access to the project it belongs to. The list of portal access rules shows only rules on such projects.
+- Change orders: linked purchase orders and RFIs must belong to the change order's project; a link to another project's record is refused with a clear message.
+- Bill of quantities: re-checking model quantity links marks links as stale, so it now needs edit rights on the bill instead of read rights.
+- Resource levelling: a preview or saved scenario no longer lists activities of projects the user cannot open, a scenario pinned to such a project answers 404, and a scenario can only be deleted by someone who can edit every project it moves.
+- UAE: the FTA late-payment penalty is 14 % a year from 14 April 2026 (Cabinet Decision 129 of 2025). The 2026 work calendar drops the Commemoration Day and covers the Eid al-Fitr break of 19 to 22 March; installed databases receive it through the reference data update.
+- The dashboard width control, the cost escalation and regional adjustment pickers, the BOQ formula presets and the schedule percent-complete types now follow the interface language instead of showing English.
+- RFIs can no longer be closed or marked answered by editing the status alone, and an RFI due today is no longer shown as overdue until the next day.
+- NCRs can no longer be closed by a status edit, which skipped the corrective-action check and the cost hand-off; their audit rows now name the user.
+- Submittals are submitted only through the submit action, so revision, submitted date and reviewer hand-off are always set.
+- Opening the same day's site diary from two devices at once returns a clear conflict instead of an error.
+- Marking an inspection failed by edit now raises the punch-list hand-off like a failing result; reopening resolved, verified or closed punch items needs a reason; a link to a deleted field report says so.
+- Field reports list loads every page instead of stopping at the first 100, and new inspections and the diary agent default to the local calendar day.
+- Cost items: a blank or space-padded code or unit is refused (padded codes no longer sit beside the trimmed one), an absurd rate such as 1e400 is refused, and a PATCH with an explicit null for a required field answers 422 instead of a database error.
+- Cost import: a unit, year or trailing dot after a rate (`12,5 €/m2`, `1 234,56 руб.`) no longer adds digits to it or multiplies it by 100.
+- Cost import: rows with no unit are reported (`missing_unit` warning) instead of silently becoming pcs, and a rate in accounting parentheses such as `(1,234.50)` is read as negative and refused with a row error.
+- Cost items: a catalogue item cannot be moved by PATCH into another region than its catalogue's.
+- Takeoff: a drawing note such as `1,5 m` is read as 1.5 m, and an inch-only quantity names inches as its source unit.
+- PDF takeoff: an AI proposal nobody accepted can no longer be linked to a bill line or pushed into its quantity.
+- PDF takeoff scale: decimal feet (`12.5'`), fraction-only inches (`3/4"`), `5 ft 6 in` and `1,250 mm` are read correctly in dimension text and the calibration field; `RFT` stays running feet instead of being relabelled as metres.
+- Finance: a payment with retainage is split at the invoice currency's own decimals, so a dinar invoice keeps its third decimal and a yen invoice holds back whole yen; the "mark paid" button works out the open balance in exact decimals for the same reason.
+- Finance: settling the rest of an invoice after a refund pays the refunded part again, and a payment that would settle nothing is refused instead of being written as an empty row.
+- Finance: the dashboard rounds its totals half up at the currency's own decimals instead of two decimals half to even.
+- Finance: raising an invoice from a progress claim checks access to the claim's project before anything is written.
+- Finance: the dashboard's net cash flow is cash received on client invoices less cash paid on supplier invoices, refunds netted; it used to subtract open payables from open receivables. Its totals are summed in exact decimals.
+- Finance: a refund is checked against what was paid in its own currency, across all of the invoice's payments rather than the first 50.
+- Tendering: a bid with no amount shows no deviation from the budget instead of 100% under it, stays out of the bid spread, and cannot be awarded; the status of the winning bid of an awarded or closed package can no longer be changed.
+- RFQ and bid packages: a deadline entered as a date runs to the end of that day, so quotes sent on the deadline day are no longer marked late.
+- A draft offer shows one "Issue offer" button, in the page header; the draft notice only explains the watermark.
+- A regression test pins that each push of a drawing mark writes the sum of all marks linked to the bill line.
+- Equipment: an unknown depreciation method is refused with a validation error when the unit is saved instead of failing later when its book value is read.
+- Disabled controls now say why: closed booking actions, new booking without rooms, clash models without elements, smart view save with rule errors. The unfinished DWG intersection snap checkbox is removed.
+- Schedule: finish-to-finish and start-to-finish links no longer push the successor late on calendars with weekends, and start-to-start predecessors no longer show negative float.
+- Schedule: a finish constraint date is the last working day, so a deadline met exactly shows zero float instead of minus one day.
+- Schedule: relationship lags are capped at the schedule horizon; a lag of millions of days made the critical path run fail.
+- Schedule: 4D progress entries refuse non-ISO actual dates and a finish before the start; EAC links refuse a model from another project.
+- Schedule: the 4D data date, generation start and resource window default to the local day, not the UTC day; the strike chip and interchange import report their errors in the user's language.
+- BOQ statistics convert foreign-currency lines into the project currency and skip blank rows, so their direct cost, grand total and line count match the bill.
+- BOQ snapshots and the snapshot compare leave out provisional lines priced without a total, as every other bill total does.
+- The bill footer prices banded (bond) and escalation markups the way the markup panel and the server do, and no longer shows "0%" after fixed, banded or escalation lines.
+- BOQ variables and measurement sheet cells have accessible names, and variable types are translated.
+- A markup line scoped to a section is priced on that section's direct cost in the bill footer and the markup panel, as on the server, and a fixed markup in a bill with section-scoped lines is charged once instead of once per section.
+- BOQ statistics report the average unit rate per unit and currency (`avg_unit_rate_by_unit`); `avg_unit_rate` is empty when the priced lines mix units or currencies.
+- Refusing a negative percentage on a markup that is not a tender adjustment now answers in the reader's language.
+- A missing or unreadable date no longer shows "Invalid Date", and with a date format chosen in Settings it no longer crashes the page it sits on.
+- Global search (`/api/v1/global-search`) returns tasks, RFIs, documents, BOQ positions, meetings, inspections and NCRs only from live projects you can open; a project filter on someone else's project answers 404.
+- Project settings accept only 3-letter codes for the base currency and exchange rates, the only shape the server stores; a longer custom code used to enable Save and then fail.
+- Archiving a project through `DELETE /api/v1/projects/{id}` no longer erases its tasks, RFIs, meetings, punch items, inspections, NCRs, field reports and risks; a restored project comes back whole. Permanent deletion stays the separate typed-name step.
+- Saving project settings with an empty status, name or currency (sent as null) keeps the stored value instead of failing with a server error.
+- Restoring an archived project puts it back in the status it was archived from (finished, on hold) instead of always making it active.
+- The notification bell shows an error when deleting a notification or marking all as read fails, instead of appearing to succeed until the next refresh.
+- Asking again for a sample project that was archived restores that project instead of reporting it as already installed.
+- A profile accepts only a language the platform offers and a valid IANA time zone; anything else is refused with a translated 422.
+- A project status must be one of active, on hold, finished, cancelled, archived or template; an empty or unknown status is refused.
+- Back and next arrows on the 404 page, onboarding, guides, project settings and the desktop toolbar point the right way in Arabic, Hebrew, Persian and Urdu.
+- Only an administrator can start the first-run provisioning (`POST /api/v1/onboarding/provision`): a cost base import or a sample project install; other roles get 403, and the setup wizard shows them a note to ask their administrator instead of the pickers.
+- Validation runs its rules in a fixed order, so a report, its export and the error list handed to the NCR register come out the same on every run.
+- A validation report in which nothing could be checked shows no score instead of 0 %, and a rule that failed to run is reported as such instead of being listed as an Info finding.
+- Saving a record that would duplicate one that must be unique (a number, a month of an index, a code) now answers with a clear, translated conflict message instead of an internal server error. The notice that a deployment lacks a set of validation rules is translated too.
+- Plant rate and delay analysis checks, the DATEV and booking export checks, the single approved programme baseline and the tender excerpt scope check now run through the validation engine, so they answer in the user's language and include rules added by a country pack.
+- AI agent triggers keep only a bounded sample of each event in memory: a bulk BOQ import no longer holds every position id until the batch runs, and the per-agent run counters forget agents idle for an hour.
+- The list of saved levelling scenarios no longer loads each scenario's full preview, which could reach megabytes per scenario on a portfolio.
+- An install upgraded from 21.0 now gets the same product specification indexes and column defaults as a fresh install, and downgrading to 21.0 keeps each allowance's drawn total by turning a released amount back into a negative drawdown.
+- Deleting a variation request, variation order or notice no longer makes every later one in the project fail to save, and payment applications and extension of time claims no longer reuse the number of a deleted draft.
+- A new contract and a new payment application start on your own calendar day; in the evening west of Greenwich they used to start tomorrow.
+- The days granted on an extension of time claim can only be set by granting it; editing the claim no longer writes the decision, which let a user without the decide permission record granted days.
+- Change order lines and totals are rounded to the order's currency, so an order in won, dong or yen no longer carries half units into the contract sum.
+- A decided or withdrawn extension of time claim on a contract can no longer be edited, and only a draft can be deleted.
+- A payment application number typed by hand that another claim on the same contract already uses is refused with a clear message.
+- Contracts and variations error messages (locked claims, retention releases, final accounts, variation orders and others) now follow the interface language instead of always answering in English.
+- Completing a variation order raises the contract sum only once the completion is saved; a failed save no longer leaves the sum raised.
+- Purchase orders: tax and line amounts are rounded to the order currency's minor unit (whole yen, three decimals for the Gulf dinars), and the subtotal is the sum of the rounded lines, so the header always agrees with its lines.
+- Goods receipts refuse a line that rejects more units than it received, instead of storing it.
+- Creating an invoice from a purchase order twice no longer writes a second payable for the whole order under the same number.
+- The purchase order and goods receipt lists show every record of the project, not only the first 50, and the procurement insights count them all.
+- Procurement dates follow the viewer's calendar day: a new order's issue date, a delivery's receipt date and the delivery countdown no longer read the UTC day, which was a day off for users far from UTC.
+- A purchase order drafted from an RFQ award rounds its lines to the quote currency's minor unit and is taxed at the project's default VAT rate, like an order created by hand.
+- Renaming a purchase order to a number another request took a moment earlier returns the translated conflict instead of a server error, and an approved order compares its figures at the currency's minor unit, so a one-fils change to a dinar order is refused.
+- Register exports and the purchase order PDF print an amount with its currency's own decimals (none for yen, three for the Gulf dinars) instead of always two.
+- The purchase order form previews line amounts, tax and totals at the order currency's decimals, matching what the server stores.
+- Earned value forecasts divide by the exact cost and schedule indices instead of the four-place rounded ones, round to the project currency, no longer forecast a zero cost at completion when value is earned before any cost is booked, and the S-curve keeps every forecast instead of the newest 50.
+- Finance EVM snapshots compute the estimate at completion from the exact cost index, not the four-place one shown beside it.
+- The dashboard budget card converts budget lines in another currency with the project's exchange rates before summing, and every dashboard money figure keeps the minor units of its currency.
+- The dashboard top risks card ranks and colours risks with the risk register's own score instead of a stale stored value on a different scale.
+- The risk register summary counts legacy major and catastrophic risks as high or critical, and computes exposure exactly, rounded to each currency.
+- The BI actual cost no longer counts an order twice once an invoice against it is paid.
+- Portfolio CPI, SPI and TCPI in BI convert every project into one reporting currency with the projects' exchange rates and list the currencies left out, instead of dividing sums of different currencies.
+- Finance EVM snapshots report TCPI by the same rule as the EVM forecast: negative once the budget is overspent and unbounded when it is used up with work left, no longer a healthy-looking zero; the finance card no longer marks either as on track.
+- The WIP schedule uses one UTC cut-off date for every row, its header and its export file name.
+- Closed risks no longer appear among the top risks on the dashboard or in the risk register summary.
+- The dashboard budget card names the currencies it could not convert for lack of an exchange rate.
+- Field time: approving or reversing a timesheet twice at the same moment no longer mints the daywork or posts the labour cost twice; the second request is told the sheet already changed. Project overtime now counts a worker whose day is split across two crew sheets.
+- Resources: an editor can no longer confirm an assignment through the edit form, by creating it as confirmed or by importing timecards as confirmed; confirming stays with managers. A timecard row with a mistyped rate is reported instead of failing the whole import.
+- Equipment: a maintenance schedule whose work order is in progress no longer gets a second order, and a rental return date in a local format is refused instead of closing the hire with a zero bill.
+- Equipment: a machine written down by declining balance stays at its residual value instead of jumping back up, and utilisation counts only the days since an owned machine was bought.
+- Labour rates: built-up rates and crew blends round to the currency's own minor unit, so yen rates have no decimals and dinar rates keep three.
+- Field time: when someone else approved or changed a timesheet first, the editor reloads it instead of offering the old buttons.
+- A project member without access to a restricted document folder can no longer download its files, mint signed links to them or read their activity; creating or revoking a share link now needs write access to the folder.
+- Uploading a new revision of a shared or published document now returns it to work in progress and clears its suitability code, so unreviewed content is never shown as issued; archived documents refuse a new revision.
+- Correspondence attachments and document revisions are streamed to disk instead of being read whole into memory; an attachment over 500 MB is refused with a clear message.
+- The meeting PDF from the Meetings page prints its headings, meeting, attendee and action statuses in the interface language instead of English and raw codes.
+- A transmittal can no longer list a document or revision of another project; its cover sheet now shows the document number and revision of every item, and editing the recipients keeps their names and e-mail addresses.
+- Correspondence attachments download under the name the file was sent with instead of a generated one.
+- A user who reaches a project through its legal entity can now open document details, not only download the file.
+- Permits to work: a permit whose work window has ended can no longer be activated, the applicant can no longer approve their own permit, editing an approved or suspended permit sends it back for approval, and a permit can only link a job safety analysis of its own project.
+- Safety: the rolling 12-month LTIFR and TRIR are now total incidents over total hours of the last 12 calendar months (52 weeks) instead of a mean of monthly rates over the last 12 months that happened to have data, a fatality counts as a lost-time injury even with no days lost recorded, and near misses, property damage and environmental incidents no longer count as recordable or lost-time injuries.
+- Toolbox talks: the attendance count no longer includes people recorded as absent.
+- Safety: the observations register and the safety charts now read every page instead of the first 50 records.
+- HSE: the permit, job safety analysis, toolbox talk, audit, investigation and corrective action registers now list every record instead of the first 50.
+- HSE: days without a lost-time injury now count to the same UTC calendar day as the safety dashboard instead of the server's local day, and the HSE registers, KPI and dashboards require the HSE read permission like the rest of the module.
+- Clash review: clearing a clash's assignee or due date now sticks instead of coming back after a refresh, a due date that is not a calendar day is refused, and resolved, approved or ignored clashes are no longer marked overdue.
+- BIM: the model coverage summary now checks that the caller can open the project, and a vector reindex across every project (optionally purging it) is limited to administrators.
+- BCF issues: an over-long type, status, priority, stage or assignee, or a patch that empties the title, status or labels, is refused with a clear message instead of failing with a server error.
+- DWG takeoff: the rectangle tool now measures the area it encloses, shows it on the drawing and counts it in the totals, so a rectangle linked to a BOQ position carries a quantity.
+- BCF issues: an issue due today is no longer shown or counted as overdue until the day has passed.
+- Clash review: unassigning a selection from the bulk toolbar now clears the assignee instead of changing nothing.
+- Search: rebuilding a module's search index for a project now checks that the caller can open that project, and rebuilding it across every project is limited to administrators.
+- BCF import: a topic with values longer than the platform stores no longer fails the whole archive; long text is shortened, a topic, comment or viewpoint whose GUID cannot be stored is skipped, and the import report names each one.
+- GAEB bids (X84, X86) state the unit price as priced when a quantity has more than three decimals: the line total moves instead of the rate, and the category and bill totals add up to the written lines, Bedarfspositionen ohne Gesamtbetrag excluded also among ungrouped lines. A returned bid without quantities imports with a three-decimal quantity instead of values like 3.00003.
+- A GAEB file written from a bill whose unit reads pauschal, Stück, Monat, Woche or Stunde carries psch, Stk, Mo, Wo or h instead of the word cut to four letters.
+- A CSV or Excel bill exported from the platform and imported again no longer turns its markup lines, FX appendix and provenance line into empty sections.
+- A cost price list whose rate column writes a decimal point ("1,250.50") reads a lone "1,250" as 1250 instead of 1.25.
+- A GAEB file written from a bill with Indexpositionen (01.0010.A) states them as RNoPart 0010 with RNoIndex A and an Index level in the OZ mask, so a returned bid answers the OZ of the call for bids instead of 01.0010_A.
+- Model categories map to the right DIN 276 and NRM 1 groups: windows to 334, curtain walls to 337, ducts to 430, fire protection to 474, parking to 520, sanitary fittings to NRM 5.1, heating and air conditioning to 5.6; the classification country hint resolves DIN 276 sub-groups and maps conveying systems to 460.
+- GAEB items state the unit in at most four characters, the length the official GAEB DA XML schema gives QU (tgNormalizedString4); the bundled profile schemas allowed ten.
+- A GAEB file written from a bill whose OZ do not all share one depth (ungrouped lines beside 01.01.0010) keeps its nested sections instead of flattening them to 01_01; the lines the OZ mask cannot hold go into one extra category and the export report names each rewritten OZ.
+- Imported GAEB quantities and prices stay exact decimals up to the position, and a spreadsheet rate made of material and labour halves no longer carries float noise (12.10 + 7.20 was stored as 19.299999999999997).
+- A CSV or Excel bill exported from the platform and imported into a new bill brings its markups back as markups: the export writes each markup's definition beside its amount, a percentage keeps following the bill, an older file restores the amount as a fixed markup, and a bill that already has markups keeps them.
+- The GAEB upload refusals (wrong file type, empty file) are shown in the user's language.
+- A failed GAEB export shows the reason the server gave instead of a fixed English message.
+- Classification: a curtain wall of aluminium or glass now maps to DIN 276 cost group 337 (element facades), the same as one without a material.
+- GAEB export: an OZ mask that breaks the GAEB DA XML 3.3 rules (more than 14 characters in all, an index longer than 1) is no longer written; the bill goes out in flat categories and the export report names the rule.
+- BOQ sheet: a bill under Uniformat now shows Uniformat level names and a Code column header instead of the generic ones.
+- E-invoices: a line marked with a zero-rate VAT category such as reverse charge (AE) and no rate of its own is now at 0 % and gets its own VAT group, instead of borrowing the invoice rate and blocking the export with five false errors.
+- UBL and Peppol e-invoices now carry the seller tax number when there is no VAT id, and declare the VAT accounting currency when VAT is also stated in a second currency, as the CII formats already did.
+- The readable page of a ZUGFeRD / Factur-X invoice now continues onto further pages instead of silently dropping every line past the first page, and the totals no longer run into the footer.
+- The readable page of a hybrid e-invoice now says CREDIT NOTE when the embedded document is a credit note, lists each VAT rate group when there is more than one, and prints the VAT exemption reason (for example reverse charge) that the XML already carried.
+- The readable page of a hybrid e-invoice prints the unit price with the same decimals as the embedded XML instead of rounding it to cents.
+- E-invoices: a deduction line entered with a negative unit price is exported as a negative quantity at a positive price, so it no longer blocks the export under BR-27.
+- E-invoices: the VAT amount of each rate group is now checked with the one-unit tolerance of the official EN 16931 rule (inclusive for CII, exclusive for UBL), so a stored VAT amount a receiver accepts no longer blocks the export.
+- CII e-invoices no longer write a buyer tax number as a tax registration; the buyer carries only its VAT id under scheme VA.
+- UBL credit notes now carry the payment due date in the payment means, and UBL invoices write the bank identifier only when it is a BIC, as CII does.
+- AI agents: the BOQ drafter keeps proposed rates and line totals as exact decimals. A catalogue rate is no longer cut to four decimals, and a line total rounds half up to cents the way the BOQ computes it (3 m at 0.835 is 2.51, not 2.50).
+- AI agents: "Stop all agents" on a project now stops every run there, not only catalogue agents. A manual run is refused, a scheduled run is recorded as not run with the reason, and an event trigger on that project starts nothing.
+- AI agents: applying a run's proposed BOQ lines twice into the same BOQ is refused instead of adding every line again, and the Apply button stays disabled after a successful apply. Applied lines carry the run's own stated confidence (or none) instead of a fixed 60 %.
+- AI agents and the document assistant: starting an agent run, a catalogue agent run, or asking a question of the project documents now counts against the same per-user AI request limit as the chat, so a loop or script can no longer spend model calls without a cap.
+- AI agents: a run started from the Agents page now reads the project's rules, as scheduled and event-triggered runs already did.
+- AI agents: when proposed BOQ lines are skipped on apply, the reason (no currency, other currency, could not be added) is shown in the user's language, and the proposals' combined total is an exact sum of the lines in that currency only.
+- AI chat: a failed answer shows the server's message in the user's language instead of a raw status and body, a stream that stays silent for 90 seconds ends with a clear message instead of spinning forever, and the full-page chat offers "Try again" with the same question.
+- CRM: a deal can no longer be created already won or lost, or put into a won or lost stage by create, lead conversion or edit; closing goes through Win or Lose, which stamp the date and reason. The new-deal form no longer offers closing stages.
+- Client portal: invoices still waiting for internal approval (pending) no longer show to the client; only issued invoices do.
+- Client portal: inviting an existing user again retires the previous sign-in link, a suspended user is no longer re-invited, and the handover and suspension errors read in the user's language.
+- Notification digests: news of a project the reader cannot open is left out, following a project needs access to it, and the unsubscribe page reads in the reader's language.
+- CRM: converting the same lead twice at once (a double click) creates one deal; the second request gets a conflict. Moving a deal to another stage by editing it is now recorded in the stage history like a move on the board.
+- Client portal: a project grant no longer serves invoices, change orders, documents or milestones of an archived project, unless an `archived_project` grant keeps it open; document access errors read in the user's language.
+- Hourly and daily notification e-mails leave out entries of projects the reader can no longer open.
+- A field photo sent again after a lost response is attached to the punch item once, not twice. Field photos and photos attached to a diary entry are stored without their GPS block, like every other site photo.
+- Site captures queued offline are no longer deleted when the field session has expired, the server asks to slow down, or eight sync attempts fail in poor signal; they stay queued until they reach the server or are discarded by hand. Portrait photos keep their rotation, and opening the field app offline after an upgrade no longer loads a blank page.
+- The punch list register and its pin board show every item instead of the first 50 or 100, so search and the drawing pins cover the whole register near handover.
+- Punch photos are refused above the platform photo size with a translated message, photos taken in the app are shrunk before they upload over a site connection, field lists fall back to the last copy after 4 seconds on a slow link, and the field Today screen uses the phone's own date.
+- E-invoices: the seller identity check now follows the official EN 16931 rule, a VAT id or a registration number. A tax number alone no longer passes the check here and then fails at the receiver; the e-invoice settings report the gap too.
+- Changes made in the permission matrix (single permission or preset) are stored and re-applied on start; before, every module re-registered its default minimum role on restart and the edit was silently lost.
+- Deactivating or reactivating a user is now written to the audit log, like a role change. Sending an explicit null for role, active state, name or language in the admin user update returns a clear 422 instead of a server error.
+- Enabling or disabling a module on the Modules page is written to the audit log with who did it and from where.
+- Installing, upgrading and removing a module made with the module builder is written to the audit log, including whether its records were dropped.
+- SSO sign-in no longer links an existing account by e-mail when the identity provider marks that address as unverified (`email_verified=false`). Before, anyone able to register the address at the provider could take over the local account, administrators included.
+- Restoring a backup brings back rows with date, time and exact decimal columns (permits, contracts, schedules, payment clocks and about fifty other modules). Before, the dates came back as text, the database refused those rows and the restore reported them as skipped.
+- Exporting a full backup and restoring one are written to the audit log with record counts.
+- Changing which modules a user may see or edit is written to the audit log with the access before and after.
+- SSO group role sync never demotes the last active administrator: the role is kept and the refusal is logged and audited. Every role change made by the sync is written to the audit log.
+- The permission matrix warns when a change could not be stored and would be lost on restart, and every server worker picks up a stored matrix change within a second instead of only the worker that saved it.
+- Form fields in the wide create and edit dialogs (tendering, procurement and many other modules) are now announced by their label to screen readers, and their error or hint text is read with them.
+- The purchase order form now takes keyboard focus when it opens, keeps Tab inside it, and gives focus back to the button that opened it when closed with Escape.
+- The schedule grid reads who is booked on its activities in one request per 500 bookings instead of one request per activity, so large programmes open without hundreds of parallel calls.
+- Schedule cards, the schedule project picker, tender package cards and the dashboard project cards can now be reached with Tab and opened with Enter or Space.
+- The invoice inbox review form names each captured field by its label for screen readers.
+- Webhook lead settings: the copy, delete and refresh icon buttons and the selects are announced by name, and a webhook source can be selected from the keyboard.
+- The schedule create dialogs, the demo project picker and the budget import dialog keep keyboard focus inside while open and give it back to the opening button when closed.
+- The permanent project delete confirmation is announced by its question, keeps keyboard focus inside, and Escape cancels it like the Cancel button.
+- The dashboard system status dots say Online, Offline or Error to screen readers and on hover instead of relying on colour alone.
+- The site diary entry form names its type, title, description and linked-record fields for screen readers.
+- Working-day calendars: UK bank holidays now move to the substitute weekday (Boxing Day 2026 on 28 December, Christmas 2027 on 27 and 28 December); a US New Year's Day on a Saturday is observed on 31 December of the year before; Holi 2027 is 23 March as in the central government list; the UAE counts Arafah Day and three days of Eid al-Adha (26 to 29 May 2026) as Cabinet Resolution 27 of 2024 sets them; Austria uses its own statutory holidays instead of Germany's.
+- Country packs: applying a pack again, or switching to another pack, no longer loses the record of the modules the first apply hid, so removing the pack restores them; switching packs releases the first pack's projects; a module already switched off before the apply stays off after removing the pack.
+- UAE: the 2026 holidays follow the official announcements in both the engine and the work calendar: Ramadan day 30 on 19 March with Eid al-Fitr, the Hijri New Year on 15 June and the Prophet's Birthday on 28 August; Commemoration Day is no longer a separate holiday, as on the official list.
+- A project whose region is "UK" now resolves to the United Kingdom pack (GB) instead of falling back to the applied pack.
+- A tender award in yen or in a three-decimal currency such as the Kuwaiti dinar is rounded to that currency's minor unit, so the contract sum, its lines and the retention cap no longer carry half a yen or lose a fils.
+- Bill totals, markup amounts and section subtotals are rounded to the project currency's minor unit: whole yen, three decimals for the dinar, instead of always two decimals.
+- A contract drafted from a tender award carries the bill's classification codes on its lines, so a Japanese contract no longer fails its own sekisan compliance check on signing.
+- The contract API returns the original contract sum frozen at signing next to the revised sum.
+- A progress claim generated from completion or measurements bills whole minor units per line, so its gross equals the invoice raised from it.
+- The VAT on an invoice raised from a certified claim, and on draft invoices moved to a new VAT rate, is rounded to the invoice currency's minor unit.
+- Invoicing a certified claim while its automatic invoice is being raised no longer creates a second invoice for the same claim.
+- A payment that settles an invoice in full, cash plus the retention held, marks it paid, books its cost and takes it off the payables in the cost report.
+- Bill totals in the revision and branch lists are computed in Decimal and rounded to the project currency.
+- A bid entered without a currency is priced in the project's currency instead of euro.
+- Cost model EVM amounts are computed in Decimal and rounded to the project currency; actual cost reads as unavailable instead of 0 when the project has no budget lines.
+- Property development: late fees are accrued once and payment schedules are split per currency, cancelled and waived instalments are left out of scheduled cash flow, a payment on a cancelled schedule is refused, price matrix units are priced from the exact multiplier, money is rounded per currency, and lead-source and funnel figures cover only developments you can open.
+- Economics: key figures can still be computed at a rate of -100 percent.
+- Documents: the latest revision is picked by reading revision codes in their natural order.
+- Variations: the final account value is gross of retention.
+- Variations: final accounts saved by earlier versions, closed ones included, are restated gross of retention at the first start after the upgrade, so the amount due no longer has the retention taken off twice. Each changed account is written to the log. A value that was agreed by hand and does not follow from the old calculation stays as it is.
+- Field diary, supervision, dispatch and prefab: status changes go through their own actions, an entry is changed by its author, invalid input gets a clear message instead of a server error, and a failed dispatch board load offers a retry.
+- Project export bundles keep bill positions, markups, schedule activities and record metadata, which were missing before. Data missing from older archives cannot be recovered from them: export your projects again and take a new backup.
+- The capacity CSV export (API) holds every resource instead of stopping at the first 200.
+- The upload limit settings say which uploads the limits cover and which keep fixed limits of their own.
+- Field reports, the site diary, the subcontractor scorecard and the sign-in pages show translated text in places that were always English.
+- Bill of quantities: the footer of the grid shows a row for every active tax instead of the first one only, and prints the rate with all its decimals (9.975 % was shown as 9.98 %).
+- Customer offers: choosing another document language reloads the default texts, the instalment names and the page footer in that language; texts and names you typed stay as they are.
+- Offer PDF: position numbers such as 01.01.0010 stay on one line, a section heading is never left alone at the end of a page, and payment percentages print without trailing zeros.
+- Offer PDF: the assumptions printed for the client no longer include the notes the estimate basis drafts for the estimator (markups, contingency, preliminaries, where prices come from, unpriced items). Lines you add yourself are printed as before; if the client should read one of the drafted notes, add it as your own line. If you sent offers for a project with an estimate basis, check their last pages.
+- Solicitations: actions a viewer may not take are disabled with the reason instead of failing without a message.
+- Cancelling a passkey prompt at sign-in shows a translated message, and the module list says how many modules require another one.
+- A change order with empty linked lists no longer fails to load, reinstalling a sample project by force works while it has running approvals, and the design MCP endpoint honours `?stages=`.
+
+### Security
+
+- Tightened project access checks on read endpoints.
+- Hardened handling of uploaded and imported files.
+- Further tightened access scoping.
+- Vulnerabilities are reported through GitHub private reporting only; `security.txt` no longer lists an e-mail contact.
+
+### Removed
+
+- Correspondence: the two "Coming Soon" connector cards (email and webhook import) are gone; no inbound import exists, entries are logged by hand.
+- US lien waivers: progress claim waivers no longer carry a statute citation, the statutory wording template list is gone, and the pack hook `LienWaiverRules` / `register_lien_waiver_rules` is removed. Existing waiver records and files are not changed.
+
+## [21.0.0] - 2026-12-18
+
+Drawings, bills and offers now share one assistant that knows which page you are on, takeoff reads more from a sheet by itself, and a customer offer goes from the priced bill to an issued document without leaving the app.
+
+### Added
+
+- One chat for the whole app: it follows the module you are in, works on an area you select in a drawing or a model, proposes measurements, prices and assemblies with their source, and changes nothing until you confirm.
+- Takeoff: the scale of a sheet can be read by AI on request, quantities written on the drawing and hatched areas become proposals, built-in profiles cover 22 more trades, and imperial projects show US plan scales.
+- Takeoff: on-device OCR for scanned sheets (#629), symbol search with a review step (#631), sheet revisions with change detection and a delta ledger (#633), import of measurements made elsewhere and export to XLSX, PDF and DXF (#634), a schedule reader with tag matching (#635), and materials order quantities with sheet stitching (#628).
+- DWG takeoff: progress is shown from upload to viewer and a failed conversion can be retried; the chat docks beside the drawing.
+- Bill of quantities: a quantity factor per position with a project default, a Pareto report of positions by cost, and gross profit with a target margin in the markups panel.
+- Offers: a live preview of how markups are shown, a confirmation before an offer is issued, and the missing billing address can be entered on the offer itself.
+- Tendering: the price comparison can be filtered, refreshes after an import, and its chart follows the selected lines.
+- Contracts: stored materials on payment applications and export of an application to XLSX; lines of a change order can be edited.
+- Finance: invoice categories, attached source documents, performance period and deductions on the invoice form, and an invoice created on approval.
+- Menu studio and quick setup: a company menu with versions and role views, and a short guided start.
+- Agents: no-code agent rules, a document agent that answers with citations, and a proposals review page that shows who made each proposal and on what evidence; the pages live under `/ai-agents/rules`, `/ai-agents/document` and `/ai-agents/proposals` (#650, #632).
+- MCP server for outside assistants: read tools and draft-only writes that a person reviews.
+- Model pricing for agents: deterministic pricing of bill lines from a BIM model with a source for every line, and an open quantities-to-cost benchmark (#648).
+- Design: the editor chat can read the project's estimate, rules and revisions and create a design revision.
+- AI transparency: a page that lists where AI is used, marks on AI output, and a switch that turns AI off.
+- Country pack for Senegal, with shared UEMOA and OHADA data.
+- Requirements: a specification per engineering article with source profiles, targets, releases and verification records (#697).
+- Interface register: entries can be limited to teams (#674).
+- Schedule: start, finish and duration can be edited in the task window; MSPDI import keeps the critical flag and total float (#652, #674).
+- CWICR: national cost bases are vectorised for search (#680).
+- Documentation: install and security FAQ, and the accounting, time-tracking and CDE exchange contract (#672, #675).
+
+### Changed
+
+- Compliance exports: XRechnung, ZUGFeRD, GAEB and ZATCA output is validated and hardened; an e-invoice carries the buyer's electronic address (#649).
+- Design: faster edit loop and geometry benchmarks (#668, #684).
+- Large drawing PDFs and spreadsheets are read faster, and a drawing that was already converted is not parsed again.
+- Measuring, status and resource icons are the same across takeoff, bills, tendering and contracts.
+- Generated documents print dates in the order used in the project's country.
+
+### Fixed
+
+- Offers: optional items no longer count towards the offer total, and the offer net equals the net of the estimate.
+- Takeoff: a linked bill line follows its measurement when it is edited or rescaled, AI proposals stay out of totals until accepted, and a measurement only links to a position with a matching unit.
+- DWG takeoff: reopening a drawing shows all of it, and Fit frames the drawing instead of stray objects.
+- Tendering: the recommendation goes to the lowest complete bid, and workbooks saved again by web spreadsheets can be read.
+- A stale session is cleared after an update and the 401 noise at start-up is quiet (#670).
+- A decimal comma inside parentheses is read in quantity formulas (#673).
+- The last first-run wizard step offers a test e-mail (#671).
+- Server start no longer logs a warning for every old tender package whose project was deleted; such packages are skipped quietly.
+- Two field labour reports for a project with no labour budget line yet no longer create two labour lines.
+- The Intel Mac desktop build installs again: it uses the last vector store release made for Intel Macs, and runs without the local search encoder, which no longer ships for that platform.
+- Security: patched versions of several frontend and desktop dependencies.
+
+## [20.10.0] - 2026-12-16
+
+From drawing to bid in one flow: takeoff gets reliable scales and an AI pipeline, bills get subcontractor pricing rounds, documents get a chat with citations, and the whole team sees changes live.
+
+### Added
+
+- Drawing to bid: scale presets with a per-page calibration check, holes in areas, annotation compare, and a conflict picker when two people edit the same measurement.
+- Uploads show progress, retry on failure and resume after a page refresh, including large drawings and models sent in chunks.
+- AI takeoff in one pipeline: recognition profiles, a review panel before anything is saved, and tenant AI settings including Azure.
+- Bill of quantities: trade templates, measurement links with history, pricing modes and layouts, and a price round for subcontractors with Excel re-import, section award and reminders.
+- Document chat: ask questions about a document and get cited answers; actions the chat proposes need write permission and an editing role, and a batch of them can be reverted.
+- Offers: a client proposal, contract value over the baseline, change orders and a hand-over package for the end client.
+- Live sync: measurements, positions and links update for everyone on the project, with presence avatars.
+- Native e-signature inside the app with locking, invalidation and a signature certificate PDF in the requester's language; interface register entries can be pinned to a sheet location or model elements.
+- 4D: model-derived logic check with room-by-room review and shared reviews, automatic linking from the empty 4D state, a relink banner for replaced models, design-revision models by element key, plan versus actual with critical path in the scene, a Gantt strip, a 5D cost overlay with a mini S-curve, and activity task types with their own appearance.
+- Schedule: XER export with project calendars; MSPDI and XER import keep resources, notes and cost.
+- Resources: assignment actual hours from approved field time, effort fields, EAC and a capacity CSV export.
+- Finance: procurement shows billed to date and balance per order line; a budget can be created from an awarded package; subcontracts can be split out of a client contract.
+- Contracts: VOB/B and FIDIC 2017 templates with pay-application lines suggested from site progress.
+- 16 German state procurement profiles.
+- Takeoff: Excel export of the priced bill inside the client's own workbook.
+- Project setup: a guided project route and a notice when e-mail is not configured.
+- Client portal: handover package of manuals and warranties, and an overview across projects.
+- Imperial and metric: carbon, weather, fuel, haul volume and BOQ PDF follow the project unit system.
+- Desktop installers for Windows, Linux and macOS (Apple Silicon). The Intel macOS build is not attached to this release and comes in 20.10.1; on an Intel Mac, install with pip or Docker.
+- Several modules leave beta (clash detection, pipelines, coordination and others) and export their registers to CSV or Excel.
+
+### Changed
+
+- Write actions across coordination, drawing compare, plan room and DWG takeoff follow one shared permission map; viewers read only.
+- Price edits no longer re-quantise every row of the bill.
+- The cost-base catalog is limited to the company's markets.
+- The server and the installed package versions are compared and a notice shows when the server is older.
+
+### Fixed
+
+- BOQ import and export: Excel and CSV keep resources, breakdown, source and confidence, open as UTF-8, and formula-like texts stay text; child sections print under their parent in PDF; a Presto BC3 file reads as a bill.
+- Price-list CSV import reads what Excel writes in a European locale.
+- IFC quantities come from the element type, ignore formulas, and report zero or negative values; upload dialogs show quantity warnings.
+- MSPDI export writes the critical flag and calendar working times in schema order; baselines record the BOQ revision.
+- Imperial projects show degrees Fahrenheit and inches in the forecast; takeoff volume survives reload and recalibration.
+- The add-company list no longer fails on an empty filter.
+- Arabic strings on the Settings pages, and several Turkish, Uzbek and Cyrillic path and text issues on Windows, are corrected.
+- Security: the basemap proxy fetches only configured tile hosts.
+- Client portal: publishing and unpublishing a handover package now checks access to the project.
+- Timesheets: a labour reversal that exceeds its original no longer leaves the sheet over budget.
+
+## [20.9.0] - 2026-12-10
+
+The Design editor sits under one top bar, takeoff learns rooms and PDF vectors, and the 4D view repaints only what changed.
+
+### Added
+
+- Takeoff: a one-click room layer built by a topology engine, with hover preview and batch undo (#630).
+- Takeoff: a client-side PDF vector layer with a scale engine, vector snapping and a scale suggestion (#647).
+
+### Changed
+
+- The Design editor shows one top bar: the ERP bar carries the editor title row, undo and redo (#681).
+- The 4D view keeps element state indexed by time and repaints only the elements that changed (#651).
+- AI advisors answer in the reader's language, regional codes included (#654).
+
+### Fixed
+
+- AI estimate no longer fails when the response is cut at the token limit (#669).
+- The BC3 code-required check reads the key the contract path writes (#655).
+- Strings that showed in English on project, cost import and BOQ screens, and in Brazilian Portuguese, are translated (#641, #642).
+
+## [20.8.0] - 2026-12-08
+
+The Design editor works with estimates end to end: a design revision becomes a bill, the editor chats through your own AI settings, and estimates stay inside their project.
+
+### Added
+
+- Estimate a design revision from the match wizard's new design source: layers become groups, positions keep their identity when a new revision arrives, manual quantities and re-matches stay, and types missing from the revision drop to zero and are flagged. Large revisions run as a background job. The bill has a "From Design" filter and a "Show in design model" action (#609).
+- US starter estimate rules on UniFormat with MasterFormat codes beside them; a rule set declares its classification. When no cost database serves the country, the estimate names the one to load instead of showing a zero total (#607).
+- Priced lines of a revision or draft for the editor, with shared works split exactly across their lines and an unpriced total reported as empty, never zero; shared change intents with conflict detection; a draft problem report; and a scope comparison between revisions (#611).
+- Draft changes can be checked before saving: a draft impact view that writes nothing, and a save that refuses to overwrite a newer draft (#606).
+- The Design editor's AI chat runs on your own AI settings, or on the server key, and the key is never sent to the browser. Settings > AI lists the models the provider offers, defaults to Claude Sonnet 5.5 and tests the saved model (#610, #613).
+- Project settings: pick the project company from your contact list as well as your own legal entities (#623).
+- Field reports can set the progress of schedule tasks from the report form (#626, issue #621).
+- Project settings has a Metric / Imperial control; it changes how quantities are displayed and the default unit of new positions, and never converts stored quantities (#638).
+- Progress entries roll the earliest actual start and the latest finish onto the activity (#637).
+
+### Changed
+
+- A cost item priced per "100 m2" now prices an m2 position (rate divided by 100), and the conversion is recorded on the line (#606).
+- Element rules skip existing and demolished elements unless the rule names the phase (#606).
+- The AI chat answers failures with a clear message: no key, rate limit, blocked, text too long, network (#616, #636).
+- The first dataflow map opens in seconds on a fresh install (#627).
+
+### Fixed
+
+- IFC models without converter geometry no longer show stand-in boxes in rows: bodies are tessellated on the server and every element sits at its real placement; the add-company drawer no longer fails with a bare 422 (#639).
+- Estimates no longer show lines from another project, and design sessions created before the latest update open again (#609).
+- Matching finds German words with ß, compounds and plurals, and short codes; an unknown unit no longer produces a high-confidence match, and keyword search needs a whole word in common (#606).
+- A failed price-base import is no longer reported as loaded, and an invalid AI key gives a localized error (#616).
+- Design estimate jobs report liveness correctly and take an advisory lock; the editor chat no longer answers 422 and a refused key is explained (#636).
+- The cost cache prewarm no longer fails with a TypeError on desktop (#624, issue #620).
+- Arabic spelling of "databases" and "rules" corrected (#625, issue #622).
+- Rules-based estimate lines carry their source, model and element ids, so "Show in design model" works; brief extraction with a refused AI key returns a localized 400 instead of 500; reading the brief of an empty project returns 200 with version 0; design sheet-set completeness columns are enforced NOT NULL again, with a repair at boot; the editor chat key-refused message is localized in all catalogues (#637).
+- Design revisions stand upright in the model viewer instead of lying on their side (#604).
+- The first-run dialog of Processes closes only itself on Escape and no longer takes you off the page (#605).
+- A model-linked position is written once on recompute (#612).
+- The AI digest no longer accepts a number that appears only inside an id, and the CI suite is green again (#608).
+- The project number from the editor binds the project, and a different number is refused (#606).
+
+### Known issues
+
+- Four app routes (/norms-registry, /openings, /project-skills, /site-notices) return 404 on the public demo origin until the proxy allowlist is updated.
+
 ## [20.7.1] - 2026-12-03
 
 Element groups now turn into a resource-based estimate in one step, all cost regions can share one vector collection, and the hosted demo no longer stalls on 3D.

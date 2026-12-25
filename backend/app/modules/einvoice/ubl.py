@@ -14,9 +14,11 @@ stdlib ``xml.etree``, money kept as ``Decimal``, no new dependency.
 
 from __future__ import annotations
 
+import base64
 import threading
 from xml.etree import ElementTree as ET  # noqa: N817 - trusted, we build not parse
 
+from app.modules.einvoice.bank import is_bic
 from app.modules.einvoice.cii import (
     EInvoice,
     EInvoiceError,
@@ -98,13 +100,14 @@ def _iso_date(iso: str) -> str:
     return d
 
 
-def _party(parent: ET.Element, wrapper_local: str, p: Party) -> None:
+def _party(parent: ET.Element, wrapper_local: str, p: Party, *, seller: bool = False) -> None:
     wrap = _sub(parent, "cac", wrapper_local)
     party = _sub(wrap, "cac", "Party")
     if p.electronic_address:
         ep = _sub(party, "cbc", "EndpointID", p.electronic_address)
-        if p.contact_id_scheme:
-            ep.set("schemeID", p.contact_id_scheme)
+        # BR-62 / BR-63: the endpoint always names its scheme; EM (e-mail) is
+        # the one the CII writer already defaults to.
+        ep.set("schemeID", p.contact_id_scheme or "EM")
     pn = _sub(party, "cac", "PartyName")
     _sub(pn, "cbc", "Name", p.name)
     addr = _sub(party, "cac", "PostalAddress")
@@ -125,6 +128,13 @@ def _party(parent: ET.Element, wrapper_local: str, p: Party) -> None:
         _sub(pts, "cbc", "CompanyID", p.vat_id)
         scheme = _sub(pts, "cac", "TaxScheme")
         _sub(scheme, "cbc", "ID", "VAT")
+    elif seller and p.tax_number:
+        # BT-32, the seller's tax number when it has no VAT id, under a scheme
+        # other than VAT, as the CII writer does with schemeID FC.
+        pts = _sub(party, "cac", "PartyTaxScheme")
+        _sub(pts, "cbc", "CompanyID", p.tax_number)
+        scheme = _sub(pts, "cac", "TaxScheme")
+        _sub(scheme, "cbc", "ID", "FC")
     legal = _sub(party, "cac", "PartyLegalEntity")
     _sub(legal, "cbc", "RegistrationName", p.name)
     if p.legal_id:
@@ -182,22 +192,58 @@ def build_ubl_xml(inv: EInvoice, *, strict: bool = True) -> bytes:
     if inv.note:
         _sub(root, "cbc", "Note", inv.note)
     _sub(root, "cbc", "DocumentCurrencyCode", cur)
+    # BT-6. Without it the second TaxTotal below is a VAT total in a currency
+    # the document never declared (BR-53, PEPPOL-EN16931-R054).
+    if inv.tax_currency:
+        _sub(root, "cbc", "TaxCurrencyCode", inv.tax_currency)
     if inv.buyer_reference:
         _sub(root, "cbc", "BuyerReference", inv.buyer_reference)
+    if inv.period_start or inv.period_end:
+        per = _sub(root, "cac", "InvoicePeriod")
+        if inv.period_start:
+            _sub(per, "cbc", "StartDate", _iso_date(inv.period_start))
+        if inv.period_end:
+            _sub(per, "cbc", "EndDate", _iso_date(inv.period_end))
     if inv.order_reference:
         oref = _sub(root, "cac", "OrderReference")
         _sub(oref, "cbc", "ID", inv.order_reference)
+    # BG-3: the partial invoices a final invoice deducts, or the one a credit note corrects.
+    for prev in inv.preceding_invoices:
+        billing = _sub(root, "cac", "BillingReference")
+        doc_ref = _sub(billing, "cac", "InvoiceDocumentReference")
+        _sub(doc_ref, "cbc", "ID", prev.number)
+        if prev.date:
+            _sub(doc_ref, "cbc", "IssueDate", _iso_date(prev.date))
+    # BG-24 sits after the billing/contract references and before ProjectReference.
+    for doc in inv.supporting_documents:
+        add = _sub(root, "cac", "AdditionalDocumentReference")
+        _sub(add, "cbc", "ID", doc.id)
+        if doc.description:
+            _sub(add, "cbc", "DocumentDescription", doc.description)
+        if doc.embeds_content or doc.uri:
+            att = _sub(add, "cac", "Attachment")
+            if doc.embeds_content:
+                obj = _sub(att, "cbc", "EmbeddedDocumentBinaryObject", base64.b64encode(doc.content).decode("ascii"))
+                obj.set("mimeCode", doc.mime_code)
+                obj.set("filename", doc.filename or doc.id)
+            else:
+                ext = _sub(att, "cac", "ExternalReference")
+                _sub(ext, "cbc", "URI", doc.uri)
     # BT-11. A UBL CreditNote has no ProjectReference element; it is left off there.
     if inv.project_reference and not credit:
         pref = _sub(root, "cac", "ProjectReference")
         _sub(pref, "cbc", "ID", inv.project_reference)
 
-    _party(root, "AccountingSupplierParty", inv.seller)
+    _party(root, "AccountingSupplierParty", inv.seller, seller=True)
     _party(root, "AccountingCustomerParty", inv.buyer)
 
     site = _delivery_address(inv)
+    if site or inv.delivery_date:
+        delivery = _sub(root, "cac", "Delivery")
+        if inv.delivery_date:
+            _sub(delivery, "cbc", "ActualDeliveryDate", _iso_date(inv.delivery_date))
     if site:
-        loc = _sub(_sub(root, "cac", "Delivery"), "cac", "DeliveryLocation")
+        loc = _sub(delivery, "cac", "DeliveryLocation")
         addr = _sub(loc, "cac", "Address")
         for key, tag in (("line1", "StreetName"), ("city", "CityName"), ("postcode", "PostalZone")):
             if site.get(key):
@@ -210,6 +256,10 @@ def build_ubl_xml(inv: EInvoice, *, strict: bool = True) -> bytes:
     if inv.payment_means_code:
         pm = _sub(root, "cac", "PaymentMeans")
         _sub(pm, "cbc", "PaymentMeansCode", inv.payment_means_code)
+        # BT-9 on a credit note: the CreditNote root has no DueDate, so the
+        # binding places it here.
+        if credit and inv.due_date:
+            _sub(pm, "cbc", "PaymentDueDate", _iso_date(inv.due_date))
         # BG-17 credit transfer: BT-84 is the account to pay into, and BR-61
         # makes it mandatory whenever the means code claims a credit transfer.
         if inv.payee_iban:
@@ -217,7 +267,9 @@ def build_ubl_xml(inv: EInvoice, *, strict: bool = True) -> bytes:
             _sub(acct, "cbc", "ID", inv.payee_iban)
             if inv.payee_account_name:
                 _sub(acct, "cbc", "Name", inv.payee_account_name)
-            if inv.payee_bic:
+            # BT-86 only when it is a BIC, as in the CII writer: a national bank
+            # code is not a payment service provider identifier.
+            if inv.payee_bic and is_bic(inv.payee_bic):
                 branch = _sub(acct, "cac", "FinancialInstitutionBranch")
                 _sub(branch, "cbc", "ID", inv.payee_bic)
     if inv.payment_terms:

@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} Aufmaß-Vorschläge warten noch auf Prüfung und sind hier nicht bepreist",
       "suggestion": "Prüfliste abarbeiten, damit die bestätigten Mengen zur Zeichnung passen"
+    },
+    "unsure_accepted": {
+      "fail": "{count} KI-Mengen wurden übernommen, obwohl die Pipeline sie als unsicher markiert hatte",
+      "suggestion": "Prüfen Sie jede Menge vor der Preisbildung an der Zeichnung"
     }
   },
   "boq_quality": {
@@ -1130,6 +1134,31 @@
     "boq_fix_unit_rate_required": "Ein nicht negativer Parameter 'unit_rate' ist erforderlich",
     "session_not_found": "Sitzung nicht gefunden",
     "document_not_found": "Dokument nicht gefunden",
+    "carbon_activity_not_found": "Aktivität nicht gefunden",
+    "invalid_user": "Ungültiger Benutzer",
+    "interface_not_found_in_project": "Schnittstelle in diesem Projekt nicht gefunden",
+    "interface_action_not_found": "Schnittstellenaktion in diesem Projekt nicht gefunden",
+    "interface_reference_exists": "Eine Schnittstelle mit der Referenz {reference} existiert in diesem Projekt bereits",
+    "takeoff_invalid_project_id": "Ungültige project_id (muss eine UUID sein)",
+    "takeoff_invalid_job_id": "Ungültige job_id (muss eine UUID sein)",
+    "takeoff_too_many_uploads": "Zu viele Uploads. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+    "takeoff_invalid_batch_id": "Ungültige Batch-ID",
+    "ocr_too_many_requests": "Zu viele OCR-Anfragen, versuchen Sie es in einer Minute erneut",
+    "takeoff_pick_two_revisions": "Wählen Sie zwei verschiedene Revisionen",
+    "takeoff_drawing_unanalysable": "Die Zeichnung konnte nicht analysiert werden",
+    "takeoff_analyse_first": "Analysieren Sie zuerst das Dokument",
+    "takeoff_section_not_found": "Abschnitt in diesem Leistungsverzeichnis nicht gefunden",
+    "dwg_drawing_not_retryable": "Die Verarbeitung dieser Zeichnung kann in ihrem aktuellen Zustand nicht wiederholt werden",
+    "dwg_stored_file_missing": "Die gespeicherte Datei ist nicht mehr vorhanden - laden Sie die Zeichnung erneut hoch",
+    "takeoff_pdf_missing_reupload": "Die gespeicherte PDF dieses Dokuments ist nicht mehr auf dem Datenträger vorhanden. Laden Sie sie erneut hoch, um zu suchen.",
+    "takeoff_page_unreadable": "Diese Seite konnte nicht gelesen werden. Die PDF ist möglicherweise beschädigt oder passwortgeschützt.",
+    "takeoff_document_not_found": "Takeoff-Dokument nicht gefunden",
+    "takeoff_pdf_unreadable": "Diese PDF konnte nicht gelesen werden. Sie ist möglicherweise beschädigt oder passwortgeschützt.",
+    "takeoff_schedule_file_type": "Die Tabelle muss eine .xlsx- oder .csv-Datei sein",
+    "takeoff_schedule_too_large": "Die Tabellendatei ist zu groß",
+    "tender_package_closed": "Das Paket hat den Status '{status}' und nimmt keine neuen Angebote mehr an",
+    "boq_variants_min_two": "Geben Sie mindestens zwei von niedrig, mittel und hoch an.",
+    "boq_variants_same_project": "Alle Varianten müssen zum selben Projekt gehören.",
     "documents_batch_delete_referenced": "Andere Datensätze verweisen noch auf Dokumente in dieser Auswahl. Prüfen Sie, was das Löschen trennt, und bestätigen Sie mit acknowledge_references.",
     "invitation_not_found": "Einladung nicht gefunden",
     "agreement_not_found": "Vereinbarung nicht gefunden",
@@ -1161,7 +1190,12 @@
     "boq_locked": "Das Leistungsverzeichnis ist gesperrt und kann nicht geändert werden. Legen Sie eine Revision an, um Änderungen vorzunehmen.",
     "boq_link_owner_locked": "Der Code '{code}' ist durch eine Position im gesperrten Leistungsverzeichnis '{bill}' definiert, und eine Verknüpfung würde dieses Leistungsverzeichnis ändern. Entsperren Sie es zuerst oder erfassen Sie die Position unter einem neuen Code.",
     "levy_code_taken": "Eine Umlage mit diesem Kürzel steht bereits im Katalog.",
-    "role_required": "Für diese Aktion ist mindestens die Rolle {role} erforderlich"
+    "role_required": "Für diese Aktion ist mindestens die Rolle {role} erforderlich",
+    "file_type_not_allowed": "Dieser Dateityp ist nicht zulässig.",
+    "unknown_role": "Unbekannte Rolle {role}.",
+    "menu_not_found": "Das Unternehmen hat noch kein Menü.",
+    "menu_file_too_large": "Die Datei ist zu groß für ein Menü.",
+    "eot_decision_by_action": "Die gewährten Tage und die Entscheidung über einen Antrag auf Bauzeitverlängerung werden durch Gewähren oder Ablehnen erfasst, nicht durch Bearbeiten des Antrags."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1178,6 +1212,62 @@
       "removed_needs_contract_line": "Position {line} ist als entfallender Leistungsumfang gekennzeichnet, verweist aber auf keine Vertragsposition, von der etwas entfallen könnte",
       "modified_needs_contract_line": "Position {line} ist als geänderter Leistungsumfang gekennzeichnet, verweist aber auf keine Vertragsposition, die geändert würde",
       "suggestion": "Korrigieren Sie die Änderungsart oder die Menge in der Herkunft der Position, oder benennen Sie die betroffene Vertragsposition"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Der Status kann durch Bearbeiten nicht von {current} zu {requested} geändert werden. Die Aktion des Datensatzes verwenden.",
+      "variation_amount_exceeds_the_high_value": "Der Nachtragsbetrag überschreitet die Genehmigungsgrenze für hohe Werte. Dafür ist die Berechtigung 'variations.approve_high_value' erforderlich.",
+      "daywork_sheet_is_status_and_is": "Der Stundenlohnzettel hat den Status {status} und ist nicht mehr bearbeitbar",
+      "site_measurement_is_agreed_with_the": "Das Baustellenaufmaß ist mit dem Auftraggeber vereinbart und nicht mehr bearbeitbar",
+      "disruption_claim_is_agreed_and_is": "Der Anspruch wegen Behinderung ist vereinbart und nicht mehr bearbeitbar",
+      "extension_of_time_claim_is_granted": "Der Antrag auf Bauzeitverlängerung ist gewährt und nicht mehr bearbeitbar",
+      "source_id_is_required_for_this": "source_id ist für diesen Quellentyp erforderlich",
+      "field_event_not_found_in_this": "Baustellenereignis in diesem Projekt nicht gefunden",
+      "notice_not_found": "Anzeige nicht gefunden",
+      "cannot_transition_notice_from_status_to": "Anzeige kann nicht von {status} zu {to_status} wechseln",
+      "variation_request_not_found": "Nachtragsanforderung nicht gefunden",
+      "variation_request_is_status_and_can": "Die Nachtragsanforderung hat den Status {status} und kann nicht mehr bearbeitet werden. Stattdessen eine neue Anforderung anlegen.",
+      "cannot_transition_vr_from_status_to": "VR kann nicht von {status} zu {to_status} wechseln",
+      "variation_request_is_status_and_is": "Die Nachtragsanforderung hat den Status {status} und bleibt als Nachweis dieser Entscheidung erhalten",
+      "no_variation_boq": "Diese Nachtragsanforderung hat noch kein BOQ (Leistungsverzeichnis).",
+      "source_position_not_in_project": "Diese Positionen stehen in keinem Kalkulations-BOQ dieses Projekts. Ein Nachtrag in diesem Projekt kann deshalb keinen Leistungsumfang daraus übernehmen. Das eigene BOQ eines anderen Nachtrags ist kein Kalkulationsumfang.",
+      "contract_line_not_in_project": "Diese Positionen des Wertverzeichnisses gehören zu keinem Vertrag dieses Projekts. Ein Nachtrag in diesem Projekt kann deshalb nicht darauf angelegt werden.",
+      "variation_boq_exists": "Diese Nachtragsanforderung hat bereits ein BOQ. Dieses BOQ überarbeiten, statt ein zweites anzulegen.",
+      "line_not_in_variation_boq": "Diese Position gehört nicht zum BOQ dieser Nachtragsanforderung. Ihre Herkunft kann hier deshalb nicht erfasst werden.",
+      "variation_request_decided": "Über diese Nachtragsanforderung ist bereits entschieden. Der Betrag, auf dessen Grundlage entschieden wurde, kann deshalb nicht ersetzt werden.",
+      "mixed_currency_boq": "Dieses BOQ mischt Währungen, daher ist seine Summe für die Anforderung nicht verwendbar. Zuerst die Positionen in einer einzigen Währung abrechnen.",
+      "variation_order_not_found": "Nachtrag nicht gefunden",
+      "variation_order_is_status_and_is": "Der Nachtrag hat den Status {status} und ist nicht mehr bearbeitbar",
+      "cannot_transition_vo_from_status_to": "VO kann nicht von {status} zu {to_status} wechseln",
+      "variation_order_is_status_and_is_2": "Der Nachtrag hat den Status {status} und bleibt als abgeschlossener Nachweis erhalten",
+      "only_approved_vrs_can_be_converted": "Nur genehmigte VR können umgewandelt werden (aktuell: {status})",
+      "variation_request_was_concurrently_converted_current": "Die Nachtragsanforderung wurde gleichzeitig umgewandelt (aktuell: {current_status}). Pro genehmigter VR darf nur ein VO angelegt werden.",
+      "cannot_create_a_change_order_for": "Für einen stornierten Nachtrag kann kein Änderungsauftrag angelegt werden.",
+      "cost_impact_line_not_found": "Position zur Kostenauswirkung nicht gefunden",
+      "bulk_payload_exceeds_bulk_lines_max": "Die Sammelanfrage überschreitet {bulk_lines_max} Zeilen",
+      "schedule_impact_line_not_found": "Position zur Terminauswirkung nicht gefunden",
+      "daywork_sheet_not_found": "Stundenlohnzettel nicht gefunden",
+      "cannot_sign_daywork_in_status_status": "Ein Stundenlohnzettel mit dem Status {status} kann nicht unterzeichnet werden",
+      "cannot_transition_daywork_from_status_to": "Stundenlohnzettel kann nicht von {status} zu {to_status} wechseln",
+      "daywork_line_not_found": "Stundenlohn-Position nicht gefunden",
+      "disruption_claim_not_found": "Anspruch wegen Behinderung nicht gefunden",
+      "cannot_transition_disruption_claim_from_status": "Anspruch wegen Behinderung kann nicht von {status} zu {to_status} wechseln",
+      "eot_claim_not_found": "Antrag auf Bauzeitverlängerung nicht gefunden",
+      "cannot_transition_eot_claim_from_status": "Antrag auf Bauzeitverlängerung kann nicht von {status} zu {to_status} wechseln",
+      "final_account_already_exists_for_this": "Für dieses Projekt existiert bereits eine Schlussrechnung",
+      "the_final_account_is_closed_and": "Die Schlussrechnung ist abgeschlossen und bleibt mit dem Wert erhalten, zu dem sie abgeschlossen wurde.",
+      "cannot_close_final_account_from_status": "Schlussrechnung kann aus dem Status {status} nicht abgeschlossen werden",
+      "the_amount_being_approved_differs_from": "Der zu genehmigende Betrag weicht vom eingereichten Preisstand ab, daher braucht die Genehmigung eine Begründung. agreed_variance_note senden und darin angeben, was verhandelt wurde.",
+      "contracts_module_unavailable": "Die Positionen des Wertverzeichnisses können nicht gelesen werden. Das Modul Verträge ist nicht installiert.",
+      "key_does_not_belong_to_this": "{field} gehört nicht zu diesem Projekt.",
+      "status_cannot_be_changed_by_editing": "Der Status kann nicht durch Bearbeiten geändert werden. Die Aktion Starten, Abschließen oder Stornieren verwenden.",
+      "a_reason_is_required_to_void": "Zum Stornieren eines Nachtrags ist eine Begründung erforderlich.",
+      "failed_to_mirror_variation_order_into": "Der Nachtrag konnte nicht in das Modul Änderungsaufträge übertragen werden. Die Hochstufung wurde zurückgenommen.",
+      "this_variation_order_already_has_a": "Dieser Nachtrag ist bereits mit einem Änderungsauftrag verknüpft.",
+      "failed_to_create_linked_change_order": "Der verknüpfte Änderungsauftrag konnte nicht angelegt werden. Der Vorgang wurde zurückgenommen.",
+      "a_final_account_is_closed_through": "Eine Schlussrechnung wird über die Aktion Abschließen geschlossen, nicht durch Bearbeiten ihres Status.",
+      "cannot_move_a_final_account_from": "Eine Schlussrechnung kann nicht von {status} zu {target} wechseln. Erlaubt: {detail}.",
+      "the_variation_request_belongs_to_another": "Die Nachtragsanforderung gehört zu einem anderen Projekt.",
+      "a_new_variation_order_starts_as": "Ein neuer Nachtrag beginnt als ausgegeben. Die Aktion Starten, Abschließen oder Stornieren verwenden."
     }
   },
   "cases": {
@@ -1531,7 +1621,10 @@
     "discount_not_found": "Rabattvereinbarung nicht gefunden",
     "discount_basis": "Geben Sie entweder einen Rabattprozentsatz oder einen festen Nettopreis an (fester Nettopreis erfordert einen Artikel)",
     "attachment_not_found": "Anhang nicht gefunden",
-    "price_missing": "Kein aktueller Preis für Position \"{line}\": Einheitspreis eingeben oder die Preisliste des Lieferanten importieren"
+    "price_missing": "Kein aktueller Preis für Position \"{line}\": Einheitspreis eingeben oder die Preisliste des Lieferanten importieren",
+    "category_code_exists": "Eine Kategorie mit dem Code {code} existiert bereits",
+    "warehouse_code_exists": "Ein Lager mit dem Code {code} existiert bereits",
+    "price_list_item_twice": "Ein Artikel kommt mehrfach in der Preisliste vor"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Vorgang {ref} \"{name}\": eine zweite Verknüpfung vom Vorgänger {predecessor} wird übersprungen, je Paar bleibt eine Verknüpfung.",
       "self_link": "Vorgang {ref} „{name}“ ist mit sich selbst verknüpft, die Verknüpfung wird übersprungen.",
       "unknown_link_type": "Vorgang {ref} „{name}“: Verknüpfungsart {type} ist unbekannt und wird als Ende-Anfang gelesen.",
-      "suggestion": "Prüfen Sie die Anordnungsbeziehungen im Quellterminplan."
+      "suggestion": "Prüfen Sie die Anordnungsbeziehungen im Quellterminplan.",
+      "dangling_assignment": "Vorgang {ref}: Eine Zuweisung verweist auf Ressource {resource} oder auf einen Vorgang, der nicht in der Datei enthalten ist; sie wird übersprungen."
     },
     "values_in_range": {
       "percent_out_of_range": "Vorgang {ref} „{name}“: {value} % abgeschlossen liegt außerhalb von 0-100 und wird begrenzt.",
       "outline_gap": "Vorgang {ref} „{name}“ überspringt eine Gliederungsebene ({level}); er wird unter den nächsten Sammelvorgang darüber gestellt.",
-      "suggestion": "Prüfen Sie % abgeschlossen und die Einrückung im Quellterminplan."
+      "suggestion": "Prüfen Sie % abgeschlossen und die Einrückung im Quellterminplan.",
+      "unnamed_task": "Vorgang {ref} hat keinen Namen; er wird als „{name}“ importiert, damit seine Untervorgänge und Verknüpfungen erhalten bleiben.",
+      "unnamed_resource": "Ressource {ref} hat keinen Namen; sie wird als „{name}“ importiert."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Kalender {calendar} hat keinen Arbeitstag.",
@@ -3156,5 +3252,138 @@
       "fail": "{document} endet am {end}, bevor es am {start} beginnt.",
       "suggestion": "Korrigieren Sie die Geltungsdaten des Dokuments."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "Der KI-Assistent ist nicht verfügbar: Auf diesem ERP-Server ist kein KI-Schlüssel eingerichtet. Bitten Sie Ihren ERP-Administrator, einen einzurichten, oder hinterlegen Sie Ihren eigenen Schlüssel unter Einstellungen > KI.",
+    "rate_limited": "Sie haben in kurzer Zeit zu viele KI-Anfragen gesendet. Warten Sie etwa eine Minute und versuchen Sie es erneut.",
+    "provider_limit": "Der KI-Dienst hat sein Nutzungslimit vorerst erreicht. Versuchen Sie es in einigen Minuten erneut; wenn das weiter passiert, informieren Sie Ihren ERP-Administrator.",
+    "key_refused": "Der KI-Anbieter hat den in Ihren Einstellungen gespeicherten API-Schlüssel abgelehnt. Öffnen Sie Einstellungen > KI und prüfen Sie den Schlüssel."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Die Rechnung enthält keine TVA-Zeile",
+      "suggestion": "TVA als eigene Zeile nach der Zwischensumme ergänzen, 18 % für Bauleistungen"
+    },
+    "tva_rate_known": {
+      "fail": "Die TVA-Zeile berechnet {percent} %, das ist weder der Regelsatz von 18 % noch der ermäßigte Satz von 10 %",
+      "suggestion": "TVA-Zeile auf 18 % setzen, oder auf 10 %, wo der Code general des impots den ermäßigten Satz erlaubt"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: Der Betrag {amount} hat Nachkommastellen, aber der CFA-Franc hat keine Untereinheit",
+      "suggestion": "Betrag auf ganze Franc runden"
+    },
+    "dqe_item_numbering": {
+      "fail": "Position {ordinal} ist nicht nach Kapitel.Position nummeriert (z. B. 1.1 oder 2.3.1)",
+      "suggestion": "Jede bepreiste Zeile nach Kapitel und Position nummerieren, wie ein DQE seine Preise aufführt, z. B. 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Position {ordinal} wird über eine Ressourcenkalkulation bepreist, aber keine Ressourcenzeile bepreist sie",
+      "suggestion": "Lohn-, Geräte- oder Materialzeilen ergänzen oder die Position auf Einheitspreis umstellen"
+    },
+    "unit_price_has_rate": {
+      "fail": "Position {ordinal} ist als Einheitspreis bepreist, der Satz beträgt aber null",
+      "suggestion": "Den angebotenen Einheitspreis eintragen oder die Position auf Ressourcenkalkulation umstellen"
+    },
+    "mode_known": {
+      "fail": "Position {ordinal} hat einen Preisermittlungsmodus, den das Leistungsverzeichnis nicht kennt",
+      "suggestion": "Preisermittlungsmodus auf Einheitspreis oder Ressourcenkalkulation setzen"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Position {ordinal}: Der angebotene Einheitspreis weicht von der hinterlegten Ressourcenkalkulation ab",
+      "suggestion": "Angebot mit der eigenen Kalkulation abgleichen, bevor man sich darauf verlässt, oder zur Kalkulation zurückwechseln"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Gewerkevorlage {template} hat keine Abschnitte",
+      "suggestion": "Mindestens einen Abschnitt zur Vorlage hinzufügen"
+    },
+    "section_described": {
+      "fail": "Gewerkevorlage {template}: Abschnitt {ordinal} hat keine Beschreibung",
+      "suggestion": "Jedem Abschnitt eine Beschreibung geben"
+    },
+    "ordinal_unique": {
+      "fail": "Gewerkevorlage {template}: Ordnungszahl {ordinal} ist doppelt vergeben",
+      "suggestion": "Abschnitte so nummerieren, dass sich keine Ordnungszahl wiederholt"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Das Layout hat keinen Namen",
+      "suggestion": "Das Layout benennen, damit die Firma es finden kann"
+    },
+    "has_columns": {
+      "fail": "Das Layout hat keine Spalten",
+      "suggestion": "Mindestens eine benutzerdefinierte Spalte hinzufügen oder das Layout nicht speichern"
+    },
+    "column_name_unique": {
+      "fail": "Spalte {column} erscheint im Layout zweimal",
+      "suggestion": "Die doppelte Spalte umbenennen oder entfernen"
+    },
+    "column_name_not_reserved": {
+      "fail": "Spalte {column} verwendet einen Namen, den das Leistungsverzeichnis bereits hat",
+      "suggestion": "Einen anderen Spaltennamen wählen"
+    },
+    "column_type_known": {
+      "fail": "Spalte {column} hat einen Typ, den das Leistungsverzeichnis nicht kennt",
+      "suggestion": "Text, Zahl, Datum, Auswahl oder berechnet verwenden"
+    },
+    "calculated_has_formula": {
+      "fail": "Berechnete Spalte {column} hat keine Formel",
+      "suggestion": "Formel eingeben oder den Spaltentyp ändern"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Position {ordinal}: Mengenfaktor {factor} liegt außerhalb des Bereichs 0 bis 10",
+      "suggestion": "Faktor größer als 0 und höchstens 10 eingeben"
+    },
+    "no_reason": {
+      "fail": "Position {ordinal}: Mengenfaktor {factor} ohne Begründung",
+      "suggestion": "Begründung ergänzen, z. B. Verschnitt, Auflockerung, Überlappung oder Mehrausbruch"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Abgerufen wurden {drawn}, mehr als der vorgehaltene Betrag {held}.",
+      "suggestion": "Den vorgehaltenen Betrag erhöhen, falls der Leistungsumfang wirklich gewachsen ist, oder den Mehrbetrag über einen anderen Vorbehaltsbetrag oder einen Nachtrag abdecken."
+    },
+    "release_exceeds_drawn": {
+      "fail": "Es wurde mehr zurückgegeben als abgerufen: die abgerufene Summe beträgt {drawn}.",
+      "suggestion": "Die Rückgabe entfernen oder zuerst den Abruf erfassen, den sie zurückgibt."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Die zeitabhängige Position {label} ist mit null bewertet: Sie braucht einen Satz je Zeitraum und eine Anzahl von Zeiträumen.",
+      "suggestion": "Satz und Anzahl der Zeiträume eintragen oder die Position löschen, wenn sie nicht gebraucht wird."
+    },
+    "fixed_ignores_rate": {
+      "fail": "Die Position {label} ist eine Pauschale, daher werden Satz und Zeiträume nicht berücksichtigt.",
+      "suggestion": "Die Position auf zeitabhängig umstellen oder Satz und Zeiträume leeren."
+    },
+    "time_ignores_fixed": {
+      "fail": "Die Position {label} ist zeitabhängig, daher wird der Pauschalbetrag {amount} nicht berücksichtigt.",
+      "suggestion": "Die Position auf Pauschale umstellen oder den Pauschalbetrag leeren."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "Die Reihe enthält bereits einen Wert für {period}.",
+      "suggestion": "Den vorhandenen Wert für diesen Monat bearbeiten, statt einen zweiten anzulegen."
+    },
+    "period_gap": {
+      "fail": "Der Reihe fehlt der Wert für {periods}; eine Preisgleitung von oder zu diesen Monaten lässt sich nicht berechnen.",
+      "suggestion": "Den veröffentlichten Indexwert für jeden fehlenden Monat ergänzen."
+    },
+    "factor_jump": {
+      "fail": "Der Index springt von {previous} im {previous_period} auf {factor} im {period}, eine Änderung von {change} %.",
+      "suggestion": "Den Wert mit dem veröffentlichten Index abgleichen; meist ist ein verrutschtes Komma die Ursache."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "Diese Kreditlinie existiert bereits"
   }
 }

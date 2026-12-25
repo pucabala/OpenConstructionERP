@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Mail, Shield, BookOpen, Users, Award,
   Briefcase, Globe, ExternalLink,
@@ -22,6 +22,7 @@ import { APP_VERSION } from '@/shared/lib/version';
 import { CheckForUpdatesButton, UpdateInlineNotice } from '@/shared/ui/UpdateChecker';
 import { Changelog, getRecentReleases } from './Changelog';
 import { ThirdPartyLicenses } from './ThirdPartyLicenses';
+import { RunningVersion } from './RunningVersion';
 import { publicAsset } from '@/shared/lib/publicAsset';
 import { CONTRIBUTORS, acknowledgedUrl, type Acknowledged } from './acknowledgments';
 
@@ -233,6 +234,7 @@ export function AboutPage() {
             <span>&middot;</span>
             <Badge variant="blue" size="sm">AGPL-3.0</Badge>
           </div>
+          <RunningVersion />
         </div>
 
         {/* ── Right column — update notification + recent releases ──
@@ -1052,7 +1054,7 @@ export function AboutPage() {
               title={t('about.book_cta', { defaultValue: 'Pick your language on datadrivenconstruction.io' })}
             >
               <img
-                src={publicAsset('/brand/ddc-book.png')}
+                src={publicAsset('/brand/ddc-book.webp')}
                 alt={t('about.book_title', { defaultValue: 'Data-Driven Construction' })}
                 className="block w-full h-auto transition-transform duration-500 group-hover:scale-[1.02]"
                 loading="lazy"
@@ -1406,6 +1408,12 @@ export function AboutPage() {
           </p>
         </div>
       </Card>
+
+      <div className="mt-6 text-center text-sm">
+        <Link to="/about/ai" className="text-oe-blue hover:underline" data-testid="about-ai-link">
+          {t('ai_transparency.title', { defaultValue: 'AI in this product' })}
+        </Link>
+      </div>
 
       {/* Credits */}
       <div className="text-center py-4 text-xs text-content-quaternary">

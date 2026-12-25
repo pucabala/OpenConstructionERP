@@ -276,7 +276,7 @@ _HINDU_HOLIDAYS: dict[int, dict[str, tuple[int, int]]] = {
     2024: {"holi": (3, 25), "diwali": (11, 1)},
     2025: {"holi": (3, 14), "diwali": (10, 21)},
     2026: {"holi": (3, 4), "diwali": (11, 8)},
-    2027: {"holi": (3, 22), "diwali": (10, 29)},
+    2027: {"holi": (3, 23), "diwali": (10, 29)},  # DoPT O.M. 12/2/2023-JCA of 16.07.2026
     2028: {"holi": (3, 11), "diwali": (10, 17)},
     2029: {"holi": (3, 1), "diwali": (11, 5)},
     2030: {"holi": (3, 20), "diwali": (10, 26)},
@@ -356,6 +356,7 @@ _TR_KURBAN_DAYS = 4
 
 
 _SATURDAY_INDEX = 5
+_SUNDAY_INDEX = 6
 
 
 def _holidays_de(year: int) -> set[date]:
@@ -379,30 +380,55 @@ def _holidays_de(year: int) -> set[date]:
     }
 
 
+def _holidays_at(year: int) -> set[date]:
+    """Austrian statutory rest days (Feiertagsruhegesetz 1957, section 7).
+
+    Good Friday stopped being a statutory day in 2019. Austria has no German
+    Unity Day and keeps Epiphany, Corpus Christi, Assumption, National Day,
+    All Saints and the Immaculate Conception nationwide.
+    """
+    e = easter(year)
+    return {
+        date(year, 1, 1),  # Neujahr
+        date(year, 1, 6),  # Heilige Drei Koenige
+        e + timedelta(days=1),  # Ostermontag
+        date(year, 5, 1),  # Staatsfeiertag
+        e + timedelta(days=39),  # Christi Himmelfahrt
+        e + timedelta(days=50),  # Pfingstmontag
+        e + timedelta(days=60),  # Fronleichnam
+        date(year, 8, 15),  # Mariae Himmelfahrt
+        date(year, 10, 26),  # Nationalfeiertag
+        date(year, 11, 1),  # Allerheiligen
+        date(year, 12, 8),  # Mariae Empfaengnis
+        date(year, 12, 25),  # Christtag
+        date(year, 12, 26),  # Stefanitag
+    }
+
+
 def _holidays_uk(year: int) -> set[date]:
     """England & Wales public (bank) holidays.
 
-    Source: GOV.UK bank holidays list (2026).
+    Source: GOV.UK bank holidays list (https://www.gov.uk/bank-holidays.json).
     Scotland and Northern Ireland have minor differences; common set used.
+
+    New Year's Day, Christmas Day and Boxing Day on a weekend are replaced by a
+    substitute weekday (Banking and Financial Dealings Act 1971), e.g. Boxing Day
+    2026 on Monday 28 December and Christmas 2027 on 27 and 28 December.
     """
     e = easter(year)
-    # Early May bank holiday: first Monday in May
-    early_may = _nth_weekday(year, 5, 0, 1)
-    # Spring bank holiday: last Monday in May
-    spring_bank = _nth_weekday(year, 5, 0, -1)
-    # Summer bank holiday: last Monday in August
-    summer_bank = _nth_weekday(year, 8, 0, -1)
-
-    return {
-        date(year, 1, 1),  # New Year's Day
+    days = {
         e - timedelta(days=2),  # Good Friday
         e + timedelta(days=1),  # Easter Monday
-        early_may,  # Early May bank holiday
-        spring_bank,  # Spring bank holiday
-        summer_bank,  # Summer bank holiday
-        date(year, 12, 25),  # Christmas Day
-        date(year, 12, 26),  # Boxing Day
+        _nth_weekday(year, 5, 0, 1),  # Early May bank holiday - first Monday in May
+        _nth_weekday(year, 5, 0, -1),  # Spring bank holiday - last Monday in May
+        _nth_weekday(year, 8, 0, -1),  # Summer bank holiday - last Monday in August
     }
+    for fixed in (date(year, 1, 1), date(year, 12, 25), date(year, 12, 26)):
+        observed = fixed
+        while observed.weekday() >= _SATURDAY_INDEX or observed in days:
+            observed += timedelta(days=1)
+        days.add(observed)
+    return days
 
 
 def _holidays_us(year: int) -> set[date]:
@@ -434,7 +460,9 @@ def _holidays_us(year: int) -> set[date]:
         _nth_weekday(year, 10, 0, 2),  # Columbus Day - 2nd Monday October
         _nth_weekday(year, 11, 3, 4),  # Thanksgiving - 4th Thursday November
     ]
-    return {_observed(d) for d in fixed} | set(computed)
+    # New Year's Day of the next year on a Saturday is observed on 31 December of this one.
+    observed = {_observed(d) for d in (*fixed, date(year + 1, 1, 1))}
+    return {d for d in observed if d.year == year} | set(computed)
 
 
 def _holidays_ca(year: int) -> set[date]:
@@ -685,7 +713,18 @@ _UNSOURCED_GULF_SPAN = EidSpans(
 
 #: Per-country Eid spans. A country is changed here only with a source.
 _EID_SPANS: dict[str, EidSpans] = {
-    **dict.fromkeys(("AE", "QA", "KW", "BH", "OM"), _UNSOURCED_GULF_SPAN),
+    **dict.fromkeys(("QA", "KW", "BH", "OM"), _UNSOURCED_GULF_SPAN),
+    # UAE Cabinet Resolution No. 27 of 2024 (public and private sector): Eid
+    # al-Fitr 1-3 Shawwal; Arafah Day 9 Dhu al-Hijjah and Eid al-Adha 10-12, so
+    # four days from Arafah (MOHRE: 26-29 May 2026).
+    "AE": EidSpans(
+        fitr_start=(10, 1),
+        fitr_days=3,
+        adha_start=(12, 9),
+        adha_days=4,
+        sourced=True,
+        source="UAE Cabinet Resolution No. 27 of 2024 on official holidays",
+    ),
     # Saudi Labour Law Implementing Regulations Art. 24 (HRSD), as announced
     # each year for the private sector: Eid al-Fitr four days from 1 Shawwal,
     # Eid al-Adha four days from the Day of Arafah, 9 Dhu al-Hijjah.
@@ -742,10 +781,10 @@ def _gcc_eids(year: int, country: str) -> set[date]:
     """Both Eids for a Gulf country, as one set of dates.
 
     The conversion is shared and has no policy content; the first day and the
-    length of each Eid come from the country's row in :data:`_EID_SPANS`. Five
+    length of each Eid come from the country's row in :data:`_EID_SPANS`. Four
     of the six countries still carry the unsourced placeholder (three and four
     days from 1 Shawwal and 10 Dhu al-Hijjah) and report it on the extent axis;
-    Saudi Arabia has its own sourced row. Until October 2026 all six shared the
+    Saudi Arabia and the UAE have sourced rows. Until October 2026 all six shared the
     placeholder, which gave Saudi Arabia one day of Eid al-Fitr too few and
     started its Eid al-Adha a day late.
     """
@@ -756,26 +795,27 @@ def _gcc_eids(year: int, country: str) -> set[date]:
 
 
 def _holidays_ae(year: int) -> set[date]:
-    """United Arab Emirates federal public holidays.
+    """United Arab Emirates public holidays, Cabinet Resolution No. 27 of 2024.
 
     The working week is Monday-Friday and is not defined here: see ``_WORKING_WEEK``.
 
-    Commemoration Day on 1 December and National Day on 2 and 3 December run
-    together but are separate holidays. Commemoration Day moved to 1 December in
-    2019, from 30 November.
+    The list on u.ae has National Day on 2 and 3 December and no separate
+    Commemoration Day. Day 30 of a 30-day Ramadan and the Cabinet's moves of
+    non-Eid holidays to the start or end of a week are announced each year and
+    applied from ``country_data/holiday_observances.json``.
     """
-    days = _gcc_eids(year, "AE")
-    days.update(_hijri_dates_in_gregorian_year(*_HIJRI_NEW_YEAR, year))
-    days.update(_hijri_dates_in_gregorian_year(*_PROPHETS_BIRTHDAY, year))
-    days.update(
-        {
-            date(year, 1, 1),  # New Year's Day (Gregorian)
-            date(year, 12, 1),  # Commemoration Day
-            date(year, 12, 2),  # National Day
-            date(year, 12, 3),  # National Day (2nd day)
-        }
-    )
-    return days
+    return apply_observances("AE", year, _holidays_ae_statutory(year))
+
+
+def _holidays_ae_statutory(year: int) -> dict[str, set[date]]:
+    """The UAE holidays by key, before any announced observance is applied."""
+    return {
+        **_eid_days("AE", year),
+        "hijri_new_year": set(_hijri_dates_in_gregorian_year(*_HIJRI_NEW_YEAR, year)),
+        "prophets_birthday": set(_hijri_dates_in_gregorian_year(*_PROPHETS_BIRTHDAY, year)),
+        "new_year": {date(year, 1, 1)},
+        "national_day": {date(year, 12, 2), date(year, 12, 3)},
+    }
 
 
 def _holidays_sa(year: int) -> set[date]:
@@ -1717,6 +1757,294 @@ def _holidays_pk(year: int) -> set[date]:
     return apply_observances("PK", year, _holidays_pk_statutory(year))
 
 
+# ── Pack-country calendars added for the country packs without one ───────────
+#
+# Every roster below is stated by name and number of the instrument it comes
+# from. Where a holiday depends on a moon sighting, a ministerial decree issued
+# each year, or a lunisolar date this module has no table for, the function says
+# so in its docstring: those entries are ``needs_expert_review`` and are left out
+# rather than guessed. The working week is Monday-Friday in all of them, the
+# office convention; a site that works Saturdays sets its own calendar.
+
+
+def _substitute_sundays(days: set[date]) -> set[date]:
+    """Add the next free day for every holiday that falls on a Sunday.
+
+    Hong Kong (General Holidays Ordinance, Cap. 149) and Singapore (Holidays
+    Act 1998) both give the following day when a holiday falls on a Sunday. The
+    substitute skips a day that is already a holiday, so two adjacent holidays
+    chain rather than collide.
+    """
+    out = set(days)
+    for holiday in sorted(days):
+        if holiday.weekday() != _SUNDAY_INDEX:
+            continue
+        observed = holiday + timedelta(days=1)
+        while observed in out:
+            observed += timedelta(days=1)
+        out.add(observed)
+    return out
+
+
+def _first_monday(year: int, month: int) -> date:
+    return _nth_weekday(year, month, 0, 1)
+
+
+def _holidays_be(year: int) -> set[date]:
+    """Belgian legal holidays: the ten days of the Law of 4 January 1974.
+
+    Three move with Easter (Easter Monday, Ascension, Whit Monday). A holiday
+    on a Sunday or a day off is replaced by an agreed day in the sector; that is
+    not a date this module can compute and is not modelled.
+    """
+    e = easter(year)
+    return {
+        date(year, 1, 1),
+        e + timedelta(days=1),  # Easter Monday
+        date(year, 5, 1),
+        e + timedelta(days=39),  # Ascension
+        e + timedelta(days=50),  # Whit Monday
+        date(year, 7, 21),  # National Day
+        date(year, 8, 15),  # Assumption
+        date(year, 11, 1),  # All Saints
+        date(year, 11, 11),  # Armistice Day
+        date(year, 12, 25),
+    }
+
+
+def _holidays_hr(year: int) -> set[date]:
+    """Croatian public holidays (Zakon o blagdanima, neradnim danima i spomendanima).
+
+    From 2020 the Statehood Day is 30 May and 18 November is a holiday; before
+    it Statehood Day was 25 June and 8 October was Independence Day.
+    """
+    e = easter(year)
+    days = {
+        date(year, 1, 1),
+        date(year, 1, 6),
+        e,  # Easter Sunday
+        e + timedelta(days=1),
+        date(year, 5, 1),
+        e + timedelta(days=60),  # Corpus Christi
+        date(year, 6, 22),  # Anti-Fascist Struggle Day
+        date(year, 8, 5),  # Victory and Homeland Thanksgiving Day
+        date(year, 8, 15),
+        date(year, 11, 1),
+        date(year, 12, 25),
+        date(year, 12, 26),
+    }
+    if year >= 2020:
+        days |= {date(year, 5, 30), date(year, 11, 18)}
+    else:
+        days |= {date(year, 6, 25), date(year, 10, 8)}
+    return days
+
+
+def _holidays_gr(year: int) -> set[date]:
+    """Greek public holidays, Orthodox Easter based.
+
+    Labour Day (1 May) is moved by ministerial decision in the years it falls
+    on Good Friday or Easter itself; that yearly decision is
+    ``needs_expert_review`` and is not modelled.
+    """
+    e = orthodox_easter(year)
+    return {
+        date(year, 1, 1),
+        date(year, 1, 6),
+        e - timedelta(days=48),  # Clean Monday
+        date(year, 3, 25),
+        e - timedelta(days=2),  # Good Friday
+        e,
+        e + timedelta(days=1),
+        date(year, 5, 1),
+        e + timedelta(days=50),  # Whit Monday (Agiou Pnevmatos)
+        date(year, 8, 15),
+        date(year, 10, 28),
+        date(year, 12, 25),
+        date(year, 12, 26),
+    }
+
+
+def _holidays_ro(year: int) -> set[date]:
+    """Romanian legal holidays (Labour Code art. 139), Orthodox Easter based.
+
+    Good Friday is a legal holiday from 2018. The 2023 additions to art. 139
+    (for instance 2 January and 24 January) are included for every year; the
+    exact first year of each is ``needs_expert_review``.
+    """
+    e = orthodox_easter(year)
+    days = {
+        date(year, 1, 1),
+        date(year, 1, 2),
+        date(year, 1, 6),
+        date(year, 1, 7),
+        date(year, 1, 24),
+        e,
+        e + timedelta(days=1),
+        date(year, 5, 1),
+        date(year, 6, 1),  # Children's Day
+        e + timedelta(days=49),  # Pentecost
+        e + timedelta(days=50),
+        date(year, 8, 15),
+        date(year, 11, 30),
+        date(year, 12, 1),
+        date(year, 12, 25),
+        date(year, 12, 26),
+    }
+    if year >= 2018:
+        days.add(e - timedelta(days=2))
+    return days
+
+
+def _holidays_ie(year: int) -> set[date]:
+    """Irish public holidays (Organisation of Working Time Act 1997, Schedule 2).
+
+    St Brigid's Day (first Monday of February, or 1 February when that is a
+    Friday) has been a holiday since 2023. The Act entitles a worker to a
+    substitute day when a holiday falls on a rest day; that is not modelled.
+    """
+    days = {
+        date(year, 1, 1),
+        date(year, 3, 17),
+        easter(year) + timedelta(days=1),
+        _first_monday(year, 5),
+        _first_monday(year, 6),
+        _first_monday(year, 8),
+        _nth_weekday(year, 10, 0, -1),  # last Monday of October
+        date(year, 12, 25),
+        date(year, 12, 26),
+    }
+    if year >= 2023:
+        feb1 = date(year, 2, 1)
+        days.add(feb1 if feb1.weekday() == 4 else _first_monday(year, 2))
+    return days
+
+
+def _holidays_hk(year: int) -> set[date]:
+    """Hong Kong general holidays (General Holidays Ordinance, Cap. 149).
+
+    Chinese festivals come from ``_CN_FESTIVALS`` (Lunar New Year days 1-3,
+    Ching Ming, Tuen Ng, the day after Mid-Autumn); a year outside that table
+    logs a warning and returns the Gregorian and Easter days alone.
+
+    ``needs_expert_review``: the Buddha's Birthday (lunar 4/8) and Chung Yeung
+    (lunar 9/9) are not in any table here and are left out in every year.
+    A holiday on a Sunday is replaced by the next free day.
+    """
+    e = easter(year)
+    days = {
+        date(year, 1, 1),
+        e - timedelta(days=2),  # Good Friday
+        e - timedelta(days=1),  # the day following Good Friday
+        e + timedelta(days=1),
+        date(year, 5, 1),
+        date(year, 7, 1),
+        date(year, 10, 1),
+        date(year, 12, 25),
+        date(year, 12, 26),
+    }
+    festivals = _CN_FESTIVALS.get(year)
+    if festivals is None:
+        logger.warning("No curated Chinese festival dates for %d; Hong Kong lunar holidays omitted", year)
+    else:
+        new_year = date(year, *festivals["spring_festival"])
+        days.update(new_year + timedelta(days=n) for n in range(3))
+        days.add(date(year, *festivals["qingming"]))
+        days.add(date(year, *festivals["dragon_boat"]))
+        days.add(date(year, *festivals["mid_autumn"]) + timedelta(days=1))
+    return _substitute_sundays(days)
+
+
+def _holidays_sg(year: int) -> set[date]:
+    """Singapore public holidays (Holidays Act 1998, First Schedule).
+
+    Chinese New Year (two days) comes from ``_CN_FESTIVALS``, Deepavali from
+    ``_HINDU_HOLIDAYS``, and the two Hari Raya days from the Hijri converter.
+
+    ``needs_expert_review``: the gazetted Hari Raya dates follow the MUIS
+    announcement and can sit a day from the tabular conversion; Vesak Day
+    (full moon of May) has no table here and is left out in every year.
+    A holiday on a Sunday is replaced by the next free day.
+    """
+    days = {
+        date(year, 1, 1),
+        easter(year) - timedelta(days=2),  # Good Friday
+        date(year, 5, 1),
+        date(year, 8, 9),
+        date(year, 12, 25),
+    }
+    for month, day in ((10, 1), (12, 10)):  # Hari Raya Puasa, Hari Raya Haji
+        days.update(_hijri_dates_in_gregorian_year(month, day, year))
+    festivals = _CN_FESTIVALS.get(year)
+    if festivals is None:
+        logger.warning("No curated Chinese New Year date for %d; omitted", year)
+    else:
+        new_year = date(year, *festivals["spring_festival"])
+        days.update({new_year, new_year + timedelta(days=1)})
+    hindu = _HINDU_HOLIDAYS.get(year)
+    if hindu is None:
+        logger.warning("No curated Deepavali date for %d; omitted", year)
+    else:
+        days.add(date(year, *hindu["diwali"]))
+    return _substitute_sundays(days)
+
+
+def _holidays_id(year: int) -> set[date]:
+    """Indonesian national holidays (the yearly Joint Decree, SKB 3 Menteri).
+
+    The Gregorian days, Good Friday, Ascension and the Islamic holidays
+    (1 Muharram, Isra Mi'raj, both Eids, the Prophet's Birthday) are included;
+    the Islamic ones come from the Hijri converter and can sit a day from the
+    government's own sighting.
+
+    ``needs_expert_review``: Nyepi, Vesak and Imlek (Chinese New Year) have no
+    table here and are left out, and so are the cuti bersama (collective leave
+    days), which the Joint Decree sets each year and nothing here can derive.
+    """
+    e = easter(year)
+    days = {
+        date(year, 1, 1),
+        e - timedelta(days=2),
+        e + timedelta(days=39),
+        date(year, 5, 1),
+        date(year, 6, 1),  # Pancasila Day
+        date(year, 8, 17),
+        date(year, 12, 25),
+    }
+    for month, day in ((1, 1), (7, 27), (3, 12), (12, 10)):
+        days.update(_hijri_dates_in_gregorian_year(month, day, year))
+    for fitr in _hijri_dates_in_gregorian_year(10, 1, year):
+        days.update({fitr, fitr + timedelta(days=1)})
+    return days
+
+
+def _holidays_sn(year: int) -> set[date]:
+    """Senegalese public holidays (Loi 74-52 as amended).
+
+    Fixed and Easter-based days plus Korite, Tabaski, Tamkharit, the Grand
+    Magal of Touba and the Gamou, converted with the Hijri converter.
+
+    ``needs_expert_review``: the Islamic dates are set by moon sighting and an
+    annual announcement, so each can sit a day from the tabular conversion, and
+    the statutory status of the Grand Magal (18 Safar) should be confirmed.
+    """
+    e = easter(year)
+    days = {
+        date(year, 1, 1),
+        e + timedelta(days=1),
+        date(year, 4, 4),
+        date(year, 5, 1),
+        e + timedelta(days=39),
+        e + timedelta(days=50),
+        date(year, 8, 15),
+        date(year, 11, 1),
+        date(year, 12, 25),
+    }
+    for month, day in ((10, 1), (12, 10), (1, 10), (2, 18), (3, 12)):
+        days.update(_hijri_dates_in_gregorian_year(month, day, year))
+    return days
+
+
 # ── Working-week definitions (date.weekday(): 0=Mon, 6=Sun) ──────────────────
 #
 # Standard Mon–Fri work week: {0, 1, 2, 3, 4}
@@ -1810,13 +2138,17 @@ _WORKING_WEEK: dict[str, frozenset[int]] = {
     # Peru: Legislative Decree 854 caps the week at 48 hours and does not fix the days; Sunday is
     # the usual rest day. Monday to Friday is this table's convention, a six-day site sets its own.
     "PE": frozenset({0, 1, 2, 3, 4}),
+    # Pack countries added with their holiday functions. Monday to Friday is the
+    # office week in each (Belgium 38 h, Romania Labour Code art. 112, Ireland and
+    # Greece the same); a site working Saturday sets its own calendar.
+    **dict.fromkeys(("BE", "HR", "GR", "HK", "ID", "IE", "RO", "SN", "SG"), frozenset({0, 1, 2, 3, 4})),
 }
 
 _DEFAULT_WORKING_WEEK: frozenset[int] = frozenset({0, 1, 2, 3, 4})
 
 _HOLIDAY_FUNCS: dict[str, Any] = {
     "DE": _holidays_de,
-    "AT": _holidays_de,  # Austrian federal holidays closely mirror Germany's
+    "AT": _holidays_at,
     "CH": lambda y: {date(y, 1, 1), date(y, 8, 1), date(y, 12, 25)},  # simplified
     "GB": _holidays_uk,
     "UK": _holidays_uk,
@@ -1844,6 +2176,15 @@ _HOLIDAY_FUNCS: dict[str, Any] = {
     "PK": _holidays_pk,
     "FR": _holidays_fr,
     "PE": _holidays_pe,
+    "BE": _holidays_be,
+    "HR": _holidays_hr,
+    "GR": _holidays_gr,
+    "HK": _holidays_hk,
+    "ID": _holidays_id,
+    "IE": _holidays_ie,
+    "RO": _holidays_ro,
+    "SN": _holidays_sn,
+    "SG": _holidays_sg,
 }
 
 
@@ -1896,9 +2237,8 @@ EXTRAPOLATED_EQUINOX = "EXTRAPOLATED_EQUINOX"
 
 # Codes that are two spellings of one jurisdiction, as against one country
 # served by another's table. GB and UK name the same state, so neither is a
-# fallback for the other. AT is served by Germany's function under a comment
-# saying Austrian holidays "closely mirror" Germany's, which is an
-# approximation rather than a synonym, and is reported as one.
+# fallback for the other. A code pointed at another country's function would be
+# an approximation rather than a synonym, and is reported as one.
 _CODE_SYNONYMS: tuple[frozenset[str], ...] = (frozenset({"GB", "UK"}),)
 
 
@@ -1950,6 +2290,8 @@ _CURATED_TABLES: dict[str, tuple[dict[int, Any], tuple[str, ...]]] = {
     "CN": (_CN_FESTIVALS, ("Spring Festival", "Qingming", "Dragon Boat", "Mid-Autumn")),
     "IN": (_HINDU_HOLIDAYS, ("Holi", "Diwali")),
     "TR": (_TR_BAYRAMS, ("Ramazan Bayramı", "Kurban Bayramı")),
+    "HK": (_CN_FESTIVALS, ("Lunar New Year", "Ching Ming", "Tuen Ng", "Day after Mid-Autumn")),
+    "SG": (_CN_FESTIVALS, ("Chinese New Year",)),
 }
 
 #: Holidays whose dates are computed but whose length is not. The Gulf
@@ -1996,7 +2338,7 @@ _EXTENT_STANDINS: dict[str, str] = {
 #: through ``_gcc_eids``. That test is the point of the pair: Nigeria joined
 #: this set the day it was added and would have been missed by anybody writing
 #: the list from memory of which countries are "the Gulf ones".
-_HIJRI_DEPENDENT: frozenset[str] = frozenset({"AE", "BH", "EG", "KW", "NG", "OM", "PK", "QA", "SA"})
+_HIJRI_DEPENDENT: frozenset[str] = frozenset({"AE", "BH", "EG", "ID", "KW", "NG", "OM", "PK", "QA", "SA", "SG", "SN"})
 
 #: What answers for a year that began before the country's holiday roster took
 #: effect: the later roster, applied to the whole year. Egypt's Decree 294/2025

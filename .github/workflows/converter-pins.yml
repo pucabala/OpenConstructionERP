@@ -14,12 +14,19 @@ on:
   workflow_call:
   workflow_dispatch:
 
+concurrency:
+  group: converter-pins-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   converter-pins:
     name: Converter pins match the releases
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-${{ github.ref_type == 'tag' && 5 || 3 }}
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

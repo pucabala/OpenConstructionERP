@@ -65,6 +65,10 @@ class ToolPermissionError(Exception):
         super().__init__(f"Missing permission '{permission}' for tool '{tool_name}'")
 
 
+class ProposalsAlreadyAppliedError(Exception):
+    """The run's proposals already landed in the target BOQ; a second apply would duplicate every line."""
+
+
 # Conservative caps for user-authored agents. They are prompt-only (no tools),
 # so a single LLM turn is the normal path; the small loop cap is just a guard.
 CUSTOM_AGENT_MAX_ITERATIONS = 3
@@ -184,6 +188,17 @@ def custom_agent_to_runtime(row: CustomAgent) -> Agent:
 def _iso_now() -> str:
     """Wall-clock UTC ISO string (kept short to fit String(40))."""
     return _dt.datetime.now(_dt.UTC).isoformat(timespec="seconds")
+
+
+async def project_rules_brief(session: AsyncSession, project_id: uuid.UUID | None, user_input: str, agent: Any) -> str:
+    """The project's rules for the run's system prompt (``""`` without a project or rules)."""
+    if not project_id:
+        return ""
+    from app.core.project_skills import build_skills_context, skills_budget
+
+    return await build_skills_context(
+        session, project_id, query=user_input, budget_tokens=skills_budget(getattr(agent, "max_total_tokens", None))
+    )
 
 
 async def _resolve_production_llm(session: AsyncSession, user_id: uuid.UUID) -> LLMBridge | None:
@@ -494,6 +509,9 @@ class AgentService:
         auto = self._automation_dict(row)
         auto["triggers"] = normalise_triggers(triggers)
         await self.custom_repo.update_metadata(agent_id, auto)
+        from app.modules.ai_agents.events import subscribed_triggers
+
+        subscribed_triggers.invalidate()
         return await self.get_agent_metadata(agent_id, user_id)
 
     async def delete_schedule(self, agent_id: uuid.UUID, user_id: uuid.UUID) -> bool:
@@ -630,14 +648,29 @@ class AgentService:
         run = await self.run_repo.create(run)
         run_id = run.id
 
+        from app.modules.ai_agents.catalogue_service import project_agents_halted
+
+        if await project_agents_halted(self.session, project_id):
+            await self.run_repo.update_fields(
+                run_id,
+                status="failed" if trigger_source == "manual" else "skipped",
+                failure_reason="halted",
+                finished_at=_iso_now(),
+            )
+            refreshed = await self.run_repo.get_by_id(run_id)
+            assert refreshed is not None  # noqa: S101
+            return refreshed
+
         # Resolve LLM bridge (caller may inject one for tests).
         bridge = llm
         if bridge is None:
             bridge = await _resolve_production_llm(self.session, user_id)
         if bridge is None:
+            # An automated run with no AI credentials did not fail: it never
+            # started. Record it as skipped so the owner sees why.
             await self.run_repo.update_fields(
                 run_id,
-                status="failed",
+                status="failed" if trigger_source == "manual" else "skipped",
                 failure_reason="no_llm",
                 finished_at=_iso_now(),
             )
@@ -666,14 +699,9 @@ class AgentService:
         # __agent_context__ and re-injects this dict). project_id is added only
         # when a project is in scope.
         context: dict[str, str] = {"user_id": str(user_id)}
-        skills_brief = ""
         if project_id:
             context["project_id"] = str(project_id)
-            from app.core.project_skills import build_skills_context, skills_budget
-
-            skills_brief = await build_skills_context(
-                self.session, project_id, query=user_input, budget_tokens=skills_budget(agent.max_total_tokens)
-            )
+        skills_brief = await project_rules_brief(self.session, project_id, user_input, agent)
 
         try:
             result: AgentResult = await runner.run(
@@ -722,6 +750,37 @@ class AgentService:
         assert refreshed is not None  # noqa: S101
         return refreshed
 
+    async def record_skipped_run(
+        self,
+        *,
+        user_id: uuid.UUID,
+        agent_name: str,
+        user_input: str,
+        project_id: uuid.UUID | None,
+        trigger_source: str,
+        reason: str,
+    ) -> AgentRun:
+        """Record an automated run that was deliberately not executed.
+
+        Used for triggered runs refused by the rate limit, so the owner sees in
+        the run list that an event arrived and why the agent did not run.
+        """
+        now = _iso_now()
+        run = AgentRun(
+            agent_name=agent_name,
+            project_id=project_id,
+            user_id=user_id,
+            status="skipped",
+            failure_reason=reason,
+            user_input=user_input,
+            iterations=0,
+            total_tokens=0,
+            started_at=now,
+            finished_at=now,
+            trigger_source=trigger_source,
+        )
+        return await self.run_repo.create(run)
+
     async def _notify_automated_failure(
         self,
         *,
@@ -740,22 +799,31 @@ class AgentService:
         try:
             from app.modules.notifications.service import NotificationService
 
-            await NotificationService(self.session).create(
-                user_id=user_id,
-                notification_type="ai_agent_run_failed",
-                title_key="notifications.ai_agent.run_failed.title",
-                body_key="notifications.ai_agent.run_failed.body",
-                body_context={
-                    "agent": _humanize_agent(agent_name),
-                    "reason": failure_reason or "unknown",
-                    "trigger": trigger_source,
-                },
-                entity_type="ai_agent_run",
-                entity_id=str(run_id),
-                action_url=f"/ai-agents?run={run_id}",
-            )
+            # A savepoint: when the insert is refused (the user row is gone, for
+            # instance) only the notification rolls back, never the run record.
+            async with self.session.begin_nested():
+                await NotificationService(self.session).create(
+                    user_id=user_id,
+                    notification_type="ai_agent_run_failed",
+                    title_key="notifications.ai_agent.run_failed.title",
+                    body_key="notifications.ai_agent.run_failed.body",
+                    body_context={
+                        "agent": _humanize_agent(agent_name),
+                        "reason": failure_reason or "unknown",
+                        "trigger": trigger_source,
+                    },
+                    entity_type="ai_agent_run",
+                    entity_id=str(run_id),
+                    action_url=f"/ai-agents?run={run_id}",
+                )
         except Exception:  # noqa: BLE001 - notification is best-effort
-            logger.warning("Failed to notify automated-run failure for run %s", run_id, exc_info=True)
+            logger.warning(
+                "Failed to notify automated-run failure for run %s (agent %s, user %s)",
+                run_id,
+                agent_name,
+                user_id,
+                exc_info=True,
+            )
 
     # ── Read ─────────────────────────────────────────────────────────────
 
@@ -879,7 +947,9 @@ class AgentService:
         from app.modules.ai_agents.proposals import (
             apply_proposals_to_boq,
             extract_proposals,
+            run_already_applied,
         )
+        from app.modules.ai_agents.trust import clamp_confidence
         from app.modules.boq.service import BOQService
 
         run = await self.run_repo.get_by_id(run_id)
@@ -903,8 +973,11 @@ class AgentService:
         if not proposals:
             msg = "This run produced no BOQ position proposals to apply."
             raise ValueError(msg)
+        if await run_already_applied(self.session, boq_id, run_id):
+            raise ProposalsAlreadyAppliedError(str(run_id))
 
         project_currency = (await boq_service._resolve_project_currency(boq_id)) or ""  # noqa: SLF001
+        trust = run.trust if isinstance(run.trust, dict) else {}
 
         outcome = await apply_proposals_to_boq(
             session=self.session,
@@ -912,6 +985,7 @@ class AgentService:
             boq_id=boq_id,
             run_id=run_id,
             project_currency=project_currency,
+            confidence=clamp_confidence(trust.get("confidence")),
         )
         return {
             "run_id": str(run_id),
@@ -921,4 +995,5 @@ class AgentService:
             "currency": outcome.currency,
             "created_ordinals": outcome.created_ordinals,
             "skipped_reasons": outcome.skipped_reasons,
+            "skipped_items": outcome.skipped_items,
         }

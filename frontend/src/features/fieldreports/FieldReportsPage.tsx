@@ -58,8 +58,8 @@ import { PageHeader } from '@/shared/ui/PageHeader';
 import { RequiresProject } from '@/shared/auth/RequiresProject';
 import { useConfirm } from '@/shared/hooks/useConfirm';
 import { useToastStore } from '@/stores/useToastStore';
+import { openLinkedReport } from './linkedReport';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
-import { usePreferencesStore } from '@/stores/usePreferencesStore';
 import { todayLocalISO } from '@/shared/lib/dates';
 import { useWeekStartsOn, type WeekStartsOn } from '@/shared/lib/weekStart';
 import {
@@ -102,9 +102,16 @@ import { ManageTemplatesModal } from './ManageTemplatesModal';
 import { SiteLogEditor } from './SiteLogEditor';
 import { SignaturePad } from './SignaturePad';
 import { fieldreportsGuide } from './fieldreportsGuide';
+import { ScheduleProgressPicker } from './ScheduleProgressPicker';
+import {
+  readScheduleProgress,
+  writeScheduleProgress,
+  type ScheduleProgressRow,
+} from './scheduleProgress';
 import { InsightsPanel, InsightsToggleButton, useModuleInsights } from '@/features/insights';
 import { buildFieldReportsInsights } from './fieldReportsInsights';
-import { fmtFixed, fmtList, getIntlLocale } from '@/shared/lib/formatters';
+import { fmtList, getIntlLocale } from '@/shared/lib/formatters';
+import { useWeatherUnits } from '@/shared/hooks/useWeatherUnits';
 
 declare global {
   interface Window {
@@ -175,26 +182,17 @@ function todayStr(): string {
   return todayLocalISO();
 }
 
-const WEEKDAYS: ReadonlyArray<{ key: string; label: string }> = [
-  { key: 'sun', label: 'Sun' },
-  { key: 'mon', label: 'Mon' },
-  { key: 'tue', label: 'Tue' },
-  { key: 'wed', label: 'Wed' },
-  { key: 'thu', label: 'Thu' },
-  { key: 'fri', label: 'Fri' },
-  { key: 'sat', label: 'Sat' },
-];
+const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
-// Rotated weekday headers for a given week start (0=Sun through 6=Sat).
-// Returns a 7-element array, never indexing a tuple by an unprovable number,
-// so it stays clean under noUncheckedIndexedAccess.
-function rotatedWeekdays(weekStart: WeekStartsOn): Array<{ key: string; label: string }> {
-  const out: Array<{ key: string; label: string }> = [];
-  for (let i = 0; i < 7; i++) {
-    const entry = WEEKDAYS[(i + weekStart) % 7];
-    if (entry) out.push(entry);
-  }
-  return out;
+// Rotated weekday headers for a given week start (0=Sun through 6=Sat),
+// named by the active locale.
+export function rotatedWeekdays(weekStart: WeekStartsOn): Array<{ key: string; label: string }> {
+  const format = new Intl.DateTimeFormat(getIntlLocale(), { weekday: 'short' });
+  return WEEKDAY_KEYS.map((_, i) => {
+    const day = (i + weekStart) % 7;
+    // 4 January 2026 is a Sunday.
+    return { key: WEEKDAY_KEYS[day]!, label: format.format(new Date(2026, 0, 4 + day)) };
+  });
 }
 
 /* ── Compute total workforce from entries ──────────────────────────────── */
@@ -221,7 +219,7 @@ export function FieldReportsPage() {
   const addToast = useToastStore((s) => s.addToast);
   const activeProjectId = useProjectContextStore((s) => s.activeProjectId);
   const activeProjectName = useProjectContextStore((s) => s.activeProjectName);
-  const isImperialPage = usePreferencesStore((s) => s.measurementSystem) === 'imperial';
+  const wxPage = useWeatherUnits();
 
   const projectId = activeProjectId ?? '';
   const { confirm, ...confirmProps } = useConfirm();
@@ -449,11 +447,17 @@ export function FieldReportsPage() {
   useEffect(() => {
     if (!linkedReportId) return;
     let alive = true;
-    fetchFieldReport(linkedReportId)
-      .then((report) => {
-        if (alive) handleOpenEdit(report);
-      })
-      .catch(() => undefined)
+    openLinkedReport(fetchFieldReport, linkedReportId, {
+      onFound: handleOpenEdit,
+      onMissing: () =>
+        addToast({
+          type: 'error',
+          title: t('fieldreports.report_not_found', {
+            defaultValue: 'The field report could not be found. It may have been deleted.',
+          }),
+        }),
+      isAlive: () => alive,
+    })
       .finally(() => {
         if (!alive) return;
         const next = new URLSearchParams(searchParams);
@@ -463,7 +467,7 @@ export function FieldReportsPage() {
     return () => {
       alive = false;
     };
-  }, [linkedReportId, handleOpenEdit, searchParams, setSearchParams]);
+  }, [linkedReportId, handleOpenEdit, searchParams, setSearchParams, addToast, t]);
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -930,7 +934,7 @@ export function FieldReportsPage() {
                             })}
                             {report.temperature_c != null && (
                               <span className="text-content-tertiary">
-                                {isImperialPage ? Math.round(report.temperature_c * 9 / 5 + 32) : report.temperature_c}&deg;{isImperialPage ? 'F' : 'C'}
+                                {wxPage.format('temperature', report.temperature_c)}
                               </span>
                             )}
                           </span>
@@ -1318,6 +1322,8 @@ export interface FieldReportFormState {
   signatureData: string | null;
   templateId: string;
   templateValues: TemplateFieldValues;
+  /** Rows of `metadata.schedule_progress`, applied to the schedule on submit. */
+  scheduleProgress: ScheduleProgressRow[];
 }
 
 /**
@@ -1361,6 +1367,7 @@ export function fieldReportFormState(
     signatureData: report?.signature_data ?? null,
     templateId: typeof meta.template_id === 'string' ? meta.template_id : '',
     templateValues: (meta.template_fields as TemplateFieldValues) ?? {},
+    scheduleProgress: readScheduleProgress(meta),
   };
 }
 
@@ -1412,7 +1419,8 @@ export function buildFieldReportPatch(
   if (!sameContent(form.workforce, base.workforce)) patch.workforce = full.workforce;
   if (
     form.templateId !== base.templateId ||
-    !sameContent(form.templateValues, base.templateValues)
+    !sameContent(form.templateValues, base.templateValues) ||
+    !sameContent(form.scheduleProgress, base.scheduleProgress)
   ) {
     patch.metadata = full.metadata;
   }
@@ -1444,8 +1452,8 @@ function ReportModal({
 }) {
   const { t } = useTranslation();
   const addToast = useToastStore((s) => s.addToast);
-  const measurementSystem = usePreferencesStore((s) => s.measurementSystem);
-  const isImperial = measurementSystem === 'imperial';
+  const wxu = useWeatherUnits();
+  const isImperial = wxu.isImperial;
 
   // A report created mid-session purely so attachments can be added before
   // the user's first explicit Save (the attachments API needs a report id).
@@ -1470,16 +1478,12 @@ function ReportModal({
   );
   // Temperature is stored as Celsius in the backend. For imperial users
   // we convert the display value to Fahrenheit and convert back on save.
-  const cToF = (c: number) => Math.round(c * 9 / 5 + 32);
-  const fToC = (f: number) => Math.round((f - 32) * 5 / 9);
   const seedTempDisplay = seed.temperatureC && isImperial
-    ? String(cToF(parseFloat(seed.temperatureC)))
+    ? wxu.number('temperature', parseFloat(seed.temperatureC))
     : seed.temperatureC;
   const [temperatureDisplay, setTemperatureDisplay] = useState<string>(seedTempDisplay);
   // Derived Celsius value for saving — always convert back from display.
-  const temperatureC = isImperial && temperatureDisplay
-    ? String(fToC(parseFloat(temperatureDisplay)))
-    : temperatureDisplay;
+  const temperatureC = temperatureDisplay ? wxu.toStored('temperature', temperatureDisplay) : temperatureDisplay;
   const [windSpeed, setWindSpeed] = useState(seed.windSpeed);
   const [precipitation, setPrecipitation] = useState(seed.precipitation);
   const [humidity, setHumidity] = useState<string>(seed.humidity);
@@ -1512,6 +1516,9 @@ function ReportModal({
     useState<FieldReportTemplate | null>(null);
   const [templateValues, setTemplateValues] = useState<TemplateFieldValues>(
     seed.templateValues,
+  );
+  const [scheduleProgress, setScheduleProgress] = useState<ScheduleProgressRow[]>(
+    seed.scheduleProgress,
   );
 
   const handleTemplateChange = useCallback(
@@ -1588,26 +1595,14 @@ function ReportModal({
           }
           setWeatherCondition(weatherConditionFromDescription(wx.description, wx.icon));
           if (wx.temperature_c != null) {
-            const displayTemp = isImperial ? cToF(wx.temperature_c) : Math.round(wx.temperature_c);
-            setTemperatureDisplay(String(displayTemp));
+            setTemperatureDisplay(String(Math.round(Number(wxu.number('temperature', wx.temperature_c)))));
           }
           if (wx.humidity_pct != null) setHumidity(String(Math.round(wx.humidity_pct)));
           if (wx.wind_speed_ms != null) {
-            if (isImperial) {
-              const mph = Math.round(wx.wind_speed_ms * 2.237);
-              setWindSpeed(`${mph} mph${wx.wind_direction ? ` ${wx.wind_direction}` : ''}`);
-            } else {
-              const kmh = Math.round(wx.wind_speed_ms * 3.6);
-              setWindSpeed(`${kmh} km/h${wx.wind_direction ? ` ${wx.wind_direction}` : ''}`);
-            }
+            setWindSpeed(`${wxu.format('wind', wx.wind_speed_ms * 3.6)}${wx.wind_direction ? ` ${wx.wind_direction}` : ''}`);
           }
           if (wx.precipitation_mm != null && wx.precipitation_mm > 0) {
-            if (isImperial) {
-              const inches = fmtFixed(wx.precipitation_mm / 25.4, 2);
-              setPrecipitation(`${inches} in`);
-            } else {
-              setPrecipitation(`${wx.precipitation_mm} mm`);
-            }
+            setPrecipitation(wxu.format('precipitation', wx.precipitation_mm));
           }
           addToast({
             type: 'success',
@@ -1680,13 +1675,17 @@ function ReportModal({
         .filter((line) => line !== '');
     // Preserve any pre-existing metadata keys; only (re)write the
     // template binding so nothing else (e.g. imported flags) is lost.
-    const baseMeta = { ...reportMeta } as Record<string, unknown>;
+    let baseMeta = { ...reportMeta } as Record<string, unknown>;
     if (templateId) {
       baseMeta.template_id = templateId;
       baseMeta.template_fields = templateValues;
     } else {
       delete baseMeta.template_id;
       delete baseMeta.template_fields;
+    }
+    // Only a draft carries editable progress rows; once submitted they were applied.
+    if (!effectiveReport || effectiveReport.status === 'draft') {
+      baseMeta = writeScheduleProgress(baseMeta, scheduleProgress);
     }
     const payload = {
       report_date: reportDate,
@@ -1741,6 +1740,7 @@ function ReportModal({
             signatureData,
             templateId,
             templateValues,
+            scheduleProgress,
           },
           fieldReportFormState(effectiveReport, prefillDate),
           payload,
@@ -1776,6 +1776,7 @@ function ReportModal({
     reportMeta,
     templateId,
     templateValues,
+    scheduleProgress,
     selectedTemplate,
     addToast,
     t,
@@ -1954,6 +1955,18 @@ function ReportModal({
         />
       )}
 
+      <WideModalSection
+        title={t('fieldreports.schedule_progress', { defaultValue: 'Schedule progress' })}
+        columns={1}
+      >
+        <ScheduleProgressPicker
+          projectId={projectId}
+          rows={scheduleProgress}
+          onChange={setScheduleProgress}
+          readOnly={!!effectiveReport && effectiveReport.status !== 'draft'}
+        />
+      </WideModalSection>
+
       {effectiveReport ? (
         // A report (existing or just-created draft) exists, so its id can
         // anchor uploaded photos/documents.
@@ -2063,7 +2076,7 @@ function ReportModal({
             type="text"
             value={windSpeed}
             onChange={(e) => setWindSpeed(e.target.value)}
-            placeholder={t('fieldreports.wind_placeholder', { defaultValue: 'e.g. 15 km/h NW' })}
+            placeholder={isImperial ? t('fieldreports.wind_placeholder_imperial', { defaultValue: 'e.g. 10 mph NW' }) : t('fieldreports.wind_placeholder', { defaultValue: 'e.g. 15 km/h NW' })}
             className={inputCls}
           />
         </WideModalField>
@@ -2086,7 +2099,7 @@ function ReportModal({
             type="text"
             value={precipitation}
             onChange={(e) => setPrecipitation(e.target.value)}
-            placeholder={t('fieldreports.precipitation_placeholder', {
+            placeholder={isImperial ? '0.2 in' : t('fieldreports.precipitation_placeholder', {
               defaultValue: 'e.g. 5 mm rain, light snow…',
             })}
             className={inputCls}

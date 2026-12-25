@@ -35,17 +35,17 @@ What it fails on:
     which is the rot this exists for
   * a module in the committed manifest that is no longer in the tree
   * the same two, for frontend feature directories
-  * any statistic that disagrees
   * any remaining byte of difference once those agree, because the manifest
     carries every model, column, route and schema and all of it is what the page
     draws
 
-Why equality and not a count. The statistics block is the part that looks like
-the answer and is the part least able to give it. ``frontend_backend_mapped``
-counts how many features resolved to SOME module, so it held steady at 168 while
-the generator handed four of them a different module on every run; see the
-sorted() note in the generator. A guard written against the counts alone would
-have been green over both defects at once.
+Why equality and not a count. Counts are the part that looks like the answer
+and is least able to give it: ``frontend_backend_mapped`` held steady while the
+generator handed four features a different module on every run. The committed
+file therefore carries no counters at all (no ``statistics`` block, no per-feature
+file counts). Every merge moves those, which used to turn every open pull request
+red. They are derived from the structure when rendered, and
+``generate_architecture_manifest.py --stats-out`` emits them as a CI artifact.
 
 On ``_meta``: it carries ``generator``, ``description`` and a hand-set
 ``version`` of 1.0.0, and nothing about the machine or the moment the scan ran.
@@ -71,6 +71,15 @@ nobody reads and hands back a module with no models, routes or schemas. A guard
 running there would report perfectly fresh commits as drifted and blame the
 modules it had itself failed to read.
 
+Two modes. Without arguments it is strict: the committed file must equal what
+the generator produces. With ``--base REF`` it asks a narrower question that a
+pull request can always answer for itself: does this change leave an entry
+disagreeing with the tree that did not already disagree at REF? Entries are
+identified by what the generator produces for them and by what is committed, so
+changing a module that was already stale counts as new drift, and fixing one is
+never an error. The strict mode runs nightly on main (architecture-manifest.yml),
+so the file converges without every pull request carrying a 10 MB edit.
+
 Exit codes:
     0  - the committed manifest is what the generator produces
     1  - it is not, either side could not be read, or the interpreter is too old
@@ -85,11 +94,16 @@ this file.
 
 from __future__ import annotations
 
+import argparse
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
+import subprocess
 import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -165,17 +179,12 @@ def render_tree(root: Path = REPO_ROOT) -> tuple[str, list[str]]:
     return generator.render_manifest(manifest), warnings
 
 
-def summarise(manifest: dict[str, Any]) -> tuple[set[str], set[str], dict[str, Any]]:
-    """Return the module ids, the frontend feature names and the statistics block.
+def summarise(manifest: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """Return the module ids and the frontend feature names.
 
-    Args:
-        manifest: A parsed architecture manifest.
-
-    Returns:
-        A tuple of module ids, frontend feature names and the statistics dict.
-        Missing or malformed sections come back empty rather than raising, so a
-        manifest that has lost a whole section is reported by the comparison
-        below instead of crashing the guard.
+    Missing or malformed sections come back empty rather than raising, so a
+    manifest that has lost a whole section is reported by the comparison
+    below instead of crashing the guard.
     """
     modules = manifest.get("modules")
     module_ids = (
@@ -188,12 +197,7 @@ def summarise(manifest: dict[str, Any]) -> tuple[set[str], set[str], dict[str, A
     feature_names = (
         {f["name"] for f in features if isinstance(f, dict) and "name" in f} if isinstance(features, list) else set()
     )
-
-    statistics = manifest.get("statistics")
-    if not isinstance(statistics, dict):
-        statistics = {}
-
-    return module_ids, feature_names, statistics
+    return module_ids, feature_names
 
 
 def _name_list(names: set[str]) -> str:
@@ -267,8 +271,8 @@ def compare(committed_text: str, regenerated_text: str) -> list[str]:
     if committed_text == regenerated_text:
         return []
 
-    committed_modules, committed_features, committed_stats = summarise(committed)
-    tree_modules, tree_features, tree_stats = summarise(regenerated)
+    committed_modules, committed_features = summarise(committed)
+    tree_modules, tree_features = summarise(regenerated)
 
     missing_modules = tree_modules - committed_modules
     if missing_modules:
@@ -300,17 +304,10 @@ def compare(committed_text: str, regenerated_text: str) -> list[str]:
             f"longer in the tree: {_name_list(stale_features)}"
         )
 
-    drifted = sorted(
-        key for key in set(committed_stats) | set(tree_stats) if committed_stats.get(key) != tree_stats.get(key)
-    )
-    if drifted:
-        rows = ", ".join(f"{key} {committed_stats.get(key)} -> {tree_stats.get(key)}" for key in drifted)
-        failures.append(f"[FAIL] {len(drifted)} statistic(s) disagree with the tree: {rows}")
-
     if not failures:
         where = _first_difference(committed_text, regenerated_text)
         failures.append(
-            f"[FAIL] the committed manifest carries the same modules, features and statistics as the "
+            f"[FAIL] the committed manifest carries the same modules and features as the "
             f"tree, and still differs from what the generator produces. First difference at {where}. "
             f"The manifest records every model, column, route and schema, so a rename or a changed "
             f"docstring moves it without moving any count"
@@ -319,8 +316,96 @@ def compare(committed_text: str, regenerated_text: str) -> list[str]:
     return failures
 
 
-def main() -> int:
+def _digest(value: Any) -> str:
+    return hashlib.sha1(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+
+
+def drift_items(committed_text: str, regenerated_text: str) -> set[str]:
+    """Identify every entry on which the committed manifest and the tree disagree.
+
+    An item names the entry together with a digest of both sides, so the same
+    stale entry is the same item before and after an unrelated change, and a
+    change to the entry, or to what is committed for it, is a different item.
+    """
+    try:
+        committed = json.loads(committed_text)
+    except json.JSONDecodeError:
+        return {"file:committed-not-json"}
+    regenerated = json.loads(regenerated_text)
+    items: set[str] = set()
+    for section, key in (("modules", "module_id"), ("frontend_features", "name")):
+        left = {e[key]: e for e in committed.get(section) or [] if isinstance(e, dict) and key in e}
+        right = {e[key]: e for e in regenerated.get(section) or [] if isinstance(e, dict) and key in e}
+        for name in sorted(set(left) | set(right)):
+            if left.get(name) != right.get(name):
+                items.add(f"{section}:{name}:{_digest(left.get(name))}:{_digest(right.get(name))}")
+    # dependency_graph and frontend_backend_mapping are keyed by module or
+    # feature, so they are compared per key: one digest over the whole dict
+    # would move whenever any module anywhere changed.
+    for top in sorted((set(committed) | set(regenerated)) - {"modules", "frontend_features"}):
+        left_top, right_top = committed.get(top), regenerated.get(top)
+        if left_top == right_top:
+            continue
+        if isinstance(left_top, dict) and isinstance(right_top, dict):
+            for name in sorted(set(left_top) | set(right_top)):
+                if left_top.get(name) != right_top.get(name):
+                    items.add(f"{top}:{name}:{_digest(left_top.get(name))}:{_digest(right_top.get(name))}")
+        else:
+            items.add(f"{top}:{_digest(left_top)}:{_digest(right_top)}")
+    return items
+
+
+def _git(*args: str, cwd: Path = REPO_ROOT) -> bytes:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True).stdout
+
+
+def base_drift(base: str) -> set[str]:
+    """Drift at ``base``, judged by the generator in this checkout.
+
+    The tree of the base commit is unpacked next to the repository and read with
+    the current generator, so a change to the generator moves both sides alike.
+    """
+    manifest_rel = MANIFEST_PATH.relative_to(REPO_ROOT).as_posix()
+    committed = _git("show", f"{base}:{manifest_rel}").decode("utf-8").replace(chr(13) + chr(10), chr(10))
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = _git("archive", base, "backend/app/modules", "frontend/src/features")
+        subprocess.run(["tar", "-x", "-C", tmp], input=archive, check=True)
+        regenerated, _ = render_tree(Path(tmp))
+    return drift_items(committed, regenerated)
+
+
+def run_against_base(base: str) -> int:
+    """Fail only on drift this change introduces relative to ``base``."""
+    committed_text = MANIFEST_PATH.read_text(encoding="utf-8")
+    # Head and base are independent parses of ~5000 files each; run them side by side.
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        base_future = pool.submit(base_drift, base)
+        head_future = pool.submit(render_tree)
+        regenerated_text, parse_warnings = head_future.result()
+        before = base_future.result()
+    head = drift_items(committed_text, regenerated_text)
+    new = sorted(head - before)
+    print(f"  drifting entries at base: {len(before)}   now: {len(head)}   introduced by this change: {len(new)}")
+    if parse_warnings:
+        print(f"[FAIL] the generator could not parse {len(parse_warnings)} file(s): {'; '.join(parse_warnings[:5])}")
+        return 1
+    if new:
+        print()
+        for item in new[:40]:
+            print(f"[FAIL] new drift: {':'.join(item.split(':')[:2])}")
+        print()
+        print(f"Fix: {FIX_COMMAND}")
+        print("Entries that were already stale at the base commit are not counted against this change.")
+        return 1
+    print("[OK] this change adds no drift between the committed manifest and the tree")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
     """Compare the committed manifest with the tree and print the populations beside the verdict."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--base", help="fail only on drift introduced relative to this git ref")
+    args = parser.parse_args(argv)
     if interpreter_too_old():
         running = ".".join(str(part) for part in sys.version_info[:3])
         required = ".".join(str(part) for part in REQUIRED_PYTHON)
@@ -342,6 +427,9 @@ def main() -> int:
         )
         return 1
 
+    if args.base:
+        return run_against_base(args.base)
+
     # Universal newlines: see the note on line endings in this module's docstring.
     committed_text = MANIFEST_PATH.read_text(encoding="utf-8")
 
@@ -352,8 +440,8 @@ def main() -> int:
         print(f"[FAIL] the generator refused to run (exit {exc.code}), so this guard has no verdict to give")
         return 1
 
-    committed_modules, committed_features, committed_stats = summarise(json.loads(committed_text))
-    tree_modules, tree_features, tree_stats = summarise(json.loads(regenerated_text))
+    committed_modules, committed_features = summarise(json.loads(committed_text))
+    tree_modules, tree_features = summarise(json.loads(regenerated_text))
 
     print(MANIFEST_PATH.relative_to(REPO_ROOT).as_posix())
     print(
@@ -364,7 +452,6 @@ def main() -> int:
         f"  regenerated  modules = {len(tree_modules):>4}  frontend features = {len(tree_features):>4}  "
         f"bytes = {len(regenerated_text.encode('utf-8')):>9}"
     )
-    print(f"  statistics compared: {len(set(committed_stats) | set(tree_stats))}")
     print(f"  files the generator could not parse: {len(parse_warnings)}")
 
     failures = compare(committed_text, regenerated_text)

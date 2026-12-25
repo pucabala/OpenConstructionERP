@@ -130,8 +130,20 @@ describe('ProductTour and the onboarding wizard', () => {
       navigateTo('/onboarding');
     });
     expect(tourShown()).toBe(false);
-    expect(api.put).not.toHaveBeenCalled();
+    // Only the stamp written when the tour first opened; closing adds none.
+    expect(api.put).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem('oe.tour_completed')).toBeNull();
+  });
+
+  it('records on the server that the first-run tour was shown, so a wiped local cache does not bring it back', async () => {
+    mountTour();
+    await answerOnboarding(true);
+    await tourOpens();
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const body = api.put.mock.calls[0]![1] as {
+      tours: Record<string, { dismissed_at: string | null }>;
+    };
+    expect(body.tours.global?.dismissed_at).toBeTruthy();
   });
 
   it('starts at once when the wizard completes in this session', async () => {
@@ -145,5 +157,20 @@ describe('ProductTour and the onboarding wizard', () => {
     });
     await tourOpens();
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+});
+
+describe('ProductTour welcome state on the server', () => {
+  it('does not start when the server already holds the welcome stamp', async () => {
+    api.get.mockImplementation((url: string) => {
+      if (url === '/v1/users/me/tour-state/') {
+        return Promise.resolve({ tours: { welcome: { dismissed_at: null, completed_at: '2026-12-09T10:00:00+00:00' } } });
+      }
+      return Promise.resolve({ completed: true });
+    });
+    mountTour();
+    await pastTheAutoStartDelay();
+    expect(tourShown()).toBe(false);
+    expect(localStorage.getItem('oe.tour_completed')).toBe('true');
   });
 });

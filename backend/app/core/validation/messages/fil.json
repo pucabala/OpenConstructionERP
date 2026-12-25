@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "May {count} mungkahing quantity takeoff na naghihintay pa ng pagsusuri at hindi pa napresyuhan dito",
       "suggestion": "Suriin ang mga nakapila upang tumugma ang mga nakumpirmang dami sa drawing"
+    },
+    "unsure_accepted": {
+      "fail": "{count} na dami mula sa AI ang tinanggap kahit minarkahang hindi sigurado",
+      "suggestion": "Suriin ang bawat isa sa drowing bago magpresyo"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "Hindi nakita ang BOQ",
     "session_not_found": "Hindi nakita ang session",
     "document_not_found": "Hindi nakita ang dokumento",
+    "carbon_activity_not_found": "Hindi nahanap ang aktibidad",
+    "invalid_user": "Di-wastong user",
+    "interface_not_found_in_project": "Hindi nahanap ang interface sa proyektong ito",
+    "interface_action_not_found": "Hindi nahanap ang aksyon ng interface sa proyektong ito",
+    "interface_reference_exists": "May interface na may reference na {reference} na sa proyektong ito",
+    "takeoff_invalid_project_id": "Di-wastong project_id (dapat ay UUID)",
+    "takeoff_invalid_job_id": "Di-wastong job_id (dapat ay UUID)",
+    "takeoff_too_many_uploads": "Napakaraming upload. Mangyaring maghintay sandali at subukan muli.",
+    "takeoff_invalid_batch_id": "Di-wastong batch id",
+    "ocr_too_many_requests": "Napakaraming OCR request, subukan muli pagkalipas ng isang minuto",
+    "takeoff_pick_two_revisions": "Pumili ng dalawang magkaibang rebisyon",
+    "takeoff_drawing_unanalysable": "Hindi masuri ang drawing",
+    "takeoff_analyse_first": "Suriin muna ang dokumento",
+    "takeoff_section_not_found": "Hindi nahanap ang seksyon sa talaan ng dami (bill of quantities) na ito",
+    "dwg_drawing_not_retryable": "Hindi maaaring ulitin ang pagproseso ng guhit na ito sa kasalukuyang estado nito",
+    "dwg_stored_file_missing": "Wala na ang naka-imbak na file - i-upload muli ang guhit",
+    "takeoff_pdf_missing_reupload": "Wala na sa disk ang naka-store na PDF ng dokumentong ito. I-upload itong muli para makapaghanap.",
+    "takeoff_page_unreadable": "Hindi mabasa ang pahinang ito. Maaaring sira o may password ang PDF.",
+    "takeoff_document_not_found": "Hindi natagpuan ang Takeoff document",
+    "takeoff_pdf_unreadable": "Hindi mabasa ang PDF na ito. Maaaring sira ito o may password.",
+    "takeoff_schedule_file_type": "Dapat na .xlsx o .csv na file ang schedule",
+    "takeoff_schedule_too_large": "Masyadong malaki ang schedule file",
+    "tender_package_closed": "'{status}' ang package at hindi na tumatanggap ng bagong bid",
+    "boq_variants_min_two": "Magbigay ng hindi bababa sa dalawa sa mababa, katamtaman at mataas.",
+    "boq_variants_same_project": "Dapat nasa iisang proyekto ang lahat ng variant.",
     "documents_batch_delete_referenced": "May mga rekord sa ibang bahagi na tumutukoy pa rin sa mga dokumento sa batch na ito. Suriin ang mga ugnayang mapuputol sa pagbura at kumpirmahin gamit ang acknowledge_references.",
     "invitation_not_found": "Hindi nakita ang imbitasyon",
     "agreement_not_found": "Hindi nakita ang kasunduan",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "Walang item ang bill of quantities: walang ibu-budget.",
     "boq_fix_unit_rate_required": "Kailangan ang parameter na 'unit_rate' na hindi negatibo",
     "levy_code_taken": "May singil na may ganitong code na sa katalogo.",
-    "role_required": "Kailangan ng tungkuling {role} o mas mataas para sa aksyong ito"
+    "role_required": "Kailangan ng tungkuling {role} o mas mataas para sa aksyong ito",
+    "file_type_not_allowed": "Hindi pinapayagan ang uri ng file.",
+    "unknown_role": "Hindi kilalang tungkulin {role}.",
+    "menu_not_found": "Wala pang menu ang kumpanya.",
+    "menu_file_too_large": "Masyadong malaki ang file para maging menu.",
+    "eot_decision_by_action": "Ang mga araw na ibinigay at ang pasya sa claim sa extension of time ay itinatala sa pag-apruba o pagtanggi nito, hindi sa pag-edit ng claim."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "Minarkahang inalis na trabaho ang linyang {line} ngunit wala itong pinagmumulang schedule-of-values line, kaya walang contracted item na maaalis",
       "modified_needs_contract_line": "Minarkahang binagong trabaho ang linyang {line} ngunit wala itong pinagmumulang schedule-of-values line, kaya walang contracted item na mababago",
       "suggestion": "Itama ang uri ng pagbabago o ang dami sa trace ng linya o tukuyin ang contract line na naaapektuhan"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Hindi maaaring baguhin ang status mula {current} tungong {requested} sa pag-e-edit; gamitin ang aksyon ng record.",
+      "variation_amount_exceeds_the_high_value": "Lumampas ang halaga ng variation sa high-value approval threshold; kailangan ang 'variations.approve_high_value' permission.",
+      "daywork_sheet_is_status_and_is": "Ang daywork sheet ay {status} at hindi na maaaring i-edit",
+      "site_measurement_is_agreed_with_the": "Napagkasunduan na sa owner ang site measurement at hindi na maaaring i-edit",
+      "disruption_claim_is_agreed_and_is": "Napagkasunduan na ang disruption claim at hindi na maaaring i-edit",
+      "extension_of_time_claim_is_granted": "Naaprubahan na ang extension of time claim at hindi na maaaring i-edit",
+      "source_id_is_required_for_this": "Kailangan ang source_id para sa ganitong uri ng source",
+      "field_event_not_found_in_this": "Hindi nahanap ang field event sa proyektong ito",
+      "notice_not_found": "Hindi nahanap ang notice",
+      "cannot_transition_notice_from_status_to": "Hindi maaaring ilipat ang notice mula {status} tungong {to_status}",
+      "variation_request_not_found": "Hindi nahanap ang variation request",
+      "variation_request_is_status_and_can": "Ang variation request ay {status} at hindi na maaaring i-edit; gumawa na lang ng bagong request",
+      "cannot_transition_vr_from_status_to": "Hindi maaaring ilipat ang VR mula {status} tungong {to_status}",
+      "variation_request_is_status_and_is": "Ang variation request ay {status} at itinatago bilang talaan ng desisyong iyon",
+      "no_variation_boq": "Wala pang bill of quantities ang variation request na ito.",
+      "source_position_not_in_project": "Wala sa anumang estimating bill ng proyektong ito ang mga posisyong ito, kaya hindi maaaring kumuha ng saklaw mula sa mga ito ang variation sa proyektong ito. Hindi saklaw ng estimate ang sariling bill ng ibang variation.",
+      "contract_line_not_in_project": "Wala sa anumang kontrata ng proyektong ito ang mga linya ng schedule of values na ito, kaya hindi maaaring i-raise laban sa mga ito ang variation sa proyektong ito.",
+      "variation_boq_exists": "May bill of quantities na ang variation request na ito. Baguhin ang bill na iyon sa halip na magbukas ng pangalawa.",
+      "line_not_in_variation_boq": "Hindi bahagi ng bill of quantities ng variation request na ito ang linyang ito, kaya hindi maitatala rito ang pinagmulan nito.",
+      "variation_request_decided": "Napagpasyahan na ang variation request na ito, kaya hindi na mapapalitan ang figure na pinagbatayan ng desisyon.",
+      "mixed_currency_boq": "Pinaghalo ng bill na ito ang iba't ibang currency, kaya hindi ito maaaring dalhin ng request bilang kabuuan. Ayusin muna ang mga linya sa iisang currency.",
+      "variation_order_not_found": "Hindi nahanap ang variation order",
+      "variation_order_is_status_and_is": "Ang variation order ay {status} at hindi na maaaring i-edit",
+      "cannot_transition_vo_from_status_to": "Hindi maaaring ilipat ang VO mula {status} tungong {to_status}",
+      "variation_order_is_status_and_is_2": "Ang variation order ay {status} at itinatago bilang nakasarang talaan",
+      "only_approved_vrs_can_be_converted": "Naaprubahang VR lamang ang maaaring i-convert (kasalukuyan: {status})",
+      "variation_request_was_concurrently_converted_current": "Na-convert nang sabay ang variation request (kasalukuyan: {current_status}). Isang VO lamang ang maaaring gawin sa bawat naaprubahang VR.",
+      "cannot_create_a_change_order_for": "Hindi maaaring gumawa ng change order para sa kinanselang variation order.",
+      "cost_impact_line_not_found": "Hindi nahanap ang cost-impact line",
+      "bulk_payload_exceeds_bulk_lines_max": "Lumampas ang bulk payload sa {bulk_lines_max} na linya",
+      "schedule_impact_line_not_found": "Hindi nahanap ang schedule-impact line",
+      "daywork_sheet_not_found": "Hindi nahanap ang daywork sheet",
+      "cannot_sign_daywork_in_status_status": "Hindi maaaring pirmahan ang daywork sa status na {status}",
+      "cannot_transition_daywork_from_status_to": "Hindi maaaring ilipat ang daywork mula {status} tungong {to_status}",
+      "daywork_line_not_found": "Hindi nahanap ang daywork line",
+      "disruption_claim_not_found": "Hindi nahanap ang disruption claim",
+      "cannot_transition_disruption_claim_from_status": "Hindi maaaring ilipat ang disruption claim mula {status} tungong {to_status}",
+      "eot_claim_not_found": "Hindi nahanap ang EOT claim",
+      "cannot_transition_eot_claim_from_status": "Hindi maaaring ilipat ang EOT claim mula {status} tungong {to_status}",
+      "final_account_already_exists_for_this": "May final account na para sa proyektong ito",
+      "the_final_account_is_closed_and": "Sarado na ang final account at nananatili sa halagang isinara ito.",
+      "cannot_close_final_account_from_status": "Hindi maaaring isara ang final account mula sa status na {status}",
+      "the_amount_being_approved_differs_from": "Iba ang halagang inaaprubahan sa pricing state na isinumite, kaya kailangan ng dahilan ang approval. Ipadala ang agreed_variance_note na nagsasabi kung ano ang napag-usapan.",
+      "contracts_module_unavailable": "Hindi mababasa ang mga linya ng schedule of values ng kontrata: hindi naka-install ang contracts module.",
+      "key_does_not_belong_to_this": "Hindi kabilang sa proyektong ito ang {field}.",
+      "status_cannot_be_changed_by_editing": "Hindi maaaring baguhin ang status sa pag-e-edit; gamitin ang start, complete, o void action.",
+      "a_reason_is_required_to_void": "Kailangan ang dahilan para i-void ang variation order.",
+      "failed_to_mirror_variation_order_into": "Hindi nakopya ang variation order sa change orders module; naibalik ang promotion.",
+      "this_variation_order_already_has_a": "May naka-link nang change order ang variation order na ito.",
+      "failed_to_create_linked_change_order": "Hindi nagawa ang naka-link na change order; naibalik ang operasyon.",
+      "a_final_account_is_closed_through": "Isinasara ang final account sa pamamagitan ng close action nito, hindi sa pag-e-edit ng status.",
+      "cannot_move_a_final_account_from": "Hindi maaaring ilipat ang final account mula {status} tungong {target}. Pinapayagan: {detail}.",
+      "the_variation_request_belongs_to_another": "Nabibilang sa ibang proyekto ang variation request.",
+      "a_new_variation_order_starts_as": "Nagsisimula ang bagong variation order bilang issued; gamitin ang start, complete, o void action."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "Hindi nahanap ang kasunduan sa diskwento",
     "discount_basis": "Maglagay ng porsyento ng diskwento o nakapirming net na presyo (kailangan ng item ang nakapirming net na presyo)",
     "attachment_not_found": "Hindi nahanap ang attachment",
-    "price_missing": "Walang umiiral na presyo para sa linyang \"{line}\": maglagay ng unit price o i-import ang listahan ng presyo ng vendor"
+    "price_missing": "Walang umiiral na presyo para sa linyang \"{line}\": maglagay ng unit price o i-import ang listahan ng presyo ng vendor",
+    "category_code_exists": "May kategorya nang may code na {code}",
+    "warehouse_code_exists": "May bodega nang may code na {code}",
+    "price_list_item_twice": "Lumilitaw nang higit sa isang beses ang isang item sa listahan ng presyo"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Gawain {ref} \"{name}\": nilaktawan ang ikalawang link mula sa predecessor {predecessor}, isang link bawat pares ang itinatago.",
       "self_link": "Naka-link sa sarili nito ang gawain {ref} \"{name}\", nilaktawan ang link.",
       "unknown_link_type": "Gawain {ref} \"{name}\": hindi kilala ang uri ng link na {type} at binabasa bilang finish-to-start.",
-      "suggestion": "Suriin ang mga lohikal na link sa pinagmulang iskedyul."
+      "suggestion": "Suriin ang mga lohikal na link sa pinagmulang iskedyul.",
+      "dangling_assignment": "Gawain {ref}: may assignment na tumuturo sa resource {resource} o sa gawaing wala sa file; nilalaktawan ito."
     },
     "values_in_range": {
       "percent_out_of_range": "Gawain {ref} \"{name}\": ang {value}% kumpleto ay labas sa 0-100 at nililimitahan.",
       "outline_gap": "Lumalaktaw ng isang outline level ({level}) ang gawain {ref} \"{name}\"; inilalagay ito sa ilalim ng pinakamalapit na summary sa itaas.",
-      "suggestion": "Suriin ang % kumpleto at ang indentation sa pinagmulang iskedyul."
+      "suggestion": "Suriin ang % kumpleto at ang indentation sa pinagmulang iskedyul.",
+      "unnamed_task": "Walang pangalan ang gawain {ref}; ini-import ito bilang \"{name}\" upang manatili ang mga subtask at link nito.",
+      "unnamed_resource": "Walang pangalan ang resource {ref}; ini-import ito bilang \"{name}\"."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Walang araw ng trabaho ang kalendaryong {calendar}.",
@@ -3156,5 +3252,138 @@
       "fail": "May originator code na {originator} ang container na {name}, pero pag-aari ito ng organisasyong {org_code}.",
       "suggestion": "Itakda ang field ng originator sa code ng organisasyong may-ari, o ilipat ang container sa tamang organisasyon."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "Hindi available ang AI assistant: walang naka-configure na AI key sa ERP server na ito. Hilingin sa iyong ERP administrator na magdagdag nito, o idagdag ang sarili mong key sa Settings > AI.",
+    "rate_limited": "Masyadong maraming AI request ang naipadala mo sa maikling panahon. Maghintay nang mga isang minuto at subukang muli.",
+    "provider_limit": "Naabot na ng AI service ang limitasyon nito sa paggamit sa ngayon. Subukang muli pagkalipas ng ilang minuto; kung patuloy itong mangyari, sabihan ang iyong ERP administrator.",
+    "key_refused": "Tinanggihan ng AI provider ang API key na naka-save sa iyong settings. Buksan ang Settings > AI at tingnan ang key."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Walang linya ng TVA ang bill",
+      "suggestion": "Idagdag ang TVA bilang hiwalay na linya pagkatapos ng subtotal, 18 % para sa mga gawaing konstruksyon"
+    },
+    "tva_rate_known": {
+      "fail": "Ang linya ng TVA ay naniningil ng {percent} %, na hindi ang karaniwang rate na 18 % at hindi rin ang binabaan na 10 %",
+      "suggestion": "Itakda ang linya ng TVA sa 18 %, o sa 10 % kung saan pinapayagan ng Code general des impots ang binabaang rate"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: ang halagang {amount} ay may decimal, pero walang mas maliit na yunit ang CFA franc",
+      "suggestion": "I-round ang halaga sa buong bilang ng franc"
+    },
+    "dqe_item_numbering": {
+      "fail": "Ang item {ordinal} ay hindi nakanumero bilang kabanata.item (tulad ng 1.1 o 2.3.1)",
+      "suggestion": "Lagyan ng numero ang bawat may presyong linya ayon sa kabanata at item, gaya ng paglista ng DQE sa mga presyo, halimbawa 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Ang item {ordinal} ay presyo batay sa resource build-up, pero walang resource row na nagpepresyo rito",
+      "suggestion": "Magdagdag ng labor, equipment, o materyales na row, o palitan ang item sa unit price"
+    },
+    "unit_price_has_rate": {
+      "fail": "Ang item {ordinal} ay presyo bilang unit price, pero zero ang rate",
+      "suggestion": "Ilagay ang iniaalok na unit price, o palitan ang item sa resource build-up"
+    },
+    "mode_known": {
+      "fail": "Ang item {ordinal} ay may pricing mode na hindi kilala ng estimate",
+      "suggestion": "Itakda ang pricing mode sa unit price o resource build-up"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Item {ordinal}: magkaiba ang iniaalok na unit price at ang naka-park na resource build-up",
+      "suggestion": "Suriin ang quote laban sa sarili mong build-up bago ito pagkatiwalaan, o bumalik sa build-up"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Walang sections ang trade template na {template}",
+      "suggestion": "Magdagdag ng kahit isang section sa template"
+    },
+    "section_described": {
+      "fail": "Trade template {template}: walang description ang section {ordinal}",
+      "suggestion": "Lagyan ng description ang bawat section"
+    },
+    "ordinal_unique": {
+      "fail": "Trade template {template}: dalawang beses nagamit ang ordinal {ordinal}",
+      "suggestion": "Lagyan ng numero ang mga section para walang maulit na ordinal"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Walang pangalan ang layout",
+      "suggestion": "Pangalanan ang layout para mahanap ito ng kompanya"
+    },
+    "has_columns": {
+      "fail": "Walang columns ang layout",
+      "suggestion": "Magdagdag ng kahit isang custom column, o huwag i-save ang layout"
+    },
+    "column_name_unique": {
+      "fail": "Dalawang beses lumalabas ang column na {column} sa layout",
+      "suggestion": "Palitan ang pangalan o alisin ang duplicate na column"
+    },
+    "column_name_not_reserved": {
+      "fail": "Gamit na ng bill ang pangalang ginamit ng column na {column}",
+      "suggestion": "Pumili ng ibang pangalan ng column"
+    },
+    "column_type_known": {
+      "fail": "Hindi kilala ng bill ang type ng column na {column}",
+      "suggestion": "Gumamit ng text, number, date, select, o calculated"
+    },
+    "calculated_has_formula": {
+      "fail": "Walang formula ang calculated column na {column}",
+      "suggestion": "Ilagay ang formula o palitan ang type ng column"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Item {ordinal}: ang quantity factor na {factor} ay labas sa saklaw na 0 hanggang 10",
+      "suggestion": "Maglagay ng factor na higit sa 0 at hindi lalampas sa 10"
+    },
+    "no_reason": {
+      "fail": "Item {ordinal}: walang tala ng dahilan ang quantity factor na {factor}",
+      "suggestion": "Magdagdag ng tala ng dahilan, halimbawa sayang, pag-alsa ng lupa, laps o sobrang hukay"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Ang nakuha na {drawn} ay mas malaki kaysa sa nakalaang halaga na {held}.",
+      "suggestion": "Taasan ang nakalaang halaga kung talagang lumaki ang saklaw, o ilipat ang sobra sa ibang allowance o sa variation."
+    },
+    "release_exceeds_drawn": {
+      "fail": "Mas marami ang naibalik kaysa sa nakuha: ang kabuuang nakuha ay {drawn}.",
+      "suggestion": "Alisin ang pagbabalik, o itala muna ang pagkuhang ibinabalik nito."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Ang time-related na linyang {label} ay may presyong zero: kailangan nito ng rate bawat panahon at bilang ng mga panahon.",
+      "suggestion": "Ilagay ang rate at bilang ng mga panahon, o burahin ang linya kung hindi kailangan."
+    },
+    "fixed_ignores_rate": {
+      "fail": "Ang linyang {label} ay fixed charge, kaya hindi binibilang ang rate at mga panahon nito.",
+      "suggestion": "Gawin itong time-related na linya, o alisin ang rate at mga panahon."
+    },
+    "time_ignores_fixed": {
+      "fail": "Ang linyang {label} ay time-related, kaya hindi binibilang ang fixed amount nitong {amount}.",
+      "suggestion": "Gawin itong fixed charge, o alisin ang fixed amount."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "May halaga na ang serye para sa {period}.",
+      "suggestion": "Baguhin ang kasalukuyang halaga ng buwang iyon sa halip na magdagdag ng pangalawa."
+    },
+    "period_gap": {
+      "fail": "Walang halaga ang serye para sa {periods}; hindi makakalkula ang escalation papunta o mula sa mga buwang ito.",
+      "suggestion": "Idagdag ang nailathalang halaga ng index para sa bawat nawawalang buwan."
+    },
+    "factor_jump": {
+      "fail": "Ang index ay mula {previous} noong {previous_period} papuntang {factor} noong {period}, pagbabagong {change} %.",
+      "suggestion": "Suriin ang numero sa nailathalang index; karaniwang sanhi ang nalipat na decimal point."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "Umiiral na ang credit line na ito"
   }
 }

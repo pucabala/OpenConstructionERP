@@ -13,7 +13,7 @@
  */
 
 import { create } from 'zustand';
-import { stageFromServer, type ConversionStageId } from '@/shared/lib/conversionStages';
+import { recordConversion, stageFromServer, type ConversionStageId } from '@/shared/lib/conversionStages';
 import { uuid } from '@/shared/lib/browser';
 import { fetchDrawing, uploadDrawing } from '@/features/dwg-takeoff/api';
 import type { DwgDrawing } from '@/features/dwg-takeoff/api';
@@ -29,6 +29,11 @@ export interface DwgUploadJob {
   discipline: string;
   status: DwgUploadStatus;
   progress: number;
+  /** Measured upload state, for the size, speed and time-left line. */
+  bytesLoaded?: number;
+  bytesTotal?: number;
+  speedBps?: number | null;
+  etaS?: number | null;
   stage: string;
   drawingId: string | null;
   errorMessage: string | null;
@@ -120,6 +125,7 @@ export const useDwgUploadStore = create<DwgUploadState>((set, get) => {
         const drawing = await fetchDrawing(drawingId);
         const backendStatus = drawing.status ?? 'processing';
         if (backendStatus === 'ready' || backendStatus === 'empty') {
+          if (backendStatus === 'ready') recordConversion(current.fileSize, (Date.now() - (current.serverStartedAt ?? current.startedAt)) / 1000);
           patchJob(jobId, {
             status: 'ready',
             progress: 100,
@@ -193,6 +199,7 @@ export const useDwgUploadStore = create<DwgUploadState>((set, get) => {
         params.modelName,
         params.discipline,
         (percent) => patchJob(jobId, { progress: percent }),
+        (d) => patchJob(jobId, { bytesLoaded: d.loaded, bytesTotal: d.total, speedBps: d.speedBps, etaS: d.etaS }),
       );
       // POST returned with the drawing row. For .dwg the backend
       // dispatches the actual conversion in a background task and

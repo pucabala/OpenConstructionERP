@@ -35,6 +35,7 @@ import { useFxRatesStore, getFxRate } from '@/stores/useFxRatesStore';
 import { getErrorMessage } from '@/shared/lib/api';
 import { projectsApi, type Project, type ProjectFxRate } from './api';
 import { CURRENCY_GROUPS, CreateProjectModal } from './CreateProjectPage';
+import { currencyOptionLabel, groupLabel } from './optionLabels';
 import { ProjectWorksField } from './ProjectWorksField';
 import { ProjectColorField } from './ProjectColorField';
 import { getVatPercent } from '../boq/boqHelpers';
@@ -43,6 +44,7 @@ import { MethodologyActiveCard } from '../methodology/MethodologyActiveCard';
 import { ProjectSubdivisionCard } from './ProjectSubdivisionCard';
 import { ProjectFolderLinkCard } from './ProjectFolderLinkCard';
 import { ProjectComponentTaxCard } from './ProjectComponentTaxCard';
+import { ProjectUnitSystemCard } from './ProjectUnitSystemCard';
 import { NormPricingCard } from '../norm-pricing/NormPricingCard';
 import { ProjectCompanyCard } from '../legal-entities/ProjectCompanyCard';
 import { CDEOrganisationsCard } from '../cde/CDEOrganisationsCard';
@@ -54,6 +56,7 @@ import {
 import { getNumberLocale } from '@/stores/usePreferencesStore';
 import { parseDecimalInput, toDecimalPayloadString } from '@/shared/lib/parseDecimal';
 import { useDismiss } from '@/shared/hooks/useDismiss';
+import { isValidCurrencyCode } from './currencyGroups';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -106,7 +109,7 @@ function FxRateModal({
   onCancel,
   onSave,
 }: FxRateModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEdit = !!initial;
 
   const [code, setCode] = useState('');
@@ -138,7 +141,8 @@ function FxRateModal({
   if (!open) return null;
 
   const effectiveCode = code === '__custom__' ? customCode.trim().toUpperCase() : code;
-  const codeLooksValid = /^[A-Z0-9]{3,10}$/.test(effectiveCode);
+  // The server stores only a 3-letter code; a longer one passed here and came back as a 422.
+  const codeLooksValid = isValidCurrencyCode(effectiveCode);
   const codeIsTaken =
     !!effectiveCode &&
     takenCodes.includes(effectiveCode) &&
@@ -208,7 +212,7 @@ function FxRateModal({
                 })}
               </option>
               {CURRENCY_GROUPS.map((g) => (
-                <optgroup key={g.group} label={g.group}>
+                <optgroup key={g.group} label={groupLabel(t, g.group)}>
                   {g.options.map((o) =>
                     o.value === '__custom__' ? (
                       <option key={o.value} value={o.value}>
@@ -218,7 +222,7 @@ function FxRateModal({
                       </option>
                     ) : (
                       <option key={o.value} value={o.value}>
-                        {o.label}
+                        {currencyOptionLabel(o, i18n.language)}
                       </option>
                     ),
                   )}
@@ -233,7 +237,7 @@ function FxRateModal({
                 placeholder={t('project.settings.fx.custom_code_placeholder', {
                   defaultValue: 'e.g. XAF',
                 })}
-                maxLength={10}
+                maxLength={3}
                 className="oe-input oe-input-lg uppercase"
               />
             )}
@@ -546,7 +550,7 @@ function ComplianceRulePacksCard({ project }: { project: Project }) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function ProjectSettingsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -705,7 +709,7 @@ export function ProjectSettingsPage() {
     baseCurrencyDraft === '__custom__'
       ? baseCurrencyCustom.trim().toUpperCase()
       : baseCurrencyDraft;
-  const baseDraftValid = /^[A-Z0-9]{3,10}$/.test(effectiveBaseDraft);
+  const baseDraftValid = isValidCurrencyCode(effectiveBaseDraft);
   const baseDraftConflict = fxRates.some((r) => r.code === effectiveBaseDraft);
   const canSaveBaseCurrency =
     baseDraftValid &&
@@ -850,7 +854,7 @@ export function ProjectSettingsPage() {
           <Button
             variant="ghost"
             size="sm"
-            icon={<ArrowLeft size={14} />}
+            icon={<ArrowLeft size={14} className="rtl:rotate-180" />}
             onClick={() => navigate(`/projects/${project.id}`)}
           >
             {t('common.back_to_project', { defaultValue: 'Back to project' })}
@@ -911,7 +915,7 @@ export function ProjectSettingsPage() {
         initialStep={location.hash === '#site-location' ? 5 : undefined}
       />
 
-      {/* Company and site; renders only once the group has two companies. */}
+      {/* Company (own or from contacts) and, with two own companies, the site. */}
       <ProjectCompanyCard projectId={project.id} canEdit />
       <CDEOrganisationsCard projectId={project.id} />
 
@@ -985,7 +989,7 @@ export function ProjectSettingsPage() {
                 <option value={baseCurrency}>{baseCurrency}</option>
               )}
               {CURRENCY_GROUPS.map((g) => (
-                <optgroup key={g.group} label={g.group}>
+                <optgroup key={g.group} label={groupLabel(t, g.group)}>
                   {g.options.map((o) =>
                     o.value === '__custom__' ? (
                       <option key={o.value} value={o.value}>
@@ -995,7 +999,7 @@ export function ProjectSettingsPage() {
                       </option>
                     ) : (
                       <option key={o.value} value={o.value}>
-                        {o.label}
+                        {currencyOptionLabel(o, i18n.language)}
                       </option>
                     ),
                   )}
@@ -1009,7 +1013,7 @@ export function ProjectSettingsPage() {
                 placeholder={t('project.settings.base_currency.custom_placeholder', {
                   defaultValue: 'e.g. CHF',
                 })}
-                maxLength={10}
+                maxLength={3}
                 className="w-28"
                 aria-label={t('project.settings.fx.custom_code', {
                   defaultValue: 'Custom code...',
@@ -1226,6 +1230,8 @@ export function ProjectSettingsPage() {
       {/* The id="methodology" anchor is the deep-link target from the
           methodologies hub ("set which one a project uses in Settings"). */}
       <MethodologyActiveCard projectId={project.id} />
+
+      <ProjectUnitSystemCard project={project} />
 
       {/* ── Custom units (#93 item 3) ───────────────────────────────────── */}
       <Card padding="lg">

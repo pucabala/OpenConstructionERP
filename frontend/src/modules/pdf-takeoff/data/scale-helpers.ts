@@ -67,7 +67,36 @@ export const COMMON_SCALES: { label: string; ratio: number }[] = [
   { label: '1:200', ratio: 200 },
   { label: '1:500', ratio: 500 },
   { label: '1:1000', ratio: 1000 },
+  { label: '1:2000', ratio: 2000 },
+  { label: '1:5000', ratio: 5000 },
 ];
+
+/** Inches of paper that stand for one real foot, for each architectural scale. */
+const ARCH_PAPER_INCHES: ReadonlyArray<{ label: string; paperInches: number }> = [
+  { label: '1/16"', paperInches: 1 / 16 },
+  { label: '3/32"', paperInches: 3 / 32 },
+  { label: '1/8"', paperInches: 1 / 8 },
+  { label: '3/16"', paperInches: 3 / 16 },
+  { label: '1/4"', paperInches: 1 / 4 },
+  { label: '3/8"', paperInches: 3 / 8 },
+  { label: '1/2"', paperInches: 1 / 2 },
+  { label: '3/4"', paperInches: 3 / 4 },
+  { label: '1"', paperInches: 1 },
+  { label: '1 1/2"', paperInches: 1.5 },
+  { label: '3"', paperInches: 3 },
+];
+
+/** Architectural scales (`1/4" = 1'-0"`), as paper-to-real ratios. */
+export const ARCHITECTURAL_SCALES: { label: string; ratio: number }[] = ARCH_PAPER_INCHES.map((s) => ({
+  label: `${s.label} = 1'-0"`,
+  ratio: 12 / s.paperInches,
+}));
+
+/** Engineering scales (`1" = 20'`): one paper inch stands for N real feet. */
+export const ENGINEERING_SCALES: { label: string; ratio: number }[] = [10, 20, 30, 40, 50, 60, 100].map((feet) => ({
+  label: `1" = ${feet}'`,
+  ratio: 12 * feet,
+}));
 
 /** Calculate distance between two points in pixels */
 export function pixelDistance(
@@ -100,6 +129,17 @@ export function polygonAreaPixels(points: { x: number; y: number }[]): number {
     area -= pj.x * pi.y;
   }
   return Math.abs(area) / 2;
+}
+
+/** Polygon area in pixel units with every hole ring subtracted, never below zero. */
+export function netAreaPixels(
+  points: { x: number; y: number }[],
+  holes?: { x: number; y: number }[][],
+): number {
+  const gross = polygonAreaPixels(points);
+  if (!holes || holes.length === 0) return gross;
+  const cut = holes.reduce((sum, h) => sum + polygonAreaPixels(h), 0);
+  return Math.max(gross - cut, 0);
 }
 
 /** Convert pixel area to real-world area */
@@ -296,7 +336,61 @@ export function ratioFromScale(scale: ScaleConfig): number {
 }
 
 /** Format a derived scale as "1:50" for a status badge. */
-export function formatScaleRatio(scale: ScaleConfig): string {
+const ARCH_SCALES: Record<number, string> = {
+  192: '1/16"', 128: '3/32"', 96: '1/8"', 64: '3/16"', 48: '1/4"', 32: '3/8"',
+  24: '1/2"', 16: '3/4"', 12: '1"', 8: '1 1/2"', 4: '3"',
+};
+
+function inchFraction(num: number, den: number): string {
+  const whole = Math.floor(num / den);
+  let n = num % den;
+  let d = den;
+  while (n > 0 && n % 2 === 0 && d % 2 === 0) {
+    n /= 2;
+    d /= 2;
+  }
+  if (n === 0) return `${whole}"`;
+  return whole > 0 ? `${whole} ${n}/${d}"` : `${n}/${d}"`;
+}
+
+/** Scale as the drawing states it: 1:N in metric, 1/4" = 1'-0" or 1" = 20' in imperial. */
+export function formatScaleRatio(scale: ScaleConfig, system: 'metric' | 'imperial' = 'metric'): string {
   const ratio = ratioFromScale(scale);
-  return ratio > 0 ? `1:${ratio}` : '—';
+  if (!(ratio > 0)) return '—';
+  if (system !== 'imperial') return `1:${ratio}`;
+  const arch = ARCH_SCALES[ratio];
+  if (arch) return `${arch} = 1'-0"`;
+  if (ratio <= 192) {
+    // Architectural range: nearest 1/32" per foot, marked approximate, ratio kept.
+    const n32 = Math.max(1, Math.round((12 / ratio) * 32));
+    return `\u2248 ${inchFraction(n32, 32)} = 1'-0" (1:${ratio})`;
+  }
+  const inches = Math.round(ratio);
+  const ft = Math.floor(inches / 12);
+  const inch = inches % 12;
+  return inch === 0 ? `1" = ${ft}'` : `1" = ${ft}'-${inch}" (1:${ratio})`;
+}
+
+/** Subtract a drawn opening from an area measurement: stores the hole and restates value and label. */
+export function cutHole<
+  M extends { type: string; points: { x: number; y: number }[]; holes?: { x: number; y: number }[][]; value: number; label: string },
+>(m: M, hole: { x: number; y: number }[], scale: ScaleConfig): M {
+  if (m.type !== 'area') return m;
+  const holes = [...(m.holes ?? []), [...hole]];
+  const realArea = toRealArea(netAreaPixels(m.points, holes), scale);
+  const realPerim = toRealDistance(polygonPerimeterPixels(m.points), scale);
+  return {
+    ...m,
+    holes,
+    value: realArea,
+    label: `${formatMeasurement(realArea, scale.unitLabel + '\u00B2')} (P: ${formatMeasurement(realPerim, scale.unitLabel)})`,
+  };
+}
+
+export type PresetSection = 'metric' | 'architectural' | 'engineering';
+
+/** Order of the preset-scale menu: an imperial project reads its US plan
+ *  scales first, a metric one keeps the 1:N list on top. */
+export function presetSectionOrder(system: 'metric' | 'imperial'): PresetSection[] {
+  return system === 'imperial' ? ['architectural', 'engineering', 'metric'] : ['metric', 'architectural', 'engineering'];
 }

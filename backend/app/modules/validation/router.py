@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.content_disposition import attachment_disposition
+from app.core.upload_limits import read_upload_limited
 from app.core.validation.engine import rule_registry
 from app.dependencies import CurrentUserId, RequirePermission, SessionDep
 from app.modules.validation.bim_validation_service import BIMValidationService
@@ -479,7 +480,9 @@ async def import_ids(
     """
     await _require_project_access(session, project_id, user_id)
     try:
-        payload = await file.read()
+        payload = await read_upload_limited(file, "list", what="File")
+    except HTTPException:
+        raise
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

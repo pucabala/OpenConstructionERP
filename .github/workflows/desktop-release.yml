@@ -74,6 +74,9 @@ env:
 jobs:
   build-sidecar:
     name: Build Sidecar (${{ matrix.os }})
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-${{ github.ref_type == 'tag' && fromJSON('[1, 3, 4, 2, 1, 3, 4, 2, 1, 3, 4, 2]')[strategy.job-index] || fromJSON('[3, 4, 5, 1, 3, 4, 5, 1, 3, 4, 5, 1]')[strategy.job-index] }}
+      queue: max
     runs-on: ${{ matrix.os }}
     # Without a cap the job inherits the six hour default, which is what a hung
     # PyInstaller run costs across three parallel legs. So there is a cap, and
@@ -106,14 +109,14 @@ jobs:
     env:
       SIDECAR_BIN: ${{ matrix.os == 'windows-latest' && 'desktop/dist/openconstructionerp-server/openconstructionerp-server.exe' || 'desktop/dist/openconstructionerp-server' }}
     strategy:
+      max-parallel: 5
       # Build every OS even if one fails, so a single-platform break never
       # cancels the others and we still ship the installers that did build.
       fail-fast: false
-      # macOS is built for Apple Silicon only, by decision: no x86_64 or
-      # universal target. Intel Mac users install with pip or Docker, and the
-      # README and docs/desktop/INSTALL.md say so.
+      # macOS is built twice, natively: Apple Silicon (macos-latest) and Intel
+      # (macos-15-intel). No universal binary; each gets its own dmg.
       matrix:
-        include: ${{ fromJSON(inputs.build_only_windows && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","ext":".exe"}]' || '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","ext":".exe"},{"os":"macos-latest","target":"aarch64-apple-darwin","ext":""},{"os":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu","ext":""}]') }}
+        include: ${{ fromJSON(inputs.build_only_windows && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","ext":".exe"}]' || '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","ext":".exe"},{"os":"macos-latest","target":"aarch64-apple-darwin","ext":""},{"os":"macos-15-intel","target":"x86_64-apple-darwin","ext":""},{"os":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu","ext":""}]') }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -440,6 +443,14 @@ jobs:
           echo "--- output ---"
           echo "$out"
           echo "--- end ---"
+          passkeys=$(printf '%s\n' "$out" | grep -i "Passkey library" || true)
+          case "$passkeys" in
+            *"webauthn and cbor2 import"*) echo "OK: $passkeys" ;;
+            *)
+              echo "::error title=The desktop sidecar cannot load the passkey library::${passkeys:-doctor printed no Passkey library line} on ${{ matrix.os }}. cbor2 has no Intel Mac wheel and is compiled from source there; check that step's pip log and that PyInstaller collected cbor2._cbor2."
+              exit 1 ;;
+          esac
+
           line=$(printf '%s\n' "$out" | grep -i "Translation catalogue" || true)
           if [ -z "$line" ]; then
             echo "::error title=The sidecar could not report on its translation catalogue::doctor produced no 'Translation catalogue' line on ${{ matrix.os }}, so this build cannot say whether it carries one. Either the preflight check was removed or the sidecar failed before reaching it. See the output above."
@@ -1065,6 +1076,25 @@ jobs:
           name: ${{ inputs.build_only_windows && format('sidecar-{0}-{1}-{2}', matrix.target, github.sha, github.run_attempt) || format('sidecar-{0}', matrix.target) }}
           path: desktop/src-tauri/binaries/
 
+      # v21.0.0 Intel Mac: an intact artifact arrived broken and the step passed, so
+      # the installer job compares what it got with what was built here. A
+      # separate artifact keeps the binaries folder to the sidecar alone.
+      - name: Record the sidecar checksum
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd desktop/src-tauri/binaries
+          shasum -a 256 openconstructionerp-server-${{ matrix.target }} | tee "$RUNNER_TEMP/sidecar.sha256"
+
+      - name: Upload the sidecar checksum
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: checksum-sidecar-${{ matrix.target }}
+          path: ${{ runner.temp }}/sidecar.sha256
+          if-no-files-found: error
+
       - name: Package the tested diagnostic frontend
         if: inputs.build_only_windows
         shell: pwsh
@@ -1083,11 +1113,51 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # A leg whose sidecar did not build is skipped here instead of failing inside
+  # build-tauri or, worse, bundling without it. Every other release gate stays
+  # as it was: the legs that do have a sidecar build, sign and publish as before.
+  sidecar-legs:
+    name: Pick the installer legs that have a sidecar
+    needs: build-sidecar
+    if: ${{ always() && !cancelled() }}
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-2
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - name: Keep the legs whose sidecar artifact exists
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALL_LEGS: ${{ inputs.build_only_windows && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","bundles":"--bundles nsis"}]' || '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","bundles":"--bundles nsis"},{"os":"macos-latest","target":"aarch64-apple-darwin","bundles":""},{"os":"macos-15-intel","target":"x86_64-apple-darwin","bundles":""},{"os":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu","bundles":"--bundles deb"}]' }}
+          DIAGNOSTIC: ${{ inputs.build_only_windows }}
+          SUFFIX: ${{ github.sha }}-${{ github.run_attempt }}
+        run: |
+          names=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].name')
+          keep='[]'
+          for row in $(echo "$ALL_LEGS" | jq -c '.[]' | tr ' ' '~'); do
+            leg=$(echo "$row" | tr '~' ' ')
+            target=$(echo "$leg" | jq -r .target)
+            want="sidecar-$target"
+            if [ "$DIAGNOSTIC" = "true" ]; then want="sidecar-$target-$SUFFIX"; fi
+            if echo "$names" | grep -qx "$want"; then
+              keep=$(echo "$keep" | jq -c --argjson l "$leg" '. + [$l]')
+            else
+              echo "::warning::No sidecar artifact $want, so the $target installer is skipped for this run."
+            fi
+          done
+          echo "matrix=$keep" >> "$GITHUB_OUTPUT"
+
   build-tauri:
     permissions:
       contents: write
     name: Build Desktop (${{ matrix.os }})
-    needs: build-sidecar
+    needs: [build-sidecar, sidecar-legs]
     # Normal bundling publishes and requires a version tag. Diagnostic mode
     # uses a separate CLI step and uploads only an Actions artifact.
     #
@@ -1109,7 +1179,10 @@ jobs:
     # here at all: the release is looked up by id in "Find the release" below,
     # and a branch name finds none. The guard stays because it stops the job
     # before the frontend build rather than after it.
-    if: inputs.build_only_windows || github.event_name != 'workflow_dispatch' || startsWith(inputs.tag, 'v')
+    if: ${{ always() && !cancelled() && needs.sidecar-legs.result == 'success' && needs.sidecar-legs.outputs.matrix != '[]' && (inputs.build_only_windows || github.event_name != 'workflow_dispatch' || startsWith(inputs.tag, 'v')) }}
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-${{ github.ref_type == 'tag' && fromJSON('[3, 2, 1, 3, 3, 2, 1, 3, 3, 2, 1, 3]')[strategy.job-index] || fromJSON('[1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3]')[strategy.job-index] }}
+      queue: max
     runs-on: ${{ matrix.os }}
     # Windows 27.8 to 33.2 min, macOS 26.4 to 52.9, Linux 26.5 once the rpm is
     # out of this job. The earlier reading of 119 to 123 min for Linux was read
@@ -1120,11 +1193,12 @@ jobs:
     # because a matrix job takes one number for every OS in it.
     timeout-minutes: 120
     strategy:
+      max-parallel: 5
       # Build every OS even if one fails, so a single-platform break never
       # cancels the others and we still ship the installers that did build.
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.build_only_windows && '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","bundles":"--bundles nsis"}]' || '[{"os":"windows-latest","target":"x86_64-pc-windows-msvc","bundles":"--bundles nsis"},{"os":"macos-latest","target":"aarch64-apple-darwin","bundles":""},{"os":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu","bundles":"--bundles deb"}]') }}
+        include: ${{ fromJSON(needs.sidecar-legs.outputs.matrix) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1328,6 +1402,41 @@ jobs:
           name: sidecar-${{ matrix.target }}
           path: desktop/src-tauri/binaries/
 
+      - name: Download the sidecar checksum
+        if: runner.os != 'Windows'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: checksum-sidecar-${{ matrix.target }}
+          path: ${{ runner.temp }}/sidecar-checksum
+
+      - name: Check the sidecar arrived whole
+        id: sidecar_whole
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd desktop/src-tauri/binaries
+          if shasum -a 256 -c "$RUNNER_TEMP/sidecar-checksum/sidecar.sha256"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=The sidecar download is incomplete::Downloading it once more."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            rm -f openconstructionerp-server-*
+          fi
+
+      - name: Download sidecar again
+        if: steps.sidecar_whole.outputs.ok == 'false'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sidecar-${{ matrix.target }}
+          path: desktop/src-tauri/binaries/
+
+      - name: Require the whole sidecar
+        if: steps.sidecar_whole.outputs.ok == 'false'
+        shell: bash
+        run: |
+          cd desktop/src-tauri/binaries
+          shasum -a 256 -c "$RUNNER_TEMP/sidecar-checksum/sidecar.sha256"
+
       - name: Make sidecar executable
         if: runner.os != 'Windows'
         run: chmod +x desktop/src-tauri/binaries/*
@@ -1500,17 +1609,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          for attempt in $(seq 1 20); do
+          for attempt in $(seq 1 60); do
             id=$(gh release view "$RELEASE_REF" --repo "${{ github.repository }}" --json databaseId --jq .databaseId 2>/dev/null || true)
             if [ -n "${id:-}" ]; then
               echo "Release ${RELEASE_REF} is release id ${id}."
               echo "id=${id}" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "No release for ${RELEASE_REF} yet (attempt ${attempt} of 20), waiting 30 seconds."
+            echo "No release for ${RELEASE_REF} yet (attempt ${attempt} of 60), waiting 30 seconds."
             sleep 30
           done
-          echo "::error title=No release for ${RELEASE_REF}::release.yml has not published a release for this tag after ten minutes, so there is nothing to attach the installers to. Its usual failure is a missing CHANGELOG.md section for the version. Add the section and move the tag so both workflows run again, or dispatch this workflow with the tag input once the release exists."
+          echo "::error title=No release for ${RELEASE_REF}::release.yml has not published a release for this tag after thirty minutes, so there is nothing to attach the installers to. Its usual failure is a missing CHANGELOG.md section for the version. Add the section and move the tag so both workflows run again, or dispatch this workflow with the tag input once the release exists."
           exit 1
 
       # tauri-action 1.x also names the macOS archive with the version,
@@ -1874,11 +1983,14 @@ jobs:
     permissions:
       contents: write
     name: Build Linux RPM
-    needs: build-sidecar
+    needs: [build-sidecar, sidecar-legs]
     # Same condition as build-tauri, and for the same reason: this job also
     # attaches a package to the tag's release, and a run started from a branch
     # has no release to find.
-    if: ${{ !inputs.build_only_windows && (github.event_name != 'workflow_dispatch' || startsWith(inputs.tag, 'v')) }}
+    if: ${{ always() && !cancelled() && needs.sidecar-legs.result == 'success' && contains(needs.sidecar-legs.outputs.matrix, 'x86_64-unknown-linux-gnu') && !inputs.build_only_windows && (github.event_name != 'workflow_dispatch' || startsWith(inputs.tag, 'v')) }}
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-1
+      queue: max
     runs-on: ubuntu-22.04
     # Twice the v15.0.0 payload at the measured rate, plus the half hour the
     # rest of the job takes. A cap above six hours is not available.
@@ -1916,6 +2028,17 @@ jobs:
           name: sidecar-x86_64-unknown-linux-gnu
           path: desktop/src-tauri/binaries/
 
+      - name: Download the sidecar checksum
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: checksum-sidecar-x86_64-unknown-linux-gnu
+          path: ${{ runner.temp }}/sidecar-checksum
+
+      - name: Require the whole sidecar
+        run: |
+          cd desktop/src-tauri/binaries
+          shasum -a 256 -c "$RUNNER_TEMP/sidecar-checksum/sidecar.sha256"
+
       - name: Make sidecar executable
         run: chmod +x desktop/src-tauri/binaries/*
 
@@ -1927,17 +2050,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          for attempt in $(seq 1 20); do
+          for attempt in $(seq 1 60); do
             id=$(gh release view "$RELEASE_REF" --repo "${{ github.repository }}" --json databaseId --jq .databaseId 2>/dev/null || true)
             if [ -n "${id:-}" ]; then
               echo "Release ${RELEASE_REF} is release id ${id}."
               echo "id=${id}" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "No release for ${RELEASE_REF} yet (attempt ${attempt} of 20), waiting 30 seconds."
+            echo "No release for ${RELEASE_REF} yet (attempt ${attempt} of 60), waiting 30 seconds."
             sleep 30
           done
-          echo "::error title=No release for ${RELEASE_REF}::release.yml has not published a release for this tag after ten minutes, so there is nothing to attach the rpm to. See the same step in build-tauri."
+          echo "::error title=No release for ${RELEASE_REF}::release.yml has not published a release for this tag after thirty minutes, so there is nothing to attach the rpm to. See the same step in build-tauri."
           exit 1
 
       - name: Build the rpm
@@ -1990,6 +2113,9 @@ jobs:
     # build-tauri reached a conclusion, so WINDOWS_SIGNING_REQUIRED always has
     # something that reads it.
     if: ${{ !inputs.build_only_windows && !cancelled() && needs.build-tauri.result != 'skipped' }}
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-3
+      queue: max
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -2192,6 +2318,9 @@ jobs:
     name: Start Release Signing
     needs: [build-tauri, sign-windows]
     if: ${{ !inputs.build_only_windows && !cancelled() && needs.build-tauri.result != 'skipped' && (github.ref_type == 'tag' || startsWith(inputs.tag, 'v')) }}
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-${{ github.ref_type == 'tag' && 4 || 3 }}
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Narrower than the `contents: write` this workflow grants by default.
@@ -2307,6 +2436,9 @@ jobs:
     name: Say what reached the release
     needs: [build-sidecar, build-tauri, build-linux-rpm, sign-windows, request-signing]
     if: ${{ !inputs.build_only_windows && always() && (github.ref_type == 'tag' || startsWith(inputs.tag, 'v')) }}
+    concurrency:
+      group: erp-${{ github.ref_type == 'tag' && 'tag' || github.event_name }}-1
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Red on the job tile, with the annotation and the summary block, but the

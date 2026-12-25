@@ -13,11 +13,13 @@
  * Route: /projects/:projectId/bim  or  /bim
  */
 
+import { bimGlbUpAxis } from './bimUpAxis';
 import { DesignOffer } from '@/modules/design/DesignOffer';
 import { ImportAsk } from '@/modules/design/ImportAsk';
 import { Fragment, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { fileFormatToneClass, projectFileFormat } from '@/shared/ui/ProjectFilesRail';
 import { bimModelPath } from './bimModelPath';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -130,12 +132,15 @@ import {
 } from './uploadFormats';
 import type { BIMGroupFilterCriteria } from './api';
 import { useConverterRanges } from './useConverterRanges';
-import { Filter, Search } from 'lucide-react';
+import { Filter, ScanSearch, Search } from 'lucide-react';
 import { SmartViewsPanel } from '@/features/smart_views/SmartViewsPanel';
 import { useSmartViewState } from '@/features/smart_views/useSmartViewState';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { DocumentChatPanel } from '@/features/erp-chat/DocumentChat/DocumentChatPanel';
+import { storeRegionHost } from '@/features/erp-chat/DocumentChat/useChatRegionStore';
+import { bimChatState, useBimChatRegion } from './bimChatRegion';
 import { useHasPermission } from '@/shared/lib/permissionGates';
 import { useBIMLinkSelectionStore } from '@/stores/useBIMLinkSelectionStore';
 import { useBIMUploadStore, type BIMUploadJob } from '@/stores/useBIMUploadStore';
@@ -163,7 +168,7 @@ import { QuantityRuleOfferBanner } from './QuantityRuleOfferBanner';
 import { QuantityWarningBanner } from './QuantityWarningBanner';
 import { useDwgUploadStore } from '@/stores/useDwgUploadStore';
 import { fetchProjectList } from '@/shared/lib/projectList';
-import { getNumberLocale } from '@/stores/usePreferencesStore';
+import { getNumberLocale, usePreferencesStore } from '@/stores/usePreferencesStore';
 import {
   fetchBIMModels,
   fetchBIMModel,
@@ -182,6 +187,11 @@ import {
   type BIMElementGroup,
 } from './api';
 import { fmtFixed } from '@/shared/lib/formatters';
+import { LogicReviewPanel, LOGIC_REVIEW_DOCK_CLASS, type LogicFocus } from '@/features/schedule/logicReview/LogicReviewPanel';
+import { NO_FOCUS_TIME, nextFocusTime, type FocusTime } from '@/features/schedule/logicReview/focusTime';
+import { PlanActualControl, PlanActualLegend } from '@/features/schedule/planActual/PlanActualControl';
+import { usePlanActual } from '@/features/schedule/planActual/usePlanActual';
+import type { PlanActualMode } from '@/features/schedule/planActual/colors';
 
 /* ── Helpers ─────────────────────────────────────────────────────────── */
 
@@ -305,7 +315,7 @@ function ModelTab({ model, isActive, onClick, onDelete, layout = 'tab', nameTitl
         {model.name}
       </span>
       {fmt && (
-        <span className="shrink-0 rounded-sm border border-border-light px-1 text-2xs font-semibold text-content-tertiary">{fmt}</span>
+        <span className={clsx('shrink-0 rounded-sm px-1 text-2xs font-semibold', fileFormatToneClass(projectFileFormat(fmt)))}>{fmt}</span>
       )}
       <span className={clsx('shrink-0 whitespace-nowrap text-xs tabular-nums text-content-tertiary', !isRow && 'hidden 2xl:inline')}>
         {facts}
@@ -2085,6 +2095,63 @@ export function BIMPage() {
   const [clashHighlightIds, setClashHighlightIds] = useState<string[] | null>(
     null,
   );
+  const isolatedIdsRef = useRef(isolatedIds);
+  isolatedIdsRef.current = isolatedIds;
+  const clashHighlightIdsRef = useRef(clashHighlightIds);
+  clashHighlightIdsRef.current = clashHighlightIds;
+  const [logicReviewOpen, setLogicReviewOpen] = useState(false);
+  const [logicFocusTime, setLogicFocusTime] = useState<FocusTime>(NO_FOCUS_TIME);
+  // What the user had isolated or highlighted before the logic review took over the view.
+  const beforeLogicFocus = useRef<{ isolated: string[] | null; clash: string[] | null } | null>(null);
+  const [planActualMode, setPlanActualMode] = useState<PlanActualMode>('off');
+  const [planActualCritical, setPlanActualCritical] = useState(false);
+  const [fourDNowMs, setFourDNowMs] = useState<number | null>(null);
+  const planActual = usePlanActual({
+    projectId,
+    modelId: activeModelId ?? undefined,
+    active: colorByMode === '4d_schedule',
+    mode: planActualMode,
+    critical: planActualCritical,
+    timeMs: fourDNowMs,
+  });
+  const handleLogicFocus = useCallback((focus: LogicFocus | null) => {
+    const on = !!focus && focus.elementIds.length > 0;
+    if (on && !beforeLogicFocus.current) {
+      beforeLogicFocus.current = { isolated: isolatedIdsRef.current, clash: clashHighlightIdsRef.current };
+    }
+    if (on) {
+      setIsolatedIds(focus.elementIds);
+      setClashHighlightIds(focus.elementIds);
+    } else if (beforeLogicFocus.current) {
+      setIsolatedIds(beforeLogicFocus.current.isolated);
+      setClashHighlightIds(beforeLogicFocus.current.clash);
+      beforeLogicFocus.current = null;
+    }
+    setLogicFocusTime((prev) => nextFocusTime(prev, focus?.timeMs));
+  }, []);
+  useEffect(() => {
+    if (colorByMode !== '4d_schedule') setLogicReviewOpen(false);
+  }, [colorByMode]);
+  // One side panel at a time over the viewport: the review and the summary share the same edge.
+  useEffect(() => {
+    if (logicReviewOpen) setSummaryPanelOpen(false);
+  }, [logicReviewOpen]);
+  useEffect(() => {
+    if (summaryPanelOpen) setLogicReviewOpen(false);
+  }, [summaryPanelOpen]);
+  useEffect(() => {
+    if (colorByMode !== '4d_schedule') return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.metaKey || e.altKey || !el || el.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.key.toLowerCase() === 'r' || e.code === 'KeyR') {
+        e.preventDefault();
+        setLogicReviewOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [colorByMode]);
   const [clashFocusPoint, setClashFocusPoint] = useState<{
     x: number;
     y: number;
@@ -2540,6 +2607,18 @@ export function BIMPage() {
   const isolateParam = searchParams.get('isolate') ?? searchParams.get('highlight');
   const clashParam = searchParams.get('clash');
   const focusParam = searchParams.get('focus');
+  // Design lines pass element keys (stable ids) in router state: a type can hold thousands.
+  const stateIsolate = (location.state as { isolate?: unknown } | null)?.isolate;
+  useEffect(() => {
+    if (!Array.isArray(stateIsolate) || elements.length === 0) return;
+    const wanted = new Set(stateIsolate.filter((x): x is string => typeof x === 'string'));
+    const ids = elements
+      .filter((e) => wanted.has(e.id) || (!!e.stable_id && wanted.has(e.stable_id)) || (!!e.mesh_ref && wanted.has(e.mesh_ref)))
+      .map((e) => e.id);
+    if (ids.length === 0) return;
+    setIsolatedIds(ids);
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [stateIsolate, elements, navigate, location.pathname, location.search]);
   useEffect(() => {
     if (!isolateParam || elements.length === 0) return;
     const ids = isolateParam.split(',').filter((id) => id.length > 0);
@@ -3055,6 +3134,10 @@ export function BIMPage() {
   const handleAskAiAboutElement = useCallback((element: BIMElementData) => {
     useFloatingChatStore.getState().seedPrompt(buildElementQuestion(element));
   }, []);
+
+  // Chat area selection over the model: the chat answers about the picked elements only.
+  const chatRegion = useBimChatRegion(activeModelId, elements);
+  const measurementSystem = usePreferencesStore((s) => s.measurementSystem);
 
   // Link a saved group to a BOQ position - looks up every member element
   // by id from the current `elements` list and opens AddToBOQModal with
@@ -3757,6 +3840,31 @@ export function BIMPage() {
               </option>
             </optgroup>
           </select>
+          {colorByMode === '4d_schedule' && projectId && (
+            <PlanActualControl
+              mode={planActualMode}
+              onModeChange={setPlanActualMode}
+              critical={planActualCritical}
+              onCriticalChange={setPlanActualCritical}
+              hasCpm={planActual.hasCpm}
+            />
+          )}
+          {colorByMode === '4d_schedule' && projectId && (
+            <button
+              type="button"
+              onClick={() => setLogicReviewOpen((o) => !o)}
+              aria-pressed={logicReviewOpen}
+              aria-keyshortcuts="R"
+              data-testid="bim-logic-review-toggle"
+              className={clsx(
+                'flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oe-blue motion-reduce:transition-none',
+                logicReviewOpen ? 'bg-oe-blue-subtle text-oe-blue-text' : 'text-content-secondary hover:bg-surface-secondary',
+              )}
+            >
+              <ScanSearch className="h-3.5 w-3.5" aria-hidden />
+              {t('schedule.logic_review.title', { defaultValue: 'Logic review' })}
+            </button>
+          )}
           {/* Render-quality segment: 4 presets for pixel ratio, lighting and
               transparency, persisted by useBIMViewerStore. */}
           <div
@@ -4162,10 +4270,12 @@ export function BIMPage() {
             projectId={projectId}
             modelName={activeModel?.name}
             modelMetadata={activeModel?.metadata ?? null}
+            glbUpAxis={bimGlbUpAxis(activeModel)}
             selectedElementIds={selectedElementIds}
             onElementSelect={handleElementSelect}
             onSelectionChange={handleViewerSelectionChange}
-            highlightedIds={highlightedBIMElementIds.length > 0 ? highlightedBIMElementIds : null}
+            highlightedIds={chatRegion.regionIds ?? (highlightedBIMElementIds.length > 0 ? highlightedBIMElementIds : null)}
+            regionSelect={chatRegion.regionSelect}
             elements={elements}
             isLoading={elementsQuery.isLoading}
             error={elementsQuery.error ? t('bim.error_load_elements', { defaultValue: 'Failed to load model elements. Check the server connection.' }) : null}
@@ -4178,6 +4288,10 @@ export function BIMPage() {
             progressByElementId={progressByElementId}
             progressDateByElementId={progressDateByElementId}
             isolatedIds={isolatedIds}
+            fourDTimeMs={logicFocusTime.timeMs}
+            fourDTimeSeq={logicFocusTime.seq}
+            planActualColors={colorByMode === '4d_schedule' ? planActual.colors : null}
+            onFourDTimeChange={setFourDNowMs}
             onIsolationChange={(ids) => {
               setIsolatedIds(ids);
               // Clearing isolation (e.g. viewer "Show all") also drops the
@@ -4209,6 +4323,27 @@ export function BIMPage() {
             smartViewEvalResult={smartViewEvalStates}
             className="h-full"
           />
+
+          {logicReviewOpen && projectId && colorByMode === '4d_schedule' && (
+            <div className={LOGIC_REVIEW_DOCK_CLASS}>
+              <LogicReviewPanel
+                className="pointer-events-auto"
+                projectId={projectId}
+                modelId={activeModelId}
+                onFocus={handleLogicFocus}
+                onClose={() => setLogicReviewOpen(false)}
+              />
+            </div>
+          )}
+
+          {colorByMode === '4d_schedule' && planActual.colors && (
+            <PlanActualLegend
+              className="pointer-events-none absolute start-3 bottom-32 z-10"
+              mode={planActualMode}
+              critical={planActualCritical}
+              activities={planActual.activities}
+            />
+          )}
 
           {projectId && (
             <IssueMarkersLayer
@@ -4459,6 +4594,26 @@ export function BIMPage() {
       )}
       <ConfirmDialog {...confirmProps} />
       {projectId && <ImportAsk projectId={projectId} />}
+      {activeModelId && (
+        <DocumentChatPanel
+          document={{
+            kind: 'bim',
+            id: activeModelId,
+            title: activeModel?.name || undefined,
+            selection: multiSelectedIds.length > 0 ? multiSelectedIds : selectedElementId ? [selectedElementId] : [],
+          }}
+          floating
+          defaultOpen={false}
+          getState={() =>
+            bimChatState({
+              elementsLoaded: elements.length,
+              selected: multiSelectedIds.length || (selectedElementId ? 1 : 0),
+              displayUnits: measurementSystem,
+            })
+          }
+          regionHost={storeRegionHost}
+        />
+      )}
     </div>
   );
 }

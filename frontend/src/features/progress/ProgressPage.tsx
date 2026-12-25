@@ -51,6 +51,7 @@ import {
   getProgressCumulative,
   getProgressSCurve,
   getQuantityVariance,
+  listRecordablePositions,
   type PositionQuantityVarianceItem,
   type SCurvePoint,
 } from './api';
@@ -59,6 +60,7 @@ import { getNumberLocale } from '@/stores/usePreferencesStore';
 import { boqPositionDeepLink } from '@/shared/lib/awardChainLinks';
 import { contractsTabHref } from '@/features/contracts/contractsTabs';
 import { RelatedRecordLink, RelatedRecordStrip } from '@/shared/ui/RelatedRecordLink';
+import { unitGlyph } from '@/shared/lib/unitLabels';
 
 interface ProjectLite {
   id: string;
@@ -357,7 +359,7 @@ function VarianceRow({ item }: { item: PositionQuantityVarianceItem }) {
       <td className="px-3 py-2 text-content-secondary">
         <span className="line-clamp-2">{item.description || '-'}</span>
       </td>
-      <td className="px-3 py-2 text-content-tertiary whitespace-nowrap">{item.unit || '-'}</td>
+      <td className="px-3 py-2 text-content-tertiary whitespace-nowrap">{item.unit ? unitGlyph(item.unit) : '-'}</td>
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtQty(item.design_quantity)}</td>
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtQty(item.earned_quantity)}</td>
       <td className="px-3 py-2">
@@ -415,6 +417,16 @@ export function ProgressPage() {
     queryKey: ['progress', 'quantity-variance', projectId],
     queryFn: () => getQuantityVariance(projectId),
     enabled: !!projectId,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  // Every BOQ position, not only measured ones: the first reading on a
+  // position is the one a payment claim needs.
+  const positionsQ = useQuery({
+    queryKey: ['progress', 'positions', projectId],
+    queryFn: () => listRecordablePositions(projectId),
+    enabled: !!projectId && recordOpen,
     retry: false,
     staleTime: 30_000,
   });
@@ -517,7 +529,7 @@ export function ProgressPage() {
           open={recordOpen}
           onClose={() => setRecordOpen(false)}
           projectId={projectId}
-          positions={variance?.positions ?? []}
+          positions={positionsQ.data ?? []}
         />
       )}
 

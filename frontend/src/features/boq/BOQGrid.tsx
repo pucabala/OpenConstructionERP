@@ -1,6 +1,8 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
 import { sectionModelLinkItem } from './grid/sectionLinkMenu';
+import { designModelLink } from './designProvenance';
+import { lineProvenance } from './lineProvenance';
 import { useState, useMemo, useCallback, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -55,10 +57,12 @@ import {
   Activity,
   Ruler,
   ShoppingCart,
-  Scale,
   Lock,
   LockOpen,
   FileText,
+  ShieldCheck,
+  FolderPlus,
+  Scaling,
 } from 'lucide-react';
 
 import {
@@ -80,6 +84,7 @@ import {
 import { getColumnDefs, getCustomColumnDefs } from './grid/columnDefs';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { applyColumnPrefs, boqColumnPref, isMovableColumn } from './grid/columnPrefs';
+import { effectiveQuantityFactor, hasActiveQuantityFactor, type FactorRow } from './grid/quantityFactor';
 import { auditRowTooltip } from './grid/auditMarkers';
 import type { FormulaVariable } from './grid/formula';
 import {
@@ -107,6 +112,9 @@ import {
 import { countComments } from './CommentDrawer';
 import { CostAllocationCellRenderer } from './grid/CostAllocationCell';
 import { DrawingRefCellRenderer } from './grid/DrawingRefCell';
+import { PositionImageCellRenderer } from './grid/PositionImageCell';
+import { groupImageDisplayPref } from './ExportImageOptions';
+import { groupImageMap } from './positionVisual';
 import {
   convertToBase,
   densityRowHeight,
@@ -127,6 +135,7 @@ import {
 import type { ResourceQuantityBasis, UnitsSystem } from './boqHelpers';
 import { CURRENCY_GROUPS } from '@/features/projects/CreateProjectPage';
 import { useToastStore } from '@/stores/useToastStore';
+import { hasTakeoffLink } from './updateFromTakeoff';
 import {
   getGaebLongText,
   positionRowHeight,
@@ -143,6 +152,9 @@ import { copyToClipboard, readClipboard } from '@/shared/lib/browser';
 import { parseDecimalInput, parsePastedNumber } from '@/shared/lib/parseDecimal';
 import { useHasPermission } from '@/shared/lib/permissionGates';
 import { isAltOrAltGraph } from './boqShortcuts';
+import { resolveDropParent } from './boqDrag';
+import type { ProductSpec } from '@/features/product-specs/api';
+import { BoqPositionSpecChip } from '@/features/product-specs/SpecExtras';
 
 /* ── Column width persistence ─────────────────────────────────────── */
 
@@ -350,37 +362,12 @@ interface VariantHeaderRow {
   total: number;
 }
 
-/**
- * Fixed height (px) of the injected inline AI copilot row. Compact by design:
- * enough for the header, a few message bubbles (the list scrolls internally),
- * the quick-prompt chips and the input, without dominating the grid.
- */
-const BOQ_COPILOT_ROW_HEIGHT = 380;
-
-/**
- * Synthetic full-width row that hosts the per-position AI copilot inline,
- * injected directly beneath its position while the copilot is open for it.
- * Rendered by ResourceFullWidthRenderer through ``ctx.renderInlineCopilot``.
- */
-interface CopilotRow {
-  _isCopilot: true;
-  _copilotPositionId: string;
-  id: string;
-  description: string;
-  ordinal: string;
-  unit: string;
-  quantity: number;
-  unit_rate: number;
-  total: number;
-}
-
 type GridRow =
   | (Position & Partial<SectionRow>)
   | (FooterRow & Record<string, unknown>)
   | (ResourceRow & Record<string, unknown>)
   | (AddResourceRow & Record<string, unknown>)
-  | (VariantHeaderRow & Record<string, unknown>)
-  | (CopilotRow & Record<string, unknown>);
+  | (VariantHeaderRow & Record<string, unknown>);
 
 export interface ManualResource {
   name: string;
@@ -480,7 +467,7 @@ export interface BOQGridProps {
   onOpenCostDbForPosition?: (positionId: string) => void;
   onOpenCatalogForPosition?: (positionId: string) => void;
   /**
-   * Open the per-position AI copilot dock for this position. Optional — when
+   * Open the AI chat about this position. Optional — when
    * omitted the context-menu item is hidden (graceful degrade).
    */
   onOpenAICopilot?: (positionId: string) => void;
@@ -495,6 +482,8 @@ export interface BOQGridProps {
    * Optional: when omitted the context-menu item is hidden.
    */
   onScaleSection?: (sectionId: string) => void;
+  /** Open the default quantity factor dialog of a section. */
+  onSetSectionFactor?: (sectionId: string) => void;
   /**
    * Open the position actuals panel: what the estimate said against what has
    * since been budgeted, committed, contracted, installed and issued from the
@@ -504,6 +493,8 @@ export interface BOQGridProps {
    * reads it off the loaded BOQ and passes the handler down.
    */
   onShowPositionActuals?: (positionId: string) => void;
+  /** Refreshes a position quantity from its linked takeoff measurement. */
+  onUpdateFromTakeoff?: (positionId: string) => void;
   /**
    * Open the requisitions and purchase order lines raised for a position
    * (issue #516). Optional and hidden when omitted, like the actuals handler.
@@ -543,18 +534,6 @@ export interface BOQGridProps {
    */
   variationTraces?: Record<string, VariationLineTraceBadge>;
   variationUntracedBadge?: VariationLineTraceBadge;
-  /**
-   * Position id the AI copilot is currently open on. When set (and the
-   * position is visible), a full-width copilot row is injected directly under
-   * that position. Null/undefined ⇒ no inline copilot row.
-   */
-  aiCopilotPositionId?: string | null;
-  /**
-   * Render the inline copilot for a given position id. Supplied by the host so
-   * the grid stays decoupled from the copilot component; called from the
-   * full-width row renderer. Optional — when omitted no copilot row renders.
-   */
-  renderInlineCopilot?: (positionId: string) => JSX.Element | null;
   /**
    * Re-pick the variant on an already-added resource row (v2.6.26+).
    * Reads ``available_variants`` cached on the resource entry and PATCHes
@@ -641,6 +620,8 @@ export interface BOQGridProps {
    * reads (collapse, price analysis, links, actuals) stays.
    */
   readOnly?: boolean;
+  /** Product specs per position id; the page fetches them once. Absent: no chip. */
+  specsByPosition?: Record<string, { id: string; code: string; status: ProductSpec['status'] }[]>;
   /**
    * Show the Material/Labor/Equipment % cost-driver split columns (tri-state
    * `columns` position). Toggled from the BOQ toolbar; off by default.
@@ -656,11 +637,17 @@ export interface BOQGridProps {
   onOpenCostAllocation?: (positionId: string) => void;
   /** Show the read-only drawing reference column. */
   showDrawingRefs?: boolean;
+  /** The bill's default quantity factor (`metadata.quantity_factor`). */
+  boqQuantityFactor?: string | null;
   /** Drawing references of the bill's positions, keyed by position id. */
   drawingRefs?: Map<string, import('./drawingRefsApi').PositionDrawingRefs>;
   onOpenDrawingRef?: (ref: import('./drawingRefsApi').DrawingRef) => void;
   onCompareDrawingRef?: (ref: import('./drawingRefsApi').DrawingRef) => void;
   onOpenDrawingRefs?: (positionId: string) => void;
+  /** Open "where this line comes from" for a line priced from a model. */
+  onOpenProvenance?: (positionId: string) => void;
+  /** A position's image was uploaded, replaced or removed; refetch the bill. */
+  onPositionImageChanged?: (position: Position) => void;
   /**
    * BOQ-scoped named variables ($GFA, $LABOR_RATE, …). Used by `calculated`
    * custom columns; safe to omit when no calculated columns are defined.
@@ -727,6 +714,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
   onDeletePosition,
   onAddPosition,
   readOnly = false,
+  specsByPosition,
   onSelectSuggestion: _onSelectSuggestion,
   onSaveToDatabase,
   onAddComment,
@@ -760,7 +748,9 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
   onOpenAICopilot,
   onPriceAnalysis,
   onScaleSection,
+  onSetSectionFactor,
   onShowPositionActuals,
+  onUpdateFromTakeoff,
   onShowProcurementTrace,
   onShowMeasurement,
   classificationStandard,
@@ -770,8 +760,6 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
   onTraceLine,
   variationTraces,
   variationUntracedBadge,
-  aiCopilotPositionId,
-  renderInlineCopilot,
   onRepickResourceVariant,
   onAddManualResource,
   onLookupResourceByCode,
@@ -803,10 +791,13 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
   costAllocations,
   onOpenCostAllocation,
   showDrawingRefs,
+  boqQuantityFactor = null,
   drawingRefs,
   onOpenDrawingRef,
   onCompareDrawingRef,
   onOpenDrawingRefs,
+  onOpenProvenance,
+  onPositionImageChanged,
   boqVariables,
   bimModelId,
   onHighlightBIMElements,
@@ -868,6 +859,26 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
   useEffect(() => {
     gridApiRef.current?.refreshCells({ columns: ['ordinal'], force: true });
   }, [variationTraces, variationUntracedBadge]);
+
+  // Product-spec chip on the description cell, only while that module is on.
+  const renderSpecChip = useMemo(() => {
+    if (!projectId || !specsByPosition) return undefined;
+    return (row: Record<string, unknown>) => (
+      <BoqPositionSpecChip
+        projectId={projectId}
+        position={{
+          id: String(row.id ?? ''),
+          description: String(row.description ?? ''),
+          unit: String(row.unit ?? ''),
+          unit_rate: (row.unit_rate as string | number | null | undefined) ?? null,
+        }}
+        specs={specsByPosition[String(row.id ?? '')]}
+      />
+    );
+  }, [projectId, specsByPosition]);
+  useEffect(() => {
+    gridApiRef.current?.refreshCells({ columns: ['description'], force: true });
+  }, [renderSpecChip]);
 
   // Track all setTimeout(..., 0) handles scheduled to refresh AG Grid cells
   // after a state change (toggle resources, open variant picker, position
@@ -1334,7 +1345,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       const cell = api?.getFocusedCell();
       if (!api || !cell) return false;
       const d = api.getDisplayedRowAtIndex(cell.rowIndex)?.data as Record<string, unknown> | undefined;
-      if (!d || typeof d.id !== 'string' || d._isFooter || d._isResource || d._isAddResource || d._isVariantHeader || d._isCopilot) {
+      if (!d || typeof d.id !== 'string' || d._isFooter || d._isResource || d._isAddResource || d._isVariantHeader) {
         return false;
       }
       openTextEditor(d.id, 'long');
@@ -1486,6 +1497,9 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
     [positions, boqQuantityLinks],
   );
 
+  const showGroupImages = groupImageDisplayPref.use();
+  const groupImages = useMemo(() => groupImageMap(positions), [positions]);
+
   const gridContext = useMemo(
     () => ({
       currencySymbol,
@@ -1510,6 +1524,9 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       onOpenDrawingRef,
       onCompareDrawingRef,
       onOpenDrawingRefs,
+      onPositionImageChanged,
+      groupImages,
+      showGroupImages,
       locale,
       fmt,
       t,
@@ -1518,6 +1535,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       onToggleSection,
       onAddPosition,
       onAddSubSection,
+      onSetSectionFactor,
       expandedPositions,
       onToggleResources: toggleResources,
       onRemoveResource: onRemoveResource ?? (() => {}),
@@ -1547,7 +1565,6 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       },
       onDuplicatePosition: onDuplicatePosition ?? (() => {}),
       onShowContextMenu: showContextMenu,
-      renderInlineCopilot,
       anomalyMap,
       onApplyAnomalySuggestion,
       bimModelId,
@@ -1603,17 +1620,18 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       readOnly,
       projectId: projectId ?? null,
       unitsSystem,
+      renderSpecChip,
     }) as FullGridContext,
-    [descDensity, openTextEditor, expandedSectionTexts, toggleSectionText, currencySymbol, currencyCode, fxRates, onUpsertProjectFxRate, displayCurrency, onOpenFxRateSettings, locale, fmt, t, collapsedSections, onToggleSection, onAddPosition, onAddSubSection,
+    [descDensity, openTextEditor, expandedSectionTexts, toggleSectionText, currencySymbol, currencyCode, fxRates, onUpsertProjectFxRate, displayCurrency, onOpenFxRateSettings, locale, fmt, t, collapsedSections, onToggleSection, onAddPosition, onAddSubSection, onSetSectionFactor,
      expandedPositions, toggleResources, onRemoveResource, onUpdateResource, onUpdateResourceFields, onSetResourceBasis,
      onSaveResourceToCatalog, onSaveVariantHeaderToCatalog, onOpenCostDbForPosition, onOpenCatalogForPosition, onRepickResourceVariant,
      openVariantPickerSignal, openVariantPickerFor, clearOpenVariantPicker, openPositionVariantPicker, onUpdateVariantHeader,
      onDeletePosition, onSaveToDatabase, onAddComment,
      onDuplicatePosition, showContextMenu, anomalyMap, onApplyAnomalySuggestion, bimModelId,
      onUpdatePosition, onHighlightBIMElements, onLinkFromModel, onDeleteSection, onReorderSections, onFormulaApplied,
-     positions, boqVariablesMap, customColumns, showResourceSplit, showResourceSplitPill, showCostAllocation, costAllocations, onOpenCostAllocation, drawingRefs, onOpenDrawingRef, onCompareDrawingRef, onOpenDrawingRefs, renderInlineCopilot, displayQuantity,
+     positions, boqVariablesMap, customColumns, showResourceSplit, showResourceSplitPill, showCostAllocation, costAllocations, onOpenCostAllocation, drawingRefs, onOpenDrawingRef, onCompareDrawingRef, onOpenDrawingRefs, onPositionImageChanged, groupImages, showGroupImages, displayQuantity,
      sectionTotalBasis, variationTraces, variationUntracedBadge, readOnly, canDelete, addToast, projectId, unitsSystem,
-     gridBoqId, quantityLinksByPosition, quantityLinkWarnings],
+     gridBoqId, quantityLinksByPosition, quantityLinkWarnings, renderSpecChip],
   );
 
   /* ── Column defs (standard + custom) ─────────────────────────────── */
@@ -1637,8 +1655,17 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
   // nothing to rebuild, and a stable empty list keeps the memo quiet.
   const customColumnPositions = customColumns && customColumns.length > 0 ? positions : NO_POSITIONS;
   const columnPrefs = boqColumnPref.use();
+  const quantityFactorIndex = useMemo(() => {
+    const byId = new Map(positions.map((p) => [p.id, p as FactorRow]));
+    return {
+      show: hasActiveQuantityFactor(positions as FactorRow[], boqQuantityFactor),
+      of: (row: Record<string, unknown>) =>
+        typeof row.id === 'string' ? effectiveQuantityFactor(row as unknown as FactorRow, byId, boqQuantityFactor) : null,
+    };
+  }, [positions, boqQuantityFactor]);
+
   const columnDefs = useMemo(() => {
-    const defs = getColumnDefs({ currencySymbol, currencyCode, locale, fmt, t: tRef.current, displayCurrency: displayCurrency ?? null, showResourceSplit, showCostAllocation, showDrawingRefs, displayQuantity, maxOrdinalChars, normBase: normBase ?? null });
+    const defs = getColumnDefs({ currencySymbol, currencyCode, locale, fmt, t: tRef.current, displayCurrency: displayCurrency ?? null, showResourceSplit, showCostAllocation, showDrawingRefs, showQuantityFactor: quantityFactorIndex.show, quantityFactorOf: quantityFactorIndex.of, displayQuantity, maxOrdinalChars, normBase: normBase ?? null });
     // Override ordinal column with custom renderer
     const ordinalCol = defs.find((c) => c.field === 'ordinal');
     if (ordinalCol) {
@@ -1679,7 +1706,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
     // A locked bill: no column opens an editor and no row drags.
     if (readOnly) return placed.map((c) => ({ ...c, editable: false, rowDrag: false }));
     return placed;
-  }, [columnPrefs, currencySymbol, currencyCode, locale, fmt, i18n.language, customColumns, customColumnPositions, boqVariablesMap, displayCurrency, showResourceSplit, showCostAllocation, showDrawingRefs, displayQuantity, maxOrdinalChars, readOnly, normBase]);
+  }, [columnPrefs, currencySymbol, currencyCode, locale, fmt, i18n.language, customColumns, customColumnPositions, boqVariablesMap, displayCurrency, showResourceSplit, showCostAllocation, showDrawingRefs, quantityFactorIndex, displayQuantity, maxOrdinalChars, readOnly, normBase]);
 
   /* ── Calculated-column refresh on positions change ──────────────────
    * AG Grid re-runs `valueGetter` on every refresh; for cross-position
@@ -2192,22 +2219,6 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
         for (const child of kids) emit(child, depth + 1);
       } else {
         insertResourceRows(rows, pos, depth);
-        // Inject the inline AI copilot directly beneath this position when it
-        // is the one the copilot is open on. Placed after the position's own
-        // resource rows so it reads as a panel belonging to the position above.
-        if (aiCopilotPositionId === pos.id) {
-          rows.push({
-            _isCopilot: true,
-            _copilotPositionId: pos.id,
-            id: `${pos.id}__copilot`,
-            description: '',
-            ordinal: '',
-            unit: '',
-            quantity: 0,
-            unit_rate: 0,
-            total: 0,
-          } as GridRow);
-        }
         for (const child of sortSiblings(childrenOf.get(pos.id) ?? [])) emit(child, depth + 1);
       }
     };
@@ -2225,7 +2236,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       }
     }
     return rows;
-  }, [positions, collapsedSections, insertResourceRows, currencyCode, fxRates, aiCopilotPositionId]);
+  }, [positions, collapsedSections, insertResourceRows, currencyCode, fxRates]);
 
   /* ── Bug #220: redraw section banners when subtotals change ───────────
    * Mirror of the displayCurrency effect above, but keyed on the actual
@@ -2376,7 +2387,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
   const isFullWidthRow = useCallback(
     (params: IsFullWidthRowParams) => {
       const d = params.rowNode.data;
-      return !!d?._isSection || !!d?._isResource || !!d?._isAddResource || !!d?._isVariantHeader || !!d?._isCopilot;
+      return !!d?._isSection || !!d?._isResource || !!d?._isAddResource || !!d?._isVariantHeader;
     },
     [],
   );
@@ -2401,7 +2412,6 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
     if (params.data?._isResource) return 28;
     if (params.data?._isAddResource) return 30;
     if (params.data?._isVariantHeader) return 36;
-    if (params.data?._isCopilot) return BOQ_COPILOT_ROW_HEIGHT;
     const compact = tightRowsRef.current;
     if (params.data?._isFooter) return densityRowHeight(32, compact);
     // Position rows grow with the Langtext mode (and when unfolded by their
@@ -2627,7 +2637,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       // Skip footer rows entirely
       if (movedData._isFooter || overData._isFooter) return;
       // Resource and helper rows are not positions; they move with their parent.
-      if (movedData._isResource || movedData._isAddResource || movedData._isVariantHeader || movedData._isCopilot) return;
+      if (movedData._isResource || movedData._isAddResource || movedData._isVariantHeader) return;
 
       // Section-to-section reorder
       // A section may be dropped on any row of the bill; the editor resolves the
@@ -2643,21 +2653,22 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
         if (!api) return;
 
         // Determine the new parent section (closest section above the drop target)
-        let newParentId: string | null = null;
+        let sectionAbove: string | null = null;
         const overIndex = event.overNode?.rowIndex ?? 0;
         api.forEachNode((node) => {
           if (node.data?._isSection && (node.rowIndex ?? 0) <= overIndex) {
-            newParentId = node.data.id;
+            sectionAbove = node.data.id;
           }
         });
+        const newParentId = resolveDropParent(overData, sectionAbove);
 
-        // If parent changed, update position's parent_id first
-        if (newParentId && movedData.parent_id !== newParentId && onUpdatePosition) {
-          onUpdatePosition(movedData.id, { parent_id: newParentId }, { parent_id: movedData.parent_id });
+        // Parent changed (incl. back to root = null): update parent_id first
+        if ((movedData.parent_id ?? null) !== newParentId && onUpdatePosition) {
+          onUpdatePosition(movedData.id, { parent_id: newParentId }, { parent_id: movedData.parent_id ?? null });
         }
 
         // Collect the current row order from the grid: real positions only, never the
-        // synthetic resource, add-resource, variant or copilot rows rendered under them.
+        // synthetic resource, add-resource or variant rows rendered under them.
         const reorderedIds: string[] = [];
         api.forEachNode((node) => {
           const d = node.data;
@@ -2669,7 +2680,6 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
             !d._isResource &&
             !d._isAddResource &&
             !d._isVariantHeader &&
-            !d._isCopilot &&
             !d._isLangtext
           ) {
             reorderedIds.push(node.data.id);
@@ -2758,6 +2768,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       descriptionCellRenderer: DescriptionCellRenderer,
       costAllocationCellRenderer: CostAllocationCellRenderer,
       drawingRefCellRenderer: DrawingRefCellRenderer,
+      positionImageCellRenderer: PositionImageCellRenderer,
     }),
     [],
   );
@@ -3381,6 +3392,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
       >
         <AgGridReact
           ref={gridRef}
+          suppressColumnVirtualisation
           rowData={rowData as Record<string, unknown>[]}
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}
@@ -3557,6 +3569,12 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
                 )}
                 {/* How this rate is built up, plus the German EFB 221/222/223
                     view a public client asks for with the tender. */}
+                {!readOnly && onUpdateFromTakeoff && hasTakeoffLink(meta) && (
+                  <CtxItem icon={<RefreshCw size={14}/>}
+                    label={t('takeoff_drift.update_from_takeoff', { defaultValue: 'Update from takeoff' })}
+                    onClick={() => { onUpdateFromTakeoff(d.id as string); closeContextMenu(); }}
+                  />
+                )}
                 {onPriceAnalysis && (
                   <CtxItem icon={<Calculator size={14}/>}
                     label={t('boq.price_analysis', { defaultValue: 'Price analysis' })}
@@ -3737,6 +3755,26 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
                     onClick={() => { navigate(`/costs?highlight=${costItemId}`); closeContextMenu(); }}
                   />
                 )}
+                {onOpenProvenance && lineProvenance(d as { metadata?: Record<string, unknown> | null }) && (
+                  <CtxItem icon={<ShieldCheck size={14}/>}
+                    label={t('boq.provenance.open', { defaultValue: 'Where this line comes from' })}
+                    onClick={() => { onOpenProvenance(d.id as string); closeContextMenu(); }}
+                  />
+                )}
+                {(() => {
+                  const link = designModelLink(d as { metadata?: Record<string, unknown> | null; cad_model_id?: string | null });
+                  if (!link) return null;
+                  return (
+                    <CtxItem icon={<Cuboid size={14}/>}
+                      label={t('boq.show_in_design_model', { defaultValue: 'Show in design model ({{count}})', count: link.elementIds.length })}
+                      onClick={() => {
+                        // Element keys go in router state: a type can hold thousands of them.
+                        navigate(`/bim/${encodeURIComponent(link.modelId)}`, { state: { isolate: link.elementIds } });
+                        closeContextMenu();
+                      }}
+                    />
+                  );
+                })()}
                 {(() => {
                   const cadIds = d.cad_element_ids as string[] | undefined;
                   const bimIds = Array.isArray(cadIds) ? cadIds.filter((x) => typeof x === 'string' && x.length > 0) : [];
@@ -3864,7 +3902,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
                   onClick={() => { onAddPosition(d.id as string); closeContextMenu(); }}
                 />
                 {onAddSubSection && (
-                  <CtxItem icon={<Plus size={14}/>}
+                  <CtxItem icon={<FolderPlus size={14}/>}
                     label={t('boq.add_sub_section', { defaultValue: 'Add Sub-section' })}
                     disabled={sectionCapped}
                     title={sectionCapped ? depthCapTooltip : undefined}
@@ -3877,8 +3915,14 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
                     onClick={() => { onReuseCode(d.id as string); closeContextMenu(); }}
                   />
                 )}
+                {onSetSectionFactor && (
+                  <CtxItem icon={<Scaling size={14}/>}
+                    label={t('boq.qty_factor_section_default', { defaultValue: 'Default quantity factor for the section' })}
+                    onClick={() => { onSetSectionFactor(d.id as string); closeContextMenu(); }}
+                  />
+                )}
                 {onScaleSection && (
-                  <CtxItem icon={<Scale size={14}/>}
+                  <CtxItem icon={<Scaling size={14}/>}
                     label={t('boq.scaling.scale_section', { defaultValue: 'Scale hours or cost…' })}
                     onClick={() => { onScaleSection(d.id as string); closeContextMenu(); }}
                   />
@@ -4188,7 +4232,7 @@ const BOQGrid = forwardRef<BOQGridHandle, BOQGridProps>(function BOQGrid({
         if (row) {
           gridApiRef.current?.forEachNodeAfterFilterAndSort((n) => {
             const d = n.data as Record<string, unknown> | undefined;
-            if (d && typeof d.id === 'string' && !d._isFooter && !d._isResource && !d._isAddResource && !d._isVariantHeader && !d._isCopilot) {
+            if (d && typeof d.id === 'string' && !d._isFooter && !d._isResource && !d._isAddResource && !d._isVariantHeader) {
               order.push(d.id);
             }
           });

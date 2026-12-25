@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Boxes, FolderOpen, GitCompare } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, PageHeader, Skeleton } from '@/shared/ui';
 import { BIMViewer, type BIMElementData } from '@/shared/ui/BIMViewer';
+import { useModelChat } from '@/features/bim/bimChatRegion';
 import { useModelViewerData } from '@/features/bim/useModelViewerData';
 import { getErrorMessage } from '@/shared/lib/api';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
@@ -32,6 +33,7 @@ import { useIsoFrame } from './frameView';
 import { useRevisionCompare } from './useRevisionCompare';
 import GenerationPanel from './GenerationPanel';
 import ModelPanel from './ModelPanel';
+import RevisionThumb from './RevisionThumb';
 import { useProjectFromUrl } from './useProjectFromUrl';
 import { fmtQuantity, getIntlLocale } from '@/shared/lib/formatters';
 
@@ -79,6 +81,7 @@ function Revisions({ projectId }: { projectId: string }) {
   const latestWithModel = revisions.filter(hasModel).sort((a, b) => b.number - a.number)[0] ?? null;
 
   const viewer = useModelViewerData(projectId, modelId);
+  const modelChat = useModelChat(modelId, shown ? `#${shown.number}` : undefined, viewer.elements, selected ? 1 : 0);
   const { cmp, failed } = useRevisionCompare(comparing ? base : null, comparing ? head : null);
   const overlay = useMemo(() => (cmp ? overlayFor(cmp, side) : null), [cmp, side]);
 
@@ -122,6 +125,7 @@ function Revisions({ projectId }: { projectId: string }) {
                       onChange={() => { setPicked((p) => toggleCompare(p, r)); setSelected(null); }}
                       className="mt-1"
                     />
+                    <RevisionThumb revision={r} />
                     <button type="button" className="min-w-0 flex-1 text-start" disabled={!hasModel(r)} onClick={() => open(r)}>
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{tr(t, 'design.revisions.number', { number: r.number })}</span>
@@ -194,6 +198,7 @@ function Revisions({ projectId }: { projectId: string }) {
                   isLoading={viewer.isLoadingElements}
                   glbUpAxis={upAxis(shown)}
                   diffChangeByStableId={overlay}
+                  {...modelChat}
                   onSceneReady={iso.onSceneReady}
                   onGeometryLoaded={iso.onGeometryLoaded}
                   onSelectionChange={(_ids, els) => setSelected(els[0] ?? null)}

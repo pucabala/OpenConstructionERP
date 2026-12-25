@@ -12,13 +12,14 @@ import {
   ChevronDown,
   ChevronRight,
   FileSpreadsheet,
-  Download,
+  Upload,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useToastStore } from '@/stores/useToastStore';
 import { activeLanguageTag, extractErrorMessageFromBody } from '@/shared/lib/api';
 import { fmtFixed } from '@/shared/lib/formatters';
 import { importIssueText, type ImportIssue } from './importIssueText';
+import { importWarningLines, type QuantityWarning } from './importWarnings';
 import { alreadyImported, importFailureFromBody, importFailureText } from './importFailureText';
 import { chooseColumn, columnMappingField, type ColumnMapping } from './columnMappingOverride';
 import {
@@ -102,6 +103,8 @@ interface ImportPreviewDialogProps {
   initialFile?: File | null;
   /** Open the bill structuring tool on the freshly imported bill. */
   onStructure?: () => void;
+  /** The bill the rows go into, named in the confirmation. */
+  boqName?: string;
 }
 
 type Step = 'upload' | 'preview' | 'confirm';
@@ -138,7 +141,7 @@ function fmtNumber(v: number | string | null | undefined): string {
 
 /* ── Component ──────────────────────────────────────────────────────── */
 
-export function ImportPreviewDialog({ open, onClose, boqId, onImported, onFidelityReport, initialFile, onStructure }: ImportPreviewDialogProps) {
+export function ImportPreviewDialog({ open, onClose, boqId, onImported, onFidelityReport, initialFile, onStructure, boqName }: ImportPreviewDialogProps) {
   const [fidelityExpanded, setFidelityExpanded] = useState(false);
   const { t } = useTranslation();
   const addToast = useToastStore((s) => s.addToast);
@@ -373,6 +376,7 @@ export function ImportPreviewDialog({ open, onClose, boqId, onImported, onFideli
         source_format?: string;
         currency?: string;
         warnings?: ImportIssue[];
+        quantity_warnings?: QuantityWarning[];
         fidelity?: FidelityReport | null;
       };
       const fidelityId = result.fidelity?.id ?? null;
@@ -385,14 +389,14 @@ export function ImportPreviewDialog({ open, onClose, boqId, onImported, onFideli
           : undefined;
 
       const imported = result.imported ?? ((result.created ?? 0) + (result.updated ?? 0));
-      const unmapped = (result.warnings ?? []).filter((w) => w.code === 'column_mapping_not_applied');
+      const warningLines = importWarningLines(result, t, fmtNumber);
       addToast({
-        type: imported > 0 && unmapped.length === 0 ? 'success' : 'warning',
+        type: imported > 0 && warningLines.length === 0 ? 'success' : 'warning',
         title: t('boq.import_preview.import_success', {
           defaultValue: 'Imported {{count}} positions',
           count: imported,
         }),
-        message: unmapped.length > 0 ? unmapped.map((w) => importIssueText(w, t, fmtNumber)).join('\n') : undefined,
+        message: warningLines.length > 0 ? warningLines.join('\n') : undefined,
         action:
           fidelityAction ??
           (imported > 0 && onStructure
@@ -528,7 +532,7 @@ export function ImportPreviewDialog({ open, onClose, boqId, onImported, onFideli
                     : 'border-border-light hover:border-oe-blue hover:bg-oe-blue/5'
                 }`}
               >
-                <Download size={24} className="text-content-tertiary" />
+                <Upload size={24} className="text-content-tertiary" />
                 <span className="text-sm font-medium">
                   {t('boq.import_preview.drop_zone', { defaultValue: 'Drop file here or click to browse' })}
                 </span>
@@ -851,14 +855,14 @@ export function ImportPreviewDialog({ open, onClose, boqId, onImported, onFideli
           {step === 'confirm' && preview && (
             <div className="space-y-4">
               <p className="text-sm text-content-primary">
-                {t('boq.import_preview.confirm_summary', {
-                  defaultValue:
-                    'Import {{positions}} positions ({{sections}} sections) in {{currency}} from {{format}}?',
-                  positions: preview.total_positions,
+                {t('boq.import_preview.confirm_positions', {
+                  defaultValue: 'Import {{positions}} positions in {{sections}} sections from {{format}} into "{{boq}}"?',
+                  positions: Math.max(0, preview.total_positions - preview.total_sections),
                   sections: preview.total_sections,
-                  currency: preview.currency || '-',
                   format: preview.source_format || fileFormat,
+                  boq: boqName || t('boq.import_preview.this_boq', { defaultValue: 'this bill' }),
                 })}
+                {preview.currency ? ` ${t('boq.import_preview.confirm_currency', { defaultValue: 'Currency: {{currency}}.', currency: preview.currency })}` : ''}
               </p>
 
               {preview.warnings.length > 0 && (

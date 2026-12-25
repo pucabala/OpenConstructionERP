@@ -1,6 +1,9 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
 import { parseApplyQuantity } from './applyQuantity';
+import { BillRowPicker } from '@/features/boq/BillRowPicker';
+import { anchorOptions, rememberSection, rememberedSection, sectionOptions } from '@/features/boq/sectionChoice';
+import { boqApi } from '@/features/boq/api';
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -17,19 +20,16 @@ import {
   Loader2,
   Check,
   GripVertical,
-  Share2,
+  Download,
   Tag,
-  Hammer,
-  HardHat,
-  Wrench,
   Layers as LayersIcon,
-  Briefcase,
   Boxes,
   ChevronDown,
   ChevronUp,
   Info,
   Play,
 } from 'lucide-react';
+import { RESOURCE_ICON } from '@/shared/ui/icons/conceptIcons';
 import clsx from 'clsx';
 import { Button, Badge, Card, Input, Breadcrumb, ConfirmDialog, DismissibleInfo } from '@/shared/ui';
 import { DataPathsButton } from '@/shared/ui/DataPaths/DataPathsButton';
@@ -379,7 +379,7 @@ export function AssemblyEditorPage() {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold text-content-primary truncate">
+            <h1 className="text-2xl font-semibold text-content-primary [overflow-wrap:anywhere]" title={assembly.name}>
               {assembly.name}
             </h1>
             <Badge variant="blue" size="md">
@@ -422,7 +422,7 @@ export function AssemblyEditorPage() {
           <Button
             variant="secondary"
             size="sm"
-            icon={<Share2 size={16} />}
+            icon={<Download size={16} />}
             onClick={handleExportJson}
           >
             {t('assemblies.export_json', { defaultValue: 'Export JSON' })}
@@ -535,12 +535,12 @@ export function AssemblyEditorPage() {
                 >
                   {(
                     [
-                      { rt: 'material', icon: LayersIcon, color: 'text-semantic-success' },
-                      { rt: 'labor', icon: HardHat, color: 'text-blue-700' },
-                      { rt: 'equipment', icon: Wrench, color: 'text-semantic-warning' },
-                      { rt: 'operator', icon: Hammer, color: 'text-orange-700' },
-                      { rt: 'subcontractor', icon: Briefcase, color: 'text-violet-700' },
-                      { rt: 'overhead', icon: Plus, color: 'text-content-secondary' },
+                      { rt: 'material', icon: RESOURCE_ICON.material!, color: 'text-content-tertiary' },
+                      { rt: 'labor', icon: RESOURCE_ICON.labor!, color: 'text-content-tertiary' },
+                      { rt: 'equipment', icon: RESOURCE_ICON.equipment!, color: 'text-content-tertiary' },
+                      { rt: 'operator', icon: RESOURCE_ICON.operator!, color: 'text-content-tertiary' },
+                      { rt: 'subcontractor', icon: RESOURCE_ICON.subcontractor!, color: 'text-content-tertiary' },
+                      { rt: 'overhead', icon: RESOURCE_ICON.overhead!, color: 'text-content-tertiary' },
                     ] as const
                   ).map(({ rt, icon: Icon, color }) => (
                     <button
@@ -1622,7 +1622,7 @@ function EditableCell({
 
 /* -- Apply to BOQ Modal --------------------------------------------------- */
 
-function ApplyToBOQModal({
+export function ApplyToBOQModal({
   assemblyId,
   assemblyName,
   regionalFactors,
@@ -1643,6 +1643,8 @@ function ApplyToBOQModal({
   // the user is actually looking at, not an empty selector.
   const [projectId, setProjectId] = useState(activeProjectId ?? '');
   const [boqId, setBoqId] = useState('');
+  const [sectionId, setSectionId] = useState('');
+  const [afterId, setAfterId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [region, setRegion] = useState('');
   // Issue #365 — values for the assembly's `input` parameters. Seeded from
@@ -1668,6 +1670,20 @@ function ApplyToBOQModal({
     retry: false,
   });
 
+  // Sections of the chosen BOQ; the last one used for it is preselected.
+  const { data: boqDetail } = useQuery({
+    queryKey: ['boq', boqId, 'apply-sections'],
+    queryFn: () => boqApi.get(boqId),
+    enabled: !!boqId,
+    retry: false,
+  });
+  const sections = useMemo(() => sectionOptions(boqDetail?.positions ?? []), [boqDetail]);
+  useEffect(() => {
+    setSectionId(rememberedSection(boqId, boqDetail?.positions ?? []));
+    setAfterId('');
+  }, [boqId, boqDetail]);
+  const anchors = useMemo(() => anchorOptions(boqDetail?.positions ?? [], sectionId), [boqDetail, sectionId]);
+
   const applyMutation = useMutation({
     mutationFn: () => {
       const parameterValues =
@@ -1683,9 +1699,18 @@ function ApplyToBOQModal({
               }),
             )
           : undefined;
-      return assembliesApi.applyToBoq(assemblyId, boqId, parseApplyQuantity(quantity) ?? 1, parameterValues);
+      return assembliesApi.applyToBoq(
+        assemblyId,
+        boqId,
+        parseApplyQuantity(quantity) ?? 1,
+        parameterValues,
+        sectionId || undefined,
+        afterId || undefined,
+        region || undefined,
+      );
     },
     onSuccess: () => {
+      rememberSection(boqId, sectionId);
       queryClient.invalidateQueries({ queryKey: ['boq'] });
       queryClient.invalidateQueries({ queryKey: ['boqs'] });
       addToast({ type: 'success', title: t('toasts.assembly_applied', { defaultValue: 'Assembly applied to BOQ' }) });
@@ -1787,6 +1812,49 @@ function ApplyToBOQModal({
                 </p>
               )}
             </div>
+
+            {/* Section selector */}
+            {boqId && sections.length > 0 && (
+              <div>
+                <span className="oe-label">
+                  {t('assemblies.apply_section', { defaultValue: 'Section' })}
+                </span>
+                <BillRowPicker
+                  options={sections}
+                  value={sectionId}
+                  onChange={(id) => {
+                    setSectionId(id);
+                    setAfterId('');
+                  }}
+                  noneLabel={t('assemblies.apply_section_end', { defaultValue: 'End of the BOQ (no section)' })}
+                  ariaLabel={t('assemblies.apply_section', { defaultValue: 'Section' })}
+                  testId="assembly-apply-section"
+                  inputClassName="oe-input w-full"
+                />
+              </div>
+            )}
+
+            {/* Place after a line of that section */}
+            {boqId && anchors.length > 0 && (
+              <div>
+                <span className="oe-label">
+                  {t('assemblies.apply_after', { defaultValue: 'Place after' })}
+                </span>
+                <BillRowPicker
+                  options={anchors}
+                  value={afterId}
+                  onChange={setAfterId}
+                  noneLabel={
+                    sectionId
+                      ? t('assemblies.apply_after_end', { defaultValue: 'End of the section' })
+                      : t('assemblies.apply_section_end', { defaultValue: 'End of the BOQ (no section)' })
+                  }
+                  ariaLabel={t('assemblies.apply_after', { defaultValue: 'Place after' })}
+                  testId="assembly-apply-after"
+                  inputClassName="oe-input w-full"
+                />
+              </div>
+            )}
 
             {/* Regional factor selector */}
             {hasRegionalFactors && (

@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} mängdavtagningsförslag väntar fortfarande på granskning och prissätts inte här",
       "suggestion": "Gå igenom granskningskön så att de bekräftade mängderna stämmer med ritningen"
+    },
+    "unsure_accepted": {
+      "fail": "{count} AI-mängder godkändes trots att de markerats som osäkra",
+      "suggestion": "Kontrollera varje mängd mot ritningen innan prissättning"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "Mängdförteckningen hittades inte",
     "session_not_found": "Sessionen hittades inte",
     "document_not_found": "Dokumentet hittades inte",
+    "carbon_activity_not_found": "Aktiviteten hittades inte",
+    "invalid_user": "Ogiltig användare",
+    "interface_not_found_in_project": "Gränssnittet hittades inte i det här projektet",
+    "interface_action_not_found": "Gränssnittsåtgärden hittades inte i det här projektet",
+    "interface_reference_exists": "Ett gränssnitt med referensen {reference} finns redan i det här projektet",
+    "takeoff_invalid_project_id": "Ogiltigt project_id (måste vara ett UUID)",
+    "takeoff_invalid_job_id": "Ogiltigt job_id (måste vara ett UUID)",
+    "takeoff_too_many_uploads": "För många uppladdningar. Vänta en stund och försök igen.",
+    "takeoff_invalid_batch_id": "Ogiltigt batch-id",
+    "ocr_too_many_requests": "För många OCR-förfrågningar, försök igen om en minut",
+    "takeoff_pick_two_revisions": "Välj två olika revisioner",
+    "takeoff_drawing_unanalysable": "Ritningen kunde inte analyseras",
+    "takeoff_analyse_first": "Analysera dokumentet först",
+    "takeoff_section_not_found": "Avsnittet hittades inte i den här mängdförteckningen",
+    "dwg_drawing_not_retryable": "Bearbetningen av den här ritningen kan inte göras om i dess nuvarande tillstånd",
+    "dwg_stored_file_missing": "Den lagrade filen finns inte längre - ladda upp ritningen igen",
+    "takeoff_pdf_missing_reupload": "Den sparade PDF-filen för det här dokumentet finns inte längre på disken. Ladda upp den igen för att söka.",
+    "takeoff_page_unreadable": "Sidan kunde inte läsas. PDF-filen kan vara skadad eller lösenordsskyddad.",
+    "takeoff_document_not_found": "Takeoff-dokumentet hittades inte",
+    "takeoff_pdf_unreadable": "Den här PDF-filen kunde inte läsas. Den kan vara skadad eller lösenordsskyddad.",
+    "takeoff_schedule_file_type": "Schemat måste vara en .xlsx- eller .csv-fil",
+    "takeoff_schedule_too_large": "Schemafilen är för stor",
+    "tender_package_closed": "Paketet är '{status}' och tar inte emot nya anbud",
+    "boq_variants_min_two": "Ange minst två av låg, medel och hög.",
+    "boq_variants_same_project": "Alla varianter måste tillhöra samma projekt.",
     "documents_batch_delete_referenced": "Andra poster hänvisar fortfarande till dokument i denna omgång. Granska vilka kopplingar borttagningen bryter och bekräfta med acknowledge_references.",
     "invitation_not_found": "Inbjudan hittades inte",
     "agreement_not_found": "Avtalet hittades inte",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "Mängdförteckningen har inga poster: inget att budgetera.",
     "boq_fix_unit_rate_required": "En icke-negativ parameter 'unit_rate' krävs",
     "levy_code_taken": "En avgift med den här koden finns redan i katalogen.",
-    "role_required": "Den här åtgärden kräver rollen {role} eller högre"
+    "role_required": "Den här åtgärden kräver rollen {role} eller högre",
+    "file_type_not_allowed": "Filtypen är inte tillåten.",
+    "unknown_role": "Okänd roll {role}.",
+    "menu_not_found": "Företaget har ingen meny ännu.",
+    "menu_file_too_large": "Filen är för stor för att vara en meny.",
+    "eot_decision_by_action": "Beviljade dagar och beslutet om ett anspråk på tidsförlängning registreras genom att bevilja eller avslå det, inte genom att redigera anspråket."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "Rad {line} är markerad som avgående arbete men saknar koppling till en värdefördelningsrad, så det finns ingen kontrakterad post att ta bort",
       "modified_needs_contract_line": "Rad {line} är markerad som ändrat arbete men saknar koppling till en värdefördelningsrad, så det finns ingen kontrakterad post att ändra",
       "suggestion": "Korrigera ändringstypen eller mängden i radens spårning eller ange den kontraktsrad som påverkas"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Status kan inte ändras från {current} till {requested} genom redigering; använd åtgärden på posten.",
+      "variation_amount_exceeds_the_high_value": "Ändringsbeloppet överstiger godkännandegränsen för höga belopp; behörigheten 'variations.approve_high_value' krävs.",
+      "daywork_sheet_is_status_and_is": "Löneräkningsblanketten är {status} och kan inte längre redigeras",
+      "site_measurement_is_agreed_with_the": "Mätningen på platsen är överenskommen med beställaren och kan inte längre redigeras",
+      "disruption_claim_is_agreed_and_is": "Begäran om störningsersättning är överenskommen och kan inte längre redigeras",
+      "extension_of_time_claim_is_granted": "Begäran om tidsförlängning är beviljad och kan inte längre redigeras",
+      "source_id_is_required_for_this": "source_id krävs för den här källtypen",
+      "field_event_not_found_in_this": "Fälthändelsen hittades inte i det här projektet",
+      "notice_not_found": "Meddelandet hittades inte",
+      "cannot_transition_notice_from_status_to": "Meddelandet kan inte övergå från {status} till {to_status}",
+      "variation_request_not_found": "Ändringsbegäran hittades inte",
+      "variation_request_is_status_and_can": "Ändringsbegäran är {status} och kan inte längre redigeras; skapa en ny begäran i stället",
+      "cannot_transition_vr_from_status_to": "VR kan inte övergå från {status} till {to_status}",
+      "variation_request_is_status_and_is": "Ändringsbegäran är {status} och sparas som protokoll över det beslutet",
+      "no_variation_boq": "Den här ändringsbegäran har ingen mängdförteckning ännu.",
+      "source_position_not_in_project": "Dessa poster finns inte i någon kalkylförteckning för projektet, så en ändring i det här projektet kan inte hämta omfattning från dem. En annan ändrings egen förteckning räknas inte som kalkylerad omfattning.",
+      "contract_line_not_in_project": "Dessa rader i mängd- och prisförteckningen tillhör inget kontrakt i det här projektet, så en ändring kan inte skapas mot dem.",
+      "variation_boq_exists": "Den här ändringsbegäran har redan en mängdförteckning. Revidera den i stället för att öppna en andra.",
+      "line_not_in_variation_boq": "Den här raden ingår inte i mängdförteckningen för den här ändringsbegäran, så dess ursprung kan inte registreras här.",
+      "variation_request_decided": "Den här ändringsbegäran är redan beslutad, så beloppet som den beslutades på kan inte ersättas.",
+      "mixed_currency_boq": "Förteckningen blandar valutor, så dess summa kan inte bäras av begäran. Räkna om raderna till en valuta först.",
+      "variation_order_not_found": "Ändringsordern hittades inte",
+      "variation_order_is_status_and_is": "Ändringsordern är {status} och kan inte längre redigeras",
+      "cannot_transition_vo_from_status_to": "VO kan inte övergå från {status} till {to_status}",
+      "variation_order_is_status_and_is_2": "Ändringsordern är {status} och sparas som ett stängt protokoll",
+      "only_approved_vrs_can_be_converted": "Endast godkända VR kan konverteras (nu: {status})",
+      "variation_request_was_concurrently_converted_current": "Ändringsbegäran konverterades samtidigt (nu: {current_status}). Endast en VO kan skapas per godkänd VR.",
+      "cannot_create_a_change_order_for": "En ändringsorder kan inte skapas för en makulerad ändringsorder.",
+      "cost_impact_line_not_found": "Raden för kostnadspåverkan hittades inte",
+      "bulk_payload_exceeds_bulk_lines_max": "Massdatan överstiger {bulk_lines_max} rader",
+      "schedule_impact_line_not_found": "Raden för tidspåverkan hittades inte",
+      "daywork_sheet_not_found": "Löneräkningsblanketten hittades inte",
+      "cannot_sign_daywork_in_status_status": "Dagsverken kan inte signeras i status {status}",
+      "cannot_transition_daywork_from_status_to": "Dagsverken kan inte övergå från {status} till {to_status}",
+      "daywork_line_not_found": "Dagsverksraden hittades inte",
+      "disruption_claim_not_found": "Begäran om störningsersättning hittades inte",
+      "cannot_transition_disruption_claim_from_status": "Begäran om störningsersättning kan inte övergå från {status} till {to_status}",
+      "eot_claim_not_found": "Begäran om tidsförlängning (EOT) hittades inte",
+      "cannot_transition_eot_claim_from_status": "EOT-begäran kan inte övergå från {status} till {to_status}",
+      "final_account_already_exists_for_this": "Det finns redan en slutredovisning för det här projektet",
+      "the_final_account_is_closed_and": "Slutredovisningen är stängd och behålls på det värde den stängdes till.",
+      "cannot_close_final_account_from_status": "Slutredovisningen kan inte stängas från status {status}",
+      "the_amount_being_approved_differs_from": "Beloppet som godkänns skiljer sig från prissättningsläget som skickades in, så godkännandet kräver en motivering. Skicka agreed_variance_note med en beskrivning av det som förhandlades.",
+      "contracts_module_unavailable": "Raderna i kontraktens mängd- och prisförteckning kan inte läsas: kontraktsmodulen är inte installerad.",
+      "key_does_not_belong_to_this": "{field} tillhör inte det här projektet.",
+      "status_cannot_be_changed_by_editing": "Status kan inte ändras genom redigering; använd åtgärden starta, slutför eller makulera.",
+      "a_reason_is_required_to_void": "En motivering krävs för att makulera en ändringsorder.",
+      "failed_to_mirror_variation_order_into": "Ändringsordern kunde inte överföras till modulen för kontraktsändringar; befordran återställdes.",
+      "this_variation_order_already_has_a": "Den här ändringsordern har redan en kopplad kontraktsändring.",
+      "failed_to_create_linked_change_order": "Den kopplade kontraktsändringen kunde inte skapas; åtgärden återställdes.",
+      "a_final_account_is_closed_through": "En slutredovisning stängs med åtgärden stäng, inte genom att redigera dess status.",
+      "cannot_move_a_final_account_from": "Slutredovisningen kan inte flyttas från {status} till {target}. Tillåtna: {detail}.",
+      "the_variation_request_belongs_to_another": "Ändringsbegäran tillhör ett annat projekt.",
+      "a_new_variation_order_starts_as": "En ny ändringsorder börjar som utfärdad; använd åtgärden starta, slutför eller makulera."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "Rabattavtalet hittades inte",
     "discount_basis": "Ange antingen en rabattprocent eller ett fast nettopris (fast nettopris kräver en artikel)",
     "attachment_not_found": "Bilagan hittades inte",
-    "price_missing": "Inget aktuellt pris för raden \"{line}\": ange ett á-pris eller importera leverantörens prislista"
+    "price_missing": "Inget aktuellt pris för raden \"{line}\": ange ett á-pris eller importera leverantörens prislista",
+    "category_code_exists": "En kategori med koden {code} finns redan",
+    "warehouse_code_exists": "Ett lager med koden {code} finns redan",
+    "price_list_item_twice": "En artikel förekommer mer än en gång i prislistan"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Aktivitet {ref} \"{name}\": en andra koppling från föregångare {predecessor} hoppas över, en koppling per par behålls.",
       "self_link": "Aktivitet {ref} \"{name}\" är länkad till sig själv, länken hoppas över.",
       "unknown_link_type": "Aktivitet {ref} \"{name}\": länktyp {type} är okänd och läses som slut-till-start.",
-      "suggestion": "Kontrollera de logiska länkarna i källplanen."
+      "suggestion": "Kontrollera de logiska länkarna i källplanen.",
+      "dangling_assignment": "Aktivitet {ref}: en tilldelning pekar på resurs {resource} eller på en aktivitet som inte finns i filen; den hoppas över."
     },
     "values_in_range": {
       "percent_out_of_range": "Aktivitet {ref} \"{name}\": {value} % färdigt ligger utanför 0-100 och begränsas.",
       "outline_gap": "Aktivitet {ref} \"{name}\" hoppar över en dispositionsnivå ({level}); den placeras under närmaste sammanfattningsaktivitet ovanför.",
-      "suggestion": "Kontrollera % färdigt och indraget i källplanen."
+      "suggestion": "Kontrollera % färdigt och indraget i källplanen.",
+      "unnamed_task": "Aktivitet {ref} saknar namn; den importeras som \"{name}\" så att dess underaktiviteter och länkar behålls.",
+      "unnamed_resource": "Resurs {ref} saknar namn; den importeras som \"{name}\"."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Kalendern {calendar} har ingen arbetsdag.",
@@ -3156,5 +3252,138 @@
       "fail": "Containern {name} har ursprungskoden {originator}, men tillhör organisationen {org_code}.",
       "suggestion": "Ange ursprungsfältet till den ägande organisationens kod eller flytta containern till rätt organisation."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "AI-assistenten är inte tillgänglig: ingen AI-nyckel är konfigurerad på den här ERP-servern. Be din ERP-administratör att lägga till en, eller lägg till din egen nyckel under Inställningar > AI.",
+    "rate_limited": "Du har skickat för många AI-förfrågningar på kort tid. Vänta ungefär en minut och försök igen.",
+    "provider_limit": "AI-tjänsten har nått sin användningsgräns för tillfället. Försök igen om några minuter; om det fortsätter, meddela din ERP-administratör.",
+    "key_refused": "AI-leverantören nekade API-nyckeln som är sparad i dina inställningar. Öppna Inställningar > AI och kontrollera nyckeln."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Fakturan saknar TVA-rad",
+      "suggestion": "Lägg till TVA som egen rad efter delsumman, 18 % för byggarbeten"
+    },
+    "tva_rate_known": {
+      "fail": "TVA-raden debiterar {percent} %, vilket varken är normalsatsen 18 % eller den sänkta satsen 10 %",
+      "suggestion": "Sätt TVA-raden till 18 %, eller 10 % där Code general des impots tillåter sänkt sats"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: beloppet {amount} har en decimaldel, men CFA-francen har ingen mindre enhet",
+      "suggestion": "Avrunda beloppet till ett helt antal franc"
+    },
+    "dqe_item_numbering": {
+      "fail": "Post {ordinal} är inte numrerad kapitel.post (till exempel 1.1 eller 2.3.1)",
+      "suggestion": "Numrera varje prissatt rad efter kapitel och post, så som ett DQE listar sina priser, till exempel 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Position {ordinal} prissätts med resursuppbyggnad, men ingen resursrad prissätter den",
+      "suggestion": "Lägg till rader för arbete, utrustning eller material, eller byt positionen till à-pris"
+    },
+    "unit_price_has_rate": {
+      "fail": "Position {ordinal} prissätts som à-pris, men priset är noll",
+      "suggestion": "Ange det offererade à-priset eller byt positionen till resursuppbyggnad"
+    },
+    "mode_known": {
+      "fail": "Position {ordinal} har ett prissättningsläge som kalkylen inte känner till",
+      "suggestion": "Ställ in prissättningsläget till à-pris eller resursuppbyggnad"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Position {ordinal}: det offererade à-priset skiljer sig från den sparade resursuppbyggnaden",
+      "suggestion": "Kontrollera offerten mot din egen uppbyggnad innan du använder den, eller byt tillbaka till uppbyggnaden"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Branschmallen {template} har inga avsnitt",
+      "suggestion": "Lägg till minst ett avsnitt i mallen"
+    },
+    "section_described": {
+      "fail": "Branschmallen {template}: avsnitt {ordinal} saknar beskrivning",
+      "suggestion": "Ge varje avsnitt en beskrivning"
+    },
+    "ordinal_unique": {
+      "fail": "Branschmallen {template}: löpnumret {ordinal} används två gånger",
+      "suggestion": "Numrera avsnitten så att inget löpnummer upprepas"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Layouten har inget namn",
+      "suggestion": "Namnge layouten så att företaget kan hitta den"
+    },
+    "has_columns": {
+      "fail": "Layouten har inga kolumner",
+      "suggestion": "Lägg till minst en egen kolumn, eller spara inte layouten"
+    },
+    "column_name_unique": {
+      "fail": "Kolumnen {column} förekommer två gånger i layouten",
+      "suggestion": "Byt namn på eller ta bort den dubblerade kolumnen"
+    },
+    "column_name_not_reserved": {
+      "fail": "Kolumnen {column} använder ett namn som massan redan har",
+      "suggestion": "Välj ett annat kolumnnamn"
+    },
+    "column_type_known": {
+      "fail": "Kolumnen {column} har en typ som massan inte känner till",
+      "suggestion": "Använd text, tal, datum, val eller beräknad"
+    },
+    "calculated_has_formula": {
+      "fail": "Den beräknade kolumnen {column} saknar formel",
+      "suggestion": "Ange formeln eller ändra kolumntypen"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Post {ordinal}: mängdfaktor {factor} ligger utanför intervallet 0 till 10",
+      "suggestion": "Ange en faktor större än 0 och högst 10"
+    },
+    "no_reason": {
+      "fail": "Post {ordinal}: mängdfaktor {factor} saknar motivering",
+      "suggestion": "Lägg till en anteckning om orsaken: spill, svällning, omlott eller överberg"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Uttaget {drawn} är större än det avsatta beloppet {held}.",
+      "suggestion": "Höj det avsatta beloppet om omfattningen verkligen har vuxit, eller för över överskottet till en annan reserv eller en ÄTA."
+    },
+    "release_exceeds_drawn": {
+      "fail": "Mer har återförts än vad som tagits ut: summan av uttag är {drawn}.",
+      "suggestion": "Ta bort återföringen, eller registrera först det uttag den återför."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Den tidsbundna raden {label} är prissatt till noll: den behöver både ett pris per period och ett antal perioder.",
+      "suggestion": "Ange priset och antalet perioder, eller ta bort raden om den inte behövs."
+    },
+    "fixed_ignores_rate": {
+      "fail": "Raden {label} är en fast kostnad, så dess pris och perioder räknas inte.",
+      "suggestion": "Gör den till en tidsbunden rad, eller rensa priset och perioderna."
+    },
+    "time_ignores_fixed": {
+      "fail": "Raden {label} är tidsbunden, så dess fasta belopp {amount} räknas inte.",
+      "suggestion": "Gör den till en fast kostnad, eller rensa det fasta beloppet."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "Serien har redan ett värde för {period}.",
+      "suggestion": "Ändra det befintliga värdet för den månaden i stället för att lägga till ett till."
+    },
+    "period_gap": {
+      "fail": "Serien saknar värde för {periods}; prisreglering till eller från dessa månader kan inte beräknas.",
+      "suggestion": "Lägg till det publicerade indexvärdet för varje saknad månad."
+    },
+    "factor_jump": {
+      "fail": "Indexet går från {previous} i {previous_period} till {factor} i {period}, en ändring på {change} %.",
+      "suggestion": "Kontrollera värdet mot det publicerade indexet; en förskjuten decimal är vanlig orsak."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "Den här kreditlinjen finns redan"
   }
 }

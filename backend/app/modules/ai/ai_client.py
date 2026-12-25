@@ -20,6 +20,8 @@ from typing import Any
 
 import httpx
 
+from app.core.i18n import t
+
 logger = logging.getLogger(__name__)
 
 # ── Model defaults ───────────────────────────────────────────────────────────
@@ -68,7 +70,7 @@ KIMI_MODEL = "kimi-latest"
 # OpenRouter uses date-less, vendor-prefixed slugs. The dated Anthropic id
 # ("...-20250514") is NOT a valid OpenRouter model - passing it makes even a
 # perfectly valid OpenRouter key fail with HTTP 400 "not a valid model ID".
-OPENROUTER_MODEL = "anthropic/claude-sonnet-4"
+OPENROUTER_MODEL = "anthropic/claude-sonnet-5.5"
 MISTRAL_MODEL = "mistral-large-latest"
 GROQ_MODEL = "llama-3.3-70b-versatile"
 DEEPSEEK_MODEL = "deepseek-chat"
@@ -110,6 +112,8 @@ DEFAULT_MODELS: dict[str, str] = {
     "gigachat": "GigaChat-Pro",
     "ollama": os.environ.get("OE_OLLAMA_MODEL", "llama3.1"),
     "vllm": os.environ.get("OE_VLLM_MODEL", "meta-llama/Llama-3.1-8B-Instruct"),
+    # Azure OpenAI: the model is the deployment name, which only the tenant knows.
+    "azure_openai": "",
 }
 
 
@@ -279,7 +283,9 @@ async def call_anthropic(
         response.raise_for_status()
         data = response.json()
 
-    text = data["content"][0]["text"]
+    text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type", "text") == "text")
+    if data.get("stop_reason") == "max_tokens":
+        logger.warning("Anthropic response truncated at max_tokens=%d", max_tokens)
     tokens = data.get("usage", {}).get("input_tokens", 0) + data.get("usage", {}).get("output_tokens", 0)
     return text, tokens
 
@@ -423,6 +429,69 @@ async def call_openai(
     text = _extract_openai_message_text("openai", data)
     tokens = data.get("usage", {}).get("total_tokens", 0)
     return text, tokens
+
+
+# ── Azure OpenAI ─────────────────────────────────────────────────────────────
+
+AZURE_DEFAULT_API_VERSION = "2024-10-21"
+_AZURE_HOST_SUFFIXES = (".openai.azure.com", ".cognitiveservices.azure.com", ".services.ai.azure.com")
+
+
+def normalise_azure_endpoint(candidate: str) -> str:
+    """Return the resource root (``https://<name>.openai.azure.com``) or raise ``ValueError``.
+
+    Only Azure's own hosts over HTTPS are accepted, so a saved endpoint cannot be turned into
+    a request to an arbitrary internal address.
+    """
+    from urllib.parse import urlparse
+
+    parsed = urlparse((candidate or "").strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not host.endswith(_AZURE_HOST_SUFFIXES) or parsed.port not in (None, 443):
+        msg = "Azure OpenAI endpoint must be https://<resource>.openai.azure.com"
+        raise ValueError(msg)
+    return f"https://{host}"
+
+
+async def call_azure_openai(
+    api_key: str,
+    system: str,
+    prompt: str,
+    image_base64: str | None = None,
+    image_media_type: str = "image/jpeg",
+    model: str | None = None,
+    max_tokens: int = 4096,
+    timeout: float | None = None,
+    endpoint: str = "",
+    api_version: str | None = None,
+) -> tuple[str, int]:
+    """Call an Azure OpenAI chat deployment. ``model`` is the deployment name."""
+    root = normalise_azure_endpoint(endpoint)
+    if not model:
+        msg = "Azure OpenAI needs a deployment name"
+        raise ValueError(msg)
+    user_content: list[dict[str, Any]] = []
+    if image_base64:
+        user_content.append(
+            {"type": "image_url", "image_url": {"url": f"data:{image_media_type};base64,{image_base64}"}}
+        )
+    user_content.append({"type": "text", "text": prompt})
+    payload = {
+        "max_completion_tokens": max_tokens,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user_content}],
+    }
+    url = f"{root}/openai/deployments/{model}/chat/completions"
+    async with httpx.AsyncClient() as client:
+        response = await client.post(
+            url,
+            params={"api-version": api_version or AZURE_DEFAULT_API_VERSION},
+            headers={"api-key": api_key, "Content-Type": "application/json"},
+            json=payload,
+            timeout=effective_ai_timeout(timeout),
+        )
+        response.raise_for_status()
+        data = response.json()
+    return _extract_openai_message_text("azure_openai", data), data.get("usage", {}).get("total_tokens", 0)
 
 
 # ── Google Gemini ────────────────────────────────────────────────────────────
@@ -743,6 +812,7 @@ async def _post_openai_compat(
     tools: list[dict[str, Any]] | None = None,
     base_url: str | None = None,
     timeout: float | None = None,
+    temperature: float | None = None,
 ) -> dict[str, Any]:
     """POST one OpenAI-shaped chat completion and return the parsed body.
 
@@ -761,6 +831,7 @@ async def _post_openai_compat(
             when falsy, which keeps the plain-text request byte-identical.
         base_url: Endpoint override for self-hosted runtimes.
         timeout: Request timeout in seconds.
+        temperature: Sampling temperature; omitted from the payload when None.
 
     Returns:
         The parsed JSON response body.
@@ -793,6 +864,8 @@ async def _post_openai_compat(
     }
     if tools:
         payload["tools"] = tools
+    if temperature is not None:
+        payload["temperature"] = temperature
 
     endpoint = _openai_compat_endpoint(provider, base_url)
     # SSRF guard for self-hosted runtimes: their endpoint is user-supplied, so
@@ -1046,6 +1119,8 @@ async def call_ai(
     model: str | None = None,
     base_url: str | None = None,  # self-hosted endpoint override
     timeout: float | None = None,
+    recover: bool = True,
+    azure_api_version: str | None = None,
 ) -> tuple[str, int]:
     """Route an AI call to the correct provider.
 
@@ -1061,6 +1136,8 @@ async def call_ai(
             built-in default model is used.
         base_url: Optional endpoint override for self-hosted backends
             (Ollama/vLLM); takes precedence over the configured URL.
+        recover: Retry a rejected model id with the fallbacks. False for a
+            connection test, which must report on the saved model itself.
 
     Returns:
         Tuple of (response_text, tokens_used).
@@ -1074,6 +1151,21 @@ async def call_ai(
         "openai": call_openai,
         "gemini": call_gemini,
     }
+
+    if provider == "azure_openai":
+        # ``base_url`` carries the resource endpoint and ``model`` the deployment name.
+        return await call_azure_openai(
+            api_key,
+            system,
+            prompt,
+            image_base64,
+            image_media_type,
+            model=model,
+            max_tokens=max_tokens,
+            timeout=timeout,
+            endpoint=base_url or "",
+            api_version=azure_api_version,
+        )
 
     # Build the provider coroutine for a given model id. Parameterising the
     # model (rather than closing over the single configured one) lets the
@@ -1119,7 +1211,42 @@ async def call_ai(
         msg = f"Unknown AI provider: {provider}"
         raise ValueError(msg)
 
-    return await _call_with_model_recovery(provider, _make_call, model, image_base64=image_base64)
+    return await _call_with_model_recovery(provider, _make_call, model, image_base64=image_base64, recover=recover)
+
+
+class AIDisabledError(ValueError):
+    """An administrator switched AI features off (``OE_AI_ENABLED=false``)."""
+
+
+AI_DISABLED_MESSAGE = "AI features are switched off by the administrator."
+
+
+def ai_enabled() -> bool:
+    """True unless the administrator turned AI off for the whole installation."""
+    from app.config import get_settings
+
+    return bool(get_settings().ai_enabled)
+
+
+def ensure_ai_enabled() -> None:
+    """Raise :class:`AIDisabledError` when the global AI switch is off."""
+    if not ai_enabled():
+        raise AIDisabledError(AI_DISABLED_MESSAGE)
+
+
+class AIKeyInvalidError(ValueError):
+    """The provider refused the API key; shown to the user in their own language."""
+
+
+# What a provider call can raise for a refused key, a bad request or a network fault.
+AI_CALL_ERRORS = (ValueError, httpx.HTTPError)
+
+
+def ai_error_message(exc: Exception, locale: str | None) -> str:
+    """The text to show for a ``call_ai`` failure: localized when the key was refused."""
+    if isinstance(exc, AIKeyInvalidError):
+        return t("ai.advisor.key_invalid", locale)
+    return str(exc)
 
 
 async def _call_with_model_recovery[T](
@@ -1128,6 +1255,7 @@ async def _call_with_model_recovery[T](
     model: str | None,
     *,
     image_base64: str | None = None,
+    recover: bool = True,
 ) -> T:
     """Run a provider call, self-healing a rejected model id, then map errors.
 
@@ -1152,6 +1280,7 @@ async def _call_with_model_recovery[T](
     Raises:
         ValueError: With an actionable message for every mapped provider error.
     """
+    ensure_ai_enabled()
     # The actual model id this call will use (override or built-in default) -
     # surfaced in "model not found" errors so the user knows exactly what to
     # change in Settings > AI.
@@ -1187,8 +1316,12 @@ async def _call_with_model_recovery[T](
             "decommissioned",
             "not supported for generatecontent",
             "is not found for api version",
+            "no endpoints found",
         )
-        is_model_error = status_code in (400, 404) and any(k in low for k in model_keywords)
+        # A hosted provider's endpoint is fixed, so its 404 can only mean the model.
+        is_model_error = (status_code == 404 and provider not in SELF_HOSTED_PROVIDERS) or (
+            status_code in (400, 404) and any(k in low for k in model_keywords)
+        )
         if is_model_error:
             # ── Issue #148: self-heal instead of dead-ending the user ───────
             # Providers (notably openrouter.ai) continuously rename/retire
@@ -1196,7 +1329,7 @@ async def _call_with_model_recovery[T](
             # retry with provider-stable fallbacks - OpenRouter's auto-router
             # (``openrouter/auto``) and the shipped default - so the
             # integration is decoupled from any specific model naming.
-            for fb_model in fallback_models_for(provider, effective_model):
+            for fb_model in fallback_models_for(provider, effective_model) if recover else []:
                 try:
                     result = await make_call(fb_model)()
                 except httpx.HTTPStatusError:
@@ -1211,12 +1344,10 @@ async def _call_with_model_recovery[T](
                     fb_model,
                 )
                 return result
+            tried = " and the automatic fallbacks did not succeed" if recover else ""
             msg = (
-                f'The AI model "{effective_model}" was rejected by {provider} '
-                f"(HTTP {status_code}) and the automatic fallbacks did not "
-                f"succeed. Providers rename and retire models over time - open "
-                f"Settings > AI, set the model name to a currently valid "
-                f"{provider} model id, and save. Provider said: {detail[:200]}"
+                f'Model "{effective_model}" is not available at {provider}; set another model name in '
+                f"Settings > AI (HTTP {status_code}{tried}). Provider said: {detail[:200]}"
             )
             raise ValueError(msg) from exc
 
@@ -1225,7 +1356,7 @@ async def _call_with_model_recovery[T](
             raise ValueError(msg) from exc
         if status_code == 401:
             msg = f"AI API key is invalid or expired ({provider}). Please update your API key in Settings."
-            raise ValueError(msg) from exc
+            raise AIKeyInvalidError(msg) from exc
         if status_code in (403,) and ("model" in low or "access" in low):
             msg = (
                 f'{provider} denied access to model "{effective_model}" with '
@@ -1310,6 +1441,57 @@ async def call_ai_tools(
     return await _call_with_model_recovery(provider, _make_call, model)
 
 
+# ── Model lists ──────────────────────────────────────────────────────────────
+
+#: OpenRouter publishes its catalogue without a key.
+OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
+ANTHROPIC_MODELS_URL = "https://api.anthropic.com/v1/models"
+_MODELS_TTL_S = 600.0
+_MODELS_CACHE: dict[tuple[str, str], tuple[float, list[str]]] = {}
+
+
+def _models_url(provider: str) -> str | None:
+    if provider == "openrouter":
+        return OPENROUTER_MODELS_URL
+    if provider == "anthropic":
+        return ANTHROPIC_MODELS_URL
+    if provider in SELF_HOSTED_PROVIDERS:
+        return None  # user-supplied endpoint: not fetched from here
+    config = _OPENAI_COMPAT_CONFIG.get(provider)
+    url = config["url"] if config else ""
+    return url.removesuffix("/chat/completions") + "/models" if url.endswith("/chat/completions") else None
+
+
+async def list_provider_models(provider: str, api_key: str = "", *, timeout: float = 15.0) -> list[str]:
+    """Model ids the provider offers right now, newest catalogue first; [] when it has no list.
+
+    Cached per provider and key fingerprint for a few minutes. The key is sent only to the
+    provider's own fixed endpoint and never logged.
+    """
+    url = _models_url(provider)
+    if url is None:
+        return []
+    cache_key = (provider, str(hash(api_key)) if provider != "openrouter" else "")
+    hit = _MODELS_CACHE.get(cache_key)
+    if hit and hit[0] > time.monotonic():
+        return list(hit[1])
+    headers: dict[str, str] = {}
+    if provider == "anthropic":
+        headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+    elif provider != "openrouter" and api_key:
+        headers = {"Authorization": f"Bearer {api_key}"}
+    async with httpx.AsyncClient() as client:
+        response = await client.get(url, headers=headers, timeout=timeout)
+        response.raise_for_status()
+        data = response.json()
+    rows = data.get("data") if isinstance(data, dict) else None
+    ids = [str(r["id"]) for r in rows or [] if isinstance(r, dict) and r.get("id")]
+    # Batch variants take minutes to answer; no interactive chat wants them.
+    ids = [i for i in ids if not i.endswith(":batch")]
+    _MODELS_CACHE[cache_key] = (time.monotonic() + _MODELS_TTL_S, ids)
+    return list(ids)
+
+
 # ── JSON extraction ──────────────────────────────────────────────────────────
 
 
@@ -1330,33 +1512,76 @@ def extract_json(text: str) -> Any:
     if not text:
         return None
 
-    text = text.strip()
+    text = _normalise_quotes(text.strip())
 
-    # Strategy 1: direct parse
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        pass
+    candidates = [text]
+    # Every fenced block (the model may add several, or leave the last unclosed).
+    candidates += [m.strip() for m in re.findall(r"```(?:json)?[ \t]*\n?(.*?)```", text, re.DOTALL)]
+    unclosed = re.search(r"```(?:json)?[ \t]*\n?(.*)\Z", text, re.DOTALL)
+    if unclosed:
+        candidates.append(unclosed.group(1).strip())
 
-    # Strategy 2: extract from markdown code blocks
-    match = re.search(r"```(?:json)?\s*\n?(.*?)\n?\s*```", text, re.DOTALL)
-    if match:
-        try:
-            return json.loads(match.group(1).strip())
-        except json.JSONDecodeError:
-            pass
+    for cand in candidates:
+        parsed = _loads_lenient(cand)
+        if parsed is not None:
+            return parsed
 
-    # Strategy 3: find JSON boundaries
-    for open_ch, close_ch in [("[", "]"), ("{", "}")]:
-        start = text.find(open_ch)
-        end = text.rfind(close_ch)
-        if start != -1 and end > start:
-            try:
-                return json.loads(text[start : end + 1])
-            except json.JSONDecodeError:
-                pass
+    # Truncated / prose-wrapped: pull complete values out of the first array or object.
+    for cand in candidates:
+        salvaged = _salvage_json(cand)
+        if salvaged is not None:
+            return salvaged
 
     logger.warning("Failed to extract JSON from AI response (length=%d)", len(text))
+    return None
+
+
+_SMART_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u00ab": '"', "\u00bb": '"'})
+
+
+def _normalise_quotes(text: str) -> str:
+    # Only fix smart quotes when the payload has no straight quotes at all.
+    return text if '"' in text else text.translate(_SMART_QUOTES)
+
+
+def _loads_lenient(text: str) -> Any:
+    """json.loads, else the outermost [...] / {...} span, tolerating trailing commas."""
+    spans = [text]
+    for open_ch, close_ch in (("[", "]"), ("{", "}")):
+        start, end = text.find(open_ch), text.rfind(close_ch)
+        if start != -1 and end > start:
+            spans.append(text[start : end + 1])
+    for span in spans:
+        for variant in (span, re.sub(r",(\s*[\]}])", r"\1", span)):
+            try:
+                return json.loads(variant)
+            except json.JSONDecodeError:
+                continue
+    return None
+
+
+def _salvage_json(text: str) -> Any:
+    """Recover the complete elements of a truncated JSON array (or of an array inside an object).
+
+    Returns a list, or None when not even one complete element can be decoded.
+    """
+    decoder = json.JSONDecoder()
+    for m in re.finditer(r"\[", text):
+        pos = m.end()
+        items: list[Any] = []
+        while pos < len(text):
+            while pos < len(text) and text[pos] in " \t\r\n,":
+                pos += 1
+            if pos >= len(text) or text[pos] == "]":
+                break
+            try:
+                value, pos = decoder.raw_decode(text, pos)
+            except json.JSONDecodeError:
+                break
+            items.append(value)
+        if any(isinstance(i, dict) for i in items):
+            logger.warning("Salvaged %d complete items from truncated AI JSON", len(items))
+            return items
     return None
 
 
@@ -1397,6 +1622,17 @@ _ENV_KEY_NAMES: list[tuple[str, list[str]]] = [
 ]
 
 
+def _server_settings_key(provider: str) -> str | None:
+    """The provider key from the app Settings (env or .env file), stripped, or None."""
+    try:
+        from app.config import get_settings
+
+        raw = getattr(get_settings(), f"{provider}_api_key", None)
+    except Exception:  # noqa: BLE001 - settings unavailable is "no key"
+        return None
+    return raw.strip() if isinstance(raw, str) and raw.strip() else None
+
+
 def _key_from_env_and_config(provider: str | None) -> tuple[str, str] | None:
     """Find an AI key in env vars / ``~/.openestimate/config.json``.
 
@@ -1427,6 +1663,10 @@ def _key_from_env_and_config(provider: str | None) -> tuple[str, str] | None:
             val = os.environ.get(env_name)
             if val and val.strip():
                 return prov, val.strip()
+        # A key in the server's .env file reaches app Settings but not os.environ.
+        val = _server_settings_key(prov)
+        if val:
+            return prov, val
 
     # 2. CLI config file (~/.openestimate/config.json). Map the flat
     #    ``<provider>_api_key`` entries back to a provider id.
@@ -1451,6 +1691,8 @@ def _key_from_env_and_config(provider: str | None) -> tuple[str, str] | None:
 def resolve_provider_and_key(
     settings: Any,
     preferred_model: str | None = None,
+    *,
+    server_fallback: bool = True,
 ) -> tuple[str, str]:
     """Determine which AI provider and API key to use based on user settings.
 
@@ -1466,6 +1708,8 @@ def resolve_provider_and_key(
     Args:
         settings: AISettings ORM object with api key fields.
         preferred_model: Optional model preference override.
+        server_fallback: Also try the server-wide env / config keys. Callers that
+            insert the instance (tenant) default between user and server pass False.
 
     Returns:
         Tuple of (provider_name, api_key).
@@ -1473,18 +1717,21 @@ def resolve_provider_and_key(
     Raises:
         ValueError: If no API key is configured.
     """
+    ensure_ai_enabled()
     meta = getattr(settings, "metadata_", None) if settings else None
     # Bind before resolving: whichever provider this resolves to, the dispatch
     # that follows in this task must use THESE settings' endpoints, and a
     # failed resolution must not leave the previous user's timeout behind.
     use_self_hosted_endpoints(meta)
     _USER_AI_TIMEOUT.set(None)
-    provider, api_key = _resolve_provider_and_key(settings, preferred_model)
+    provider, api_key = _resolve_provider_and_key(settings, preferred_model, server_fallback=server_fallback)
     _USER_AI_TIMEOUT.set(_saved_timeouts(meta).get(provider))
     return provider, api_key
 
 
-def _resolve_provider_and_key(settings: Any, preferred_model: str | None) -> tuple[str, str]:
+def _resolve_provider_and_key(
+    settings: Any, preferred_model: str | None, *, server_fallback: bool = True
+) -> tuple[str, str]:
     """The provider choice behind :func:`resolve_provider_and_key`, without the bindings."""
     from app.core.crypto import decrypt_secret
 
@@ -1596,7 +1843,7 @@ def _resolve_provider_and_key(settings: Any, preferred_model: str | None) -> tup
     # exists (telling the user to "re-enter your key" would be wrong when a
     # valid env var is present). Prefer the chosen model's provider, then scan
     # all providers (Anthropic first). Mirrors cli.py check_ai_provider_keys().
-    for prov_hint in (matched_provider, None):
+    for prov_hint in (matched_provider, None) if server_fallback else ():
         found = _key_from_env_and_config(prov_hint)
         if found:
             return found
@@ -1609,11 +1856,8 @@ def _resolve_provider_and_key(settings: Any, preferred_model: str | None) -> tup
         )
 
     msg = (
-        "No AI API key configured. Please add your API key in Settings > AI, or "
-        "set an environment variable such as ANTHROPIC_API_KEY / OPENAI_API_KEY "
-        "(or add it to ~/.openestimate/config.json). "
-        "Supported: Anthropic, OpenAI, Gemini, OpenRouter, Mistral, Groq, "
-        "DeepSeek, Together, Fireworks, Perplexity, Cohere, AI21, xAI, Ollama, Kimi, vLLM."
+        "No AI API key configured. Please add your API key in Settings > AI, "
+        "or ask your administrator to set up AI for this workspace."
     )
     raise ValueError(msg)
 
@@ -1621,6 +1865,8 @@ def _resolve_provider_and_key(settings: Any, preferred_model: str | None) -> tup
 def resolve_provider_key_model(
     settings: Any,
     preferred_model: str | None = None,
+    *,
+    server_fallback: bool = True,
 ) -> tuple[str, str, str | None]:
     """Resolve (provider, api_key, model_override) in one call.
 
@@ -1636,7 +1882,7 @@ def resolve_provider_key_model(
     the dropdown actually sends Opus/Haiku. ``call_anthropic`` maps that alias
     to the current API id via :func:`resolve_anthropic_model`.
     """
-    provider, api_key = resolve_provider_and_key(settings, preferred_model)
+    provider, api_key = resolve_provider_and_key(settings, preferred_model, server_fallback=server_fallback)
     model = _model_override_for(settings, provider)
     if model is None and provider == "anthropic":
         # No free-text override: honour the UI dropdown choice (alias). Any

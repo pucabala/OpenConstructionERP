@@ -322,6 +322,14 @@ class UserAdminUpdate(BaseModel):
     is_active: bool | None = None
     locale: str | None = Field(default=None, max_length=10)
 
+    @field_validator("full_name", "role", "is_active", "locale", mode="before")
+    @classmethod
+    def _refuse_null(cls, v: object) -> object:
+        # Omit a field to leave it unchanged; an explicit null hit NOT NULL columns as a 500.
+        if v is None:
+            raise ValueError("must not be null; omit the field to leave it unchanged")
+        return v
+
     @field_validator("full_name")
     @classmethod
     def _sanitize_full_name(cls, v: str | None) -> str | None:
@@ -459,9 +467,13 @@ class ForgotPasswordResponse(BaseModel):
     Always returns a generic message to prevent email enumeration.
     The reset token is NEVER included in the response - it must only
     be delivered via a secure side-channel (email).
+
+    ``email_configured`` describes the server, not the account: it is the same
+    for every address, so it does not reveal whether one exists.
     """
 
     message: str
+    email_configured: bool = True
 
 
 class ResetPasswordRequest(BaseModel):
@@ -639,3 +651,107 @@ class OnboardingResponse(BaseModel):
     company_size: str | None = None
     enabled_modules: list[str] = Field(default_factory=list)
     interface_mode: str | None = None
+
+
+# ── Second factor (TOTP) ──────────────────────────────────────────────────
+
+
+class MfaChallengeResponse(BaseModel):
+    """Password accepted; a second factor (or its enrolment) is required before tokens are issued."""
+
+    mfa_required: bool = True
+    mfa_token: str
+    # "verify": enter a code from the app or a recovery code; "enrol": the role requires MFA, set it up now.
+    step: Literal["verify", "enrol"]
+    methods: list[str] = Field(default_factory=list)
+    expires_in: int
+
+
+class MfaVerifyRequest(BaseModel):
+    mfa_token: str = Field(..., min_length=10, max_length=4096)
+    code: str = Field(..., min_length=6, max_length=32)
+
+
+class MfaEnrolStartRequest(BaseModel):
+    mfa_token: str = Field(..., min_length=10, max_length=4096)
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=32)
+
+
+class PasskeyAssertion(BaseModel):
+    state: str = Field(..., min_length=10, max_length=4096)
+    credential: dict[str, Any]
+
+
+class MfaStepUpRequest(BaseModel):
+    """Password, plus a code, a recovery code or a passkey once the account has a second factor."""
+
+    password: str = Field(..., min_length=1, max_length=256)
+    code: str | None = Field(default=None, min_length=6, max_length=32)
+    passkey: PasskeyAssertion | None = None
+
+
+class MfaSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class MfaRecoveryCodesResponse(BaseModel):
+    recovery_codes: list[str]
+
+
+class MfaEnrolCompleteResponse(TokenResponse):
+    recovery_codes: list[str]
+
+
+class MfaStatusResponse(BaseModel):
+    totp_enabled: bool
+    passkeys: int = 0
+    recovery_codes_left: int
+    required: bool
+    locked: bool = False
+
+
+class PasskeyOptionsResponse(BaseModel):
+    options: dict[str, Any]
+    state: str
+
+
+class PasskeyLoginOptionsRequest(BaseModel):
+    mfa_token: str = Field(..., min_length=10, max_length=4096)
+
+
+class PasskeyLoginVerifyRequest(BaseModel):
+    mfa_token: str = Field(..., min_length=10, max_length=4096)
+    state: str = Field(..., min_length=10, max_length=4096)
+    credential: dict[str, Any]
+
+
+class PasskeyRegisterRequest(BaseModel):
+    state: str = Field(..., min_length=10, max_length=4096)
+    credential: dict[str, Any]
+    name: str = Field(default="", max_length=100)
+
+
+class PasskeyRegisterResponse(BaseModel):
+    recovery_codes: list[str] = Field(default_factory=list)
+
+
+class PasskeyResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    created_at: datetime
+    last_used_at: datetime | None = None
+
+
+class PasskeyListResponse(BaseModel):
+    items: list[PasskeyResponse]
+    total: int
+
+
+class MfaPolicy(BaseModel):
+    required_roles: list[Literal["admin", "manager", "editor", "viewer"]] = Field(default_factory=list)

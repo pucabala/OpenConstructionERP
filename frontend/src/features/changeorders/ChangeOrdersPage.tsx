@@ -9,8 +9,10 @@ import { roleAtLeast, useRoleReason } from '@/shared/lib/permissionReason';
 import { normalizeListResponse } from '@/shared/lib/apiHelpers';
 import { resolvePartyName } from '@/shared/lib/partyName';
 import {
-  FileEdit,
+  FileDiff,
   FileText,
+  Minus,
+  Pencil,
   Plus,
   Send,
   CheckCircle2,
@@ -20,7 +22,7 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowDown,
-  DollarSign,
+  Coins,
   Clock,
   AlertTriangle,
   Trash2,
@@ -33,6 +35,7 @@ import {
   Table2,
   Wallet,
 } from 'lucide-react';
+import { STATUS_ICON } from '@/shared/ui/icons/conceptIcons';
 import { Button, Card, Badge, EmptyState, Breadcrumb, InfoHint, DismissibleInfo, IntroRichText, ConfirmDialog, RecoveryCard, SkeletonTable, SkeletonCard, ModuleGuideButton } from '@/shared/ui';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SubcontractChangesPanel } from '@/features/subcontractors/SubcontractChangesPanel';
@@ -49,7 +52,7 @@ import {
   WideModalField,
 } from '@/shared/ui/WideModal';
 import { useConfirm } from '@/shared/hooks/useConfirm';
-import { apiGet, apiPost, apiDelete, ApiError } from '@/shared/lib/api';
+import { apiGet, apiPost, apiPatch, apiDelete, ApiError } from '@/shared/lib/api';
 import { fetchProjectList } from '@/shared/lib/projectList';
 import { fmtList, fmtDate } from '@/shared/lib/formatters';
 import { formatCurrency as fmtMoney } from '@/shared/lib/money';
@@ -63,9 +66,11 @@ import { boqDeepLink, changeOrderWriteback, FINANCE_BUDGETS_LINK } from '@/share
 import { matchesSearch } from '@/shared/lib/highlightMatch';
 import { ProvabilityGauge, EvidenceThreadPanel } from '@/features/claims-evidence';
 import { ApprovalTimeline } from './ApprovalTimeline';
+import { changedItemFields, itemsAreEditable, itemsLockedReason } from './itemsGate';
 import { ChangeOrderAllocations, type CommitmentAllocation } from './ChangeOrderAllocations';
 import { ImpactSimulator, type SavedScenario } from './ImpactSimulator';
 import { changeOrderSource } from './changeOrderSource';
+import { useAiEnabled } from '@/shared/hooks/useAiEnabled';
 import { AIDraftModal } from './AIDraftModal';
 import { changeordersGuide } from './changeordersGuide';
 import {
@@ -81,13 +86,14 @@ import {
 } from './api';
 import { InsightsPanel, InsightsToggleButton, useModuleInsights } from '@/features/insights';
 import { buildChangeordersInsights } from './changeordersInsights';
-import { getNumberLocale } from '@/stores/usePreferencesStore';
+import { getNumberLocale, usePreferencesStore } from '@/stores/usePreferencesStore';
 import { CostLinePicker } from '@/features/costmodel/CostLinePicker';
 import { AccountChooser, overrideReason } from '@/features/costmodel/AccountChooser';
 import { OverrideReasonDialog } from '@/features/costmodel/OverrideReasonDialog';
 import { problemOf } from '@/features/costmodel/structureApi';
 import { VideoHint } from '@/features/videos/VideoHint';
 import { DisabledGroup } from '@/shared/ui/DisabledGroup';
+import { DocumentChatPanel } from '@/features/erp-chat/DocumentChat/DocumentChatPanel';
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
 
@@ -598,12 +604,13 @@ function CreateDialog({
   );
 }
 
-/* ── Add Item Dialog ───────────────────────────────────────────────────── */
+/* ── Add / edit item dialog ───────────────────────────────────────────────────── */
 
 function AddItemDialog({
   orderId,
   projectId,
   currency,
+  item,
   onClose,
   onCreated,
 }: {
@@ -611,17 +618,20 @@ function AddItemDialog({
   // CONN-45: needed to list the project's BOQs in the "Pick from BOQ" flow.
   projectId: string;
   currency: string;
+  /** The line being edited; absent when a new one is added. */
+  item?: ChangeOrderItem;
   onClose: () => void;
   onCreated: () => void;
 }) {
   const { t } = useTranslation();
-  const [desc, setDesc] = useState('');
-  const [changeType, setChangeType] = useState('modified');
-  const [origQty, setOrigQty] = useState(0);
-  const [newQty, setNewQty] = useState(0);
-  const [origRate, setOrigRate] = useState(0);
-  const [newRate, setNewRate] = useState(0);
-  const [unit, setUnit] = useState('');
+  const [desc, setDesc] = useState(item?.description ?? '');
+  const [changeType, setChangeType] = useState(item?.change_type ?? 'modified');
+  const [origQty, setOrigQty] = useState(Number(item?.original_quantity ?? 0));
+  const [newQty, setNewQty] = useState(Number(item?.new_quantity ?? 0));
+  const [origRate, setOrigRate] = useState(Number(item?.original_rate ?? 0));
+  const [newRate, setNewRate] = useState(Number(item?.new_rate ?? 0));
+  const [unit, setUnit] = useState(item?.unit ?? '');
+  const imperial = usePreferencesStore((st) => st.measurementSystem) === 'imperial';
   // CONN-45: provenance of a picked BOQ position, stamped onto item metadata
   // so the change order line stays traceable back to the estimate it amends.
   const [boqSource, setBoqSource] = useState<BoqPositionPick | null>(null);
@@ -651,8 +661,19 @@ function AddItemDialog({
   const clearBoqSource = () => setBoqSource(null);
 
   const mutation = useMutation({
-    mutationFn: (reason?: string) =>
-      apiPost<ChangeOrderItem>(`/v1/changeorders/${orderId}/items/`, {
+    mutationFn: (reason?: string) => {
+      if (item) {
+        return apiPatch<ChangeOrderItem>(`/v1/changeorders/${orderId}/items/${item.id}`, changedItemFields(item, {
+          description: desc,
+          change_type: changeType,
+          original_quantity: origQty,
+          new_quantity: newQty,
+          original_rate: origRate,
+          new_rate: newRate,
+          unit,
+        }));
+      }
+      return apiPost<ChangeOrderItem>(`/v1/changeorders/${orderId}/items/`, {
         ...(costLineId ? { cost_line_id: costLineId } : {}),
         ...(reason ? { cost_line_reason: reason } : {}),
         description: desc,
@@ -674,14 +695,17 @@ function AddItemDialog({
               },
             }
           : {}),
-      }),
+      });
+    },
     onSuccess: () => {
       setAskReason(false);
       onCreated();
       onClose();
       addToast({
         type: 'success',
-        title: t('changeorders.item_added', { defaultValue: 'Item added' }),
+        title: item
+          ? t('changeorders.item_updated', { defaultValue: 'Item updated' })
+          : t('changeorders.item_added', { defaultValue: 'Item added' }),
       });
     },
     onError: (err: Error, reason) => {
@@ -703,7 +727,11 @@ function AddItemDialog({
     <WideModal
       open
       onClose={onClose}
-      title={t('changeorders.add_item', { defaultValue: 'Add Item' })}
+      title={
+        item
+          ? t('changeorders.edit_item', { defaultValue: 'Edit item' })
+          : t('changeorders.add_item', { defaultValue: 'Add Item' })
+      }
       size="xl"
       busy={mutation.isPending}
       footer={
@@ -716,9 +744,11 @@ function AddItemDialog({
             disabled={!desc.trim() || mutation.isPending}
             onClick={() => mutation.mutate(undefined)}
           >
-            {mutation.isPending
-              ? t('common.adding', { defaultValue: 'Adding...' })
-              : t('changeorders.add_item', { defaultValue: 'Add Item' })}
+            {item
+              ? t('common.save', { defaultValue: 'Save' })
+              : mutation.isPending
+                ? t('common.adding', { defaultValue: 'Adding...' })
+                : t('changeorders.add_item', { defaultValue: 'Add Item' })}
           </Button>
         </>
       }
@@ -729,8 +759,9 @@ function AddItemDialog({
       >
         {/* CONN-45: seed this line from a BOQ position so the original
             quantity and rate come straight from the estimate being amended,
-            instead of being re-keyed by hand. */}
-        <div className="sm:col-span-2">
+            instead of being re-keyed by hand. A line already written keeps
+            the position it came from. */}
+        {!item && <div className="sm:col-span-2">
           {boqSource ? (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-800 px-3 py-2 text-xs">
               <span className="flex min-w-0 items-center gap-2 text-blue-700 dark:text-blue-300">
@@ -761,7 +792,7 @@ function AddItemDialog({
               {t('changeorders.pick_from_boq', { defaultValue: 'Pick from BOQ' })}
             </Button>
           )}
-        </div>
+        </div>}
         <WideModalField
           label={t('common.description', { defaultValue: 'Description' })}
           required
@@ -798,11 +829,16 @@ function AddItemDialog({
             id="item-unit"
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
-            placeholder={t('changeorders.unit_placeholder', { defaultValue: 'm2, m3, pcs...' })}
+            placeholder={
+              imperial
+                ? t('changeorders.unit_placeholder_imperial', { defaultValue: 'sq ft, cu yd, ea...' })
+                : t('changeorders.unit_placeholder', { defaultValue: 'm2, m3, pcs...' })
+            }
             className={`oe-input-lg ${fieldCls}`}
           />
         </WideModalField>
-        <DisabledGroup reason={canCostReason}>
+        {/* An existing line's account is changed on its row, with its reason. */}
+        {!item && <DisabledGroup reason={canCostReason}>
           <WideModalField
             label={t('changeorders.cost_line', { defaultValue: 'Cost line' })}
             span={2}
@@ -823,7 +859,7 @@ function AddItemDialog({
               data-testid="co-item-cost-line"
             />
           </WideModalField>
-        </DisabledGroup>
+        </DisabledGroup>}
       </WideModalSection>
 
       <WideModalSection
@@ -1494,6 +1530,7 @@ function DetailView({
   const accessToken = useAuthStore((s) => s.accessToken);
   const { confirm, ...confirmProps } = useConfirm();
   const [showAddItem, setShowAddItem] = useState(false);
+  const [editingItem, setEditingItem] = useState<ChangeOrderItem | null>(null);
   const [showChainBuilder, setShowChainBuilder] = useState(false);
 
   // Only admins and managers can approve/reject change orders (backend
@@ -1514,6 +1551,11 @@ function DetailView({
     queryFn: () => apiGet<ChangeOrderWithItems>(`/v1/changeorders/${orderId}`),
     refetchOnWindowFocus: true,
   });
+  // Four-eyes: the submitter cannot decide their own change order, so the buttons say so before a click.
+  const isSubmitter = !!order?.submitted_by && !!currentUserId && String(order.submitted_by) === String(currentUserId);
+  const decideReason =
+    approveReason ||
+    (isSubmitter ? t('changeorders.four_eyes_reason', { defaultValue: 'Another user must approve: you submitted this change order.' }) : undefined);
 
   const submitMut = useMutation({
     mutationFn: () => apiPost<ChangeOrder>(`/v1/changeorders/${orderId}/submit/`),
@@ -1741,7 +1783,18 @@ function DetailView({
     );
   }
 
-  const canEdit = order.status === 'draft' || order.status === 'submitted';
+  const canEdit = itemsAreEditable(order.status);
+  const lockedKind = itemsLockedReason(order.status);
+  const itemsLockedText =
+    lockedKind === 'under_review'
+      ? t('changeorders.items_locked_review', {
+          defaultValue: 'Line items can only be changed while the change order is a draft; this one is under review.',
+        })
+      : lockedKind
+        ? t('changeorders.items_locked_closed', {
+            defaultValue: 'Line items are fixed once the change order is decided.',
+          })
+        : null;
 
   return (
     <div>
@@ -1907,7 +1960,7 @@ function DetailView({
                   gets its <h1> from PageHeader's srTitle); style class keeps
                   the prior visual size so nothing shifts. */}
               <h1 className="text-xl font-semibold text-content-primary">{order.code}</h1>
-              <Badge variant={STATUS_COLORS[order.status] || 'neutral'}>{translateStatus(order.status, t)}</Badge>
+              <Badge variant={STATUS_COLORS[order.status] || 'neutral'} icon={STATUS_ICON[order.status]}>{translateStatus(order.status, t)}</Badge>
             </div>
             <h2 className="mt-1 text-lg text-content-secondary">{designRecordName(t, order.title)}</h2>
             {order.description && (
@@ -1985,7 +2038,7 @@ function DetailView({
                     </p>
                   </div>
                 )}
-                  <Button variant="primary" size="sm" disabledReason={approveReason} onClick={async () => {
+                  <Button variant="primary" size="sm" disabledReason={decideReason} onClick={async () => {
                     const ok = await confirm({
                       title: t('changeorders.approve_confirm_title', { defaultValue: 'Approve change order?' }),
                       message: t('changeorders.approve_confirm', { defaultValue: 'Approve this change order? Cost impact will be applied to the project budget.' }),
@@ -1997,7 +2050,7 @@ function DetailView({
                     <CheckCircle2 size={14} className="mr-1.5" />
                     {t('changeorders.approve', { defaultValue: 'Approve' })}
                   </Button>
-                  <Button variant="ghost" size="sm" disabledReason={approveReason} onClick={async () => {
+                  <Button variant="ghost" size="sm" disabledReason={decideReason} onClick={async () => {
                     const ok = await confirm({
                       title: t('changeorders.reject_confirm_title', { defaultValue: 'Reject change order?' }),
                       message: t('changeorders.reject_confirm', { defaultValue: 'Reject this change order?' }),
@@ -2424,10 +2477,16 @@ function DetailView({
         )}
       </div>
 
+      {itemsLockedText && (
+        <p className="mb-3 text-xs text-content-tertiary" role="note" data-testid="co-items-locked">
+          {itemsLockedText}
+        </p>
+      )}
+
       {order.items.length === 0 ? (
         <Card className="py-12">
           <EmptyState
-            icon={<FileEdit size={28} strokeWidth={1.5} />}
+            icon={<FileDiff size={20} />}
             title={t('changeorders.no_items', { defaultValue: 'No items yet' })}
             description={t('changeorders.no_items_desc', { defaultValue: 'Add line items to define the scope change' })}
             action={
@@ -2459,7 +2518,7 @@ function DetailView({
                     {t('changeorders.cost_delta', { defaultValue: 'Cost Delta' })}
                   </th>
                   {canEdit && (
-                    <th className="w-12" />
+                    <th className="w-20" />
                   )}
                 </tr>
               </thead>
@@ -2483,7 +2542,7 @@ function DetailView({
                       />
                     </td>
                     <td>
-                      <Badge variant={item.change_type === 'added' ? 'success' : item.change_type === 'removed' ? 'error' : 'neutral'}>
+                      <Badge variant={item.change_type === 'added' ? 'success' : item.change_type === 'removed' ? 'error' : 'neutral'} icon={item.change_type === 'added' ? Plus : item.change_type === 'removed' ? Minus : Pencil}>
                         {t(`changeorders.type_${item.change_type}`, { defaultValue: item.change_type })}
                       </Badge>
                     </td>
@@ -2497,7 +2556,17 @@ function DetailView({
                       {formatSignedCurrency(costDelta, order.currency)}
                     </td>
                     {canEdit && (
-                      <td className="text-center">
+                      <td className="text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setEditingItem(item)}
+                          disabled={!!editReason}
+                          className="mr-2 text-content-tertiary hover:text-oe-blue transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-content-tertiary"
+                          title={editReason ?? t('changeorders.edit_item', { defaultValue: 'Edit item' })}
+                          aria-label={`${t('changeorders.edit_item', { defaultValue: 'Edit item' })}: ${item.description}`}
+                        >
+                          <Pencil size={14} />
+                        </button>
                         <button
                           onClick={async () => {
                             const ok = await confirm({
@@ -2527,12 +2596,17 @@ function DetailView({
         </Card>
       )}
 
-      {showAddItem && (
+      {(showAddItem || editingItem) && canEdit && (
         <AddItemDialog
+          key={editingItem?.id ?? 'new'}
           orderId={orderId}
           projectId={order.project_id}
           currency={order.currency}
-          onClose={() => setShowAddItem(false)}
+          item={editingItem ?? undefined}
+          onClose={() => {
+            setShowAddItem(false);
+            setEditingItem(null);
+          }}
           onCreated={() => {
             queryClient.invalidateQueries({ queryKey: ['changeorder', orderId] });
             queryClient.invalidateQueries({ queryKey: ['changeorders'] });
@@ -2558,6 +2632,7 @@ export function ChangeOrdersPage() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [showAIDraft, setShowAIDraft] = useState(false);
+  const aiEnabled = useAiEnabled();
   // Deep-link consumer: a Variation Order's "Change order" pill lands here as
   // /changeorders?highlight=<id> so the register opens on that record instead
   // of on a list the user then has to search by hand. Seeded once, on mount -
@@ -2714,6 +2789,7 @@ export function ChangeOrdersPage() {
     return (
       <div className="w-full">
         <DetailView orderId={selectedOrderId} onBack={closeDetail} />
+        <DocumentChatPanel document={{ kind: 'change_order', id: selectedOrderId }} floating defaultOpen={false} />
       </div>
     );
   }
@@ -2750,7 +2826,7 @@ export function ChangeOrdersPage() {
               size="md"
               testId="changeorders-export"
             />
-            <Button variant="secondary" onClick={() => setShowAIDraft(true)} disabled={!projectId}>
+            <Button variant="secondary" onClick={() => setShowAIDraft(true)} disabled={!projectId || !aiEnabled} title={aiEnabled ? undefined : t('ai_badge.off_note', { defaultValue: 'AI features are switched off by your administrator.' })}>
               <Sparkles size={16} className="mr-1.5" />
               {t('changeorders.ai_draft', { defaultValue: 'AI Draft' })}
             </Button>
@@ -2816,7 +2892,7 @@ export function ChangeOrdersPage() {
           <Card className="p-4">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-secondary">
-                <FileEdit size={16} className="text-content-tertiary" />
+                <FileDiff size={16} className="text-content-tertiary" />
               </div>
               <div>
                 <p className="text-2xs text-content-tertiary uppercase tracking-wide">
@@ -2829,7 +2905,7 @@ export function ChangeOrdersPage() {
           <Card className="p-4">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-secondary">
-                <DollarSign size={16} className="text-content-tertiary" />
+                <Coins size={16} className="text-content-tertiary" />
               </div>
               <div>
                 <p className="text-2xs text-content-tertiary uppercase tracking-wide">
@@ -2929,7 +3005,7 @@ export function ChangeOrdersPage() {
         ) : orders.length === 0 ? (
           <Card>
             <EmptyState
-              icon={<FileEdit size={28} strokeWidth={1.5} />}
+              icon={<FileDiff size={20} />}
               title={t('changeorders.empty', { defaultValue: 'No change orders' })}
               description={t('changeorders.empty_desc', {
                 defaultValue: 'Create a change order to track scope changes with cost and schedule impact',
@@ -2990,7 +3066,7 @@ export function ChangeOrdersPage() {
                         {designRecordName(t, order.title)}
                       </td>
                       <td>
-                        <Badge variant={STATUS_COLORS[order.status] || 'neutral'}>{translateStatus(order.status, t)}</Badge>
+                        <Badge variant={STATUS_COLORS[order.status] || 'neutral'} icon={STATUS_ICON[order.status]}>{translateStatus(order.status, t)}</Badge>
                       </td>
                       <td className="text-content-secondary">
                         {t(`changeorders.reason_${order.reason_category}`, {

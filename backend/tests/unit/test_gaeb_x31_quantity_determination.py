@@ -35,6 +35,7 @@ from xml.etree import ElementTree as ET
 import pytest
 
 from app.modules.boq.gaeb_x31 import (
+    X31Attachment,
     build_x31_xml,
     measured_quantity_of,
     measurement_from_x31,
@@ -162,7 +163,7 @@ def test_unwritable_ordinals_are_left_out_and_reported() -> None:
 
 _X31_BY_HAND = b"""<?xml version="1.0" encoding="UTF-8"?>
 <GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA31/3.3">
-  <GAEBInfo><Version>3.3</Version><VersDate>2021-05</VersDate><Date>2026-09-30</Date></GAEBInfo>
+  <GAEBInfo><Version>3.3</Version><VersDate>2023-01</VersDate><Date>2026-09-30</Date></GAEBInfo>
   <QtyDeterm>
     <PrjInfo><RefPrjName>Neubau Kita</RefPrjName></PrjInfo>
     <QtyDetermInfo>
@@ -374,12 +375,12 @@ def test_published_x31_schema_accepts_the_export() -> None:
     """Validated against GAEB's own X31 schema when a local copy is provided.
 
     Set ``GAEB_XSD_DIR`` to a directory holding
-    ``GAEB_DA_XML_31_3.3_2021-05.xsd`` and its ``GAEB_DA_XML_Lib_3.3_2021-05.xsd``.
+    ``GAEB_DA_XML_31_3.3_2023-01.xsd`` and its ``GAEB_DA_XML_Lib_3.3_2021-05.xsd``.
     The schema is not redistributed with this repository.
     """
     etree = pytest.importorskip("lxml.etree")
     directory = os.environ.get("GAEB_XSD_DIR", "")
-    xsd = Path(directory) / "GAEB_DA_XML_31_3.3_2021-05.xsd"
+    xsd = Path(directory) / "GAEB_DA_XML_31_3.3_2023-01.xsd"
     if not directory or not xsd.exists():
         pytest.skip("GAEB_XSD_DIR does not hold the published X31 schema")
     parser = etree.XMLParser(load_dtd=False, no_network=True)
@@ -476,3 +477,56 @@ def test_a_control_character_in_a_name_does_not_break_the_file() -> None:
     root = ET.fromstring(exported.xml)
     assert root.findtext(f"{NS}QtyDeterm/{NS}PrjInfo/{NS}RefPrjName") == "Kita Nord"
     assert parse_x31(exported.xml.encode("utf-8")).boq_name == "LVRohbau"
+
+
+# ── Attachments (CtlgAttachment, X31 2023-01) ────────────────────────────
+
+
+_SKETCH = b"%PDF-1.4 synthetic sketch"
+
+
+def test_attachments_round_trip_with_their_bytes() -> None:
+    exported = build_x31_xml(
+        [("01.0010", Decimal("12"))],
+        boq_name="LV",
+        project_name="P",
+        attachments=[
+            X31Attachment(name="Skizze1", type="pdf", data=_SKETCH, text="Fundament A", descrip="Aufmaßskizze")
+        ],
+    )
+    assert exported.skipped == []
+    parsed = parse_x31(exported.xml.encode("utf-8"))
+    assert [(a.name, a.type, a.data, a.text, a.descrip) for a in parsed.attachments] == [
+        ("Skizze1", "pdf", _SKETCH, "Fundament A", "Aufmaßskizze")
+    ]
+
+
+def test_an_attachment_type_the_schema_refuses_is_skipped_and_reported() -> None:
+    exported = build_x31_xml(
+        [("01.0010", Decimal("1"))],
+        boq_name="LV",
+        project_name="P",
+        attachments=[X31Attachment(name="a", type="tiff", data=b"x"), X31Attachment(name="b", type="PNG", data=b"y")],
+    )
+    assert exported.skipped == [{"attachment": "a", "reason": "attachment_type_not_allowed"}]
+    assert [a.type for a in parse_x31(exported.xml.encode("utf-8")).attachments] == ["png"]
+
+
+def test_a_take_off_row_naming_a_missing_picture_is_warned() -> None:
+    xml = _X31_BY_HAND.replace(b"Fund A   10", b"#Bild F1 10")
+    parsed = parse_x31(xml)
+    assert {"ordinal": parsed.items[0].oz, "warning": "missing_attachment", "attachment": "F1"} in parsed.warnings
+
+
+def test_proposal_lists_the_attachments_the_file_carries() -> None:
+    exported = build_x31_xml(
+        [("01.0010", Decimal("12"))],
+        boq_name="LV",
+        project_name="P",
+        attachments=[X31Attachment(name="Skizze1", type="pdf", data=_SKETCH, descrip="Aufmaßskizze")],
+    )
+    proposal = propose_x31(parse_x31(exported.xml.encode("utf-8")), [_pos("01.0010", "1")], is_section=_is_section)
+    assert proposal["attachments"] == [
+        {"name": "Skizze1", "type": "pdf", "bytes": len(_SKETCH), "descrip": "Aufmaßskizze"}
+    ]
+    assert propose_x31(parse_x31(_X31_BY_HAND), [], is_section=_is_section)["attachments"] == []

@@ -166,6 +166,11 @@ class Position(Base):
     # digits on large currency values via Number. Service layer coerces to
     # Decimal via ``_to_decimal`` for all arithmetic.
     quantity: Mapped[str] = mapped_column(String(50), nullable=False, default="0")
+    # Quantity factor (see app.modules.boq.quantity_factor). ``quantity`` stays the
+    # priced quantity; NULL net_quantity means it was entered directly.
+    net_quantity: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    quantity_factor: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    quantity_factor_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     unit_rate: Mapped[str] = mapped_column(String(50), nullable=False, default="0")
     total: Mapped[str] = mapped_column(String(50), nullable=False, default="0")
     # Three-tier pricing for contractor workflow: cost -> target -> sale
@@ -283,6 +288,10 @@ class Position(Base):
     # reader from before these columns keeps working.
     norm_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
     norm_work_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    # One optional representative image: a Documents hub row of the same project
+    # (soft reference, no FK, so boq stays importable without documents).
+    image_document_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
 
     metadata_: Mapped[dict] = mapped_column(  # type: ignore[assignment]
         "metadata",
@@ -810,6 +819,7 @@ class BOQExchangeReport(Base):
 from app.modules.boq.change_review_models import BOQChangeFlag  # noqa: E402,F401
 from app.modules.boq.copilot_models import PositionCopilotMessage  # noqa: E402,F401
 from app.modules.boq.exchange_source_models import BOQExchangeSource  # noqa: E402,F401
+from app.modules.boq.quantity_history_models import BOQLayout, BOQQuantityHistory  # noqa: E402,F401
 
 
 class BOQTemplate(Base):

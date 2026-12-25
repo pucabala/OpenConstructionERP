@@ -173,6 +173,22 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   auth.userRole = 'admin';
+  auth.accessToken = '';
+});
+
+describe('four-eyes before the click', () => {
+  it('disables Approve and Reject for the submitter, saying another user must approve', async () => {
+    const sub = 'user-7';
+    auth.accessToken = `h.${btoa(JSON.stringify({ sub })).replace(/=+$/, '')}.s`;
+    setTransport({ ...order('submitted', {}), submitted_by: sub } as unknown as ReturnType<typeof order>);
+    renderDetail();
+    const approve = await screen.findByRole('button', { name: /^Approve$/ });
+    const reject = screen.getByRole('button', { name: /^Reject$/ });
+    for (const button of [approve, reject]) {
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('title', 'Another user must approve: you submitted this change order.');
+    }
+  });
 });
 
 describe('a viewer reads the approval the way an approver does', () => {
@@ -191,11 +207,9 @@ describe('a viewer reads the approval the way an approver does', () => {
     // The approvals section and its action are on screen for the viewer too.
     expect(screen.getByText('Approvals')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start approval chain' })).toBeDisabled();
-    // Line items need an editor: the add button stays, disabled with its reason.
-    expect(screen.getByRole('button', { name: /Add Item/ })).toHaveAttribute(
-      'title',
-      'Only an editor, manager or administrator can do this.',
-    );
+    // A submitted order takes no new lines; the page says so instead of a dead button.
+    expect(screen.queryByRole('button', { name: /Add Item/ })).toBeNull();
+    expect(screen.getByTestId('co-items-locked')).toBeInTheDocument();
   });
 
   it('gives a manager the same controls, enabled', async () => {

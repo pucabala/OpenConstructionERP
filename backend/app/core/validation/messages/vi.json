@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "{count} đề xuất bóc tách khối lượng vẫn chờ xem xét và chưa được tính giá ở đây",
       "suggestion": "Xử lý hàng đợi xem xét để khối lượng đã xác nhận khớp với bản vẽ"
+    },
+    "unsure_accepted": {
+      "fail": "Đã chấp nhận {count} khối lượng AI dù hệ thống đánh dấu là không chắc chắn",
+      "suggestion": "Hãy đối chiếu từng khối lượng với bản vẽ trước khi báo giá"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "Không tìm thấy bảng khối lượng",
     "session_not_found": "Không tìm thấy phiên",
     "document_not_found": "Không tìm thấy tài liệu",
+    "carbon_activity_not_found": "Không tìm thấy hoạt động",
+    "invalid_user": "Người dùng không hợp lệ",
+    "interface_not_found_in_project": "Không tìm thấy giao diện trong dự án này",
+    "interface_action_not_found": "Không tìm thấy hành động giao diện trong dự án này",
+    "interface_reference_exists": "Giao diện có tham chiếu {reference} đã tồn tại trong dự án này",
+    "takeoff_invalid_project_id": "project_id không hợp lệ (phải là UUID)",
+    "takeoff_invalid_job_id": "job_id không hợp lệ (phải là UUID)",
+    "takeoff_too_many_uploads": "Tải lên quá nhiều. Vui lòng đợi một lát rồi thử lại.",
+    "takeoff_invalid_batch_id": "ID lô không hợp lệ",
+    "ocr_too_many_requests": "Quá nhiều yêu cầu OCR, hãy thử lại sau một phút",
+    "takeoff_pick_two_revisions": "Chọn hai bản sửa đổi khác nhau",
+    "takeoff_drawing_unanalysable": "Không thể phân tích bản vẽ",
+    "takeoff_analyse_first": "Hãy phân tích tài liệu trước",
+    "takeoff_section_not_found": "Không tìm thấy mục trong bảng tiên lượng này",
+    "dwg_drawing_not_retryable": "Không thể xử lý lại bản vẽ này ở trạng thái hiện tại",
+    "dwg_stored_file_missing": "Tệp đã lưu không còn tồn tại - hãy tải lại bản vẽ lên",
+    "takeoff_pdf_missing_reupload": "PDF đã lưu của tài liệu này không còn trên ổ đĩa. Hãy tải lên lại để tìm kiếm.",
+    "takeoff_page_unreadable": "Không thể đọc trang này. PDF có thể bị hỏng hoặc được bảo vệ bằng mật khẩu.",
+    "takeoff_document_not_found": "Không tìm thấy tài liệu Takeoff",
+    "takeoff_pdf_unreadable": "Không thể đọc tệp PDF này. Tệp có thể bị hỏng hoặc được bảo vệ bằng mật khẩu.",
+    "takeoff_schedule_file_type": "Bảng biểu phải là tệp .xlsx hoặc .csv",
+    "takeoff_schedule_too_large": "Tệp bảng biểu quá lớn",
+    "tender_package_closed": "Gói thầu đang '{status}' và không nhận thêm hồ sơ dự thầu",
+    "boq_variants_min_two": "Hãy cung cấp ít nhất hai trong ba mức thấp, trung bình và cao.",
+    "boq_variants_same_project": "Tất cả phương án phải thuộc cùng một dự án.",
     "documents_batch_delete_referenced": "Các bản ghi khác vẫn tham chiếu đến tài liệu trong lô này. Xem lại các liên kết sẽ bị cắt khi xóa và xác nhận bằng acknowledge_references.",
     "invitation_not_found": "Không tìm thấy lời mời",
     "agreement_not_found": "Không tìm thấy thỏa thuận",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "Bảng khối lượng không có hạng mục: không có gì để lập ngân sách.",
     "boq_fix_unit_rate_required": "Cần tham số 'unit_rate' không âm",
     "levy_code_taken": "Danh mục đã có khoản phí với mã này.",
-    "role_required": "Thao tác này cần vai trò {role} trở lên"
+    "role_required": "Thao tác này cần vai trò {role} trở lên",
+    "file_type_not_allowed": "Loại tệp này không được phép.",
+    "unknown_role": "Vai trò không xác định {role}.",
+    "menu_not_found": "Công ty chưa có menu.",
+    "menu_file_too_large": "Tệp quá lớn để là menu.",
+    "eot_decision_by_action": "Số ngày được chấp thuận và quyết định đối với yêu cầu gia hạn thời gian được ghi nhận bằng cách chấp thuận hoặc từ chối, không phải bằng cách chỉnh sửa yêu cầu."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "Dòng {line} được đánh dấu là công việc bị loại bỏ nhưng không liên kết với dòng bảng phân bổ giá trị nào nên không có công tác hợp đồng để loại bỏ",
       "modified_needs_contract_line": "Dòng {line} được đánh dấu là công việc sửa đổi nhưng không liên kết với dòng bảng phân bổ giá trị nào nên không có công tác hợp đồng để sửa đổi",
       "suggestion": "Sửa loại thay đổi hoặc khối lượng trong liên kết nguồn của dòng hoặc nêu dòng hợp đồng bị ảnh hưởng"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "Không thể đổi trạng thái từ {current} sang {requested} bằng cách sửa; hãy dùng thao tác của hồ sơ.",
+      "variation_amount_exceeds_the_high_value": "Số tiền thay đổi vượt ngưỡng phê duyệt giá trị cao; cần quyền 'variations.approve_high_value'.",
+      "daywork_sheet_is_status_and_is": "Phiếu công nhật đang {status} và không còn có thể sửa",
+      "site_measurement_is_agreed_with_the": "Biên bản đo đạc tại công trường đã thống nhất với chủ đầu tư và không còn có thể sửa",
+      "disruption_claim_is_agreed_and_is": "Đề nghị bồi thường gián đoạn đã thống nhất và không còn có thể sửa",
+      "extension_of_time_claim_is_granted": "Đề nghị gia hạn thời gian đã được chấp thuận và không còn có thể sửa",
+      "source_id_is_required_for_this": "Cần source_id cho loại nguồn này",
+      "field_event_not_found_in_this": "Không tìm thấy sự kiện hiện trường trong dự án này",
+      "notice_not_found": "Không tìm thấy thông báo",
+      "cannot_transition_notice_from_status_to": "Không thể chuyển thông báo từ {status} sang {to_status}",
+      "variation_request_not_found": "Không tìm thấy yêu cầu thay đổi",
+      "variation_request_is_status_and_can": "Yêu cầu thay đổi đang {status} và không còn có thể sửa; hãy tạo yêu cầu mới thay thế",
+      "cannot_transition_vr_from_status_to": "Không thể chuyển VR từ {status} sang {to_status}",
+      "variation_request_is_status_and_is": "Yêu cầu thay đổi đang {status} và được giữ làm hồ sơ của quyết định đó",
+      "no_variation_boq": "Yêu cầu thay đổi này chưa có bảng khối lượng (BOQ).",
+      "source_position_not_in_project": "Các hạng mục này không nằm trong bảng dự toán nào của dự án, nên thay đổi trong dự án này không thể lấy phạm vi từ chúng. BOQ riêng của thay đổi khác không được tính là phạm vi dự toán.",
+      "contract_line_not_in_project": "Các dòng bảng khối lượng này không thuộc hợp đồng nào của dự án, nên không thể lập thay đổi dựa trên chúng.",
+      "variation_boq_exists": "Yêu cầu thay đổi này đã có bảng khối lượng (BOQ). Hãy sửa BOQ đó thay vì mở thêm một bảng thứ hai.",
+      "line_not_in_variation_boq": "Dòng này không thuộc bảng khối lượng của yêu cầu thay đổi này, nên nguồn gốc của nó không thể ghi nhận tại đây.",
+      "variation_request_decided": "Yêu cầu thay đổi này đã được quyết định, nên số tiền đã làm căn cứ quyết định không thể thay thế.",
+      "mixed_currency_boq": "Bảng khối lượng này trộn nhiều đơn vị tiền tệ, nên tổng của nó không phải là con số yêu cầu có thể mang. Hãy quy đổi các dòng về một đơn vị tiền tệ trước.",
+      "variation_order_not_found": "Không tìm thấy lệnh thay đổi",
+      "variation_order_is_status_and_is": "Lệnh thay đổi đang {status} và không còn có thể sửa",
+      "cannot_transition_vo_from_status_to": "Không thể chuyển VO từ {status} sang {to_status}",
+      "variation_order_is_status_and_is_2": "Lệnh thay đổi đang {status} và được giữ làm hồ sơ đã đóng",
+      "only_approved_vrs_can_be_converted": "Chỉ có thể chuyển đổi các VR đã duyệt (hiện tại: {status})",
+      "variation_request_was_concurrently_converted_current": "Yêu cầu thay đổi đã được chuyển đổi đồng thời (hiện tại: {current_status}). Mỗi VR đã duyệt chỉ được tạo một VO.",
+      "cannot_create_a_change_order_for": "Không thể lập lệnh thay đổi cho lệnh thay đổi đã hủy.",
+      "cost_impact_line_not_found": "Không tìm thấy dòng tác động chi phí",
+      "bulk_payload_exceeds_bulk_lines_max": "Dữ liệu hàng loạt vượt quá {bulk_lines_max} dòng",
+      "schedule_impact_line_not_found": "Không tìm thấy dòng tác động tiến độ",
+      "daywork_sheet_not_found": "Không tìm thấy phiếu công nhật",
+      "cannot_sign_daywork_in_status_status": "Không thể ký phiếu công nhật ở trạng thái {status}",
+      "cannot_transition_daywork_from_status_to": "Không thể chuyển phiếu công nhật từ {status} sang {to_status}",
+      "daywork_line_not_found": "Không tìm thấy dòng công nhật",
+      "disruption_claim_not_found": "Không tìm thấy đề nghị bồi thường gián đoạn",
+      "cannot_transition_disruption_claim_from_status": "Không thể chuyển đề nghị bồi thường gián đoạn từ {status} sang {to_status}",
+      "eot_claim_not_found": "Không tìm thấy đề nghị gia hạn thời gian (EOT)",
+      "cannot_transition_eot_claim_from_status": "Không thể chuyển đề nghị EOT từ {status} sang {to_status}",
+      "final_account_already_exists_for_this": "Dự án này đã có quyết toán",
+      "the_final_account_is_closed_and": "Quyết toán đã đóng và được giữ ở giá trị đã đóng.",
+      "cannot_close_final_account_from_status": "Không thể đóng quyết toán từ trạng thái {status}",
+      "the_amount_being_approved_differs_from": "Số tiền đang duyệt khác với trạng thái giá đã gửi, nên việc duyệt cần có lý do. Hãy gửi agreed_variance_note nêu rõ nội dung đã thương lượng.",
+      "contracts_module_unavailable": "Không đọc được các dòng bảng khối lượng hợp đồng: mô-đun hợp đồng chưa được cài.",
+      "key_does_not_belong_to_this": "{field} không thuộc dự án này.",
+      "status_cannot_be_changed_by_editing": "Không thể đổi trạng thái bằng cách sửa; hãy dùng thao tác bắt đầu, hoàn tất hoặc hủy.",
+      "a_reason_is_required_to_void": "Cần nêu lý do để hủy lệnh thay đổi.",
+      "failed_to_mirror_variation_order_into": "Không sao chép được lệnh thay đổi sang mô-đun lệnh thay đổi; việc nâng cấp đã được hoàn tác.",
+      "this_variation_order_already_has_a": "Lệnh thay đổi này đã có một lệnh thay đổi liên kết.",
+      "failed_to_create_linked_change_order": "Không tạo được lệnh thay đổi liên kết; thao tác đã được hoàn tác.",
+      "a_final_account_is_closed_through": "Quyết toán được đóng bằng thao tác đóng của nó, không phải bằng cách sửa trạng thái.",
+      "cannot_move_a_final_account_from": "Không thể chuyển quyết toán từ {status} sang {target}. Cho phép: {detail}.",
+      "the_variation_request_belongs_to_another": "Yêu cầu thay đổi này thuộc dự án khác.",
+      "a_new_variation_order_starts_as": "Lệnh thay đổi mới bắt đầu ở trạng thái đã phát hành; hãy dùng thao tác bắt đầu, hoàn tất hoặc hủy."
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "Không tìm thấy thỏa thuận chiết khấu",
     "discount_basis": "Nhập tỷ lệ chiết khấu hoặc giá net cố định (giá net cố định cần có mặt hàng)",
     "attachment_not_found": "Không tìm thấy tệp đính kèm",
-    "price_missing": "Không có giá hiện hành cho dòng \"{line}\": nhập đơn giá hoặc nhập bảng giá của nhà cung cấp"
+    "price_missing": "Không có giá hiện hành cho dòng \"{line}\": nhập đơn giá hoặc nhập bảng giá của nhà cung cấp",
+    "category_code_exists": "Đã có danh mục với mã {code}",
+    "warehouse_code_exists": "Đã có kho với mã {code}",
+    "price_list_item_twice": "Một mặt hàng xuất hiện nhiều lần trong bảng giá"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "Công việc {ref} \"{name}\": bỏ qua liên kết thứ hai từ công việc trước {predecessor}, mỗi cặp chỉ giữ một liên kết.",
       "self_link": "Công việc {ref} \"{name}\" liên kết với chính nó, liên kết bị bỏ qua.",
       "unknown_link_type": "Công việc {ref} \"{name}\": loại liên kết {type} không xác định và được đọc là kết thúc-bắt đầu.",
-      "suggestion": "Kiểm tra các liên kết logic trong tiến độ nguồn."
+      "suggestion": "Kiểm tra các liên kết logic trong tiến độ nguồn.",
+      "dangling_assignment": "Công việc {ref}: một phân công trỏ tới tài nguyên {resource} hoặc công việc không có trong tệp; phân công này bị bỏ qua."
     },
     "values_in_range": {
       "percent_out_of_range": "Công việc {ref} \"{name}\": {value}% hoàn thành nằm ngoài 0-100 và được giới hạn.",
       "outline_gap": "Công việc {ref} \"{name}\" bỏ qua một cấp phân cấp ({level}); được đặt dưới công việc tổng hợp gần nhất phía trên.",
-      "suggestion": "Kiểm tra % hoàn thành và thụt lề trong tiến độ nguồn."
+      "suggestion": "Kiểm tra % hoàn thành và thụt lề trong tiến độ nguồn.",
+      "unnamed_task": "Công việc {ref} không có tên; được nhập với tên \"{name}\" để các công việc con và liên kết của nó được giữ nguyên.",
+      "unnamed_resource": "Tài nguyên {ref} không có tên; được nhập với tên \"{name}\"."
     },
     "calendar_work_days": {
       "calendar_no_work_days": "Lịch {calendar} không có ngày làm việc nào.",
@@ -3156,5 +3252,138 @@
       "fail": "Container {name} có mã người tạo {originator} nhưng thuộc tổ chức {org_code}.",
       "suggestion": "Đặt trường người tạo thành mã của tổ chức sở hữu hoặc chuyển container sang đúng tổ chức."
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "Trợ lý AI không khả dụng: máy chủ ERP này chưa được cấu hình khóa AI. Hãy nhờ quản trị viên ERP thêm khóa, hoặc thêm khóa của riêng bạn trong Cài đặt > AI.",
+    "rate_limited": "Bạn đã gửi quá nhiều yêu cầu AI trong thời gian ngắn. Hãy đợi khoảng một phút rồi thử lại.",
+    "provider_limit": "Dịch vụ AI tạm thời đã đạt giới hạn sử dụng. Hãy thử lại sau vài phút; nếu vẫn tiếp diễn, hãy báo cho quản trị viên ERP.",
+    "key_refused": "Nhà cung cấp AI đã từ chối khóa API được lưu trong cài đặt của bạn. Hãy mở Cài đặt > AI và kiểm tra khóa."
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "Hóa đơn không có dòng TVA",
+      "suggestion": "Thêm TVA thành một dòng riêng sau tổng phụ, 18 % cho công tác xây dựng"
+    },
+    "tva_rate_known": {
+      "fail": "Dòng TVA tính {percent} %, không phải thuế suất chuẩn 18 % cũng không phải mức giảm 10 %",
+      "suggestion": "Đặt dòng TVA là 18 %, hoặc 10 % nơi Code general des impots cho phép mức giảm"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: số tiền {amount} có phần thập phân, nhưng franc CFA không có đơn vị nhỏ hơn",
+      "suggestion": "Làm tròn số tiền thành số franc nguyên"
+    },
+    "dqe_item_numbering": {
+      "fail": "Hạng mục {ordinal} không được đánh số theo dạng chương.hạng mục (như 1.1 hoặc 2.3.1)",
+      "suggestion": "Đánh số từng dòng đã có giá theo chương và hạng mục, như cách DQE liệt kê giá, ví dụ 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "Hạng mục {ordinal} được định giá theo bảng phân tích tài nguyên, nhưng không có dòng tài nguyên nào định giá nó",
+      "suggestion": "Thêm dòng nhân công, máy móc hoặc vật tư, hoặc chuyển hạng mục sang đơn giá"
+    },
+    "unit_price_has_rate": {
+      "fail": "Hạng mục {ordinal} được định giá theo đơn giá, nhưng đơn giá bằng không",
+      "suggestion": "Nhập đơn giá đã báo giá, hoặc chuyển hạng mục sang bảng phân tích tài nguyên"
+    },
+    "mode_known": {
+      "fail": "Hạng mục {ordinal} có chế độ định giá mà dự toán không nhận biết",
+      "suggestion": "Đặt chế độ định giá là đơn giá hoặc bảng phân tích tài nguyên"
+    },
+    "parked_buildup_diverges": {
+      "fail": "Hạng mục {ordinal}: đơn giá báo giá khác với bảng phân tích tài nguyên đã lưu",
+      "suggestion": "Đối chiếu báo giá với bảng phân tích của bạn trước khi dùng, hoặc quay lại bảng phân tích"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "Mẫu công việc {template} không có phần nào",
+      "suggestion": "Thêm ít nhất một phần vào mẫu"
+    },
+    "section_described": {
+      "fail": "Mẫu công việc {template}: phần {ordinal} chưa có mô tả",
+      "suggestion": "Thêm mô tả cho mọi phần"
+    },
+    "ordinal_unique": {
+      "fail": "Mẫu công việc {template}: số thứ tự {ordinal} được dùng hai lần",
+      "suggestion": "Đánh số các phần sao cho không số nào bị trùng"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "Bố cục chưa có tên",
+      "suggestion": "Đặt tên cho bố cục để công ty dễ tìm"
+    },
+    "has_columns": {
+      "fail": "Bố cục không có cột nào",
+      "suggestion": "Thêm ít nhất một cột tùy chỉnh, hoặc không lưu bố cục"
+    },
+    "column_name_unique": {
+      "fail": "Cột {column} xuất hiện hai lần trong bố cục",
+      "suggestion": "Đổi tên hoặc xóa cột trùng lặp"
+    },
+    "column_name_not_reserved": {
+      "fail": "Cột {column} dùng tên mà bảng khối lượng đã có",
+      "suggestion": "Chọn tên cột khác"
+    },
+    "column_type_known": {
+      "fail": "Cột {column} có kiểu mà bảng khối lượng không nhận biết",
+      "suggestion": "Dùng văn bản, số, ngày, lựa chọn hoặc tính toán"
+    },
+    "calculated_has_formula": {
+      "fail": "Cột tính toán {column} chưa có công thức",
+      "suggestion": "Nhập công thức hoặc đổi kiểu cột"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "Hạng mục {ordinal}: hệ số khối lượng {factor} nằm ngoài khoảng 0 đến 10",
+      "suggestion": "Nhập hệ số lớn hơn 0 và tối đa 10"
+    },
+    "no_reason": {
+      "fail": "Hạng mục {ordinal}: hệ số khối lượng {factor} chưa có ghi chú lý do",
+      "suggestion": "Thêm ghi chú lý do, ví dụ hao hụt, độ nở rời, chồng mí hoặc đào vượt"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "Số đã rút {drawn} lớn hơn số tiền đã giữ {held}.",
+      "suggestion": "Tăng số tiền giữ nếu phạm vi công việc thực sự tăng, hoặc chuyển phần vượt sang khoản dự phòng khác hoặc một phát sinh."
+    },
+    "release_exceeds_drawn": {
+      "fail": "Số hoàn trả nhiều hơn số đã rút: tổng đã rút là {drawn}.",
+      "suggestion": "Xóa khoản hoàn trả, hoặc ghi nhận trước khoản rút mà nó hoàn lại."
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "Dòng theo thời gian {label} có đơn giá bằng không: cần cả đơn giá theo kỳ và số kỳ.",
+      "suggestion": "Nhập đơn giá và số kỳ, hoặc xóa dòng nếu không cần."
+    },
+    "fixed_ignores_rate": {
+      "fail": "Dòng {label} là khoản cố định nên đơn giá và số kỳ không được tính.",
+      "suggestion": "Chuyển thành dòng theo thời gian, hoặc xóa đơn giá và số kỳ."
+    },
+    "time_ignores_fixed": {
+      "fail": "Dòng {label} tính theo thời gian nên số tiền cố định {amount} không được tính.",
+      "suggestion": "Chuyển thành khoản cố định, hoặc xóa số tiền cố định."
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "Chuỗi đã có giá trị cho {period}.",
+      "suggestion": "Hãy sửa giá trị hiện có của tháng đó thay vì thêm giá trị thứ hai."
+    },
+    "period_gap": {
+      "fail": "Chuỗi thiếu giá trị cho {periods}; không thể tính điều chỉnh giá đến hoặc từ các tháng này.",
+      "suggestion": "Bổ sung giá trị chỉ số đã công bố cho từng tháng còn thiếu."
+    },
+    "factor_jump": {
+      "fail": "Chỉ số đổi từ {previous} vào {previous_period} sang {factor} vào {period}, biến động {change} %.",
+      "suggestion": "Đối chiếu số liệu với chỉ số đã công bố; nguyên nhân thường gặp là dấu thập phân bị lệch."
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "Hạn mức tín dụng này đã tồn tại"
   }
 }

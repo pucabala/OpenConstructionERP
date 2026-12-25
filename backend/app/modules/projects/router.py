@@ -15,6 +15,7 @@ import os
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, Response
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from app.core.content_disposition import attachment_disposition
+from app.core.upload_streaming import read_upload_bounded
 from app.dependencies import (
     CurrentUserId,
     CurrentUserPayload,
@@ -46,6 +48,7 @@ from app.modules.projects.bundle_export import (
     remove_bundle_file as fm_remove_bundle_file,
 )
 from app.modules.projects.bundle_import import (
+    BundleConflictError,
     BundleError,
 )
 from app.modules.projects.bundle_import import (
@@ -116,6 +119,9 @@ from app.modules.projects.service import (
     reset_match_settings,
     update_match_settings,
 )
+
+# Largest upload read into memory; the global body limit is far too high for this.
+_MAX_BUNDLE_UPLOAD_BYTES = 1024 * 1024 * 1024
 
 router = APIRouter(tags=["projects"])
 logger = logging.getLogger(__name__)
@@ -208,6 +214,47 @@ async def _verify_project_access(
         status_code=status.HTTP_404_NOT_FOUND,
         detail="Project not found",
     )
+
+
+# ── Unit system default ───────────────────────────────────────────────────
+
+
+@router.get(
+    "/unit-system-default",
+    summary="Default unit system for a country or region",
+    description="Metric or imperial, as the project creation wizard pre-selects it: "
+    "imperial for the countries listed in country_data/unit_systems.json, metric otherwise.",
+)
+async def unit_system_default(
+    _user_id: CurrentUserId,
+    country_code: str | None = Query(default=None, max_length=8),
+    region: str | None = Query(default=None, max_length=100),
+) -> dict[str, str]:
+    """Return the default display unit system for the given market."""
+    from app.core.unit_system import default_unit_system
+    from app.modules.projects.service import country_from_region
+
+    country = (country_code or "").strip() or country_from_region(region)
+    return {"unit_system": default_unit_system(country)}
+
+
+@router.get(
+    "/subdivisions",
+    summary="States or provinces of a country",
+    description="ISO 3166-2 subdivisions listed in country_data/subdivisions.json for the country, "
+    "or for the country a region label names. An empty list means the country has none listed.",
+)
+async def project_subdivisions(
+    _user_id: CurrentUserId,
+    country_code: str | None = Query(default=None, max_length=8),
+    region: str | None = Query(default=None, max_length=100),
+) -> dict[str, Any]:
+    """Return the state or province choices for a project's country."""
+    from app.core.subdivisions import subdivisions_for
+    from app.modules.projects.service import country_from_region
+
+    country = (country_code or "").strip().upper() or country_from_region(region)
+    return {"country_code": country, "subdivisions": subdivisions_for(country)}
 
 
 # ── Create ────────────────────────────────────────────────────────────────
@@ -411,12 +458,7 @@ async def delete_project(
     payload: CurrentUserPayload,
     service: ProjectService = Depends(_get_service),
 ) -> None:
-    """Archive a project (soft delete) and cascade-archive child records.
-
-    Verifies ownership. Marks the project and all its child tasks, RFIs,
-    and other linked entities as archived/inactive so they no longer appear
-    in default queries.
-    """
+    """Archive a project (soft delete). Verifies ownership; child records are kept for restore."""
     import logging as _log
 
     try:
@@ -3188,7 +3230,7 @@ async def post_import_validate(
     """Read the manifest, sanity-check format/version compatibility, and
     return what the bundle *would* import. The frontend uses this to drive
     the import wizard's confirmation screen."""
-    raw = await file.read()
+    raw = await read_upload_bounded(file, _MAX_BUNDLE_UPLOAD_BYTES, what="Bundle")
     try:
         return fm_validate_bundle(raw)
     except BundleError as exc:
@@ -3223,7 +3265,8 @@ async def post_import_bundle(
       exist (idempotent re-import). Requires ``target_project_id``.
     * ``replace_existing`` - wipe ``target_project_id``'s rows for every
       bundled table, then insert the bundle verbatim. Destructive - the
-      UI must confirm.
+      UI must confirm. Answers 409 and changes nothing when the project
+      holds data the bundle cannot put back.
     """
     # An import creates or rewrites a whole project, so it needs the same role
     # as creating or editing one; a viewer may not import.
@@ -3248,7 +3291,7 @@ async def post_import_bundle(
             ) from exc
         await _verify_project_owner(service, target_uuid, user_id, payload)
 
-    raw = await file.read()
+    raw = await read_upload_bounded(file, _MAX_BUNDLE_UPLOAD_BYTES, what="Bundle")
     try:
         result = await fm_import_bundle(
             session,
@@ -3256,37 +3299,18 @@ async def post_import_bundle(
             mode=mode,
             target_project_id=target_project_id,
             new_project_name=new_project_name,
+            owner_id=user_id,
         )
+    except BundleConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": exc.code, "message": str(exc), "params": exc.params},
+        ) from exc
     except BundleError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
-
-    # ``new_project`` mode created a project row; make the importing user
-    # its owner so it shows up in their dashboard.
-    if mode == "new_project":
-        try:
-            from app.modules.projects.models import Project
-
-            proj = (
-                await session.execute(
-                    select(Project).where(Project.id == result.project_id),
-                )
-            ).scalar_one_or_none()
-            # A new_project import belongs to whoever imported it, so claim
-            # ownership unconditionally. A bundle exported from another instance
-            # can carry a foreign owner_id that does not exist here, which left
-            # the imported project owned by a stranger and invisible in the
-            # importer's dashboard.
-            if proj is not None and user_id is not None:
-                proj.owner_id = user_id
-                await session.commit()
-        except Exception:  # noqa: BLE001
-            logger.exception(
-                "Could not assign owner_id to imported project %s",
-                result.project_id,
-            )
 
     return result
 

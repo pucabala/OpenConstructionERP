@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "仍有 {count} 条工程量提取建议等待审核，尚未纳入此处计价。",
       "suggestion": "请完成待审核队列，确保确认的工程量与图纸一致。"
+    },
+    "unsure_accepted": {
+      "fail": "有 {count} 项被标记为不确定的 AI 工程量已被接受",
+      "suggestion": "计价前请对照图纸逐项核对"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "未找到工程量清单。",
     "session_not_found": "未找到会话。",
     "document_not_found": "未找到文档。",
+    "carbon_activity_not_found": "未找到活动",
+    "invalid_user": "用户无效",
+    "interface_not_found_in_project": "在此项目中未找到接口",
+    "interface_action_not_found": "在此项目中未找到接口操作",
+    "interface_reference_exists": "此项目中已存在引用为 {reference} 的接口",
+    "takeoff_invalid_project_id": "project_id 无效(必须为 UUID)",
+    "takeoff_invalid_job_id": "job_id 无效(必须为 UUID)",
+    "takeoff_too_many_uploads": "上传过于频繁,请稍候再试。",
+    "takeoff_invalid_batch_id": "批次 ID 无效",
+    "ocr_too_many_requests": "OCR 请求过多,请一分钟后重试",
+    "takeoff_pick_two_revisions": "请选择两个不同的修订版本",
+    "takeoff_drawing_unanalysable": "无法分析该图纸",
+    "takeoff_analyse_first": "请先分析文档",
+    "takeoff_section_not_found": "在此工程量清单中未找到该章节",
+    "dwg_drawing_not_retryable": "该图纸在当前状态下无法重新处理",
+    "dwg_stored_file_missing": "存储的文件已不存在 - 请重新上传图纸",
+    "takeoff_pdf_missing_reupload": "此文档已保存的 PDF 已不在磁盘上。请重新上传后再搜索。",
+    "takeoff_page_unreadable": "无法读取此页面。PDF 可能已损坏或受密码保护。",
+    "takeoff_document_not_found": "未找到 Takeoff 文档",
+    "takeoff_pdf_unreadable": "无法读取此 PDF。文件可能已损坏或受密码保护。",
+    "takeoff_schedule_file_type": "明细表必须是 .xlsx 或 .csv 文件",
+    "takeoff_schedule_too_large": "明细表文件过大",
+    "tender_package_closed": "标段状态为 '{status}'，不再接受新的投标",
+    "boq_variants_min_two": "请至少提供低、中、高中的两项。",
+    "boq_variants_same_project": "所有变体必须属于同一个项目。",
     "documents_batch_delete_referenced": "其他位置的记录仍引用此批次中的文档。请检查删除将断开的关联，并通过 acknowledge_references 确认。",
     "invitation_not_found": "未找到邀请。",
     "agreement_not_found": "未找到协议。",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "工程量清单没有项目：没有可编制预算的内容。",
     "boq_fix_unit_rate_required": "需要非负的“unit_rate”参数",
     "levy_code_taken": "目录中已有使用此代码的分摊费。",
-    "role_required": "此操作需要 {role} 或更高角色"
+    "role_required": "此操作需要 {role} 或更高角色",
+    "file_type_not_allowed": "不允许此文件类型。",
+    "unknown_role": "未知角色 {role}。",
+    "menu_not_found": "公司尚无菜单。",
+    "menu_file_too_large": "文件过大，不可能是菜单。",
+    "eot_decision_by_action": "工期延长索赔的批准天数和决定通过批准或拒绝该索赔来记录，而不是通过编辑索赔。"
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "第 {line} 行标记为删减范围，但未关联合同价值分解表条目，因此没有可删减的已签约项目。",
       "modified_needs_contract_line": "第 {line} 行标记为修改范围，但未关联合同价值分解表条目，因此没有可修改的已签约项目。",
       "suggestion": "请更正此行来源记录中的变更类型或工程量，或指定变更影响的合同条目。"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "不能通过编辑将状态从 {current} 改为 {requested}；请使用该记录的操作。",
+      "variation_amount_exceeds_the_high_value": "变更金额超过高额审批阈值，需要“variations.approve_high_value”权限。",
+      "daywork_sheet_is_status_and_is": "零星工作单状态为“{status}”，已不可编辑",
+      "site_measurement_is_agreed_with_the": "现场计量已与业主确认，已不可编辑",
+      "disruption_claim_is_agreed_and_is": "干扰索赔已确认，已不可编辑",
+      "extension_of_time_claim_is_granted": "工期延长申请已批准，已不可编辑",
+      "source_id_is_required_for_this": "该来源类型必须提供 source_id",
+      "field_event_not_found_in_this": "此项目中未找到该现场事件",
+      "notice_not_found": "未找到通知",
+      "cannot_transition_notice_from_status_to": "无法将通知状态从 {status} 改为 {to_status}",
+      "variation_request_not_found": "未找到变更请求",
+      "variation_request_is_status_and_can": "变更请求状态为“{status}”，已不可编辑；请改为新建请求",
+      "cannot_transition_vr_from_status_to": "无法将 VR 状态从 {status} 改为 {to_status}",
+      "variation_request_is_status_and_is": "变更请求状态为“{status}”，作为该决定的记录保留",
+      "no_variation_boq": "该变更请求尚无清单（BOQ）。",
+      "source_position_not_in_project": "这些清单项目不在本项目的任何估价清单中，因此本项目的变更无法从中取得范围。其他变更自身的清单不属于估价范围。",
+      "contract_line_not_in_project": "这些分项价值表行不属于本项目的任何合同，因此无法针对它们提交变更。",
+      "variation_boq_exists": "该变更请求已有清单（BOQ）。请修订该清单，而不要再新建第二份。",
+      "line_not_in_variation_boq": "该行不属于此变更请求的清单（BOQ），因此无法在此记录其来源。",
+      "variation_request_decided": "该变更请求已作出决定，因此作为决定依据的金额不能替换。",
+      "mixed_currency_boq": "该清单混合了多种币种，其合计金额无法作为请求金额使用。请先将各行统一为同一币种。",
+      "variation_order_not_found": "未找到变更单",
+      "variation_order_is_status_and_is": "变更单状态为“{status}”，已不可编辑",
+      "cannot_transition_vo_from_status_to": "无法将 VO 状态从 {status} 改为 {to_status}",
+      "variation_order_is_status_and_is_2": "变更单状态为“{status}”，作为已关闭的记录保留",
+      "only_approved_vrs_can_be_converted": "只能转换已批准的 VR（当前：{status}）",
+      "variation_request_was_concurrently_converted_current": "变更请求已被同时转换（当前：{current_status}）。每个已批准的 VR 只能创建一个 VO。",
+      "cannot_create_a_change_order_for": "不能为已作废的变更单创建变更单。",
+      "cost_impact_line_not_found": "未找到成本影响行",
+      "bulk_payload_exceeds_bulk_lines_max": "批量数据超过 {bulk_lines_max} 行",
+      "schedule_impact_line_not_found": "未找到工期影响行",
+      "daywork_sheet_not_found": "未找到零星工作单",
+      "cannot_sign_daywork_in_status_status": "状态为 {status} 的零星工作单无法签字",
+      "cannot_transition_daywork_from_status_to": "无法将零星工作单状态从 {status} 改为 {to_status}",
+      "daywork_line_not_found": "未找到零星工作行",
+      "disruption_claim_not_found": "未找到干扰索赔",
+      "cannot_transition_disruption_claim_from_status": "无法将干扰索赔状态从 {status} 改为 {to_status}",
+      "eot_claim_not_found": "未找到工期延期（EOT）申请",
+      "cannot_transition_eot_claim_from_status": "无法将工期延期（EOT）申请状态从 {status} 改为 {to_status}",
+      "final_account_already_exists_for_this": "该项目已存在竣工结算",
+      "the_final_account_is_closed_and": "竣工结算已关闭，并保留在关闭时的金额。",
+      "cannot_close_final_account_from_status": "无法从状态 {status} 关闭竣工结算",
+      "the_amount_being_approved_differs_from": "待批准金额与提交的计价状态不一致，因此批准需要说明原因。请发送 agreed_variance_note，说明协商的内容。",
+      "contracts_module_unavailable": "无法读取合同分项价值表行：未安装合同模块。",
+      "key_does_not_belong_to_this": "{field} 不属于此项目。",
+      "status_cannot_be_changed_by_editing": "不能通过编辑更改状态；请使用开始、完成或作废操作。",
+      "a_reason_is_required_to_void": "作废变更单需要填写原因。",
+      "failed_to_mirror_variation_order_into": "未能将变更单同步到变更单模块；升级已回滚。",
+      "this_variation_order_already_has_a": "该变更单已关联一个变更单。",
+      "failed_to_create_linked_change_order": "未能创建关联的变更单；操作已回滚。",
+      "a_final_account_is_closed_through": "竣工结算通过其关闭操作关闭，而不是通过编辑状态关闭。",
+      "cannot_move_a_final_account_from": "无法将竣工结算从 {status} 改为 {target}。允许的状态：{detail}。",
+      "the_variation_request_belongs_to_another": "该变更请求属于另一个项目。",
+      "a_new_variation_order_starts_as": "新变更单以已签发状态开始；请使用开始、完成或作废操作。"
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "未找到折扣协议",
     "discount_basis": "请填写折扣百分比或固定净价（固定净价需要指定项目）",
     "attachment_not_found": "未找到附件",
-    "price_missing": "清单行“{line}”没有当前有效价格：请输入单价或导入供应商价目表"
+    "price_missing": "清单行“{line}”没有当前有效价格：请输入单价或导入供应商价目表",
+    "category_code_exists": "代码为 {code} 的类别已存在",
+    "warehouse_code_exists": "代码为 {code} 的仓库已存在",
+    "price_list_item_twice": "价格表中同一物料出现了多次"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "任务 {ref} \"{name}\"：来自前置任务 {predecessor} 的第二个链接已跳过，每对任务只保留一个链接。",
       "self_link": "任务 {ref}“{name}”链接到自身，已跳过该链接。",
       "unknown_link_type": "任务 {ref}“{name}”：链接类型 {type} 未知，按完成-开始读取。",
-      "suggestion": "请检查源进度计划中的逻辑链接。"
+      "suggestion": "请检查源进度计划中的逻辑链接。",
+      "dangling_assignment": "任务 {ref}：分配指向了文件中不存在的资源 {resource} 或任务，已跳过。"
     },
     "values_in_range": {
       "percent_out_of_range": "任务 {ref}“{name}”：完成百分比 {value}% 超出 0-100，已被限制。",
       "outline_gap": "任务 {ref}“{name}”跳过了一个大纲级别 ({level})；已放在其上方最近的摘要任务下。",
-      "suggestion": "请检查源进度计划中的完成百分比和缩进。"
+      "suggestion": "请检查源进度计划中的完成百分比和缩进。",
+      "unnamed_task": "任务 {ref} 没有名称；将以“{name}”导入，以保持其子任务和链接不变。",
+      "unnamed_resource": "资源 {ref} 没有名称；将以“{name}”导入。"
     },
     "calendar_work_days": {
       "calendar_no_work_days": "日历 {calendar} 没有工作日。",
@@ -3156,5 +3252,138 @@
       "fail": "容器 {name} 的发起方代码为 {originator}，但它归属于组织 {org_code}。",
       "suggestion": "将发起方字段设为所属组织的代码，或将容器移至正确的组织。"
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "AI 助手不可用：此 ERP 服务器未配置 AI 密钥。请让 ERP 管理员添加一个，或在 设置 > AI 中添加您自己的密钥。",
+    "rate_limited": "您在短时间内发送了过多的 AI 请求。请等待约一分钟后重试。",
+    "provider_limit": "AI 服务暂时已达到使用上限。请几分钟后重试；如果问题持续，请告知 ERP 管理员。",
+    "key_refused": "AI 服务商拒绝了您在设置中保存的 API 密钥。请打开 设置 > AI 并检查该密钥。"
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "账单中没有 TVA 行",
+      "suggestion": "在小计之后将 TVA 作为单独一行添加,建筑工程为 18 %"
+    },
+    "tva_rate_known": {
+      "fail": "TVA 行按 {percent} % 计税,既不是 18 % 的标准税率,也不是 10 % 的优惠税率",
+      "suggestion": "将 TVA 行设为 18 %,或在 Code general des impots 允许优惠税率时设为 10 %"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}:金额 {amount} 含有小数部分,但 CFA 法郎没有更小的货币单位",
+      "suggestion": "将金额四舍五入为整数法郎"
+    },
+    "dqe_item_numbering": {
+      "fail": "第 {ordinal} 项未按“章.项”编号(如 1.1 或 2.3.1)",
+      "suggestion": "按 DQE 列示单价的方式,为每个已计价的行按章和项编号,例如 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "第 {ordinal} 项按资源组价计价，但没有任何资源行为其定价",
+      "suggestion": "添加人工、机械或材料行，或将该项改为单价"
+    },
+    "unit_price_has_rate": {
+      "fail": "第 {ordinal} 项按单价计价，但单价为零",
+      "suggestion": "输入报价单价，或将该项改为资源组价"
+    },
+    "mode_known": {
+      "fail": "第 {ordinal} 项的计价模式估算不识别",
+      "suggestion": "将计价模式设为单价或资源组价"
+    },
+    "parked_buildup_diverges": {
+      "fail": "第 {ordinal} 项：报价单价与其保留的资源组价不一致",
+      "suggestion": "依赖报价前请先与自身组价核对，或改回资源组价"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "分部模板 {template} 没有分部",
+      "suggestion": "至少为模板添加一个分部"
+    },
+    "section_described": {
+      "fail": "分部模板 {template}：第 {ordinal} 个分部没有描述",
+      "suggestion": "为每个分部添加描述"
+    },
+    "ordinal_unique": {
+      "fail": "分部模板 {template}：序号 {ordinal} 被使用了两次",
+      "suggestion": "调整分部编号，使序号不重复"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "布局没有名称",
+      "suggestion": "为布局命名，便于公司查找"
+    },
+    "has_columns": {
+      "fail": "布局没有列",
+      "suggestion": "至少添加一个自定义列，或不保存该布局"
+    },
+    "column_name_unique": {
+      "fail": "布局中列 {column} 出现了两次",
+      "suggestion": "重命名或删除重复的列"
+    },
+    "column_name_not_reserved": {
+      "fail": "列 {column} 使用了清单中已有的名称",
+      "suggestion": "请选择其他列名"
+    },
+    "column_type_known": {
+      "fail": "列 {column} 的类型清单无法识别",
+      "suggestion": "使用文本、数字、日期、选择或计算类型"
+    },
+    "calculated_has_formula": {
+      "fail": "计算列 {column} 没有公式",
+      "suggestion": "输入公式或更改列类型"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "项目 {ordinal}：数量系数 {factor} 超出 0 到 10 的范围",
+      "suggestion": "请输入大于 0 且不超过 10 的系数"
+    },
+    "no_reason": {
+      "fail": "项目 {ordinal}：数量系数 {factor} 没有说明理由",
+      "suggestion": "请添加理由说明，例如损耗、松散系数、搭接或超挖"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "已提取金额 {drawn} 超过预留金额 {held}。",
+      "suggestion": "如果工程范围确实扩大，请提高预留金额；否则把超出部分计入其他暂列金额或变更。"
+    },
+    "release_exceeds_drawn": {
+      "fail": "退回金额超过已提取金额：已提取合计为 {drawn}。",
+      "suggestion": "请删除该退回，或先录入它所退回的提取。"
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "按时间计价的行 {label} 单价为零：需要同时有每期费率和期数。",
+      "suggestion": "请填写费率和期数；如果不需要，请删除该行。"
+    },
+    "fixed_ignores_rate": {
+      "fail": "行 {label} 是固定费用，因此其费率和期数不计入。",
+      "suggestion": "请改为按时间计价的行，或清空费率和期数。"
+    },
+    "time_ignores_fixed": {
+      "fail": "行 {label} 按时间计价，因此其固定金额 {amount} 不计入。",
+      "suggestion": "请改为固定费用，或清空固定金额。"
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "该序列已有 {period} 的值。",
+      "suggestion": "请修改该月已有的值，不要再添加第二个。"
+    },
+    "period_gap": {
+      "fail": "该序列缺少 {periods} 的值；无法计算涉及这些月份的价格调整。",
+      "suggestion": "请为每个缺失的月份补充已公布的指数值。"
+    },
+    "factor_jump": {
+      "fail": "指数从 {previous_period} 的 {previous} 变为 {period} 的 {factor}，变动 {change} %。",
+      "suggestion": "请对照已公布的指数核对该数值；常见原因是小数点错位。"
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "该授信额度已存在"
   }
 }

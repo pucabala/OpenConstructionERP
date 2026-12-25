@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDialogFocus } from '@/shared/hooks/useDialogFocus';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiGet, apiPost, apiDelete, type Page } from '@/shared/lib/api';
@@ -60,6 +61,7 @@ import { CompactProjectCard } from './components/CompactProjectCard';
 import { type ProjectPin } from './components/DashboardProjectsMap';
 import { DateDisplay } from '@/shared/ui/DateDisplay';
 import { DashboardLayoutManager } from './DashboardLayoutManager';
+import { NextStepStrip } from '@/features/onboarding/NextStepStrip';
 import { DASHBOARD_WIDGET_IDS, DASHBOARD_WIDGET_BY_ID } from './widgetRegistry';
 import {
   useDashboardLayoutStore,
@@ -424,15 +426,17 @@ function ImportDemoModal({
   const queryClient = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
   const [installingId, setInstallingId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const isTopmost = useDialogFocus(dialogRef, open);
 
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && isTopmost()) onClose();
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [open, onClose]);
+  }, [open, onClose, isTopmost]);
 
   const { data: catalog } = useQuery({
     queryKey: ['demo-catalog'],
@@ -477,7 +481,7 @@ function ImportDemoModal({
       />
 
       {/* Modal */}
-      <div role="dialog" aria-modal="true" aria-labelledby="demo-modal-title" className="relative z-10 w-full max-w-2xl mx-4 rounded-xl bg-surface-primary shadow-2xl border border-border-light animate-card-in">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="demo-modal-title" className="relative z-10 w-full max-w-2xl mx-4 rounded-xl bg-surface-primary shadow-2xl border border-border-light animate-card-in">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border-light">
           <div className="flex items-center gap-3">
@@ -1094,7 +1098,7 @@ function KpiRibbon({
         const TileTag = clickable ? 'button' : 'div';
         return (
           <TileTag
-            key={card.label}
+            key={`${card.label}-${i}`}
             type={clickable ? 'button' : undefined}
             onClick={clickable ? card.onClick : undefined}
             className={`group flex w-full items-center gap-3 rounded-xl border border-border-light bg-surface-elevated/90 p-4 text-left shadow-xs transition-shadow duration-normal ease-oe hover:shadow-sm animate-stagger-in ${
@@ -1190,9 +1194,12 @@ function PortfolioOverview() {
     currency: row.currency,
   }));
 
-  const overBudgetProjects = (analytics.projects || []).filter(
-    (p) => p.status === 'over_budget',
-  );
+  const overBudgetSeen = new Set<string>();
+  const overBudgetProjects = (analytics.projects || []).filter((p) => {
+    if (p.status !== 'over_budget' || overBudgetSeen.has(p.id)) return false;
+    overBudgetSeen.add(p.id);
+    return true;
+  });
 
   return (
     <div
@@ -1395,12 +1402,12 @@ function TodaySnapshot({ cards }: { cards?: ProjectCardMetrics[] }) {
         </span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {items.map((it) => {
+        {items.map((it, itIdx) => {
           const s = toneStyles[it.tone];
           const hasItems = it.value > 0;
           return (
             <button
-              key={it.id}
+              key={`${it.id}-${itIdx}`}
               onClick={() => navigate(it.url)}
               className="group flex items-center gap-3 rounded-xl border border-border-light bg-surface-elevated/90 px-3.5 py-3 text-left shadow-xs transition-all duration-normal ease-oe hover:border-oe-blue/40 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-oe-blue/30"
             >
@@ -1599,7 +1606,7 @@ function NextSteps({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {suggestions.map((s, i) => (
           <button
-            key={s.id}
+            key={`${s.id}-${i}`}
             onClick={() => navigate(s.url)}
             className="group flex flex-col items-start gap-2 rounded-xl border border-border-light bg-surface-primary p-4 text-left transition-all duration-normal ease-oe hover:border-oe-blue/30 hover:bg-oe-blue-subtle/20 hover:shadow-sm animate-stagger-in"
             style={{ animationDelay: `${100 + i * 60}ms` }}
@@ -1855,9 +1862,9 @@ function SystemStatusSummary({
       className="flex flex-wrap items-center gap-2 animate-card-in"
       style={{ animationDelay: '40ms' }}
     >
-      {badges.map((b) => (
+      {badges.map((b, bi) => (
         <button
-          key={b.label}
+          key={`${b.label}-${bi}`}
           type="button"
           onClick={() => navigate(b.to)}
           className={`inline-flex items-center gap-1.5 rounded-lg ${b.bg} px-2.5 py-1.5 transition-colors hover:brightness-95 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oe-blue/40 cursor-pointer`}
@@ -2964,6 +2971,23 @@ function DashboardPageInner() {
         </Card>
       )}
 
+      <NextStepStrip
+        progress={{
+          hasDatabase: Boolean(regionStats && regionStats.length > 0),
+          hasVectors: vectorCount > 0,
+          aiConfigured: (() => {
+            try {
+              return Boolean(localStorage.getItem('oe_ai_provider'));
+            } catch {
+              return false;
+            }
+          })(),
+          hasProjects: Boolean(projects && projects.length > 0),
+          hasBoqs: Boolean(allBoqs && allBoqs.length > 0),
+          hasQuantities: Boolean(allBoqs && allBoqs.some((b) => b.hasPricedPositions)),
+        }}
+      />
+
       {/* Rollup-failure banner. The shared ``/v1/dashboard/rollup/`` feeds
           the KPI ribbon and most widgets below; when it fails they render
           empty/zero, which looks identical to a fresh workspace. Surface the
@@ -3419,7 +3443,9 @@ function AnalyticsSection({ projects }: { projects: ProjectSummary[] }) {
 
 /* ── System Status ────────────────────────────────────────────────────── */
 
-function StatusDot({ status }: { status: 'connected' | 'healthy' | 'offline' | 'error' | string }) {
+/** A coloured health dot that also says its state, so colour is not the only cue. */
+export function StatusDot({ status }: { status: 'connected' | 'healthy' | 'offline' | 'error' | string }) {
+  const { t } = useTranslation();
   const color =
     status === 'connected' || status === 'healthy'
       ? 'bg-semantic-success'
@@ -3427,8 +3453,13 @@ function StatusDot({ status }: { status: 'connected' | 'healthy' | 'offline' | '
         ? 'bg-content-quaternary'
         : 'bg-semantic-error';
   const pulse = status === 'connected' || status === 'healthy';
+  const label = pulse
+    ? t('dashboard.service_online', { defaultValue: 'Online' })
+    : status === 'offline'
+      ? t('dashboard.service_offline', { defaultValue: 'Offline' })
+      : t('common.error', { defaultValue: 'Error' });
   return (
-    <span className="relative flex h-2 w-2">
+    <span className="relative flex h-2 w-2" role="img" aria-label={label} title={label}>
       {pulse && <span className={`absolute inset-0 rounded-full ${color} opacity-50 animate-ping`} />}
       <span className={`relative inline-flex h-2 w-2 rounded-full ${color}`} />
     </span>
@@ -3533,9 +3564,9 @@ function SystemStatus() {
   return (
     <div className="space-y-3">
       {/* Service indicators */}
-      {services.map((svc) => (
+      {services.map((svc, si) => (
         <div
-          key={svc.name}
+          key={`${svc.name}-${si}`}
           className="flex items-center justify-between animate-stagger-in"
           style={{ animationDelay: `${svc.delay}ms` }}
         >

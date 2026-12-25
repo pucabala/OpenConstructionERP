@@ -11,19 +11,25 @@ import logging
 import uuid
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.dependencies import (
     CurrentTenantId,
     CurrentUserId,
+    CurrentUserPayload,
     RequirePermission,
     SessionDep,
     accessible_project_ids,
     verify_project_access,
 )
+from app.modules.resources.effort_history import history_router
+from app.modules.resources.labour_budget import labour_router
+from app.modules.resources.levelling_router import levelling_router
 from app.modules.resources.resource_depth_router import resource_depth_router
 from app.modules.resources.schemas import (
+    AssignmentActualHours,
     AssignmentCreate,
+    AssignmentListResponse,
     AssignmentProposeRequest,
     AssignmentResponse,
     AssignmentUpdate,
@@ -75,6 +81,12 @@ def _get_service(session: SessionDep) -> ResourcesService:
 
 # T3.1 resource-depth endpoints (rates, curves, native units, histogram).
 router.include_router(resource_depth_router)
+# Finite-capacity levelling: preview, scenarios, apply, undo (#594 phase 3).
+router.include_router(levelling_router)
+# Labour budget control and bulk assignment edit (#594 phase 3/4).
+router.include_router(labour_router)
+# Effort suggestions from history and the ERP/BI assignment feed (#594 phase 4).
+router.include_router(history_router)
 
 
 # ── Resources ─────────────────────────────────────────────────────────────
@@ -456,11 +468,43 @@ async def list_assignments_for_activity(
     return [AssignmentResponse.model_validate(i) for i in items]
 
 
+@router.get("/assignments/by-project/", response_model=AssignmentListResponse)
+async def list_assignments_for_project(
+    user_id: CurrentUserId,
+    session: SessionDep,
+    project_id: uuid.UUID = Query(...),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=500, ge=1, le=500),
+    linked_to_activity: bool = Query(default=False),
+    _perm: None = Depends(RequirePermission("resources.read")),
+    service: ResourcesService = Depends(_get_service),
+) -> AssignmentListResponse:
+    """Every booking in one project, so a schedule grid reads them in one call."""
+    await verify_project_access(project_id, user_id, session)
+    items, total = await service.list_assignments_for_project(
+        project_id,
+        offset=offset,
+        limit=limit,
+        linked_to_activity=linked_to_activity,
+    )
+    return AssignmentListResponse(
+        items=[AssignmentResponse.model_validate(i) for i in items],
+        total=total,
+        offset=offset,
+        limit=limit,
+    )
+
+
+# Statuses that commit a resource ahead, reached only by someone allowed to confirm.
+_CONFIRMED_STATUSES = frozenset({"confirmed", "in_progress"})
+
+
 @router.post("/assignments/", response_model=AssignmentResponse, status_code=201)
 async def create_assignment(
     data: AssignmentCreate,
     user_id: CurrentUserId,
     session: SessionDep,
+    payload: CurrentUserPayload,
     _perm: None = Depends(RequirePermission("resources.assign")),
     service: ResourcesService = Depends(_get_service),
 ) -> AssignmentResponse:
@@ -469,6 +513,8 @@ async def create_assignment(
     # raw and let one tenant assign a resource to another tenant's project.
     if data.project_id is not None:
         await verify_project_access(data.project_id, user_id, session)
+    if data.status in _CONFIRMED_STATUSES:
+        await RequirePermission("resources.confirm_assignment")(payload)
     assignment = await service.create_assignment(data, user_id=user_id)
     return AssignmentResponse.model_validate(assignment)
 
@@ -523,12 +569,27 @@ async def get_assignment(
     return AssignmentResponse.model_validate(assignment)
 
 
+@router.get("/assignments/{assignment_id}/actual-hours", response_model=AssignmentActualHours)
+async def get_assignment_actual_hours(
+    assignment_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    _perm: None = Depends(RequirePermission("resources.read")),
+    service: ResourcesService = Depends(_get_service),
+) -> AssignmentActualHours:
+    assignment = await service.get_assignment(assignment_id)
+    if assignment.project_id is not None:
+        await verify_project_access(assignment.project_id, user_id, session)
+    return AssignmentActualHours(**await service.get_assignment_actual_hours(assignment))
+
+
 @router.patch("/assignments/{assignment_id}", response_model=AssignmentResponse)
 async def update_assignment(
     assignment_id: uuid.UUID,
     data: AssignmentUpdate,
     user_id: CurrentUserId,
     session: SessionDep,
+    payload: CurrentUserPayload,
     _perm: None = Depends(RequirePermission("resources.assign")),
     service: ResourcesService = Depends(_get_service),
 ) -> AssignmentResponse:
@@ -540,6 +601,10 @@ async def update_assignment(
     # access (data.project_id is caller-supplied - must not become a back door).
     if data.project_id is not None:
         await verify_project_access(data.project_id, user_id, session)
+    # Confirming is a manager's act on its own endpoint; the edit form must not
+    # let an editor reach the same status by PATCH.
+    if assignment.status == "proposed" and data.status in _CONFIRMED_STATUSES:
+        await RequirePermission("resources.confirm_assignment")(payload)
     try:
         assignment = await service.update_assignment(assignment_id, data)
     except ResourceConflictError as exc:
@@ -818,7 +883,8 @@ async def board(
     # and is gated by ``resources.read`` only.
     if project_id is not None:
         await verify_project_access(project_id, user_id, session)
-    entries = await service.board(start, end, project_id=project_id, tenant_id=tenant_id)
+    visible = await accessible_project_ids(session, user_id)
+    entries = await service.board(start, end, project_id=project_id, tenant_id=tenant_id, visible_project_ids=visible)
     return BoardResponse(
         period_start=start,
         period_end=end,
@@ -836,6 +902,8 @@ async def board(
 
 @router.get("/portfolio/capacity", response_model=PortfolioCapacityResponse)
 async def portfolio_capacity(
+    user_id: CurrentUserId,
+    session: SessionDep,
     start: datetime = Query(...),
     end: datetime = Query(...),
     bucket: str = Query(default="week", pattern=r"^(week|month)$"),
@@ -846,20 +914,49 @@ async def portfolio_capacity(
 
     Returns, per resource per time bucket, the total allocation across every
     project plus the per-project breakdown, flagging over-allocation and
-    cross-project competition. Gated by ``resources.read`` only - like the
-    org-wide dispatcher board, this is a portfolio (not project-scoped) view.
+    cross-project competition. Gated by ``resources.read``; projects the caller
+    cannot open are masked while their load still counts.
     """
     if end <= start:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="end must be after start",
         )
-    payload = await service.portfolio_capacity(start, end, bucket=bucket)
+    visible = await accessible_project_ids(session, user_id)
+    payload = await service.portfolio_capacity(start, end, bucket=bucket, visible_project_ids=visible)
     return PortfolioCapacityResponse.model_validate(payload)
+
+
+@router.get("/portfolio/capacity/export")
+async def portfolio_capacity_export(
+    user_id: CurrentUserId,
+    session: SessionDep,
+    start: datetime = Query(...),
+    end: datetime = Query(...),
+    bucket: str = Query(default="week", pattern=r"^(week|month)$"),
+    _perm: None = Depends(RequirePermission("resources.read")),
+    service: ResourcesService = Depends(_get_service),
+) -> Response:
+    """CSV of the portfolio capacity grid, every resource, not only the rows on screen."""
+    from app.modules.resources.capacity_export import capacity_csv
+
+    if end <= start:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="end must be after start")
+    visible = await accessible_project_ids(session, user_id)
+    payload = await service.portfolio_capacity(
+        start, end, bucket=bucket, visible_project_ids=visible, max_resources=None
+    )
+    body = capacity_csv(PortfolioCapacityResponse.model_validate(payload).model_dump())
+    return Response(
+        content="\ufeff" + body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="capacity.csv"'},
+    )
 
 
 @router.get("/portfolio/workforce-demand", response_model=None)
 async def portfolio_workforce_demand(
+    user_id: CurrentUserId,
     session: SessionDep,
     start: date = Query(...),
     weeks: int = Query(default=12, ge=1, le=52),
@@ -874,7 +971,10 @@ async def portfolio_workforce_demand(
     from app.core.i18n import get_locale
     from app.modules.resources.workforce_demand import WorkforceDemandService
 
-    return await WorkforceDemandService(session).forecast(start, weeks, locale=get_locale())
+    visible = await accessible_project_ids(session, user_id)
+    return await WorkforceDemandService(session).forecast(
+        start, weeks, locale=get_locale(), visible_project_ids=visible
+    )
 
 
 @router.get("/portfolio/leveling", response_model=PortfolioLevelingResponse)
@@ -896,10 +996,9 @@ async def portfolio_leveling(
     exceeded; resources with no declared capacity are returned as
     ``capacity_unknown`` and never as overloaded. For each overloaded bucket a
     leveling suggestion (shift / spread) is attached. Nothing is moved - the
-    planner confirms each action. The unscoped (portfolio) view is gated by
-    ``resources.read`` like the org-wide dispatcher board; the project-scoped
-    view additionally verifies access to that project so it cannot be used as a
-    cross-tenant oracle.
+    planner confirms each action. In the unscoped (portfolio) view, projects the
+    caller cannot open are masked; the project-scoped view verifies access to
+    that project so it cannot be used as a cross-tenant oracle.
     """
     if end <= start:
         raise HTTPException(
@@ -908,7 +1007,10 @@ async def portfolio_leveling(
         )
     if project_id is not None:
         await verify_project_access(project_id, user_id, session)
-    payload = await service.portfolio_leveling(start, end, bucket=bucket, project_id=project_id)
+    visible = await accessible_project_ids(session, user_id)
+    payload = await service.portfolio_leveling(
+        start, end, bucket=bucket, project_id=project_id, visible_project_ids=visible
+    )
     return PortfolioLevelingResponse.model_validate(payload)
 
 
@@ -1100,6 +1202,7 @@ async def import_timecards(
     payload: dict,
     user_id: CurrentUserId,
     session: SessionDep,
+    user_payload: CurrentUserPayload,
     _perm: None = Depends(RequirePermission("resources.assign")),
     service: ResourcesService = Depends(_get_service),
 ) -> dict:
@@ -1123,6 +1226,8 @@ async def import_timecards(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="default_status must be one of completed|confirmed|proposed",
         )
+    if default_status in _CONFIRMED_STATUSES:
+        await RequirePermission("resources.confirm_assignment")(user_payload)
 
     # IDOR guard - rows may carry a body-supplied project_id; verify the caller
     # can access each distinct project before importing assignments into it.

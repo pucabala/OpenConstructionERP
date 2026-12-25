@@ -294,3 +294,172 @@ def test_tree_order_puts_parents_first_with_their_depth() -> None:
         ("x", 1),
         ("y", 1),
     ]
+
+
+def test_sub_day_task_stays_a_task_and_half_day_lag_is_kept() -> None:
+    raw = b"""<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project"><MinutesPerDay>480</MinutesPerDay><Tasks>
+<Task><UID>1</UID><Name>Pour</Name><OutlineLevel>1</OutlineLevel><Start>2026-05-04T08:00:00</Start>
+<Finish>2026-05-04T12:00:00</Finish><Duration>PT4H0M0S</Duration></Task>
+<Task><UID>2</UID><Name>Cure</Name><OutlineLevel>1</OutlineLevel><Start>2026-05-05T08:00:00</Start>
+<Finish>2026-05-06T17:00:00</Finish><Duration>PT16H0M0S</Duration>
+<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><LinkLag>-2400</LinkLag></PredecessorLink></Task>
+</Tasks></Project>"""
+    doc = parse_mspdi(raw)
+    pour = doc.tasks[0]
+    assert pour.activity_type == "task"
+    assert pour.duration_days == 1
+    assert doc.links[0].lag_days == -1
+
+
+# Notes, cost, actual dates, a 3.5 h task on a 7 h day, an unnamed summary with
+# a child and a link to it, two resources (work and material) with assignments.
+RICH = b"""<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>Fit-out</Name>
+  <MinutesPerDay>420</MinutesPerDay>
+  <Tasks>
+    <Task><UID>1</UID><OutlineLevel>1</OutlineLevel><Summary>1</Summary>
+      <Start>2026-06-01T08:00:00</Start><Finish>2026-06-05T17:00:00</Finish><Duration>PT35H0M0S</Duration></Task>
+    <Task><UID>2</UID><Name>Screed</Name><OutlineLevel>2</OutlineLevel>
+      <Start>2026-06-01T08:00:00</Start><Finish>2026-06-03T17:00:00</Finish><Duration>PT21H0M0S</Duration>
+      <Notes>Pump from the north gate.</Notes><Cost>12500.5</Cost>
+      <ActualStart>2026-06-01T08:00:00</ActualStart><PercentComplete>30</PercentComplete></Task>
+    <Task><UID>3</UID><Name>Inspection</Name><OutlineLevel>2</OutlineLevel>
+      <Start>2026-06-04T08:00:00</Start><Finish>2026-06-04T11:30:00</Finish><Duration>PT3H30M0S</Duration>
+      <PredecessorLink><PredecessorUID>2</PredecessorUID><Type>1</Type></PredecessorLink></Task>
+    <Task><UID>4</UID><IsNull>1</IsNull></Task>
+  </Tasks>
+  <Resources>
+    <Resource><UID>0</UID><Name>Unassigned</Name></Resource>
+    <Resource><UID>7</UID><Name>Screed crew</Name><Type>1</Type><MaxUnits>2</MaxUnits><StandardRate>45</StandardRate></Resource>
+    <Resource><UID>8</UID><Name>Screed mix</Name><Type>0</Type></Resource>
+  </Resources>
+  <Assignments>
+    <Assignment><UID>1</UID><TaskUID>2</TaskUID><ResourceUID>7</ResourceUID><Units>0.5</Units>
+      <Work>PT10H30M0S</Work><Cost>472.5</Cost></Assignment>
+    <Assignment><UID>2</UID><TaskUID>2</TaskUID><ResourceUID>8</ResourceUID><Units>1</Units></Assignment>
+    <Assignment><UID>3</UID><TaskUID>3</TaskUID><ResourceUID>-65535</ResourceUID></Assignment>
+  </Assignments>
+</Project>
+"""
+
+
+def test_unnamed_task_is_kept_and_reported_not_dropped() -> None:
+    doc = parse_mspdi(RICH)
+    tasks = _by_uid(doc)
+    assert sorted(tasks) == ["1", "2", "3"]
+    assert tasks["1"].name == "Task 1" and tasks["2"].parent_uid == "1"
+    assert [(i.code, i.ref) for i in doc.issues] == [("unnamed_task", "1")]
+
+
+def test_notes_cost_actuals_exact_minutes_and_resources_are_read() -> None:
+    doc = parse_mspdi(RICH)
+    screed, insp = _by_uid(doc)["2"], _by_uid(doc)["3"]
+    assert (screed.notes, screed.cost, screed.actual_start) == ("Pump from the north gate.", "12500.5", "2026-06-01")
+    assert screed.duration_minutes is None and insp.duration_minutes == 210
+    assert [(r.uid, r.name, r.type, r.max_units, r.standard_rate) for r in doc.resources] == [
+        ("7", "Screed crew", "labor", 2.0, "45"),
+        ("8", "Screed mix", "material", None, None),
+    ]
+    assert [(a.task_uid, a.resource_uid, a.units, a.work_minutes, a.cost) for a in doc.assignments] == [
+        ("2", "7", 0.5, 630.0, "472.5"),
+        ("2", "8", 1.0, None, None),
+    ]
+
+
+def test_calendar_working_times_and_finish_follow_the_calendar_day() -> None:
+    from app.modules.schedule.mspdi_export import MspdiAssignmentOut, MspdiResourceOut
+
+    project = MspdiProject(
+        name="Long days",
+        hours_per_day=10,
+        currency="EUR",
+        calendars=[MspdiCalendar(uid=1, name="Ten-hour week", hours_per_day=10)],
+        project_calendar_uid=1,
+        resources=[MspdiResourceOut(uid=3, name="Crew")],
+        activities=[
+            MspdiActivity(
+                uid=1,
+                name="Pour",
+                start_date="2026-05-04",
+                end_date="2026-05-05",
+                duration_days=2,
+                notes="n",
+                cost="5",
+                assignments=[MspdiAssignmentOut(resource_uid=3)],
+            )
+        ],
+    )
+    xml = build_mspdi_xml(project)
+    assert "<IsBaseCalendar>1</IsBaseCalendar>" in xml
+    assert "<FromTime>13:00:00</FromTime><ToTime>19:00:00</ToTime>" in xml
+    assert "<Finish>2026-05-05T19:00:00</Finish>" in xml and "17:00" not in xml
+    assert xml.index("<SaveVersion>") < xml.index("<Name>") < xml.index("<CurrencyCode>") < xml.index("<Calendars>")
+    task = xml[xml.index("<Task>") :]
+    assert task.index("<Type>") < task.index("<OutlineLevel>") < task.index("<Cost>") < task.index("<Notes>")
+    assert parse_mspdi(xml.encode()).calendars[0].hours_per_day == 10
+
+
+def _lag_file(links: str) -> bytes:
+    return (
+        b"""<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project"><MinutesPerDay>480</MinutesPerDay><Tasks>
+<Task><UID>1</UID><Name>Pour</Name><OutlineLevel>1</OutlineLevel><Start>2026-05-04T08:00:00</Start>
+<Finish>2026-05-04T17:00:00</Finish><Duration>PT8H0M0S</Duration></Task>
+<Task><UID>2</UID><Name>Strip</Name><OutlineLevel>1</OutlineLevel><Start>2026-05-08T08:00:00</Start>
+<Finish>2026-05-08T17:00:00</Finish><Duration>PT8H0M0S</Duration>"""
+        + links.encode()
+        + b"</Task></Tasks></Project>"
+    )
+
+
+@pytest.mark.parametrize(
+    ("link_lag", "lag_format", "days", "elapsed"),
+    [
+        # Working days on an 8 h day: 3 d = 3 * 480 min * 10 = 14400 tenths.
+        (14400, 7, 3, False),
+        # Working hours (format 5): 24 h = 14400 tenths is still 3 working days.
+        (14400, 5, 3, False),
+        # Elapsed days (format 8): 3 ed = 3 * 1440 min * 10 = 43200 tenths, not 9 working days.
+        (43200, 8, 3, True),
+        # Elapsed hours (format 6): 48 eh = 28800 tenths = 2 calendar days.
+        (28800, 6, 2, True),
+        # Estimated elapsed days (format 40) and one elapsed week (format 10).
+        (43200, 40, 3, True),
+        (100800, 10, 7, True),
+        # No LagFormat: working units.
+        (9600, None, 2, False),
+    ],
+)
+def test_link_lag_reads_working_and_elapsed_formats(link_lag, lag_format, days, elapsed) -> None:
+    fmt = "" if lag_format is None else f"<LagFormat>{lag_format}</LagFormat>"
+    doc = parse_mspdi(
+        _lag_file(
+            f"<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><LinkLag>{link_lag}</LinkLag>{fmt}</PredecessorLink>"
+        )
+    )
+    assert (doc.links[0].lag_days, doc.links[0].lag_elapsed) == (days, elapsed)
+
+
+def test_elapsed_and_working_lags_round_trip_through_export() -> None:
+    project = MspdiProject(
+        name="Lags",
+        hours_per_day=8.0,
+        activities=[
+            MspdiActivity(uid=1, name="Pour", start_date="2026-05-04", end_date="2026-05-04", duration_days=1),
+            MspdiActivity(uid=2, name="Strip", start_date="2026-05-08", end_date="2026-05-08", duration_days=1),
+            MspdiActivity(uid=3, name="Paint", start_date="2026-05-12", end_date="2026-05-12", duration_days=1),
+        ],
+        predecessors_by_uid={
+            2: [MspdiPredecessor(predecessor_uid=1, lag_days=3, lag_elapsed=True)],
+            3: [MspdiPredecessor(predecessor_uid=2, lag_days=2)],
+        },
+    )
+    xml = build_mspdi_xml(project)
+    # 3 elapsed days -> 43200 tenths as "ed"; 2 working days of 8 h -> 9600 tenths as "d".
+    assert "<LinkLag>43200</LinkLag><LagFormat>8</LagFormat>" in xml
+    assert "<LinkLag>9600</LinkLag><LagFormat>7</LagFormat>" in xml
+    doc = parse_mspdi(xml.encode("utf-8"))
+    got = sorted((lk.predecessor_uid, lk.successor_uid, lk.lag_days, lk.lag_elapsed) for lk in doc.links)
+    assert got == [("1", "2", 3, True), ("2", "3", 2, False)]

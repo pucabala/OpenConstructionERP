@@ -53,24 +53,60 @@ def _ensure_builtins() -> None:
     global _BUILTINS_LOADED
     if _BUILTINS_LOADED:
         return
+    from app.modules.erp_chat.actions.ai_settings_update import AISettingsUpdateSpec
+    from app.modules.erp_chat.actions.assembly_create import AssemblyCreateSpec
+    from app.modules.erp_chat.actions.bim_sum_to_boq import BIMSumToBOQSpec
+    from app.modules.erp_chat.actions.boq_add_markup import BOQAddMarkupSpec
     from app.modules.erp_chat.actions.boq_add_position import BOQAddPositionSpec
+    from app.modules.erp_chat.actions.boq_add_resources import BOQAddResourcesSpec
     from app.modules.erp_chat.actions.boq_update_position import BOQUpdatePositionSpec
+    from app.modules.erp_chat.actions.changeorder_draft import ChangeOrderDraftSpec
+    from app.modules.erp_chat.actions.dwg_count_blocks import DwgCountBlocksSpec
     from app.modules.erp_chat.actions.punch_create import PunchCreateItemSpec
     from app.modules.erp_chat.actions.rfi_create import RFICreateSpec
     from app.modules.erp_chat.actions.risk_create import RiskCreateSpec
+    from app.modules.erp_chat.actions.schedule_link import ScheduleAddLinkSpec
     from app.modules.erp_chat.actions.schedule_progress import ScheduleUpdateProgressSpec
     from app.modules.erp_chat.actions.schedule_shift import ScheduleShiftActivitySpec
+    from app.modules.erp_chat.actions.takeoff_add_measurement import TakeoffAddMeasurementSpec
+    from app.modules.erp_chat.actions.takeoff_draw import (
+        TakeoffDrawAreaSpec,
+        TakeoffDrawPolylineSpec,
+        TakeoffPlaceCountsSpec,
+    )
+    from app.modules.erp_chat.actions.takeoff_propose_shapes import TakeoffProposeShapesSpec
+    from app.modules.erp_chat.actions.takeoff_set_page_scale import TakeoffSetPageScaleSpec
     from app.modules.erp_chat.actions.task_create import TaskCreateSpec
+
+    try:  # the design rules are optional; without them the model pricing proposal is not offered
+        from app.modules.design.mcp_pricing import ModelPricingSpec
+    except ImportError:
+        ModelPricingSpec = None  # noqa: N806
 
     builtins = (
         BOQAddPositionSpec(),
         BOQUpdatePositionSpec(),
+        BOQAddResourcesSpec(),
         TaskCreateSpec(),
         RFICreateSpec(),
         RiskCreateSpec(),
         PunchCreateItemSpec(),
         ScheduleUpdateProgressSpec(),
         ScheduleShiftActivitySpec(),
+        TakeoffAddMeasurementSpec(),
+        *((ModelPricingSpec(),) if ModelPricingSpec is not None else ()),
+        ScheduleAddLinkSpec(),
+        BOQAddMarkupSpec(),
+        ChangeOrderDraftSpec(),
+        BIMSumToBOQSpec(),
+        DwgCountBlocksSpec(),
+        TakeoffProposeShapesSpec(),
+        TakeoffDrawAreaSpec(),
+        TakeoffDrawPolylineSpec(),
+        TakeoffPlaceCountsSpec(),
+        TakeoffSetPageScaleSpec(),
+        AISettingsUpdateSpec(),
+        AssemblyCreateSpec(),
     )
     for spec in builtins:
         if spec.action_type not in _SPECS:

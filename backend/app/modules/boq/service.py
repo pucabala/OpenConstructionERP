@@ -42,6 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import cost_scope
 from app.core.events import event_bus, publish_after_commit
 from app.core.i18n import get_locale
+from app.core.i18n import t as i18n_t
 from app.core.stats import percentile
 from app.core.validation.messages import translate
 from app.database import GUID
@@ -335,6 +336,8 @@ from app.modules.boq.peer_lines import (
     same_unit,
 )
 from app.modules.boq.price_list_carry import PRICE_LIST_KEY, carry_from_link, linked_cost_item_id
+from app.modules.boq.pricing_mode import MODE_UNIT_PRICE, pricing_mode_of
+from app.modules.boq.quantity_factor import BOQ_FACTOR_KEY, parse_factor, priced_quantity, resolve_factor, section_chain
 from app.modules.boq.repository import (
     ActivityLogRepository,
     BOQRepository,
@@ -399,6 +402,7 @@ from app.modules.boq.schemas import (
     SectionResponse,
     SheetEditRequest,
     TemplateInfo,
+    UnitRateAverage,
     check_markup_sign,
 )
 from app.modules.boq.templates import TEMPLATES
@@ -510,8 +514,10 @@ def _quantize_money_str(value: str | int | float | Decimal | None) -> str:
 _CURRENCY_QUANTUM = Decimal("0.01")
 
 
-def _round_currency(value: Decimal | float | int | str | None) -> Decimal:
-    """Quantise an aggregate monetary value to 2dp, ROUND_HALF_UP.
+def _round_currency(value: Decimal | float | int | str | None, currency: str | None = None) -> Decimal:
+    """Quantise an aggregate monetary value to the currency's minor unit, ROUND_HALF_UP.
+
+    Whole yen, three-decimal dinar; cents when ``currency`` is blank.
 
     v3 §10 - returns a ``Decimal`` so downstream Pydantic schemas
     typed as ``Decimal`` don't round-trip through float and re-introduce
@@ -524,7 +530,12 @@ def _round_currency(value: Decimal | float | int | str | None) -> Decimal:
     d = value if isinstance(value, Decimal) else _to_decimal(value)
     if not d.is_finite():
         return Decimal("0.00")
-    return d.quantize(_CURRENCY_QUANTUM, rounding=ROUND_HALF_UP)
+    quantum = _CURRENCY_QUANTUM
+    if (currency or "").strip():
+        from app.core.currency_registry import money_quantum  # noqa: PLC0415
+
+        quantum = money_quantum(currency)
+    return d.quantize(quantum, rounding=ROUND_HALF_UP)
 
 
 def _coerce_audit_value(value: Any) -> Any:
@@ -600,6 +611,25 @@ def _is_zero(value: object) -> bool:
         return False
 
 
+def _factor_str(value: Any) -> str | None:
+    """Store a quantity factor as a plain decimal string; None stays None."""
+    factor = parse_factor(value)
+    return None if factor is None else format(factor.normalize(), "f")
+
+
+def _ordinal_between(previous: str | None, following: str | None) -> str | None:
+    """A number strictly between two siblings (``01.20`` + ``01.30`` -> ``01.25``), or None without clean room."""
+    prev_prefix, prev_dot, prev_tail = (previous or "").rpartition(".")
+    next_prefix, next_dot, next_tail = (following or "").rpartition(".")
+    if prev_prefix != next_prefix or not (prev_tail.isdecimal() and next_tail.isdecimal()):
+        return None
+    low, high = int(prev_tail), int(next_tail)
+    middle = (low + high) // 2
+    if not low < middle < high:
+        return None
+    return f"{prev_prefix}{prev_dot}{str(middle).zfill(max(len(prev_tail), len(next_tail)))}"
+
+
 def _is_section(position: Position) -> bool:
     """Determine whether a position is a section/sub-section header.
 
@@ -655,6 +685,12 @@ def _decimal_overrides(raw: Mapping[str, Any] | None) -> dict[str, Decimal]:
         if number.is_finite():
             out[str(key)] = number
     return out
+
+
+def _snapshot_row_in_total(row: Mapping[str, Any]) -> bool:
+    """Whether a serialized snapshot position enters the bill total, as every live rollup decides."""
+    meta = row.get("metadata")
+    return not is_excluded_from_total(SimpleNamespace(metadata_=meta if isinstance(meta, dict) else {}))
 
 
 def is_empty_position(position: Any) -> bool:
@@ -818,12 +854,27 @@ def _derived_unit_rate_str(
     by the position quantity, computed from the entered quantities so a norm
     that does not terminate never enters the sum. A quantity of zero falls back
     to the per-unit sum, which the stored norms still carry.
+
+    The rate is rounded half up to the base currency's minor unit: the rate the
+    grid, the offer and the export print is the rate the total multiplies.
     """
     qty = _to_decimal(quantity)
     if resource_basis(metadata) == PER_POSITION and qty > 0:
         position_sum = _resource_total_in_base(rows_at_position_quantities(resources), fx_rates_map, base_currency)
-        return _quantize_money_str(position_sum / qty)
-    return _quantize_money_str(_resource_total_in_base(resources, fx_rates_map, base_currency))
+        return _rate_at_minor_unit(position_sum / qty, base_currency)
+    return _rate_at_minor_unit(_resource_total_in_base(resources, fx_rates_map, base_currency), base_currency)
+
+
+def _rate_at_minor_unit(rate: Decimal, currency: str | None) -> str:
+    """A derived unit rate rounded half up to the currency's minor unit, 2 places when unknown."""
+    from decimal import ROUND_HALF_UP
+
+    from app.core.money import minor_units
+
+    if not rate.is_finite():
+        return _quantize_money_str(rate)
+    places = minor_units(currency) if currency else 2
+    return _quantize_money_str(rate.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
 
 
 def _detect_resource_fx_warnings(
@@ -1196,6 +1247,7 @@ def build_position_response(pos: Position) -> PositionResponse:
         # norm predicted a price it never saw.
         norm_id=getattr(pos, "norm_id", None),
         norm_work_key=getattr(pos, "norm_work_key", None),
+        image_document_id=getattr(pos, "image_document_id", None),
     )
 
 
@@ -1503,6 +1555,11 @@ def _stamp_cost_item_compat(
     return False
 
 
+def _content_text_key(description: str | None, unit: str | None) -> tuple[str, str]:
+    """The text half of the content fingerprint, cheap enough to test on every row."""
+    return " ".join((description or "").split()).casefold(), (unit or "").strip().casefold()
+
+
 def _content_fingerprint(
     description: str | None,
     unit: str | None,
@@ -1518,8 +1575,7 @@ def _content_fingerprint(
     are compared at the stored 4 dp precision so "100" and "100.0000"
     collide. This is a *warning* signal only - never a hard block.
     """
-    desc = " ".join((description or "").split()).casefold()
-    u = (unit or "").strip().casefold()
+    desc, u = _content_text_key(description, unit)
     q = _quantize_money_str(quantity)
     r = _quantize_money_str(unit_rate)
     return (desc, u, q, r)
@@ -1807,6 +1863,8 @@ def _calculate_markup_amounts(
     tax_inclusive_cost: Decimal = Decimal("0"),
     threshold_bases: Mapping[int, Decimal] | None = None,
     bases_out: dict[int, Decimal] | None = None,
+    fixed_shares: Mapping[int, Decimal] | None = None,
+    banded_totals: Mapping[int, tuple[Decimal, Decimal]] | None = None,
 ) -> list[tuple[BOQMarkup, Decimal]]:
     """Compute the dollar amount for each active markup line.
 
@@ -1906,9 +1964,18 @@ def _calculate_markup_amounts(
             pct = Decimal(str(markup.percentage or "0"))
             amount = base * pct / Decimal("100")
         elif markup_type == "fixed":
-            amount = Decimal(str(markup.fixed_amount or "0"))
+            # A scoped bill hands each bucket its share of the lump sum (``fixed_shares``).
+            share = (fixed_shares or {}).get(id(markup))
+            amount = share if share is not None else Decimal(str(markup.fixed_amount or "0"))
         elif markup_type == "banded":
-            amount = _banded_amount(base, _markup_meta(markup))
+            # A scoped bill charges the rate card once on the line's whole base
+            # (``banded_totals``: premium, base) and gives this bucket its pro-rata part.
+            whole = (banded_totals or {}).get(id(markup))
+            if whole is None:
+                amount = _banded_amount(base, _markup_meta(markup))
+            else:
+                premium, whole_base = whole
+                amount = premium * base / whole_base if whole_base else Decimal("0")
         elif markup_type == "escalation":
             # ``factor - 1`` because the markup line IS the increase. The base
             # is already in the bill; multiplying by the factor outright would
@@ -2132,11 +2199,63 @@ def _calculate_markup_amounts_scoped(
         sum(inclusive_by_bucket.values(), Decimal("0")),
         bases_out=bill_bases,
     )
+    stacks = {key: _effective_stack(bill_wide, overrides_by_scope, key) for key in buckets}
+    # A fixed line is a lump sum, not a share of a base: it is charged once and
+    # spread over the buckets it applies in by their direct cost, instead of in full per bucket.
+    cost_under: dict[int, Decimal] = {}
+    first_bucket: dict[int, tuple[uuid.UUID, ...]] = {}
+    for key, stack in stacks.items():
+        for markup in stack:
+            if markup.is_active and (markup.markup_type or "percentage").lower() == "fixed":
+                cost_under[id(markup)] = cost_under.get(id(markup), Decimal("0")) + buckets[key]
+                first_bucket.setdefault(id(markup), key)
+    shares_by_bucket: dict[tuple[uuid.UUID, ...], dict[int, Decimal]] = {}
     for key, bucket_cost in buckets.items():
-        stack = _effective_stack(bill_wide, overrides_by_scope, key)
-        inclusive = inclusive_by_bucket.get(key, Decimal("0"))
-        for markup, amount in _calculate_markup_amounts(bucket_cost, stack, escalation_factors, inclusive, bill_bases):
-            earned[id(markup)] = earned.get(id(markup), Decimal("0")) + amount
+        shares: dict[int, Decimal] = {}
+        for markup in stacks[key]:
+            if id(markup) not in cost_under:
+                continue
+            lump = Decimal(str(markup.fixed_amount or "0"))
+            under = cost_under[id(markup)]
+            if under != 0:
+                shares[id(markup)] = lump * bucket_cost / under
+            else:
+                shares[id(markup)] = lump if first_bucket[id(markup)] == key else Decimal("0")
+        shares_by_bucket[key] = shares
+
+    # A banded line applies its rate card once, to its whole base (the bill for a
+    # bill-wide line, the section for a scoped one), not once per bucket. Each pass
+    # fixes the base of the next banded line in the stack, so it settles in n + 1.
+    banded = {
+        id(m): m
+        for stack in stacks.values()
+        for m in stack
+        if m.is_active and (m.markup_type or "percentage").lower() == "banded"
+    }
+    banded_totals: dict[int, tuple[Decimal, Decimal]] = {}
+    for _ in range(len(banded) + 2):
+        earned = {id(m): Decimal("0") for m in markups}
+        base_sum: dict[int, Decimal] = {}
+        for key, bucket_cost in buckets.items():
+            bucket_bases: dict[int, Decimal] = {}
+            for markup, amount in _calculate_markup_amounts(
+                bucket_cost,
+                stacks[key],
+                escalation_factors,
+                inclusive_by_bucket.get(key, Decimal("0")),
+                bill_bases,
+                bases_out=bucket_bases,
+                fixed_shares=shares_by_bucket[key],
+                banded_totals=banded_totals,
+            ):
+                earned[id(markup)] = earned.get(id(markup), Decimal("0")) + amount
+            for ident in banded:
+                if ident in bucket_bases:
+                    base_sum[ident] = base_sum.get(ident, Decimal("0")) + bucket_bases[ident]
+        settled = {ident: (_banded_amount(base, _markup_meta(banded[ident])), base) for ident, base in base_sum.items()}
+        if settled == banded_totals:
+            break
+        banded_totals = settled
 
     return [(m, earned.get(id(m), Decimal("0"))) for m in markups]
 
@@ -2422,6 +2541,18 @@ def _construction_tier_rate(
     return format_tax_rate(rate)
 
 
+def _next_suffix(suffixes: list[str]) -> str:
+    """The number after the sibling ``suffixes``, counted and padded the way they are.
+
+    Twin of ``nextSuffix`` in ``nextOrdinal.ts``: mostly multiples of five is the
+    gap-of-ten scheme, anything else counts one by one.
+    """
+    numbers = [int(x) for x in suffixes]
+    sequential = sum(1 for n in numbers if n % 5) * 2 > len(numbers)
+    width = max([2, *(len(x) for x in suffixes)])
+    return str(max(numbers, default=0) + (1 if sequential else 10)).zfill(width)
+
+
 class BOQService:
     """Business logic for BOQ, Position, and Markup operations."""
 
@@ -2524,6 +2655,20 @@ class BOQService:
                 detail=translate("errors.boq_locked", locale=get_locale()),
             )
         return boq
+
+    async def _checked_image(self, boq_id: uuid.UUID, image_id: uuid.UUID | None) -> uuid.UUID | None:
+        """``image_id`` once it is known to be an image of the BOQ's own project (422 otherwise)."""
+        if image_id is None:
+            return None
+        from app.modules.boq.position_images import get_project_image
+
+        project_id = (await self.session.execute(select(BOQ.project_id).where(BOQ.id == boq_id))).scalar_one_or_none()
+        if project_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=translate("errors.boq_not_found", locale=get_locale()),
+            )
+        return (await get_project_image(self.session, project_id, image_id)).id
 
     async def _ensure_boq_writable(self, boq_id: uuid.UUID) -> None:
         """Raise exactly as :meth:`_ensure_not_locked` does, reading one column.
@@ -2836,6 +2981,56 @@ class BOQService:
         # Astronomically unlikely fallthrough - append more entropy.
         return f"{_generate_internal_reference_code()}{uuid.uuid4().hex[:4].upper()}"[:64]
 
+    async def next_child_ordinal(
+        self, boq_id: uuid.UUID, parent_id: uuid.UUID | None, *, after: Position | None = None
+    ) -> str:
+        """Number for a new line in a section, as the BOQ editor numbers an added child.
+
+        Twin of ``frontend/src/features/boq/nextOrdinal.ts``. Inside a section:
+        the siblings' own scheme (``01.10``, ``01.20`` or ``01.001``, ``01.002``),
+        ten above the largest suffix when there is none to follow. At top
+        level: a four-digit multiple of ten above the largest leading number
+        (``0010``, ``0020``). Placed ``after`` a line: halfway to the next
+        sibling when there is room (``01.20`` + ``01.30`` -> ``01.25``), else the
+        same append number. Never renumbers an existing line; a taken number
+        gets a ``.1`` suffix.
+        """
+        from sqlalchemy import select
+
+        rows = (
+            await self.session.execute(
+                select(Position.id, Position.ordinal, Position.parent_id, Position.sort_order).where(
+                    Position.boq_id == boq_id
+                )
+            )
+        ).all()
+        siblings = sorted((r for r in rows if r.parent_id == parent_id), key=lambda r: int(r.sort_order or 0))
+
+        if after is not None:
+            index = next((i for i, r in enumerate(siblings) if r.id == after.id), -1)
+            following = siblings[index + 1] if 0 <= index < len(siblings) - 1 else None
+            between = _ordinal_between(after.ordinal, following.ordinal) if following is not None else None
+            if between and not await self.position_repo.ordinal_exists(boq_id, between):
+                return between
+
+        parent_ordinal = next((r.ordinal for r in rows if r.id == parent_id), None) if parent_id is not None else None
+        if parent_ordinal:
+            prefix = f"{parent_ordinal}."
+            matches = (
+                re.match(r"\d+", r.ordinal[len(prefix) :]) for r in siblings if (r.ordinal or "").startswith(prefix)
+            )
+            candidate = prefix + _next_suffix([m.group(0) for m in matches if m])
+        else:
+            highest = 0
+            for row in rows:
+                match = re.match(r"\d+", row.ordinal or "")
+                highest = max(highest, int(match.group(0)) if match else 0)
+            candidate = f"{(highest // 10 + 1) * 10:04d}"
+        candidate = candidate[:50]
+        if await self.position_repo.ordinal_exists(boq_id, candidate):
+            return await self._next_free_ordinal(boq_id, candidate)
+        return candidate
+
     async def _next_free_ordinal(self, boq_id: uuid.UUID, base: str) -> str:
         """Derive a fresh, BOQ-unique ordinal from ``base``.
 
@@ -2917,6 +3112,7 @@ class BOQService:
             # improve the risk picture of the bill it was added to.
             risk_dispersion=getattr(source, "risk_dispersion", None),
             price_basis=getattr(source, "price_basis", None),
+            image_document_id=getattr(source, "image_document_id", None),
             cad_element_ids=list(source.cad_element_ids) if source.cad_element_ids else [],
             # Issue #347: carry the owning model so a duplicate resolves its BIM
             # links against the same model as the original.
@@ -2962,6 +3158,7 @@ class BOQService:
                     confidence=child.confidence,
                     risk_dispersion=getattr(child, "risk_dispersion", None),
                     price_basis=getattr(child, "price_basis", None),
+                    image_document_id=getattr(child, "image_document_id", None),
                     cad_element_ids=(list(child.cad_element_ids) if child.cad_element_ids else []),
                     # Issue #347: carry the owning model onto the cloned child.
                     cad_model_id=getattr(child, "cad_model_id", None),
@@ -3241,18 +3438,12 @@ class BOQService:
         # (model refactor).
         try:
             target = _content_fingerprint(description, unit, quantity, unit_rate)
-            for pos in await self.position_repo.list_content_keys_for_boq(boq_id):
-                if exclude_id is not None and pos.id == exclude_id:
+            # Text first: the money columns are quantised only for the few rows
+            # that already read the same, not for every row of the bill.
+            for pos in await self.position_repo.list_content_keys_for_boq(boq_id, exclude_id=exclude_id):
+                if _content_text_key(pos.description, pos.unit) != target[:2]:
                     continue
-                if (
-                    _content_fingerprint(
-                        pos.description,
-                        pos.unit,
-                        pos.quantity,
-                        pos.unit_rate,
-                    )
-                    == target
-                ):
+                if (_quantize_money_str(pos.quantity), _quantize_money_str(pos.unit_rate)) == target[2:]:
                     return pos.ordinal
         except Exception:  # noqa: BLE001 - advisory only, never break the write
             logger.debug("Duplicate-content scan failed for BOQ %s", boq_id, exc_info=True)
@@ -3383,9 +3574,6 @@ class BOQService:
         if not boq_ids:
             return {}
 
-        from decimal import ROUND_HALF_UP
-
-        cent = Decimal("0.01")
         breakdown: dict[uuid.UUID, dict[str, Any]] = {}
 
         # Batched loads to keep this hot list path O(1) round trips instead of
@@ -3462,9 +3650,9 @@ class BOQService:
 
             non_base = {c for c in currencies if c and c != base}
             breakdown[boq_id] = {
-                "direct_cost": float(direct_cost.quantize(cent, rounding=ROUND_HALF_UP)),
-                "markups_total": float(markup_total.quantize(cent, rounding=ROUND_HALF_UP)),
-                "grand_total": float(grand_total.quantize(cent, rounding=ROUND_HALF_UP)),
+                "direct_cost": float(_round_currency(direct_cost, base)),
+                "markups_total": float(_round_currency(markup_total, base)),
+                "grand_total": float(_round_currency(grand_total, base)),
                 "base_currency": base,
                 "currencies": sorted(c for c in currencies if c),
                 # Mixed only when a foreign code is present alongside the base
@@ -3789,6 +3977,10 @@ class BOQService:
         # resources list so the BOQ grid split columns / pill never go stale.
         _stamp_resource_breakdown(merged_metadata)
 
+        if data.net_quantity is not None:
+            factor = await self._effective_quantity_factor(data.boq_id, data.parent_id, data.quantity_factor)
+            data = data.model_copy(update={"quantity": priced_quantity(data.net_quantity, factor)})
+
         total = _compute_total(data.quantity, data.unit_rate)
         max_order = await self.position_repo.get_max_sort_order(data.boq_id)
 
@@ -3862,6 +4054,9 @@ class BOQService:
             unit=data.unit,
             # BUG-MATH01: quantise inputs to 4 dp at the storage boundary.
             quantity=_quantize_money_str(data.quantity),
+            net_quantity=(_quantize_money_str(data.net_quantity) if data.net_quantity is not None else None),
+            quantity_factor=_factor_str(data.quantity_factor),
+            quantity_factor_note=data.quantity_factor_note or None,
             unit_rate=_quantize_money_str(data.unit_rate),
             total=total,
             classification=data.classification,
@@ -3869,6 +4064,7 @@ class BOQService:
             confidence=str(data.confidence) if data.confidence is not None else None,
             risk_dispersion=(str(data.risk_dispersion) if data.risk_dispersion is not None else None),
             price_basis=data.price_basis,
+            image_document_id=await self._checked_image(data.boq_id, data.image_document_id),
             cad_element_ids=data.cad_element_ids,
             metadata_=merged_metadata,
             norm_id=norm_id,
@@ -4043,6 +4239,7 @@ class BOQService:
                     confidence=str(data.confidence) if data.confidence is not None else None,
                     risk_dispersion=(str(data.risk_dispersion) if data.risk_dispersion is not None else None),
                     price_basis=data.price_basis,
+                    image_document_id=await self._checked_image(data.boq_id, data.image_document_id),
                     cad_element_ids=data.cad_element_ids,
                     metadata_=metadata,
                     norm_id=norm_id,
@@ -4380,6 +4577,7 @@ class BOQService:
                     cad_element_ids=data.cad_element_ids,
                     norm_id=_bulk_norm_id,
                     norm_work_key=_bulk_norm_key,
+                    image_document_id=await self._checked_image(boq_id, data.image_document_id),
                     metadata_=merged_metadata,
                     validation_status="warnings" if _bulk_cost_warned else "pending",
                     sort_order=max_order + offset,
@@ -4479,6 +4677,96 @@ class BOQService:
         logger.info("Section created: %s in BOQ %s", data.ordinal, boq_id)
         return section
 
+    # ── Quantity factor ───────────────────────────────────────────────────
+
+    async def _effective_quantity_factor(
+        self, boq_id: uuid.UUID, parent_id: uuid.UUID | None, own_factor: Any
+    ) -> Decimal:
+        """Effective factor of a line: own > nearest section > bill default > 1."""
+        if parse_factor(own_factor) is not None:
+            return resolve_factor(own_factor)[0]
+        by_id = {p.id: p for p in await self.position_repo.list_all_for_boq(boq_id)}
+        boq = await self.boq_repo.get_by_id(boq_id)
+        meta = boq.metadata_ if boq is not None and isinstance(boq.metadata_, dict) else {}
+        chain = section_chain(SimpleNamespace(parent_id=parent_id), by_id)
+        return resolve_factor(None, chain, meta.get(BOQ_FACTOR_KEY))[0]
+
+    async def _apply_quantity_factor_fields(self, position: Position, fields: dict[str, Any]) -> bool:
+        """Turn net quantity / factor edits into the priced ``quantity`` in ``fields``.
+
+        A direct ``quantity`` write leaves factor mode, unless it carries a
+        takeoff link source and the line is in factor mode: a linked
+        measurement is a net quantity. Returns True when only the factor
+        changed, so the write is not treated as a manual quantity override.
+        """
+        if _is_section(position):
+            if "quantity_factor" in fields:
+                fields["quantity_factor"] = _factor_str(fields["quantity_factor"])
+            return True
+        meta = fields.get("metadata") if isinstance(fields.get("metadata"), dict) else {}
+        from_link = any(k in meta for k in ("bim_qty_source", "pdf_measurement_source", "dwg_annotation_source"))
+        if "quantity" in fields and "net_quantity" not in fields:
+            if position.net_quantity is not None and from_link:
+                fields["net_quantity"] = fields.pop("quantity")
+            elif "quantity_factor" not in fields:
+                fields["net_quantity"] = None
+                return False
+        if "quantity_factor" in fields:
+            fields["quantity_factor"] = _factor_str(fields["quantity_factor"])
+        if "quantity_factor_note" in fields:
+            fields["quantity_factor_note"] = fields["quantity_factor_note"] or None
+        if "net_quantity" not in fields and "quantity_factor" not in fields:
+            return False
+        factor_only = "net_quantity" not in fields and "quantity" not in fields
+        net = fields.get("net_quantity", position.net_quantity)
+        if net is None and "quantity_factor" in fields and fields["quantity_factor"] is not None:
+            net = fields.get("quantity", position.quantity)
+        if net is None:
+            return False
+        fields["net_quantity"] = _quantize_money_str(net)
+        factor = await self._effective_quantity_factor(
+            position.boq_id,
+            fields.get("parent_id", position.parent_id),
+            fields.get("quantity_factor", position.quantity_factor),
+        )
+        fields["quantity"] = priced_quantity(fields["net_quantity"], factor)
+        return factor_only
+
+    async def recompute_factored_quantities(self, boq_id: uuid.UUID) -> int:
+        """Re-price every factor-mode line of a bill after a section or bill default changed.
+
+        Returns:
+            Number of lines whose quantity changed.
+        """
+        positions = await self.position_repo.list_all_for_boq(boq_id)
+        by_id = {p.id: p for p in positions}
+        boq = await self.boq_repo.get_by_id(boq_id)
+        meta = boq.metadata_ if boq is not None and isinstance(boq.metadata_, dict) else {}
+        rows: list[dict[str, object]] = []
+        for p in positions:
+            if p.net_quantity is None or _is_section(p):
+                continue
+            factor, _src = resolve_factor(p.quantity_factor, section_chain(p, by_id), meta.get(BOQ_FACTOR_KEY))
+            qty = priced_quantity(p.net_quantity, factor)
+            if _to_decimal(qty) != _to_decimal(p.quantity):
+                rows.append({"id": p.id, "quantity": qty, "total": _compute_total(qty, p.unit_rate)})
+        await self.position_repo.update_many(rows)
+        return len(rows)
+
+    async def set_boq_quantity_factor(self, boq_id: uuid.UUID, factor: Decimal | None) -> int:
+        """Set or clear the bill's default quantity factor and re-price factor-mode lines."""
+        await self._ensure_boq_writable(boq_id)
+        boq = await self.boq_repo.get_by_id(boq_id)
+        if boq is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="BOQ not found")
+        meta = dict(boq.metadata_) if isinstance(boq.metadata_, dict) else {}
+        if factor is None:
+            meta.pop(BOQ_FACTOR_KEY, None)
+        else:
+            meta[BOQ_FACTOR_KEY] = _factor_str(factor)
+        await self.boq_repo.update_fields(boq_id, metadata_=meta)
+        return await self.recompute_factored_quantities(boq_id)
+
     async def update_position(
         self,
         position_id: uuid.UUID,
@@ -4537,6 +4825,9 @@ class BOQService:
         # update (PositionUpdate documents it as ignored). Drop it before it
         # reaches the column writer.
         fields.pop("link_mode", None)
+        factor_only = await self._apply_quantity_factor_fields(position, fields)
+        if "image_document_id" in fields:
+            fields["image_document_id"] = await self._checked_image(position.boq_id, fields["image_document_id"])
         # Langtext lives in ``metadata.gaeb_long_text`` (GAEB export, bid portal
         # read it there); the top-level field saves it without a metadata echo.
         if "long_text" in fields:
@@ -4790,7 +5081,7 @@ class BOQService:
         # does NOT overwrite a manual unit_rate with a 0 sum: such a line is
         # treated as resource-less and stays directly price-editable, exactly
         # like the frontend editable predicate.
-        triggered_by_qty = "quantity" in fields
+        triggered_by_qty = "quantity" in fields and not factor_only
         triggered_by_resources = False
         if meta and isinstance(meta, dict) and isinstance(meta.get("resources"), list):
             existing_meta = position.metadata_ if isinstance(position.metadata_, dict) else {}
@@ -4840,6 +5131,11 @@ class BOQService:
             triggered_by_resources = True
         if _basis == PER_POSITION and triggered_by_qty and isinstance(meta, dict):
             triggered_by_resources = True
+        # A position priced as a unit price keeps its rate; its parked resource
+        # rows are not allowed to re-derive it (see ``pricing_mode``).
+        _unit_price_mode = pricing_mode_of(position.metadata_) == MODE_UNIT_PRICE
+        if _unit_price_mode:
+            triggered_by_resources = False
 
         # ── FX context (resolved once, reused below for warning detection) ──
         # Resolving the project FX table here lets the resource→unit_rate
@@ -4914,7 +5210,7 @@ class BOQService:
         # Without this, the cost breakdown reads stale resource subtotals
         # that diverge from the position's new unit_rate (e.g. +5% on the
         # position but unchanged resource rows).
-        if "unit_rate" in fields and not triggered_by_resources:
+        if "unit_rate" in fields and not triggered_by_resources and not _unit_price_mode:
             existing_meta = position.metadata_ if isinstance(position.metadata_, dict) else {}
             existing_resources = existing_meta.get("resources")
             if isinstance(existing_resources, list) and _has_contributing_resources(existing_resources):
@@ -5746,6 +6042,9 @@ class BOQService:
                 position._fx_warnings = fx_warnings  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 - warning is best-effort
             logger.debug("FX warning detection failed", exc_info=True)
+
+        if "quantity_factor" in fields and _is_section(position):
+            await self.recompute_factored_quantities(position.boq_id)
 
         return position
 
@@ -7002,7 +7301,10 @@ class BOQService:
                     fields.get("percentage", _float_or_none(markup.percentage)),
                 )
             except ValueError as exc:
-                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=i18n_t("boq.markup_negative_percentage", locale=get_locale()),
+                ) from exc
 
         # Convert float values to strings for storage
         if "percentage" in fields:
@@ -7699,6 +8001,7 @@ class BOQService:
                 cad_model_id=pos_cad_model_id,
                 norm_id=pos_norm_id,
                 norm_work_key=pos_norm_work_key,
+                image_document_id=getattr(pos, "image_document_id", None),
                 validation_status="pending",
                 reference_code=pos_reference_code,
                 link_group_id=pos_peer_group,
@@ -8786,6 +9089,7 @@ class BOQService:
         direct_cost = Decimal(str(money["direct_cost"]))
         markups_total = Decimal(str(money["markups_total"]))
         grand_total_with_markups = Decimal(str(money["grand_total"]))
+        base_ccy = str(money.get("base_currency") or "")
 
         return BOQWithPositions(
             id=boq["id"],
@@ -8807,9 +9111,9 @@ class BOQService:
             positions=position_responses,
             # BUG-B-001 / BUG-B-012: cents-quantised (HALF_UP) so list and
             # detail return one canonical figure.
-            direct_cost_total=_round_currency(direct_cost),
-            markups_total=_round_currency(markups_total),
-            grand_total=_round_currency(grand_total_with_markups),
+            direct_cost_total=_round_currency(direct_cost, base_ccy),
+            markups_total=_round_currency(markups_total, base_ccy),
+            grand_total=_round_currency(grand_total_with_markups, base_ccy),
             position_count=position_count,
         )
 
@@ -8915,7 +9219,27 @@ class BOQService:
         sections: list[SectionResponse] = []
         direct_cost = Decimal("0")
 
-        for section_id, section_pos in section_map.items():
+        # Child sections sit directly under their parent (depth-first), however
+        # late they were created; sort_order alone put them at the end.
+        _ordered: list[tuple[uuid.UUID, int]] = []
+        _placed: set[uuid.UUID] = set()
+
+        def _walk(sid: uuid.UUID, depth: int) -> None:
+            if sid in _placed:
+                return
+            _placed.add(sid)
+            _ordered.append((sid, depth))
+            for csid in child_sections.get(sid, []):
+                _walk(csid, depth + 1)
+
+        for sid, spos in section_map.items():
+            if spos.parent_id is None or spos.parent_id not in section_map:
+                _walk(sid, 0)
+        for sid in section_map:  # parent cycles: keep them, never drop a section
+            _walk(sid, 0)
+
+        for section_id, _level in _ordered:
+            section_pos = section_map[section_id]
             child_responses: list[PositionResponse] = []
             for child in children_map.get(section_id, []):
                 child_responses.append(build_position_response(child))
@@ -8926,8 +9250,10 @@ class BOQService:
                     id=section_pos.id,
                     ordinal=section_pos.ordinal,
                     description=section_pos.description,
+                    parent_id=section_pos.parent_id if section_pos.parent_id in section_map else None,
+                    level=_level,
                     positions=child_responses,
-                    subtotal=_round_currency(rolled),
+                    subtotal=_round_currency(rolled, _fx_base),
                 )
             )
             # direct_cost accumulates ONLY this section's own leaves so a
@@ -8972,7 +9298,7 @@ class BOQService:
                     metadata_=markup_obj.metadata_,
                     created_at=markup_obj.created_at,
                     updated_at=markup_obj.updated_at,
-                    amount=_round_currency(amount),
+                    amount=_round_currency(amount, _fx_base),
                 )
             )
             markup_total += amount
@@ -9000,10 +9326,10 @@ class BOQService:
             positions=ungrouped_responses,
             # BUG-B-001 / BUG-B-012: snap aggregates to cents (HALF_UP) so
             # the editor matches statistics / cost-breakdown / list.
-            direct_cost=_round_currency(direct_cost),
+            direct_cost=_round_currency(direct_cost, _fx_base),
             markups=markups_calculated,
-            net_total=_round_currency(net_total),
-            grand_total=_round_currency(net_total),
+            net_total=_round_currency(net_total, _fx_base),
+            grand_total=_round_currency(net_total, _fx_base),
         )
 
     async def get_boq_structured_for_export(
@@ -9215,7 +9541,7 @@ class BOQService:
             categories.append(
                 CostBreakdownCategory(
                     type=cat,
-                    amount=_round_currency(amount),
+                    amount=_round_currency(amount, base_currency),
                     percentage=round(pct, 1),
                     item_count=category_counts.get(cat, 0),
                 )
@@ -9252,15 +9578,15 @@ class BOQService:
                         CostBreakdownMarkup(
                             name=markup_obj.name,
                             percentage=_str_to_float(markup_obj.percentage),
-                            amount=_round_currency(amount),
+                            amount=_round_currency(amount, base_currency),
                         )
                     )
-                    markup_total += _round_currency(amount)
+                    markup_total += _round_currency(amount, base_currency)
 
         # OC-47: keep as str-serialised Decimal so openpyxl writes a clean
         # number without binary-float tails like 30695.000000000004.
         # Sum the rounded parts so direct cost + markup lines add up to the grand total to the cent.
-        grand_total = _round_currency(direct_cost_val) + markup_total
+        grand_total = _round_currency(direct_cost_val, base_currency) + markup_total
 
         # Top 10 resources by cost
         top_resources: list[CostBreakdownResource] = []
@@ -9269,7 +9595,7 @@ class BOQService:
                 CostBreakdownResource(
                     name=name,
                     type=resource_types.get(name, "other"),
-                    total_cost=_round_currency(total_cost),
+                    total_cost=_round_currency(total_cost, base_currency),
                     positions_count=len(resource_positions.get(name, set())),
                 )
             )
@@ -9278,8 +9604,8 @@ class BOQService:
             boq_id=str(boq_id),
             # BUG-B-012: HALF_UP cents quantisation, consistent with the
             # other read endpoints' monetary rounding.
-            grand_total=_round_currency(grand_total),
-            direct_cost=_round_currency(direct_cost_val),
+            grand_total=_round_currency(grand_total, base_currency),
+            direct_cost=_round_currency(direct_cost_val, base_currency),
             categories=categories,
             markups=markup_lines,
             top_resources=top_resources,
@@ -9307,25 +9633,32 @@ class BOQService:
         all_positions = await self.position_repo.list_all_for_boq(boq_id)
 
         sections = [p for p in all_positions if _is_section(p)]
-        items = [p for p in all_positions if not _is_section(p)]
+        # A blank row "Add Position" left behind is not a line of the bill.
+        items = [p for p in all_positions if not _is_section(p) and not is_empty_position(p)]
 
-        # Direct cost
+        # Direct cost in the project base, the same conversion as the
+        # structured view, the bill list and the exports.
+        fx_base, fx_map = await self._resolve_project_fx(boq_id)
+        base = (fx_base or "").strip().upper()
+
+        def _leaf_amount(pos: Position) -> Decimal:
+            return _leaf_total_base_with_resources(pos, fx_map, base)
+
         direct_cost = Decimal("0")
-        unit_rates: list[float] = []
+        rate_groups: dict[tuple[str, str], list[Decimal]] = {}
         unit_breakdown: dict[str, int] = {}
         source_breakdown: dict[str, int] = {}
         complete_count = 0
         classified_count = 0
 
         for pos in items:
-            total_val = _str_to_float(pos.total)
-            if not is_excluded_from_total(pos):
-                direct_cost += Decimal(str(total_val))
+            direct_cost += _leaf_amount(pos)
 
             rate = _str_to_float(pos.unit_rate)
             qty = _str_to_float(pos.quantity)
             if rate > 0:
-                unit_rates.append(rate)
+                group = ((pos.unit or "").strip(), _position_currency(pos) or base)
+                rate_groups.setdefault(group, []).append(_to_decimal(pos.unit_rate))
             if rate > 0 and qty > 0:
                 complete_count += 1
 
@@ -9342,19 +9675,26 @@ class BOQService:
                 classified_count += 1
 
         item_count = len(items)
-        avg_rate = sum(unit_rates) / len(unit_rates) if unit_rates else 0.0
+        rate_averages = [
+            UnitRateAverage(
+                unit=unit,
+                currency=currency,
+                avg_unit_rate=_round_currency(sum(rates, Decimal("0")) / len(rates)),
+                position_count=len(rates),
+            )
+            for (unit, currency), rates in sorted(rate_groups.items())
+        ]
         completion_pct = (complete_count / item_count * 100.0) if item_count > 0 else 0.0
         classification_pct = (classified_count / item_count * 100.0) if item_count > 0 else 0.0
 
-        # Grand total (direct cost + markups). The default leaf amount is the
-        # raw position total, which is exactly what ``direct_cost`` above sums,
-        # so the partition reproduces this rollup's own figure.
+        # Grand total (direct cost + markups), with the same leaf amount
+        # ``direct_cost`` above sums so the partition reproduces it.
         markups_orm = await self.markup_repo.list_for_boq(boq_id)
         markup_results = _calculate_markup_amounts_scoped(
             direct_cost,
             markups_orm,
             all_positions,
-            None,
+            _leaf_amount,
             (await self._resolve_escalation_factors(markups_orm)).factors,
         )
         markup_total = sum(amount for _, amount in markup_results)
@@ -9368,9 +9708,10 @@ class BOQService:
             section_count=len(sections),
             # BUG-B-012: same HALF_UP cents quantisation as structured /
             # cost-breakdown / list so all read endpoints agree.
-            direct_cost=_round_currency(direct_cost),
-            grand_total=_round_currency(grand_total),
-            avg_unit_rate=round(avg_rate, 2),
+            direct_cost=_round_currency(direct_cost, base),
+            grand_total=_round_currency(grand_total, base),
+            avg_unit_rate=rate_averages[0].avg_unit_rate if len(rate_averages) == 1 else None,
+            avg_unit_rate_by_unit=rate_averages,
             completion_pct=round(completion_pct, 1),
             unit_breakdown=unit_breakdown,
             source_breakdown=source_breakdown,
@@ -10086,7 +10427,8 @@ class BOQService:
                     ),
                 }
             )
-            grand_total += _to_decimal(p.total)
+            if not is_excluded_from_total(p):
+                grand_total += _to_decimal(p.total)
 
         # Serialize markups
         markups_data = []
@@ -10266,8 +10608,8 @@ class BOQService:
                 )
 
         # Summary
-        total_a = sum(_to_decimal(p.get("total")) for p in positions_a.values())
-        total_b = sum(_to_decimal(p.get("total")) for p in positions_b.values())
+        total_a = sum(_to_decimal(p.get("total")) for p in positions_a.values() if _snapshot_row_in_total(p))
+        total_b = sum(_to_decimal(p.get("total")) for p in positions_b.values() if _snapshot_row_in_total(p))
         change_amount = total_b - total_a
         change_percent = float(change_amount / total_a * 100) if total_a else 0.0
 
@@ -10964,6 +11306,7 @@ class BOQService:
             {
                 "link_id": str(snap["id"]),
                 "position_id": str(position_id),
+                "boq_id": str(position_boq_id),
                 "model_id": str(model_id),
                 "element_source": data.element_source,
             },
@@ -11231,6 +11574,7 @@ class BOQService:
         link_ids: list[uuid.UUID],
         *,
         applied_by: uuid.UUID | None = None,
+        metadata_by_position: dict[uuid.UUID, dict[str, Any]] | None = None,
     ) -> QuantityLinkApplyResponse:
         """Apply re-pulled quantities to the chosen positions (human gate).
 
@@ -11240,7 +11584,8 @@ class BOQService:
         position's ``target_field`` (with ``total`` recomputed exactly via
         ``quantity * unit_rate``), and a provenance record is appended to
         ``position.metadata.model_quantity_pull`` so the figure's origin
-        is auditable and never silently overwritten.
+        is auditable and never silently overwritten. ``metadata_by_position``
+        lets a caller fold its own metadata keys into that same single write.
 
         Raises:
             HTTPException 404: BOQ not found.
@@ -11353,6 +11698,7 @@ class BOQService:
             # Append (never replace) a provenance record so the history of
             # model-driven pulls on this position is fully auditable.
             meta = dict(position.metadata_ or {})
+            meta.update((metadata_by_position or {}).get(position_id) or {})
             history = list(meta.get("model_quantity_pull_history") or [])
             provenance = {
                 "link_id": str(snap["id"]),

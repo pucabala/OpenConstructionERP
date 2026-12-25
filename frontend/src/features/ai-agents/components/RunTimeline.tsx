@@ -72,6 +72,7 @@ const STATUS_BADGE: Record<AgentRun['status'], string> = {
   running: 'bg-semantic-warning-bg text-[#b45309]',
   completed: 'bg-semantic-success-bg text-semantic-success',
   failed: 'bg-semantic-error-bg text-semantic-error',
+  skipped: 'bg-semantic-warning-bg text-[#b45309]',
 };
 
 // ── Content helpers ───────────────────────────────────────────────────────────
@@ -297,6 +298,14 @@ function useFailureLabel(run: AgentRun, steps: AgentStep[]): string | null {
       });
     case 'unknown_agent':
       return t('agents.failure.unknown_agent', { defaultValue: 'Unknown agent registered.' });
+    case 'rate_limited':
+      return t('agents.failure.rate_limited', {
+        defaultValue: 'Skipped: this agent reached its hourly limit for event-triggered runs.',
+      });
+    case 'halted':
+      return t('agents.failure.halted', {
+        defaultValue: 'Not run: all agents are stopped on this project.',
+      });
     case 'exception':
       return t('agents.failure.exception', { defaultValue: 'Agent crashed during execution.' });
     case 'iter_limit':
@@ -378,7 +387,14 @@ export function RunTimeline({ run }: { run: AgentRun }): JSX.Element {
           </span>
         </div>
         {failureLabel && (
-          <span className="text-right text-xs font-medium text-semantic-error">{failureLabel}</span>
+          <span
+            className={clsx(
+              'text-right text-xs font-medium',
+              run.status === 'skipped' ? 'text-[#b45309]' : 'text-semantic-error',
+            )}
+          >
+            {failureLabel}
+          </span>
         )}
       </header>
 

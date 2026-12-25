@@ -106,6 +106,8 @@ export interface Assignment {
    *  UI labels the link generically rather than inventing a name. */
   activity_id?: string | null;
   work_order_id?: string | null;
+  /** Manual actual hours; when set it wins over approved Field Time hours. */
+  actual_override_h?: number | string | null;
   start_at: string;
   end_at: string;
   allocation_percent: number;
@@ -323,6 +325,23 @@ export function listAssignmentsForActivity(
   );
 }
 
+/**
+ * Every booking in one project that names a schedule activity, all pages.
+ *
+ * One request per 500 bookings instead of one per activity, so a large
+ * schedule grid no longer fires a request for every row.
+ */
+export async function listAssignmentsForProject(projectId: string): Promise<Assignment[]> {
+  const out: Assignment[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const page = await apiGet<Page<Assignment>>(
+      `/v1/resources/assignments/by-project/?project_id=${encodeURIComponent(projectId)}&linked_to_activity=true&offset=${offset}&limit=500`,
+    );
+    out.push(...page.items);
+    if (page.items.length === 0 || out.length >= page.total) return out;
+  }
+}
+
 export function proposeAssignment(
   data: ProposeAssignmentPayload,
 ): Promise<Assignment> {
@@ -355,9 +374,22 @@ export interface UpdateAssignmentPayload {
   end_at?: string;
   allocation_percent?: number;
   status?: AssignmentStatus;
+  actual_override_h?: number | string | null;
   cost_rate?: number | string;
   currency?: string;
   notes?: string;
+}
+
+export interface AssignmentActualHours {
+  assignment_id: string;
+  field_time_h: number | string;
+  override_h: number | string | null;
+  actual_h: number | string;
+  source: 'manual' | 'field_time' | 'none';
+}
+
+export function getAssignmentActualHours(id: string): Promise<AssignmentActualHours> {
+  return apiGet<AssignmentActualHours>(`/v1/resources/assignments/${id}/actual-hours`);
 }
 
 export function updateAssignment(
@@ -459,4 +491,21 @@ export function listBoardConflicts(params: {
   qs.set('start', params.start);
   qs.set('end', params.end);
   return apiGet<BoardConflict[]>(`/v1/resources/board/conflicts?${qs.toString()}`);
+}
+
+export interface BulkAssignmentEdit {
+  ids: string[];
+  priority?: number;
+  status?: 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+  shift_days?: number;
+}
+
+export interface BulkEditResult {
+  updated: Assignment[];
+  failed: { id: string; code: string; message: string }[];
+}
+
+/** Set priority/status or shift the window of many bookings; rows that cannot change come back under ``failed``. */
+export function bulkUpdateAssignments(body: BulkAssignmentEdit): Promise<BulkEditResult> {
+  return apiPost<BulkEditResult>('/v1/resources/assignments/bulk-update', body);
 }

@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 
+from app.core.rate_limiter import client_ip
 from app.dependencies import (
     CurrentUserId,
     LangDep,
@@ -35,6 +36,7 @@ from app.modules.signing.schemas import (
     AttestationCreate,
     CertExpiryFlag,
     DeclineCreate,
+    NativeSignRequest,
     SignatureResponse,
     SigningSessionCreate,
     SigningSessionResponse,
@@ -249,6 +251,80 @@ async def decline(
     updated = await service.record_decline(session_id, data, user_id=user_id)
     signatures = await service.list_signatures(session_id)
     return _session_to_response(updated, signatures)
+
+
+@router.post(
+    "/sessions/{session_id}/sign",
+    response_model=SigningSessionResponse,
+    status_code=201,
+)
+async def sign(
+    session_id: uuid.UUID,
+    data: NativeSignRequest,
+    request: Request,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    _perm: None = Depends(RequirePermission("signing.sign")),
+    service: SigningService = Depends(_get_service),
+) -> SigningSessionResponse:
+    """Sign in-app as the named user: typed name, explicit consent, server-side hash."""
+    existing = await service.get_session(session_id)
+    await verify_project_access(existing.project_id, user_id, session)
+    updated = await service.sign_native(
+        session_id,
+        data,
+        user_id=user_id,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    signatures = await service.list_signatures(session_id)
+    return _session_to_response(updated, signatures)
+
+
+@router.get(
+    "/sessions/{session_id}/certificate",
+    dependencies=[Depends(RequirePermission("signing.read"))],
+)
+async def get_certificate(
+    session_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    service: SigningService = Depends(_get_service),
+) -> dict:
+    """Signature certificate: who signed, when, from where, and the document hash."""
+    existing = await service.get_session(session_id)
+    await verify_project_access(existing.project_id, user_id, session)
+    return await service.certificate(session_id)
+
+
+@router.get(
+    "/sessions/{session_id}/certificate.pdf",
+    dependencies=[Depends(RequirePermission("signing.read"))],
+)
+async def get_certificate_pdf(
+    session_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    request: Request,
+    locale: str | None = Query(default=None, max_length=16),
+    service: SigningService = Depends(_get_service),
+) -> Response:
+    """The signature certificate as a PDF appendix, in the requester's language."""
+    from app.modules.signing.certificate_pdf import certificate_language, render_certificate_pdf
+
+    existing = await service.get_session(session_id)
+    await verify_project_access(existing.project_id, user_id, session)
+    # A language without a catalogue is written in English, and Content-Language says so.
+    written = certificate_language(locale, request.headers.get("accept-language"))
+    pdf = render_certificate_pdf(await service.certificate(session_id), written)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="signature-certificate.pdf"',
+            "Content-Language": written,
+        },
+    )
 
 
 # ── Views ─────────────────────────────────────────────────────────────────

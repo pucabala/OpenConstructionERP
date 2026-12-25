@@ -280,6 +280,7 @@ frontend/scripts/.howto-i18n/
 # Smoke-sweep E2E run artefacts (regenerable test output, not source).
 frontend/qa-smoke/
 frontend/qa-smoke-report/
+frontend/qa-drawing-to-bid/
 frontend/qa-routes/
 frontend/*.log.err
 frontend/*.log.out
@@ -534,3 +535,17 @@ email-delivery-failures*.jsonl
 
 # Locale bootstrap batches, see scripts/i18n_new_locale.py
 .i18n-work/
+.bench-cache/
+
+# scratch tool output
+*.ruff.out
+*.tb.out
+*.tf.out
+*.kr.out
+
+# Generated cost catalogues and runtime leftovers. Regions are fetched on demand from the
+# CWICR repository (app/modules/catalog/router.py); export_full_catalog.py writes the rest.
+data/catalog/*
+!data/catalog/README.md
+data/dashboards/
+data/geo_hub/

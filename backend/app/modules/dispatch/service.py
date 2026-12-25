@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Collection
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
@@ -19,6 +21,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.dependencies import accessible_project_ids
 from app.modules.dispatch import logic
 from app.modules.dispatch.models import (
     DispatchCrew,
@@ -53,6 +56,21 @@ def _today() -> date:
     return datetime.now(UTC).date()
 
 
+def _line_phones(p: DispatchPlacement, facts: logic.DayFacts, members: list[str]) -> str:
+    """Name and phone of each person on a plan line who has one on file."""
+    refs = [*members] if p.card_kind == "crew" else ([p.card_ref] if p.card_kind == "worker" else [])
+    if p.operator_ref:
+        refs.append(p.operator_ref)
+    seen: set[str] = set()
+    out: list[str] = []
+    for ref in refs:
+        phone = facts.phones.get(str(ref))
+        if phone and str(ref) not in seen:
+            seen.add(str(ref))
+            out.append(f"{facts.label('worker', str(ref))} {phone}")
+    return "; ".join(out)
+
+
 class DispatchService:
     """Board reads and writes."""
 
@@ -60,6 +78,18 @@ class DispatchService:
         self.session = session
         self.repo = DispatchRepository(session)
         self._in_transit: set[str] = set()
+
+    # ── Project access ──────────────────────────────────────────────────
+
+    async def hidden_locations(self, user_id: str | None) -> set[uuid.UUID]:
+        """Columns bound to a project the user cannot open. Unbound columns belong to everyone."""
+        reachable = await accessible_project_ids(self.session, user_id)
+        if reachable is None:
+            return set()
+        return {loc for loc, project in await self.repo.project_columns() if project not in reachable}
+
+    async def _visible_on(self, day: date, hidden: Collection[uuid.UUID]) -> list[DispatchPlacement]:
+        return [p for p in await self.repo.placements_on(day) if p.location_id not in hidden]
 
     # ── Locations and crews ─────────────────────────────────────────────
 
@@ -77,6 +107,8 @@ class DispatchService:
         if loc is None:
             raise _not_found("Location")
         for key, value in data.model_dump(exclude_unset=True).items():
+            if value is None:
+                continue  # every editable column is NOT NULL
             setattr(loc, key, value)
         await self.session.flush()
         return loc
@@ -100,6 +132,8 @@ class DispatchService:
         if crew is None:
             raise _not_found("Crew")
         for key, value in data.model_dump(exclude_unset=True).items():
+            if value is None and key not in ("foreman_resource_id", "foreman_user_id"):
+                continue  # the other crew columns are NOT NULL
             if key == "member_ids" and value is not None:
                 value = [str(m) for m in value]
             if key == "foreman_resource_id" and value is not None:
@@ -191,9 +225,12 @@ class DispatchService:
         facts = logic.DayFacts(day=day, placements=rows)
 
         crew_ids = {p.card_ref for p in placements if p.card_kind == "crew"}
+        foremen: set[str] = set()
         for c in await self.repo.crews_by_ids(crew_ids):
             facts.crews[str(c.id)] = {"name": c.name, "member_ids": list(c.member_ids or []), "min_size": c.min_size}
             facts.names[("crew", str(c.id))] = c.name
+            if c.foreman_resource_id:
+                foremen.add(str(c.foreman_resource_id))
 
         rental_ids = [uuid.UUID(p.card_ref) for p in placements if p.card_kind == "rental" and _is_uuid(p.card_ref)]
         if rental_ids:
@@ -231,15 +268,33 @@ class DispatchService:
             for eid, when, st in wos:
                 facts.work_orders.setdefault(str(eid), []).append({"scheduled_for": when, "status": st})
 
-        people: set[str] = set()
+        people: set[str] = set(foremen)
         for r in rows:
             people.update(logic.placement_people(r, facts))
         people_uuids = [uuid.UUID(p) for p in people if _is_uuid(p)]
         if people_uuids:
-            for rid, name in (
-                await self.session.execute(select(Resource.id, Resource.name).where(Resource.id.in_(people_uuids)))
+            contact_of: dict[uuid.UUID, uuid.UUID] = {}
+            for rid, name, cid in (
+                await self.session.execute(
+                    select(Resource.id, Resource.name, Resource.contact_id).where(Resource.id.in_(people_uuids))
+                )
             ).all():
                 facts.names[("worker", str(rid))] = name
+                if cid:
+                    contact_of[rid] = cid
+            if contact_of:
+                from app.modules.contacts.models import Contact
+
+                phone_of = dict(
+                    (
+                        await self.session.execute(
+                            select(Contact.id, Contact.primary_phone).where(Contact.id.in_(set(contact_of.values())))
+                        )
+                    ).all()
+                )
+                for rid, cid in contact_of.items():
+                    if phone_of.get(cid):
+                        facts.phones[str(rid)] = phone_of[cid]
             d = day.isoformat()
             for rid, ctype, valid_until in (
                 await self.session.execute(
@@ -264,6 +319,21 @@ class DispatchService:
             ).all():
                 facts.absences[str(rid)] = str(wtype)
         return facts
+
+    @staticmethod
+    def _split_conflicts(
+        facts: logic.DayFacts, hidden: Collection[uuid.UUID]
+    ) -> tuple[list[logic.Conflict], list[logic.Conflict]]:
+        """Conflicts among the visible cards, and all of them.
+
+        The second list only marks a visible card as double booked; it never says where.
+        """
+        every = logic.detect_conflicts(facts)
+        if not hidden:
+            return every, every
+        gone = {str(h) for h in hidden}
+        shown = [p for p in facts.placements if p["location_id"] not in gone]
+        return logic.detect_conflicts(replace(facts, placements=shown)), every
 
     def _placement_out(self, p: DispatchPlacement, facts: logic.DayFacts, conflicts: list[logic.Conflict]) -> dict:
         kinds = sorted({c.kind for c in conflicts if str(p.id) in c.placement_ids})
@@ -305,8 +375,10 @@ class DispatchService:
 
     # ── Board ───────────────────────────────────────────────────────────
 
-    async def board(self, day: date, *, today: date | None = None) -> dict[str, Any]:
-        """One day's board: columns, cards with status, conflicts and moves still to come."""
+    async def board(
+        self, day: date, *, today: date | None = None, hidden: Collection[uuid.UUID] = frozenset()
+    ) -> dict[str, Any]:
+        """One day's board without ``hidden`` columns: cards with status, conflicts and moves still to come."""
         applied = await self.apply_due_moves(today or _today()) if day <= (today or _today()) else 0
         placements = await self.repo.placements_on(day)
         facts = await self._facts(day, placements)
@@ -316,36 +388,38 @@ class DispatchService:
             for m in moves_today
             if m.status != "cancelled"
         }
-        conflicts = logic.detect_conflicts(facts)
+        conflicts, every = self._split_conflicts(facts, hidden)
         return {
             "day": day,
-            "locations": await self.repo.list_locations(),
-            "placements": [self._placement_out(p, facts, conflicts) for p in placements],
+            "locations": await self.repo.list_locations(exclude=hidden),
+            "placements": [self._placement_out(p, facts, every) for p in placements if p.location_id not in hidden],
             "conflicts": [c.as_dict() for c in conflicts],
-            "pending_moves": [m for m in moves_today if m.status == "pending"],
+            "pending_moves": [m for m in moves_today if m.status == "pending" and m.to_location_id not in hidden],
             "applied_moves": applied,
         }
 
-    async def week(self, start: date) -> dict[str, Any]:
-        """Seven days from ``start``, cards and conflict counts per day."""
+    async def week(self, start: date, *, hidden: Collection[uuid.UUID] = frozenset()) -> dict[str, Any]:
+        """Seven days from ``start`` without ``hidden`` columns, cards and conflict counts per day."""
         days = []
         for i in range(7):
             d = start + timedelta(days=i)
             placements = await self.repo.placements_on(d)
             facts = await self._facts(d, placements)
             self._in_transit = set()
-            conflicts = logic.detect_conflicts(facts)
+            conflicts, every = self._split_conflicts(facts, hidden)
             days.append(
                 {
                     "day": d,
-                    "placements": [self._placement_out(p, facts, conflicts) for p in placements],
+                    "placements": [
+                        self._placement_out(p, facts, every) for p in placements if p.location_id not in hidden
+                    ],
                     "conflict_count": len(conflicts),
                 }
             )
-        return {"start": start, "locations": await self.repo.list_locations(), "days": days}
+        return {"start": start, "locations": await self.repo.list_locations(exclude=hidden), "days": days}
 
-    async def conflicts(self, day: date) -> list[logic.Conflict]:
-        placements = await self.repo.placements_on(day)
+    async def conflicts(self, day: date, *, hidden: Collection[uuid.UUID] = frozenset()) -> list[logic.Conflict]:
+        placements = await self._visible_on(day, hidden)
         return logic.detect_conflicts(await self._facts(day, placements))
 
     # ── Writes ──────────────────────────────────────────────────────────
@@ -418,12 +492,14 @@ class DispatchService:
     async def remove(self, ids: list[uuid.UUID]) -> int:
         return await self.repo.delete_placements(ids)
 
-    async def copy_day(self, data: CopyDayRequest, user_id: str | None) -> int:
-        """Repeat a day's board on another day. Without ``replace`` existing cards stay."""
+    async def copy_day(
+        self, data: CopyDayRequest, user_id: str | None, hidden: Collection[uuid.UUID] = frozenset()
+    ) -> int:
+        """Repeat a day's board on another day. Without ``replace`` existing cards stay; ``hidden`` columns are left alone."""
         if data.from_day == data.to_day:
             raise HTTPException(status_code=422, detail="Pick two different days")
-        source = await self.repo.placements_on(data.from_day)
-        target = await self.repo.placements_on(data.to_day)
+        source = await self._visible_on(data.from_day, hidden)
+        target = await self._visible_on(data.to_day, hidden)
         if data.replace:
             await self.repo.delete_placements([p.id for p in target])
             target = []
@@ -481,7 +557,11 @@ class DispatchService:
         return move
 
     async def apply_due_moves(self, today: date) -> int:
-        """Apply every pending move dated today or earlier on its own date. Idempotent."""
+        """Apply every pending move dated today or earlier on its own date. Idempotent.
+
+        Any board read may trigger this, so a move acts with its booker's project access,
+        not the reader's: a card on a column the booker cannot open stays there.
+        """
         pending = await self.repo.list_moves(status="pending", end=today)
         due = logic.due_moves(
             [
@@ -491,9 +571,14 @@ class DispatchService:
             today,
         )
         by_id = {m.id: m for m in pending}
+        hidden_for: dict[str | None, set[uuid.UUID]] = {None: set()}
         for row in due:
             m = by_id[row["id"]]
-            day_rows = await self.repo.placements_on(m.effective_date)
+            if m.created_by not in hidden_for:
+                hidden_for[m.created_by] = await self.hidden_locations(m.created_by)
+            # The target stays in even if the booker lost it since, so nothing is created twice.
+            untouched = hidden_for[m.created_by] - {m.to_location_id}
+            day_rows = await self._visible_on(m.effective_date, untouched)
             remove, create = logic.plan_move(
                 [
                     {"id": p.id, "card_kind": p.card_kind, "card_ref": p.card_ref, "location_id": str(p.location_id)}
@@ -526,14 +611,15 @@ class DispatchService:
 
     # ── Daily plan, PDF, share ──────────────────────────────────────────
 
-    async def daily_plan(self, day: date) -> list[dict[str, Any]]:
+    async def daily_plan(self, day: date, *, hidden: Collection[uuid.UUID] = frozenset()) -> list[dict[str, Any]]:
         """Per foreman: who, which machine, where, start time, notes.
 
         Each location's foreman is the foreman of a crew placed there; cards at a location
         with no crew foreman go under an empty foreman so nothing drops off the plan.
+        Cards on ``hidden`` columns are left out here, for the JSON, both PDFs and sharing alike.
         """
         await self.apply_due_moves(min(day, _today()))
-        placements = await self.repo.placements_on(day)
+        placements = await self._visible_on(day, hidden)
         facts = await self._facts(day, placements)
         locs = {loc.id: loc for loc in await self.repo.list_locations(include_inactive=True)}
         crews = {str(c.id): c for c in await self.repo.crews_by_ids({p.card_ref for p in placements})}
@@ -550,9 +636,16 @@ class DispatchService:
                 foreman = facts.label("worker", crew.foreman_resource_id) if crew.foreman_resource_id else crew.name
             key = str(crew.id) if crew else ""
             plan = plans.setdefault(
-                key, {"foreman": foreman, "foreman_user_id": crew.foreman_user_id if crew else None, "lines": []}
+                key,
+                {
+                    "foreman": foreman,
+                    "foreman_phone": facts.phones.get(str(crew.foreman_resource_id), "") if crew else "",
+                    "foreman_user_id": crew.foreman_user_id if crew else None,
+                    "lines": [],
+                },
             )
             who = facts.label(p.card_kind, p.card_ref)
+            members: list[str] = []
             if p.card_kind == "crew":
                 members = facts.crews.get(p.card_ref, {}).get("member_ids") or []
                 who = f"{who}: " + ", ".join(facts.label("worker", m) for m in members)
@@ -564,20 +657,33 @@ class DispatchService:
                     "card_kind": p.card_kind,
                     "who_or_what": who,
                     "operator": facts.label("worker", p.operator_ref) if p.operator_ref else "",
+                    "phones": _line_phones(p, facts, members),
                     "start_time": p.start_time,
                     "notes": p.notes,
                 }
             )
         return sorted(plans.values(), key=lambda x: (x["foreman"] == "", x["foreman"]))
 
-    async def daily_plan_pdf(self, day: date) -> bytes:
+    async def daily_plan_pdf(
+        self, day: date, country: str | None = None, *, hidden: Collection[uuid.UUID] = frozenset()
+    ) -> bytes:
         from app.modules.dispatch.pdf import render_daily_plan
 
-        return render_daily_plan(day, await self.daily_plan(day))
+        return render_daily_plan(day, await self.daily_plan(day, hidden=hidden), country)
 
-    async def share_plan(self, day: date) -> dict[str, Any]:
+    async def weekly_plan_pdf(
+        self, day: date, country: str | None = None, *, hidden: Collection[uuid.UUID] = frozenset()
+    ) -> bytes:
+        """Monday to Sunday of the week holding ``day``, a page per day."""
+        from app.modules.dispatch.pdf import render_weekly_plan
+
+        monday = day - timedelta(days=day.weekday())
+        days = [(d, await self.daily_plan(d, hidden=hidden)) for d in (monday + timedelta(days=i) for i in range(7))]
+        return render_weekly_plan(days, country)
+
+    async def share_plan(self, day: date, *, hidden: Collection[uuid.UUID] = frozenset()) -> dict[str, Any]:
         """Send each foreman with a platform account a notification that links the plan."""
-        plans = await self.daily_plan(day)
+        plans = await self.daily_plan(day, hidden=hidden)
         notified = 0
         without: list[str] = []
         try:
@@ -666,7 +772,11 @@ class DispatchService:
     # ── Utilisation ─────────────────────────────────────────────────────
 
     async def utilisation(self, start: date, end: date, *, limit: int = 200, offset: int = 0) -> list[dict]:
-        """Equipment and rentals: working days on a project vs idle in the range."""
+        """Equipment and rentals: working days on a project vs idle in the range.
+
+        Company-wide on purpose: the fleet is shared, no site is named, and a unit busy on
+        a project the caller cannot open must not read as idle.
+        """
         from app.modules.equipment.models import Equipment, EquipmentRental
 
         if (end - start).days > 92:
@@ -710,11 +820,11 @@ class DispatchService:
 
     # ── Validation and preferences ──────────────────────────────────────
 
-    async def validate_day(self, day: date) -> dict[str, Any]:
+    async def validate_day(self, day: date, *, hidden: Collection[uuid.UUID] = frozenset()) -> dict[str, Any]:
         from app.core.validation.engine import validation_engine
         from app.modules.dispatch.validators import DISPATCH_RULE_SET
 
-        conflicts = await self.conflicts(day)
+        conflicts = await self.conflicts(day, hidden=hidden)
         report = await validation_engine.validate(
             data={"day": day.isoformat(), "conflicts": [c.as_dict() for c in conflicts]},
             rule_sets=[DISPATCH_RULE_SET],

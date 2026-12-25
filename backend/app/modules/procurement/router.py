@@ -31,10 +31,11 @@ from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import t
 from app.dependencies import (
     CurrentUserId,
     RequirePermission,
@@ -64,6 +65,7 @@ from app.modules.procurement.schemas import (
     POCancelRequest,
     POCreate,
     POInvoiceCreatedResponse,
+    POInvoiceCreateRequest,
     POItemRequirementsUpdate,
     POListResponse,
     POMatchStatusResponse,
@@ -268,6 +270,20 @@ async def procurement_stats(
     """
     await verify_project_access(project_id, str(user_id), session)
     return await service.get_stats(project_id)
+
+
+@router.get(
+    "/next-number/",
+    dependencies=[Depends(RequirePermission("procurement.read"))],
+)
+async def next_po_number(
+    user_id: CurrentUserId,
+    session: SessionDep,
+    project_id: uuid.UUID = Query(...),
+) -> dict[str, str]:
+    """The number a purchase order created now without one would receive."""
+    await verify_project_access(project_id, str(user_id), session)
+    return {"po_number": await PurchaseOrderRepository(session).next_po_number(project_id)}
 
 
 # -- Supplier delivery performance / OTIF (fixed path - before /{po_id}) -----
@@ -617,6 +633,7 @@ async def create_invoice_from_po(
     user_id: CurrentUserId,
     session: SessionDep,
     force: bool = Query(False, alias="force"),
+    body: POInvoiceCreateRequest | None = Body(default=None),
     service: ProcurementService = Depends(_get_service),
 ) -> POInvoiceCreatedResponse:
     """Create a payable invoice pre-filled from PO line items.
@@ -698,6 +715,38 @@ async def create_invoice_from_po(
     # Generate invoice number from PO number
     invoice_number = f"INV-{po.po_number}"
 
+    # The conversion bills the whole order, so a second one (double click,
+    # second tab, retry) would be a duplicate payable under the same number.
+    from app.modules.finance.repository import InvoiceRepository
+
+    if await InvoiceRepository(session).invoice_number_taken(po.project_id, "payable", invoice_number):
+        raise HTTPException(
+            status_code=409,
+            detail=t("api_errors.po_invoice_already_created", number=invoice_number, po_number=po.po_number),
+        )
+
+    attach_ids = [str(d) for d in (body.document_ids if body else [])]
+    if attach_ids:
+        from app.modules.documents.models import Document
+
+        found = {
+            str(i)
+            for i in (
+                await session.execute(
+                    select(Document.id).where(
+                        Document.id.in_([uuid.UUID(d) for d in attach_ids]), Document.project_id == po.project_id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        }
+        if found != set(attach_ids):
+            raise HTTPException(
+                status_code=422,
+                detail="document_ids reference documents that do not belong to this project.",
+            )
+
     po_items = po.items or []
     proposed_lines = [
         {
@@ -777,6 +826,8 @@ async def create_invoice_from_po(
                 amount_total=po.amount_total,
                 status="draft",
                 notes=f"Auto-created from PO {po.po_number}",
+                category=body.category if body else None,
+                document_ids=attach_ids,
                 created_by=user_id,
                 metadata_={
                     "source": "procurement",

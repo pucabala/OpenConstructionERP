@@ -41,6 +41,7 @@ Endpoints:
     POST   /boqs/{boq_id}/import/excel         - Import positions from Excel/CSV
     POST   /boqs/{boq_id}/import/smart         - Smart import: any file via AI (incl. CAD/BIM)
     POST   /import/preview                     - Preview a BOQ file without importing
+    GET    /boqs/{boq_id}/abc-report          - Pareto / ABC ranking of positions by cost
     GET    /boqs/{boq_id}/resource-summary    - Aggregated resource summary across positions
     GET    /boqs/{boq_id}/cost-breakdown     - Cost breakdown by resource category
     GET    /boqs/{boq_id}/sensitivity       - Sensitivity analysis (tornado chart)
@@ -60,6 +61,7 @@ Endpoints:
 """
 
 import asyncio
+import base64
 import csv
 import hashlib
 import io
@@ -100,7 +102,10 @@ from app.core.content_disposition import attachment_disposition
 from app.core.csv_safety import neutralise_formula
 from app.core.file_signature import detect as detect_signature
 from app.core.i18n import get_locale
+from app.core.i18n import t as translate
+from app.core.regional_format import format_date, project_country, sheet_date_pattern
 from app.core.upload_guards import reject_if_xlsx_bomb
+from app.core.upload_limits import read_upload_limited
 from app.core.validation.messages import translate
 from app.dependencies import (
     CurrentUserId,
@@ -110,6 +115,7 @@ from app.dependencies import (
     verify_project_access,
 )
 from app.modules.boq import cost_risk_engine as cre
+from app.modules.boq.abc_report import AbcReport, build_abc_report
 from app.modules.boq.ai_provenance import AI_MARK_TOKEN, ai_mark_text, ai_origin
 from app.modules.boq.branch_router import branch_router
 from app.modules.boq.change_review_router import change_review_router
@@ -122,6 +128,7 @@ from app.modules.boq.copilot_schemas import (
     CopilotReviewRequest,
     CopilotReviewResponse,
 )
+from app.modules.boq.estimate_tools_router import estimate_tools_router
 from app.modules.boq.exchange_fidelity_router import exchange_fidelity_router
 from app.modules.boq.exchange_fidelity_service import with_exchange_fidelity
 from app.modules.boq.exchange_formats import ExchangeCatalogue, build_catalogue
@@ -137,6 +144,8 @@ from app.modules.boq.importers.excel import (
 )
 from app.modules.boq.markup_templates import DEFAULT_MARKUP_TEMPLATES
 from app.modules.boq.pdf_details_router import pdf_details_router
+from app.modules.boq.position_image_router import position_image_router
+from app.modules.boq.position_images import image_id_of
 from app.modules.boq.resource_review_router import resource_review_router
 from app.modules.boq.roundtrip import (
     EXPORT_META_SHEET,
@@ -162,6 +171,8 @@ from app.modules.boq.schemas import (
     BOQFromTemplateRequest,
     BOQListByProjectsRequest,
     BOQListItem,
+    BOQQuantityFactorResult,
+    BOQQuantityFactorUpdate,
     BOQResponse,
     BOQRevisionLineage,
     BOQStatisticsResponse,
@@ -272,9 +283,10 @@ from app.modules.boq.template_schemas import (
 from app.modules.boq.template_service import TemplateService, row_to_detail
 from app.modules.boq.template_service import summary as tpl_summary
 from app.modules.boq.template_service import with_warnings as tpl_with_warnings
-from app.modules.boq.units import is_lump_sum_unit, to_gaeb_unit_code
+from app.modules.boq.units import GAEB_QU_MAX_CHARS, is_lump_sum_unit, to_gaeb_qu
 from app.modules.boq.user_templates import validate_template
 from app.modules.costs.repository import CostItemRepository
+from app.modules.costs.resource_type import resource_type_of
 from app.modules.measurement.presets import PRESETS as MEASUREMENT_PRESETS
 from app.modules.price_breakdown.presets import PRESETS as PRICE_BREAKDOWN_PRESETS
 
@@ -285,10 +297,12 @@ router = APIRouter(tags=["boq"])
 router.include_router(resource_review_router)
 router.include_router(supplier_suggestion_router)
 router.include_router(change_review_router)
+router.include_router(estimate_tools_router)
 router.include_router(gaeb_exchange_router)
 router.include_router(exchange_fidelity_router)
 router.include_router(branch_router)
 router.include_router(pdf_details_router)
+router.include_router(position_image_router)
 _log = logging.getLogger(__name__)
 
 
@@ -2296,6 +2310,7 @@ async def bulk_add_positions(
                     classification=item.get("classification", {}),
                     metadata=item.get("metadata", {}),
                     cost_item_id=raw_cost_item_id if raw_cost_item_id else None,
+                    image_document_id=item.get("image_document_id"),
                 ),
             )
         except Exception as exc:
@@ -2436,6 +2451,27 @@ async def update_position(
     # Issue #127: master propagation count / unlink flag is on the
     # position metadata; enrich linked_instance_count for masters.
     return await _position_to_response_with_links(service, position)
+
+
+@router.put(
+    "/boqs/{boq_id}/quantity-factor/",
+    response_model=BOQQuantityFactorResult,
+    summary="Set the bill's default quantity factor",
+    dependencies=[Depends(RequirePermission("boq.update"))],
+)
+async def set_boq_quantity_factor(
+    boq_id: uuid.UUID,
+    data: BOQQuantityFactorUpdate,
+    user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: BOQService = Depends(_get_service),
+) -> BOQQuantityFactorResult:
+    """Set or clear the default factor; lines with a net quantity are re-priced."""
+    await _verify_boq_owner(session, boq_id, user_id, payload)
+    repriced = await service.set_boq_quantity_factor(boq_id, data.quantity_factor)
+    value = None if data.quantity_factor is None else format(data.quantity_factor.normalize(), "f")
+    return BOQQuantityFactorResult(quantity_factor=value, repriced=repriced)
 
 
 # ── v3.12.0 Stream A - bulk update & per-field restore ─────────────────────
@@ -3504,7 +3540,8 @@ async def delete_quantity_link(
     "/boqs/{boq_id}/quantity-links/refresh/",
     response_model=QuantityLinkRefreshResponse,
     summary="Re-pull bound quantities against the latest model version",
-    dependencies=[Depends(RequirePermission("boq.read"))],
+    # Refresh persists the stale flag on each link, so it is a write.
+    dependencies=[Depends(RequirePermission("boq.update"))],
 )
 async def refresh_quantity_links(
     boq_id: uuid.UUID,
@@ -3513,7 +3550,7 @@ async def refresh_quantity_links(
     session: SessionDep,
     service: BOQService = Depends(_get_service),
 ) -> QuantityLinkRefreshResponse:
-    """Probe every link against the latest model - flag stale, no writes.
+    """Probe every link against the latest model and flag stale links; positions are not changed.
 
     Returns a per-position review payload (old qty, new computed qty,
     delta, contributing elements). Applying the change is a separate,
@@ -3782,7 +3819,16 @@ async def _unreviewed_proposal_meta(
     except Exception as exc:  # noqa: BLE001 - a missing count must not cost the whole report
         logger.warning("BOQ validation could not count unreviewed takeoff proposals: %s", exc)
         return {}
-    return {UNREVIEWED_PROPOSALS_META_KEY: pending}
+    meta: dict[str, Any] = {UNREVIEWED_PROPOSALS_META_KEY: pending}
+    try:
+        from app.core.validation.rules import UNSURE_ACCEPTED_META_KEY
+
+        meta[UNSURE_ACCEPTED_META_KEY] = await MeasurementRepository(session).count_unsure_confirmed_for_project(
+            project_id
+        )
+    except Exception as exc:  # noqa: BLE001 - an absent count leaves the rule silent
+        logger.warning("BOQ validation could not count unsure AI takeoff quantities: %s", exc)
+    return meta
 
 
 # Classification standard -> the rule set that checks it. Module level so a
@@ -3844,7 +3890,7 @@ _CLASSIFICATION_CODE_SETS: dict[str, str] = {
     "hungary": "tetelrend",
     "birimfiyat": "birimfiyat",
     "sekisan": "sekisan",
-    "bc3": "bc3_code",
+    "bc3": "bc3",
     "poland": "knr",
     "italy": "voci",
 }
@@ -3932,7 +3978,7 @@ def _national_code_value(key: str, value: str, classification: dict[str, Any]) -
     if key == "knr":
         recognised = national_rules._PL_KNR_REFERENCE.match(value) or national_rules._PL_OWN_CALCULATION.match(value)
         return value if recognised else None
-    if key == "bc3_code":
+    if key == "bc3":
         shaped = national_rules.BC3ValidCode._PATTERN.match(value) and not value.startswith(".")
         return value if shaped else None
     if key == "voci":
@@ -4063,6 +4109,7 @@ _COUNTRY_RULE_SETS: dict[str, list[str]] = {
     # No Pakistani classification has a rule set; the provincial schedules are chapter lists by trade.
     "PK": ["pakistan", "masterformat"],
     "PE": ["peru", "masterformat"],
+    "SN": ["senegal"],
     # Without this row a Hungarian project created before the country pack
     # was switched on, or on an install that never activated it, imported
     # its bills with no Hungarian rule run at all.
@@ -4269,6 +4316,9 @@ async def _run_import_validation(
                 "description": pos.description,
                 "unit": pos.unit,
                 "quantity": float(pos.quantity),
+                "net_quantity": getattr(pos, "net_quantity", None),
+                "quantity_factor": getattr(pos, "quantity_factor", None),
+                "quantity_factor_note": getattr(pos, "quantity_factor_note", None),
                 "unit_rate": float(pos.unit_rate),
                 "total": float(pos.total),
                 "classification": pos.classification,
@@ -4475,6 +4525,9 @@ async def validate_boq(
             # floats here so rule numeric comparisons are unchanged (the
             # exact value still round-trips in the API response).
             "quantity": float(pos.quantity),
+            "net_quantity": getattr(pos, "net_quantity", None),
+            "quantity_factor": getattr(pos, "quantity_factor", None),
+            "quantity_factor_note": getattr(pos, "quantity_factor_note", None),
             "unit_rate": float(pos.unit_rate),
             "total": float(pos.total),
             "classification": pos.classification,
@@ -5041,7 +5094,42 @@ def _fmt_number(value: Any) -> str:
     return text if text else "0"
 
 
-def _render_boq_csv(structured: Any, base_ccy: str, fx_map: Mapping[str, Any]) -> str:
+class _ExtraColumnWriter:
+    """Pads every 14-column row with one empty cell, so the optional image column lines up."""
+
+    def __init__(self, writer: Any) -> None:
+        self._writer = writer
+
+    def writerow(self, row: list[str]) -> None:
+        self._writer.writerow(row if len(row) > 14 else [*row, ""])
+
+
+def _markup_export_meta(markup: Any) -> str:
+    """The Metadata JSON of a markup line, so a re-import recreates the markup and not only its amount."""
+    import json as _json
+
+    kind = str(getattr(markup, "markup_type", "") or "")
+    if kind not in ("percentage", "fixed"):
+        return ""
+    spec = {
+        "markup_type": kind,
+        "percentage": _fmt_number(getattr(markup, "percentage", 0) or 0),
+        "fixed_amount": _fmt_number(getattr(markup, "fixed_amount", 0) or 0),
+        "category": str(getattr(markup, "category", "") or ""),
+        "apply_to": str(getattr(markup, "apply_to", "") or ""),
+        "is_active": bool(getattr(markup, "is_active", True)),
+    }
+    return _json.dumps({"markup": spec}, ensure_ascii=False)
+
+
+def _render_boq_csv(
+    structured: Any,
+    base_ccy: str,
+    fx_map: Mapping[str, Any],
+    *,
+    image_reference: bool = False,
+    image_fallback: Mapping[Any, Any] | None = None,
+) -> str:
     """Write the CSV export of a bill already read from the database.
 
     Pure: it touches no session and loads nothing, so the route can run it in a
@@ -5060,7 +5148,9 @@ def _render_boq_csv(structured: Any, base_ccy: str, fx_map: Mapping[str, Any]) -
         return base_ccy or ""
 
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer: Any = csv.writer(output)
+    if image_reference:
+        writer = _ExtraColumnWriter(writer)
 
     # Header row - extended columns for lossless roundtrip
     writer.writerow(
@@ -5079,6 +5169,7 @@ def _render_boq_csv(structured: Any, base_ccy: str, fx_map: Mapping[str, Any]) -
             "WBS",
             "CAD Element IDs",
             "Metadata JSON",
+            *(["Image Reference"] if image_reference else []),
         ]
     )
 
@@ -5105,6 +5196,7 @@ def _render_boq_csv(structured: Any, base_ccy: str, fx_map: Mapping[str, Any]) -
             neutralise_formula(getattr(pos, "wbs_code", "") or getattr(pos, "wbs_id", "") or ""),
             neutralise_formula(",".join(str(x) for x in cad_ids) if isinstance(cad_ids, list) else ""),
             neutralise_formula(_json.dumps(metadata_, ensure_ascii=False) if metadata_ else ""),
+            *([str(image_id_of(pos, image_fallback) or "")] if image_reference else []),
         ]
 
     # Section positions
@@ -5137,7 +5229,7 @@ def _render_boq_csv(structured: Any, base_ccy: str, fx_map: Mapping[str, Any]) -
 
     # Aggregate rows are stated in the project BASE currency (foreign-priced
     # positions were converted via the frozen FX table below - Issue #111).
-    def _total_row(label: str, amount: Any) -> list[str]:
+    def _total_row(label: str, amount: Any, meta: str = "") -> list[str]:
         return [
             "",
             label,
@@ -5152,7 +5244,7 @@ def _render_boq_csv(structured: Any, base_ccy: str, fx_map: Mapping[str, Any]) -
             "",
             "",
             "",
-            "",
+            meta,
         ]
 
     # Direct cost subtotal
@@ -5160,7 +5252,7 @@ def _render_boq_csv(structured: Any, base_ccy: str, fx_map: Mapping[str, Any]) -
 
     # Markup rows - markup.name is user-controlled.
     for markup in structured.markups:
-        writer.writerow(_total_row(neutralise_formula(f"  {markup.name}"), markup.amount))
+        writer.writerow(_total_row(neutralise_formula(f"  {markup.name}"), markup.amount, _markup_export_meta(markup)))
 
     # Grand total row (includes markups)
     writer.writerow(_total_row("Grand Total", structured.grand_total))
@@ -5290,6 +5382,13 @@ async def export_boq_csv(
         description="Fold markups into the unit rates (sale rates); only non-embedded lines such as tax stay visible. "
         "Omitted: the bill's own export_embed_markups setting decides.",
     ),
+    include_image_reference: bool = Query(
+        False,
+        description="Append an 'Image Reference' column with each position's image document id (no image bytes).",
+    ),
+    use_group_image: bool = Query(
+        True, description="A line without its own image uses the image of its nearest section that has one."
+    ),
 ) -> StreamingResponse:
     """Export BOQ positions as a CSV file.
 
@@ -5301,7 +5400,10 @@ async def export_boq_csv(
     # IDOR guard: every BOQ read endpoint scopes to project owner/member;
     # exports must do the same before fetching any priced data.
     await _verify_boq_owner(session, boq_id, _user_id, payload)
-    built = await _build_csv_export(service, boq_id, embed_markups)
+    fallback = await _group_fallback(session, boq_id, include_image_reference and use_group_image)
+    built = await _build_csv_export(
+        service, boq_id, embed_markups, image_reference=include_image_reference, image_fallback=fallback
+    )
     return await _export_response(session, service, boq_id, built, _user_id)
 
 
@@ -5321,7 +5423,14 @@ class _BuiltExport:
     headers: dict[str, str] = field(default_factory=dict)
 
 
-async def _build_csv_export(service: BOQService, boq_id: uuid.UUID, embed_markups: bool | None) -> _BuiltExport:
+async def _build_csv_export(
+    service: BOQService,
+    boq_id: uuid.UUID,
+    embed_markups: bool | None,
+    *,
+    image_reference: bool = False,
+    image_fallback: Mapping[Any, Any] | None = None,
+) -> _BuiltExport:
     """The CSV export of a bill, built in memory (route and fidelity check share it)."""
     # Use structured data to include markups in the grand total
     structured = await service.get_boq_structured_for_export(boq_id, embed_markups)
@@ -5333,9 +5442,13 @@ async def _build_csv_export(service: BOQService, boq_id: uuid.UUID, embed_markup
     # Writing the file walks every line of the bill and is pure CPU, so it runs in
     # a worker thread: on the event loop a large bill would hold up every other
     # request of the install until the last row is written.
-    content = await asyncio.to_thread(_render_boq_csv, structured, base_ccy, fx_map)
+    content = await asyncio.to_thread(
+        _render_boq_csv, structured, base_ccy, fx_map, image_reference=image_reference, image_fallback=image_fallback
+    )
+    # The byte-order mark is what makes Excel on Windows read the file as UTF-8
+    # instead of the local code page (umlauts, Spanish letters, m³).
     return _BuiltExport(
-        content=content.encode("utf-8"),
+        content=content.encode("utf-8-sig"),
         filename=f"{structured.name}.csv",
         media_type="text/csv; charset=utf-8",
         structured=structured,
@@ -5412,14 +5525,15 @@ def _project_line(project: Any) -> str | None:
     return "  |  ".join(parts) or None
 
 
-def _export_details(project_line: str | None, currency: str, exported_at: datetime) -> list[str]:
+def _export_details(
+    project_line: str | None, currency: str, exported_at: datetime, country: str | None = None
+) -> list[str]:
     """The detail lines of the Excel export's document block, under the bill's name.
 
     The project line, then the money and the moment: which currency every
     total on the sheet is stated in, and when the figures were taken. A sheet
     forwarded a week later is otherwise a set of numbers with no unit and no
-    date. The date is ISO, like the rest of the sheet's own text, which is
-    English and declared so.
+    date. The date follows the project's country (ISO when none is on file).
 
     Args:
         project_line: From :func:`_project_line`, ``None`` when the project
@@ -5427,15 +5541,85 @@ def _export_details(project_line: str | None, currency: str, exported_at: dateti
         currency: The base currency the totals are stated in, ``""`` when the
             project has none.
         exported_at: When the export was taken.
+        country: The project's country, which decides the date order.
 
     Returns:
         One or two lines, never an empty one.
     """
     money = [f"Currency: {currency.strip().upper()}"] if currency and currency.strip() else []
-    when = f"Exported: {exported_at.astimezone(UTC).date().isoformat()}"
+    when = f"Exported: {format_date(exported_at.astimezone(UTC).date(), country, sheet_date_pattern(country))}"
     lines = [project_line] if project_line else []
     lines.append("  |  ".join([*money, when]))
     return lines
+
+
+def _flat_positions(boq_data: Any) -> list[Any]:
+    """Every position of a structured bill: the ungrouped ones, then each section's."""
+    return [*boq_data.positions, *(p for sec in boq_data.sections for p in sec.positions)]
+
+
+async def _group_fallback(session: Any, boq_id: uuid.UUID, enabled: bool) -> dict[Any, Any]:
+    """Line id -> group image id for lines without their own image; empty when the option is off."""
+    from app.modules.boq.position_images import load_group_fallback
+
+    return await load_group_fallback(session, boq_id) if enabled else {}
+
+
+async def _section_image_ids(session: Any, section_ids: list[Any]) -> dict[Any, Any]:
+    """Section id -> its own image id, for the sections that have one."""
+    from sqlalchemy import select
+
+    from app.modules.boq.models import Position
+
+    rows = await session.execute(
+        select(Position.id, Position.image_document_id).where(
+            Position.id.in_(section_ids), Position.image_document_id.is_not(None)
+        )
+    )
+    return {pid: doc_id for pid, doc_id in rows.all()}
+
+
+async def _position_image_blobs(
+    session: Any, positions: Any, fallback: Mapping[Any, Any] | None = None
+) -> dict[Any, Any]:
+    """Thumbnails of the pictures of ``positions`` (one query); missing ones are absent."""
+    from app.modules.boq import position_images
+
+    ids = {i for p in positions if (i := image_id_of(p, fallback))}
+    return await position_images.load_blobs(session, ids, thumb=True)
+
+
+_XL_IMAGE_PX = 64  # longest side of a picture on the sheet; the row is as tall as its picture
+
+
+def _embed_xlsx_image(ws: Any, blob: Any, row: int, col: int) -> None:
+    """Anchor a position picture in its row, keeping its proportions; unreadable ones are skipped."""
+    from openpyxl.drawing.image import Image as XlImage
+    from openpyxl.utils import get_column_letter
+    from PIL import Image as PilImage
+
+    try:
+        img = XlImage(io.BytesIO(blob.data))
+        with PilImage.open(io.BytesIO(blob.data)) as im:
+            w, h = im.size
+    except Exception:  # noqa: BLE001 - a bad picture never fails the export
+        return
+    if w <= 0 or h <= 0:
+        return
+    scale = _XL_IMAGE_PX / max(w, h)
+    img.width, img.height = max(1, round(w * scale)), max(1, round(h * scale))
+    ws.add_image(img, f"{get_column_letter(col)}{row}")
+    ws.row_dimensions[row].height = max(ws.row_dimensions[row].height or 0, img.height * 0.75 + 4)
+
+
+def _xl_text(value: Any) -> Any:
+    """A text for a workbook cell, as typed.
+
+    The guard against a spreadsheet evaluating it is the cell's text type plus
+    its quote-prefix flag (``app.core.xlsx_text``), neither of which shows in
+    the cell; an added apostrophe would.
+    """
+    return value
 
 
 def _render_boq_xlsx(
@@ -5447,7 +5631,10 @@ def _render_boq_xlsx(
     base_ccy: str,
     fx_map: Mapping[str, Any],
     exported_at: datetime | None = None,
+    country: str | None = None,
     drawing_refs: Mapping[str, str] | None = None,
+    image_blobs: Mapping[Any, Any] | None = None,
+    image_fallback: Mapping[Any, Any] | None = None,
 ) -> bytes:
     """Write the Excel export of a bill already read from the database.
 
@@ -5515,7 +5702,16 @@ def _render_boq_xlsx(
     # Source drawing (number + revision) per position, after the custom columns so the
     # round-trip column positions stay where re-import expects them.
     drawing_header = [DRAWING_COLUMN_HEADER] if drawing_refs else []
-    headers = standard_headers + custom_headers + drawing_header
+    # Picture column last, only when some line has one, so the layout re-import reads is unchanged.
+    xl_images: dict[Any, Any] = {}
+    if image_blobs:
+        for _p in exportable_positions(boq_data.positions):
+            _doc = image_id_of(_p, image_fallback)
+            if _doc in image_blobs and _p.unit not in ("", "section"):
+                xl_images[_p.id] = image_blobs[_doc]
+    image_header = ["Image"] if xl_images else []
+    headers = standard_headers + custom_headers + drawing_header + image_header
+    image_col = len(headers)
     n_standard = len(standard_headers)
     id_col = n_standard - 1  # 1-based column index of the "Position ID" column
     version_col = n_standard
@@ -5561,7 +5757,7 @@ def _render_boq_xlsx(
         full_label = f"Subtotal: {sec_ordinal} {sec_desc}".strip().rstrip(":")
         if full_label == "Subtotal":
             full_label = "Subtotal"
-        label_cell = ws.cell(row=row, column=2, value=neutralise_formula(full_label))
+        label_cell = ws.cell(row=row, column=2, value=_xl_text(full_label))
         label_cell.font = subtotal_font
         label_cell.fill = light_gray_fill
         total_cell = ws.cell(row=row, column=6, value=subtotal)
@@ -5590,8 +5786,8 @@ def _render_boq_xlsx(
             current_section_id = str(pos.id)
             for c in range(1, len(headers) + 1):
                 ws.cell(row=current_row, column=c).fill = gray_fill
-            ws.cell(row=current_row, column=1, value=neutralise_formula(pos.ordinal)).font = section_font
-            desc_cell = ws.cell(row=current_row, column=2, value=neutralise_formula(pos.description))
+            ws.cell(row=current_row, column=1, value=_xl_text(pos.ordinal)).font = section_font
+            desc_cell = ws.cell(row=current_row, column=2, value=_xl_text(pos.description))
             desc_cell.font = section_font
             desc_cell.fill = gray_fill
             # Round-trip identity: sections carry their id too so a renamed
@@ -5602,15 +5798,15 @@ def _render_boq_xlsx(
             continue
 
         # Regular position row - user-controlled strings neutralised on output.
-        ws.cell(row=current_row, column=1, value=neutralise_formula(pos.ordinal))
-        desc_cell = ws.cell(row=current_row, column=2, value=neutralise_formula(pos.description))
+        ws.cell(row=current_row, column=1, value=_xl_text(pos.ordinal))
+        desc_cell = ws.cell(row=current_row, column=2, value=_xl_text(pos.description))
         # AI Act art. 50(2): the Source column already holds the raw value; the
         # cell comment carries the parsable marker on the text itself.
         ai_src = ai_origin(pos)
         if ai_src:
             ai_row_count += 1
             desc_cell.comment = Comment(ai_mark_text(ai_src), "OpenConstructionERP")
-        ws.cell(row=current_row, column=3, value=neutralise_formula(pos.unit))
+        ws.cell(row=current_row, column=3, value=_xl_text(pos.unit))
 
         # Pass Decimal to openpyxl so Excel stores as number (enables SUM,
         # sorting, and avoids the 'Number stored as text' warning triangle).
@@ -5646,39 +5842,39 @@ def _render_boq_xlsx(
         ws.cell(
             row=current_row,
             column=7,
-            value=neutralise_formula(_xl_row_currency(pos)),
+            value=_xl_text(_xl_row_currency(pos)),
         )
         ws.cell(
             row=current_row,
             column=8,
-            value=neutralise_formula(_get_classification_code(classification_)),
+            value=_xl_text(_get_classification_code(classification_)),
         )
         ws.cell(
             row=current_row,
             column=9,
-            value=neutralise_formula(_json.dumps(classification_, ensure_ascii=False) if classification_ else ""),
+            value=_xl_text(_json.dumps(classification_, ensure_ascii=False) if classification_ else ""),
         )
         ws.cell(
             row=current_row,
             column=10,
-            value=neutralise_formula(getattr(pos, "source", "") or ""),
+            value=_xl_text(getattr(pos, "source", "") or ""),
         )
         conf = getattr(pos, "confidence", None)
         ws.cell(row=current_row, column=11, value=float(conf) if conf is not None else None)
         ws.cell(
             row=current_row,
             column=12,
-            value=neutralise_formula(getattr(pos, "wbs_code", "") or getattr(pos, "wbs_id", "") or ""),
+            value=_xl_text(getattr(pos, "wbs_code", "") or getattr(pos, "wbs_id", "") or ""),
         )
         ws.cell(
             row=current_row,
             column=13,
-            value=neutralise_formula(",".join(str(x) for x in cad_ids) if isinstance(cad_ids, list) else ""),
+            value=_xl_text(",".join(str(x) for x in cad_ids) if isinstance(cad_ids, list) else ""),
         )
         ws.cell(
             row=current_row,
             column=14,
-            value=neutralise_formula(_json.dumps(pos_meta_raw, ensure_ascii=False) if pos_meta_raw else ""),
+            value=_xl_text(_json.dumps(pos_meta_raw, ensure_ascii=False) if pos_meta_raw else ""),
         )
         # ── Round-trip identity (GitHub #360) ────────────────────────────
         # The stable position UUID. A plain UUID string can never start with
@@ -5703,7 +5899,7 @@ def _render_boq_xlsx(
                 cell = ws.cell(
                     row=current_row,
                     column=n_standard + 1 + offset,
-                    value=neutralise_formula(value),
+                    value=_xl_text(value),
                 )
                 if col_type == "number" and value not in (None, ""):
                     try:
@@ -5715,8 +5911,10 @@ def _render_boq_xlsx(
             ws.cell(
                 row=current_row,
                 column=n_standard + len(custom_columns) + 1,
-                value=neutralise_formula(drawing_refs.get(str(pos.id), "")),
+                value=_xl_text(drawing_refs.get(str(pos.id), "")),
             )
+        if pos.id in xl_images:
+            _embed_xlsx_image(ws, xl_images[pos.id], current_row, image_col)
 
         current_row += 1
 
@@ -5729,18 +5927,20 @@ def _render_boq_xlsx(
     # Mirror the CSV exporter: without these the Grand Total below is larger
     # than the sum of the Total column by the markup delta, with nothing on the
     # sheet explaining the gap (markups silently vanish from the deliverable).
-    def _write_money_row(row_idx: int, label: str, amount: Any) -> int:
-        lbl = ws.cell(row=row_idx, column=2, value=neutralise_formula(label))
+    def _write_money_row(row_idx: int, label: str, amount: Any, meta: str = "") -> int:
+        lbl = ws.cell(row=row_idx, column=2, value=_xl_text(label))
         lbl.font = bold_font
         amt = ws.cell(row=row_idx, column=6, value=amount)
         amt.number_format = number_format
         amt.alignment = right_align
-        ws.cell(row=row_idx, column=7, value=neutralise_formula(base_ccy or ""))
+        ws.cell(row=row_idx, column=7, value=_xl_text(base_ccy or ""))
+        if meta:
+            ws.cell(row=row_idx, column=standard_headers.index("Metadata JSON") + 1, value=meta)
         return row_idx + 1
 
     current_row = _write_money_row(current_row, "Direct Cost", structured_data.direct_cost)
     for markup in structured_data.markups:
-        current_row = _write_money_row(current_row, f"  {markup.name}", markup.amount)
+        current_row = _write_money_row(current_row, f"  {markup.name}", markup.amount, _markup_export_meta(markup))
 
     # ── Grand total row (bold, larger font, top border) ──────────────────
     total_row = current_row
@@ -5759,7 +5959,7 @@ def _render_boq_xlsx(
     grand_total_cell.number_format = number_format
     grand_total_cell.alignment = right_align
     grand_total_cell.border = top_border
-    ccy_cell = ws.cell(row=total_row, column=7, value=neutralise_formula(base_ccy or ""))
+    ccy_cell = ws.cell(row=total_row, column=7, value=_xl_text(base_ccy or ""))
     ccy_cell.font = grand_total_font
     ccy_cell.border = top_border
 
@@ -5775,7 +5975,7 @@ def _render_boq_xlsx(
         ws.cell(
             row=appendix_row + 1,
             column=2,
-            value=neutralise_formula(base_ccy or ""),
+            value=_xl_text(base_ccy or ""),
         )
         from decimal import Decimal as _DecFx
         from decimal import InvalidOperation as _InvOpFx
@@ -5784,22 +5984,22 @@ def _render_boq_xlsx(
             try:
                 d = _DecFx(str(raw).strip())
             except (_InvOpFx, ValueError, TypeError):
-                return neutralise_formula(str(raw))
-            return d if d.is_finite() else neutralise_formula(str(raw))
+                return _xl_text(str(raw))
+            return d if d.is_finite() else _xl_text(str(raw))
 
         rate_row = appendix_row + 2
         for _code, _rate in sorted(fx_map.items()):
             ws.cell(
                 row=rate_row,
                 column=1,
-                value=neutralise_formula(f"1 {_code}"),
+                value=_xl_text(f"1 {_code}"),
             )
             rc = ws.cell(row=rate_row, column=2, value=_rate_value(_rate))
             rc.number_format = number_format
             ws.cell(
                 row=rate_row,
                 column=3,
-                value=neutralise_formula(base_ccy or ""),
+                value=_xl_text(base_ccy or ""),
             )
             rate_row += 1
         last_row = rate_row
@@ -5828,6 +6028,8 @@ def _render_boq_xlsx(
     # Same for the row-version stamp: narrow and hidden, it is only read back on import.
     ws.column_dimensions[get_column_letter(version_col)].width = 8
     ws.column_dimensions[get_column_letter(version_col)].hidden = True
+    if xl_images:
+        ws.column_dimensions[get_column_letter(image_col)].width = 12
 
     # Align numeric columns to the right
     for row in ws.iter_rows(min_row=header_row + 1, max_row=total_row, min_col=4, max_col=6):
@@ -5849,7 +6051,7 @@ def _render_boq_xlsx(
     apply_company_header(
         ws,
         title=boq_data.name,
-        details=_export_details(project_line, base_ccy, exported_at or datetime.now(tz=UTC)),
+        details=_export_details(project_line, base_ccy, exported_at or datetime.now(tz=UTC), country),
     )
 
     # ── Workbook origin metadata ──────────────────────────────────────────
@@ -5909,6 +6111,10 @@ async def export_boq_excel(
         description="Fold markups into the unit rates (sale rates); only non-embedded lines such as tax stay visible. "
         "Omitted: the bill's own export_embed_markups setting decides.",
     ),
+    include_images: bool = Query(True, description="Embed each position's picture in an extra Image column."),
+    use_group_image: bool = Query(
+        True, description="A line without its own image uses the image of its nearest section that has one."
+    ),
 ) -> StreamingResponse:
     """Export BOQ positions as an Excel (xlsx) file with formatting.
 
@@ -5923,12 +6129,20 @@ async def export_boq_excel(
     # IDOR guard: scope the export to the project owner/member, matching
     # every other BOQ read endpoint.
     await _verify_boq_owner(session, boq_id, _user_id, payload)
-    built = await _build_excel_export(session, service, boq_id, embed_markups)
+    built = await _build_excel_export(
+        session, service, boq_id, embed_markups, include_images=include_images, use_group_image=use_group_image
+    )
     return await _export_response(session, service, boq_id, built, _user_id)
 
 
 async def _build_excel_export(
-    session: Any, service: BOQService, boq_id: uuid.UUID, embed_markups: bool | None
+    session: Any,
+    service: BOQService,
+    boq_id: uuid.UUID,
+    embed_markups: bool | None,
+    *,
+    include_images: bool = False,
+    use_group_image: bool = True,
 ) -> _BuiltExport:
     """The Excel export of a bill, built in memory (route and fidelity check share it)."""
     from app.modules.boq.embedding import embed_enabled, embed_positions
@@ -5965,6 +6179,8 @@ async def _build_excel_export(
     # Styling the sheet cell by cell and deflating it is pure CPU that grows with
     # the bill, so it runs in a worker thread; the reads above stay on the loop
     # and hand it plain values, never a row that could lazy-load.
+    image_fallback = await _group_fallback(session, boq_id, include_images and use_group_image)
+    image_blobs = await _position_image_blobs(session, boq_data.positions, image_fallback) if include_images else None
     xlsx = await asyncio.to_thread(
         _render_boq_xlsx,
         boq_data,
@@ -5973,7 +6189,10 @@ async def _build_excel_export(
         project_line=project_line,
         base_ccy=base_ccy,
         fx_map=fx_map,
+        country=project_country(project),
         drawing_refs=await _drawing_ref_texts(session, boq_id, boq_data.project_id),
+        image_blobs=image_blobs,
+        image_fallback=image_fallback,
     )
     return _BuiltExport(
         content=xlsx,
@@ -6007,11 +6226,12 @@ async def export_boq_pdf(
     payload: CurrentUserPayload,
     session: SessionDep,
     service: BOQService = Depends(_get_service),
-    measurement_system: Literal["metric", "imperial"] = Query(
-        "metric",
+    measurement_system: Literal["metric", "imperial"] | None = Query(
+        None,
         description=(
-            "Measurement system for the PRINTED quantity column. ``metric`` "
-            "(default) keeps canonical units; ``imperial`` converts each "
+            "Measurement system for the PRINTED quantity column. Omitted: the "
+            "project's own unit system (metric when it has none). ``metric`` "
+            "keeps canonical units; ``imperial`` converts each "
             "position's physical quantity + unit label (m -> ft, m² -> ft² "
             "...) and restates the paired per-unit rate reciprocally (50 / m "
             "-> 15.24 / ft) so a converted line still reconciles. Line and "
@@ -6036,6 +6256,10 @@ async def export_boq_pdf(
         None,
         description="Fold markups into the unit rates (sale rates); only non-embedded lines such as tax stay visible. "
         "Omitted: the bill's own export_embed_markups setting decides.",
+    ),
+    include_images: bool = Query(True, description="Print each position's picture as a small thumbnail."),
+    use_group_image: bool = Query(
+        True, description="A line without its own image uses the image of its nearest section that has one."
     ),
 ) -> StreamingResponse:
     """Export BOQ as a professional PDF cost estimate report.
@@ -6090,6 +6314,11 @@ async def export_boq_pdf(
             detail="Project not found for this BOQ",
         )
 
+    from app.core.weather_units import unit_system_of
+
+    if measurement_system is None:
+        measurement_system = unit_system_of(project.metadata_)
+
     from app.modules.boq.pdf_details import read_details
 
     _pdf_details = read_details(project.metadata_)
@@ -6125,6 +6354,11 @@ async def export_boq_pdf(
             _country = document_country(project.country_code, project.region, _currency)
             _locale = (project.locale or "en").strip()
             _page_format = "LETTER" if _country.upper() in {"US", "CA"} else "A4"
+            section_images: dict[Any, Any] = {}
+            section_blobs: dict[Any, Any] = {}
+            if include_images and boq_data.sections:
+                section_images = await _section_image_ids(session, [sec.id for sec in boq_data.sections])
+                section_blobs = await _position_image_blobs(session, boq_data.sections, section_images)
             pdf_bytes = await asyncio.to_thread(
                 generate_boq_pdf_simple,
                 boq_data=boq_data,
@@ -6138,6 +6372,8 @@ async def export_boq_pdf(
                 base_currency=fx_base,
                 fx_rates=fx_map,
                 details=_pdf_details,
+                image_blobs=section_blobs,
+                image_fallback=section_images,
             )
         else:
             import asyncio
@@ -6155,6 +6391,12 @@ async def export_boq_pdf(
             _country = document_country(project.country_code, project.region, _currency)
             _locale = (project.locale or "en").strip()
             _page_format = "LETTER" if _country.upper() in {"US", "CA"} else "A4"
+            image_fallback = await _group_fallback(session, boq_id, include_images and use_group_image)
+            image_blobs = (
+                await _position_image_blobs(session, _flat_positions(boq_data), image_fallback)
+                if include_images
+                else None
+            )
             pdf_bytes = await asyncio.to_thread(
                 generate_boq_pdf,
                 boq_data=boq_data,
@@ -6169,6 +6411,8 @@ async def export_boq_pdf(
                 fx_rates=fx_map,
                 include_resources=include_resources,
                 details=_pdf_details,
+                image_blobs=image_blobs,
+                image_fallback=image_fallback,
             )
     except Exception:
         _log.exception("PDF generation failed for BOQ %s", boq_id)
@@ -6225,7 +6469,7 @@ async def export_boq_gaeb(
     # NB: query-string alias is still ``?format=x84`` for backward-compat with
     # the documented URL; the Python parameter is ``gaeb_format`` to avoid
     # shadowing the stdlib ``format`` builtin used by the XML builder.
-    gaeb_format: Literal["x83", "x84", "x86"] = Query(
+    gaeb_format: Literal["x81", "x82", "x83", "x84", "x85", "x86"] = Query(
         "x83",
         alias="format",
         description=(
@@ -6252,6 +6496,11 @@ async def export_boq_gaeb(
         None,
         description="Fold markups into the unit rates (sale rates); only non-embedded lines such as tax stay visible. "
         "Omitted: the bill's own export_embed_markups setting decides.",
+    ),
+    include_images: bool = Query(
+        True,
+        description="Embed position images as inline graphics in the long text where the phase carries one (X83, "
+        "X86); an image the phase or a missing file keeps out is listed in the fidelity report.",
     ),
 ) -> StreamingResponse:
     """Export BOQ as a schema-valid GAEB DA XML 3.3 file.
@@ -6285,7 +6534,9 @@ async def export_boq_gaeb(
     # IDOR guard: scope the export to the project owner/member, matching
     # every other BOQ read endpoint.
     await _verify_boq_owner(session, boq_id, _user_id, payload)
-    built = await _build_gaeb_export(session, service, boq_id, gaeb_format, bid_type, embed_markups)
+    built = await _build_gaeb_export(
+        session, service, boq_id, gaeb_format, bid_type, embed_markups, include_images=include_images
+    )
     return await _export_response(session, service, boq_id, built, _user_id)
 
 
@@ -6296,6 +6547,8 @@ async def _build_gaeb_export(
     gaeb_format: str,
     bid_type: str,
     embed_markups: bool | None,
+    *,
+    include_images: bool = True,
 ) -> _BuiltExport:
     """The GAEB DA XML export of a bill, built in memory with the writer's trace."""
     from app.modules.projects.repository import ProjectRepository
@@ -6314,6 +6567,7 @@ async def _build_gaeb_export(
     # Build the schema-valid document via the pure, unit-tested builder.
     # The builder walks every item of the bill and is pure CPU, so it runs in a
     # worker thread rather than holding up every other request on the loop.
+    images = await _export_image_blobs(session, boq_data, load=gaeb_format != "x84") if include_images else None
     trace: list[dict[str, Any]] = []
     xml_content = await asyncio.to_thread(
         build_gaeb_xml,
@@ -6323,6 +6577,7 @@ async def _build_gaeb_export(
         gaeb_format=gaeb_format,
         bid_type=bid_type,
         trace=trace,
+        images=images,
     )
 
     ext = gaeb_format.upper()
@@ -6337,6 +6592,22 @@ async def _build_gaeb_export(
         project_id=boq_data.project_id,
         trace=trace,
     )
+
+
+async def _export_image_blobs(session: Any, structured: Any, *, load: bool = True) -> dict[str, Any]:
+    """Position id -> original image blob for the exported bill, read in one query; gone blobs are absent."""
+    from app.modules.boq.exchange_fidelity import iter_export_positions
+    from app.modules.boq.position_images import load_blobs
+
+    by_pos = {
+        str(pos.id): pos.image_document_id
+        for _s, pos in iter_export_positions(structured)
+        if getattr(pos, "image_document_id", None)
+    }
+    if not by_pos or not load:
+        return {}
+    blobs = await load_blobs(session, set(by_pos.values()), thumb=False)
+    return {pid: blobs[doc_id] for pid, doc_id in by_pos.items() if doc_id in blobs}
 
 
 async def _refuse_changed_bill(session: Any, boq_id: uuid.UUID) -> None:
@@ -6397,10 +6668,116 @@ async def export_boq_bc3(
     return await _export_response(session, service, boq_id, built, _user_id)
 
 
+@router.get(
+    "/boqs/{boq_id}/export/source-workbook/available/",
+    summary="Whether the bill was imported from an Excel workbook it can be exported back into",
+    dependencies=[Depends(RequirePermission("boq.read"))],
+)
+async def boq_source_workbook_available(
+    boq_id: uuid.UUID,
+    _user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+) -> dict[str, bool]:
+    """``{"available": true}`` when the priced client workbook export has a workbook to fill."""
+    from app.modules.boq.exchange_source import latest_source
+
+    await _verify_boq_owner(session, boq_id, _user_id, payload)
+    source = await latest_source(session, boq_id)
+    return {"available": source is not None and source.format_id == "excel"}
+
+
+@router.get(
+    "/boqs/{boq_id}/export/source-workbook/",
+    summary="Export the priced bill inside the Excel workbook it was imported from",
+    dependencies=[Depends(RequirePermission("boq.export"))],
+)
+async def export_boq_source_workbook(
+    boq_id: uuid.UUID,
+    _user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+) -> StreamingResponse:
+    """Return the uploaded ``.xlsx`` with quantities, unit rates and totals written back.
+
+    The client's layout (sheets, styles, merged cells, formulas) is kept; only
+    the cells of lines that match a position by item number are filled. 404
+    when the bill was not imported from a spreadsheet, 422 with a ``code``
+    when the stored file cannot be filled (legacy ``.xls``, no matching rows,
+    file no longer on disk).
+    """
+    from app.modules.boq.exchange_source import latest_source
+    from app.modules.boq.exporters.source_workbook import fill_source_workbook
+    from app.modules.boq.repository import PositionRepository
+
+    await _verify_boq_owner(session, boq_id, _user_id, payload)
+    source = await latest_source(session, boq_id)
+    if source is None or source.format_id != "excel":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail={"code": "no_source_workbook"})
+    try:
+        content = await asyncio.to_thread(Path(source.file_path).read_bytes) if source.file_path else b""
+    except OSError:
+        content = b""
+    if not content:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail={"code": "source_file_missing"})
+    positions = await PositionRepository(session).list_all_for_boq(boq_id)
+    try:
+        data, stats = await asyncio.to_thread(fill_source_workbook, content, positions)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail={"code": str(exc)}) from exc
+    name = source.file_name or "bill.xlsx"
+    if not name.lower().endswith(".xlsx"):
+        name = f"{name.rsplit('.', 1)[0]}.xlsx"
+    return StreamingResponse(
+        iter([data]),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": attachment_disposition(name),
+            "X-Cells-Written": str(stats["written"]),
+            "X-Lines-Unmatched": str(stats["unmatched"]),
+        },
+    )
+
+
+_IMAGE_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+
+
+@router.get(
+    "/boqs/{boq_id}/export/bc3/package",
+    summary="Export BOQ as a BC3 package (no-slash alias)",
+    dependencies=[Depends(RequirePermission("boq.export"))],
+    include_in_schema=False,
+)
+@router.get(
+    "/boqs/{boq_id}/export/bc3/package/",
+    summary="Export BOQ as a ZIP of the FIEBDC-3 (BC3) file and its position images (~G records)",
+    dependencies=[Depends(RequirePermission("boq.export"))],
+)
+async def export_boq_bc3_package(
+    boq_id: uuid.UUID,
+    _user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: BOQService = Depends(_get_service),
+    embed_markups: bool | None = Query(
+        None,
+        description="Fold markups into the unit rates (sale rates); only non-embedded lines such as tax stay visible. "
+        "Omitted: the bill's own export_embed_markups setting decides.",
+    ),
+) -> StreamingResponse:
+    """The BC3 budget plus one image file per image-bearing partida, named by its ``~G`` record."""
+    await _verify_boq_owner(session, boq_id, _user_id, payload)
+    built = await _build_bc3_export(session, service, boq_id, embed_markups, package=True)
+    return await _export_response(session, service, boq_id, built, _user_id)
+
+
 async def _build_bc3_export(
-    session: Any, service: BOQService, boq_id: uuid.UUID, embed_markups: bool | None
+    session: Any, service: BOQService, boq_id: uuid.UUID, embed_markups: bool | None, *, package: bool = False
 ) -> _BuiltExport:
-    """The BC3 export of a bill, built in memory with the writer's trace."""
+    """The BC3 export of a bill, built in memory with the writer's trace.
+
+    ``package`` builds a ZIP of the ``.bc3`` (with ``~G`` records) and the position images it names.
+    """
     from app.config import get_settings
     from app.modules.boq.exporters.bc3 import build_bc3
     from app.modules.projects.repository import ProjectRepository
@@ -6413,6 +6790,7 @@ async def _build_bc3_export(
     project_name = project.name if project else "OpenConstructionERP Project"
     project_currency = (project.currency or "").strip()[:3].upper() if project else ""
 
+    images = await _export_image_blobs(session, boq_data) if package else {}
     # The builder walks every line of the bill and is pure CPU, so it runs in a
     # worker thread rather than holding up every other request on the loop.
     trace: list[dict[str, Any]] = []
@@ -6423,7 +6801,26 @@ async def _build_bc3_export(
         project_currency=project_currency,
         program_version=getattr(get_settings(), "app_version", "") or "",
         trace=trace,
+        image_exts={pid: _IMAGE_EXT.get(b.mime, "jpg") for pid, b in images.items()},
     )
+    if package:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr(re.sub(r'[\\/:*?"<>|]+', "_", f"{boq_data.name}.bc3"), data)
+            for rec in trace:
+                if rec.get("image_file"):
+                    zf.writestr(rec["image_file"], images[rec["id"]].data)
+        return _BuiltExport(
+            content=buf.getvalue(),
+            filename=f"{boq_data.name}.zip",
+            media_type="application/zip",
+            structured=boq_data,
+            format_id="bc3",
+            variant="package",
+            project_name=project_name,
+            project_id=boq_data.project_id,
+            trace=trace,
+        )
     return _BuiltExport(
         content=data,
         filename=f"{boq_data.name}.bc3",
@@ -6445,6 +6842,8 @@ def build_gaeb_xml(
     bid_type: str = "main",
     trace: list[dict[str, Any]] | None = None,
     contractor_name: str = "",
+    images: Mapping[str, Any] | None = None,
+    owner_name: str = "",
 ) -> str:
     """Build a schema-valid GAEB DA XML 3.3 document string.
 
@@ -6472,6 +6871,21 @@ def build_gaeb_xml(
     from decimal import Decimal
 
     from app.modules.boq.drawing_refs import export_text as drawing_export_text
+    from app.modules.boq.gaeb_item_extras import (
+        BIM_CTLG_ID,
+        ItemExtras,
+        append_bim_catalogue,
+        ifc_global_ids,
+        unwritten_kept_tags,
+        up_comp_info,
+        write_discount,
+        write_flags,
+        write_qty_split,
+        write_quantity_determination,
+        write_quantity_marker,
+        write_unit_price_components,
+        write_up_comp_info,
+    )
 
     today = date.today().isoformat()
 
@@ -6480,7 +6894,7 @@ def build_gaeb_xml(
     # the 3.0 namespace (.../GAEB_DA_XML/200407) while GAEBInfo/Version said
     # "3.3", which fails XSD validation against the 3.3 schema. DP 83 and 84
     # share the DA83/DA84 envelope; we emit the matching DA<nn>/3.3 URI.
-    dp_code = {"x84": "84", "x86": "86"}.get(gaeb_format, "83")
+    dp_code = gaeb_format[1:] if gaeb_format in ("x81", "x82", "x84", "x85", "x86") else "83"
     ns = f"http://www.gaeb.de/GAEB_DA_XML/DA{dp_code}/3.3"
     ET.register_namespace("", ns)
 
@@ -6507,10 +6921,11 @@ def build_gaeb_xml(
     # forbids UP/IT on items and Totals on the LV. X84 (Angebotsabgabe) is the
     # priced bid: it carries UP/IT, Totals, and priced MarkupItems. We emit the
     # phase-correct element set for each so both validate against the 3.3 XSD.
-    is_priced = dp_code in ("84", "86")
+    is_priced = dp_code in ("82", "84", "85", "86")
     # The award restates the bill as the call for bids did (texts, labels);
     # only the bid return is the restricted, text-less priced set.
     full_text = dp_code != "84"
+    bim_linked = [False]
 
     # ── PrjInfo. The X84 schema restricts PrjInfo to NamePrj + LblPrj only;
     # the X83 schema uses the full base type (which also allows Cur). Emit the
@@ -6544,7 +6959,7 @@ def build_gaeb_xml(
     _re_date = _re.compile(r"^\d{4}-\d{2}-\d{2}$")
     _re_time = _re.compile(r"^\d{2}:\d{2}:\d{2}$")
     open_date = str(gaeb_header.get("submission_date") or "").strip()
-    if _re_date.match(open_date):
+    if dp_code in ("81", "82", "83") and _re_date.match(open_date):
         ET.SubElement(award_info, "OpenDate").text = open_date
         open_time = str(gaeb_header.get("submission_time") or "").strip()
         if _re_time.match(open_time):
@@ -6556,7 +6971,14 @@ def build_gaeb_xml(
     # exporting org and leave the postal fields as placeholders the user
     # completes in their AVA tool (the values are not load-bearing for the
     # BoQ money, which is what this export carries).
-    if is_priced:
+    if dp_code == "86":
+        # The award names the issuer (OWN) before the awarded firm (CTR).
+        own = ET.SubElement(award, "OWN")
+        own_addr = ET.SubElement(own, "Address")
+        owner = gaeb_header.get("owner") if isinstance(gaeb_header.get("owner"), dict) else {}
+        for tag, fallback in (("Name1", "-"), ("Street", "-"), ("PCode", "-"), ("City", "-")):
+            ET.SubElement(own_addr, tag).text = (str(owner.get(tag) or "").strip() or fallback)[:60]
+    if dp_code in ("84", "85", "86"):
         ctr = ET.SubElement(award, "CTR")
         addr = ET.SubElement(ctr, "Address")
         ET.SubElement(addr, "Name1").text = (contractor_name.strip() or "OpenConstructionERP")[:40]
@@ -6643,11 +7065,13 @@ def build_gaeb_xml(
         ``Qty x UP`` lands exactly on the declared ``IT``.
 
         Strategy: round ``Qty`` to 3 dp first (the value we actually write),
-        derive ``UP`` from ``IT / Qty`` at 3 dp, then recompute
-        ``IT = round(Qty_3dp x UP_3dp, 2)``. The three returned strings are
-        therefore mutually consistent and round-trip to the cent. When
-        ``Qty`` is zero/absent we keep the stored unit rate and total (no
-        division possible) so no value is invented.
+        write the stored unit rate as ``UP`` at 3 dp, then recompute
+        ``IT = round(Qty_3dp x UP_3dp, 2)``. The unit price is the binding
+        figure of a bid (VOB/A 16c: it governs when it and the total disagree),
+        so a quantity measured to more than 3 dp moves the line total, never
+        the rate. ``UP`` is derived from ``IT / Qty`` only when no rate is
+        stored. When ``Qty`` is zero/absent we keep the stored unit rate and
+        total (no division possible) so no value is invented.
         """
         from decimal import ROUND_HALF_UP, Decimal
 
@@ -6660,10 +7084,10 @@ def build_gaeb_xml(
 
         if q is not None and q != 0:
             q_emit = q.quantize(q3, rounding=ROUND_HALF_UP)
-            if q_emit != 0 and it_stored is not None:
-                up = (it_stored / q_emit).quantize(q3, rounding=ROUND_HALF_UP)
-            elif ur is not None:
+            if ur is not None:
                 up = ur.quantize(q3, rounding=ROUND_HALF_UP)
+            elif q_emit != 0 and it_stored is not None:
+                up = (it_stored / q_emit).quantize(q3, rounding=ROUND_HALF_UP)
             else:
                 up = Decimal("0.000")
             it = (q_emit * up).quantize(c2, rounding=ROUND_HALF_UP)
@@ -6745,7 +7169,7 @@ def build_gaeb_xml(
                 ET.SubElement(p, "span")
         return el
 
-    def _set_description(item: ET.Element, text: str, short_text: str = "") -> None:
+    def _set_description(item: ET.Element, text: str, short_text: str = "", image: Any = None) -> None:
         """Append a schema-valid ``Description`` block to an Item / MarkupItem.
 
         ``Description / CompleteText / DetailTxt``. In X83 the ``DetailTxt``
@@ -6764,6 +7188,13 @@ def build_gaeb_xml(
                 p = ET.SubElement(text_el, "p")
                 span = ET.SubElement(p, "span")
                 span.text = line
+            if image is not None:
+                ET.SubElement(
+                    ET.SubElement(text_el, "p"),
+                    "image",
+                    Name=image[0],
+                    Type=image[1].mime.split("/")[-1].upper(),
+                ).text = base64.b64encode(image[1].data).decode("ascii")
         # The Kurztext travels in both phases, so a returned bid keeps its names.
         short = " ".join((short_text or "").split())[:_GAEB_SHORT_TEXT_MAX]
         if short:
@@ -6772,14 +7203,6 @@ def build_gaeb_xml(
             text_outl = ET.SubElement(outl_txt, "TextOutlTxt")
             p = ET.SubElement(text_outl, "p")
             ET.SubElement(p, "span").text = short
-
-    def _gaeb_unit(unit: str) -> str:
-        """Convert internal unit to GAEB-compatible unit code.
-
-        Falls back to the raw input when no mapping exists - preserves
-        user-custom units instead of silently dropping them.
-        """
-        return to_gaeb_unit_code(unit)
 
     def _unit_was_invented(pos: Any) -> bool:
         """True when this row's unit was guessed at import, not read from a file.
@@ -6845,6 +7268,14 @@ def build_gaeb_xml(
         return meta if isinstance(meta, dict) else {}
 
     used_ids: set[str] = set()
+    # Written IT minus the stored total per line: the Totals of the file must add
+    # up to the ITs it states, which move when a quantity is rounded to 3 dp.
+    it_delta: dict[int, Decimal] = {}
+
+    def _summed_delta(positions: Sequence[Any]) -> Decimal:
+        return sum(
+            (it_delta.get(id(p), Decimal("0")) for p in positions if not is_excluded_from_total(p)), Decimal("0")
+        )
 
     def _source_id(meta: dict[str, Any], prefix: str) -> str:
         """The element ID the source file used, when still a free valid xs:ID."""
@@ -6860,8 +7291,8 @@ def build_gaeb_xml(
         """The ``QU`` to write: the file's own unit string while it still holds."""
         original = str(_pos_meta(pos).get("gaeb_unit_original") or "").strip()
         if original:
-            return original[:4]
-        return _gaeb_unit(pos.unit)[:4]
+            return original[:GAEB_QU_MAX_CHARS]
+        return to_gaeb_qu(pos.unit)
 
     def _emit_item(
         parent_list: ET.Element,
@@ -6899,23 +7330,56 @@ def build_gaeb_xml(
             RNoPart=_rnopart(leaf, 9),
         )
         provis = str(meta.get("gaeb_provis") or "").strip()
-        if provis in ("WithTotal", "WithoutTotal"):
-            ET.SubElement(item, "Provis").text = provis
+        extras = ItemExtras()
+        write_flags(item, meta, dp_code, extras, provis=provis if provis in ("WithTotal", "WithoutTotal") else "")
         qty_s, up_s, it_s = _gaeb_line_prices(pos.quantity, pos.unit_rate, pos.total)
-        ET.SubElement(item, "Qty").text = qty_s
+        it_delta[id(pos)] = Decimal(it_s) - (_to_dec(pos.total) or Decimal("0"))
+        qty_open = write_quantity_marker(item, meta, dp_code, extras)
+        if not (qty_open and dp_code == "83"):
+            ET.SubElement(item, "Qty").text = qty_s
+        write_qty_split(item, meta, dp_code, qty_s, extras)
         qu_written: str | None = None
         if not _unit_was_invented(pos):
-            qu_written = _unit_for_export(pos) or None
-            if qu_written:
+            unit_text = _unit_for_export(pos) or None
+            if unit_text and dp_code == "84":
+                # The published bid schema has no QU: the unit lives in the call for bids.
+                extras.dropped.append(("QU", "not_in_phase"))
+            elif unit_text:
+                qu_written = unit_text
                 ET.SubElement(item, "QU").text = qu_written
+        if qu_written is None and dp_code != "84":
+            # Every phase but the bid requires QU; an empty one is valid and states no unit.
+            ET.SubElement(item, "QU")
+        if dp_code != "84":
+            # GAEB 3.3 links an item to model elements through a catalogue of type BIM.
+            for guid in ifc_global_ids(getattr(pos, "cad_element_ids", None)):
+                assign = ET.SubElement(item, "CtlgAssign")
+                ET.SubElement(assign, "CtlgID").text = BIM_CTLG_ID
+                ET.SubElement(assign, "CtlgCode").text = guid
+                bim_linked[0] = True
         if is_priced:
             ET.SubElement(item, "UP").text = up_s
+            write_unit_price_components(item, meta, up_s, extras)
+            write_discount(item, meta, up_s, it_s, extras)
             ET.SubElement(item, "IT").text = it_s
+        pos_id = str(getattr(pos, "id", "") or "")
+        image, image_status = None, None
+        if getattr(pos, "image_document_id", None):
+            blob = images.get(pos_id) if images is not None else None
+            if images is None:
+                image_status = "not_requested"
+            elif not full_text:
+                image_status = "phase_not_allowed"
+            elif blob is None:
+                image_status = "missing"
+            else:
+                image, image_status = (f"{pos.image_document_id}", blob), "written"
         if trace is not None:
             trace.append(
                 {
                     "type": "item",
-                    "id": str(getattr(pos, "id", "") or ""),
+                    "id": pos_id,
+                    **({"image": image_status} if image_status else {}),
                     "oz": oz_override
                     if oz_override is not None
                     else ".".join(p for p in (ctgy_part, item.get("RNoPart") or "") if p),
@@ -6940,7 +7404,10 @@ def build_gaeb_xml(
             description = f"{description}\n{ai_line}"
         if drawing_line and full_text:
             description = f"{description}\n{drawing_line}"
-        _set_description(item, description, short_text if (long_text or not full_text) else "")
+        _set_description(item, description, short_text if (full_text and long_text) else "", image)
+        if not full_text and short_text.strip():
+            # The bid's Description holds only DetailTxt; the Kurztext stays in the X83.
+            extras.dropped.append(("OutlineText", "not_in_phase"))
         # Schema order: BidComm follows Description in the X84 Item.
         comm_lines = _alt_rationale_lines(pos) if is_alternate_bid else []
         if ai_line and not full_text:
@@ -6949,6 +7416,11 @@ def build_gaeb_xml(
             comm_lines = [*comm_lines, drawing_line]
         if comm_lines:
             _set_ml_text(item, "BidComm", "\n".join(comm_lines))
+        write_quantity_determination(item, meta, qty_s, extras)
+        extras.dropped.extend(unwritten_kept_tags(meta, extras, dp_code))
+        if trace is not None and (extras.written or extras.dropped):
+            trace[-1]["extras_written"] = list(extras.written)
+            trace[-1]["extras_dropped"] = [list(d) for d in extras.dropped]
 
     def _emit_markup_item(parent_list: ET.Element, m: Any, idx: int, base: Decimal) -> None:
         """Write one priced ``MarkupItem`` (Zuschlagsposition) into an Itemlist.
@@ -6973,9 +7445,12 @@ def build_gaeb_xml(
             ID=_mint_id("oeMarkup"),
             RNoPart=_rnopart(f"Z{idx}", 9),
         )
+        if dp_code != "84":
+            # The base is stated in ITMarkup, so the surcharge applies to what it names.
+            ET.SubElement(mk, "MarkupType").text = "AllInCat"
         ET.SubElement(mk, "ITMarkup").text = _fmt_price(base)
         pct = getattr(m, "percentage", 0) or 0
-        if pct:
+        if pct or dp_code == "86":
             pct_dec = _to_dec(pct)
             ET.SubElement(mk, "Markup").text = str(
                 pct_dec.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP) if pct_dec is not None else Decimal("0")
@@ -7022,21 +7497,56 @@ def build_gaeb_xml(
     # single root Itemlist.
     use_categories = bool(boq_data.sections)
 
-    from app.modules.boq.gaeb_common import is_excluded_from_total, plan_oz_layout, write_oz_body
+    from app.modules.boq.gaeb_common import append_bkdn, is_excluded_from_total, plan_oz_layout, write_oz_body
 
     all_items = [p for sec in boq_data.sections for p in sec.positions] + list(boq_data.positions)
-    tree_layout = plan_oz_layout(str(getattr(p, "ordinal", "") or "") for p in all_items) if all_items else None
-    use_tree = (
-        use_categories
-        and tree_layout is not None
-        and tree_layout.depth >= 2
-        and not tree_layout.rejected
-        and not tree_layout.index
+    # An Indexposition (01.0010.A) goes out as RNoPart 0010 + RNoIndex A, so the
+    # bid answers the OZ of the call for bids instead of a rewritten 0010_A.
+    pos_key: dict[int, str] = {}
+    index_of = {
+        str(getattr(p, "ordinal", "") or ""): str(_pos_meta(p).get("gaeb_rno_index") or "")
+        for p in all_items
+        if _pos_meta(p).get("gaeb_rno_index")
+    }
+    tree_layout = (
+        plan_oz_layout((str(getattr(p, "ordinal", "") or "") for p in all_items), index_of=index_of)
+        if all_items
+        else None
     )
+    use_tree = use_categories and tree_layout is not None and tree_layout.depth >= 2 and bool(tree_layout.accepted)
+    # Lines whose OZ the mask cannot hold (another depth, a duplicate, punctuation)
+    # go into one extra category at the bill's depth: the sections stay nested and
+    # the fidelity report names every rewritten OZ (changed_identifier).
+    rest_oz: dict[str, str] = {}
+    rest_top = ""
+    if use_tree and tree_layout.rejected:
+        rest_items = [p for p in all_items if str(getattr(p, "ordinal", "") or "").strip() not in tree_layout.accepted]
+        depth = tree_layout.depth
+        tops = {segs[0] for segs in tree_layout.accepted.values()}
+        if tree_layout.numeric[0]:
+            rest_top = str(max((int(t) for t in tops), default=0) + 1).zfill(tree_layout.lengths[0])
+        else:
+            rest_top = next(c for c in ("U", "X", "Y", "Z", "UU", "XX") if c not in tops)
+        tree_layout.lengths[0] = min(14, max(tree_layout.lengths[0], len(rest_top)))
+        prefix = [rest_top] + [
+            "1".zfill(tree_layout.lengths[lvl]) if tree_layout.numeric[lvl] else "A" for lvl in range(1, depth - 1)
+        ]
+        used_leaves: set[str] = set()
+        for n, pos in enumerate(rest_items, start=1):
+            raw = str(getattr(pos, "ordinal", "") or "").strip()
+            leaf = _rnopart(raw.rsplit(".", 1)[-1], depth) if raw else ""
+            if not leaf or leaf in used_leaves or (tree_layout.numeric[-1] and not leaf.isdigit()):
+                seq = n
+                while (leaf := str(seq).zfill(tree_layout.lengths[-1])) in used_leaves:
+                    seq += 1
+            used_leaves.add(leaf)
+            tree_layout.lengths[-1] = min(14, max(tree_layout.lengths[-1], len(leaf)))
+            key = f"\x00rest{n}"
+            tree_layout.accepted[key] = [*prefix, leaf]
+            rest_oz[key] = ".".join([*prefix, leaf])
+            pos_key[id(pos)] = key
     if use_tree:
-        # Mirror the source LV: one BoQCtgy per OZ level, labels and IDs from
-        # the section rows, and the mask widths the file declared (when known).
-        sections_by_oz = {str(getattr(sec, "ordinal", "") or ""): sec for sec in boq_data.sections}
+        # The mask widths the source file declared (when known) win over narrower ones.
         source_mask: list[int] = []
         for pos in all_items:
             mask = _pos_meta(pos).get("gaeb_oz_mask")
@@ -7048,13 +7558,30 @@ def build_gaeb_xml(
             if level < len(source_mask):
                 width = max(width, source_mask[level])
             tree_layout.lengths[level] = width
+        # GAEB DA XML 3.3 (rules for BoQBkdn / BoQInfo): every part of the OZ
+        # together at most 14 characters, an index exactly 1, at most 5 levels
+        # above the item. A mask that breaks them is not written; the bill goes
+        # out in flat categories and the fidelity report says why.
+        mask_total = sum(tree_layout.lengths) + tree_layout.index_length
+        mask_problem: dict[str, Any] | None = None
+        if tree_layout.index and tree_layout.index_length != 1:
+            mask_problem = {"rule": "index_length", "limit": "1", "written": str(tree_layout.index_length)}
+        elif mask_total > 14:
+            mask_problem = {"rule": "total_length", "limit": "14", "written": str(mask_total)}
+        elif tree_layout.depth - 1 > 5:
+            mask_problem = {"rule": "levels", "limit": "5", "written": str(tree_layout.depth - 1)}
+        if mask_problem is not None:
+            use_tree = False
+            rest_oz.clear()
+            if trace is not None:
+                trace.append({"type": "oz_mask", **mask_problem})
+    if use_tree:
+        # Mirror the source LV: one BoQCtgy per OZ level, labels and IDs from
+        # the section rows.
+        sections_by_oz = {str(getattr(sec, "ordinal", "") or ""): sec for sec in boq_data.sections}
         for old in boq_info.findall("BoQBkdn"):
             boq_info.remove(old)
-        for level in range(tree_layout.depth):
-            bkdn = ET.SubElement(boq_info, "BoQBkdn")
-            ET.SubElement(bkdn, "Type").text = "Item" if level == tree_layout.depth - 1 else "BoQLevel"
-            ET.SubElement(bkdn, "Length").text = str(max(1, min(14, tree_layout.lengths[level])))
-            ET.SubElement(bkdn, "Num").text = "Yes" if tree_layout.numeric[level] else "No"
+        append_bkdn(boq_info, tree_layout)
 
         def _open_ctgy(ctgy: ET.Element, path: list[str], _under: list[Any]) -> None:
             sec = sections_by_oz.get(".".join(path))
@@ -7062,6 +7589,8 @@ def build_gaeb_xml(
                 ctgy.set("ID", _source_id(_pos_meta(sec), "oeCtgy"))
             if full_text:
                 label = str(getattr(sec, "description", "") or "") if sec is not None else ""
+                if not label and rest_oz and path == [rest_top]:
+                    label = "Ungrouped Positions"
                 _set_ml_text(ctgy, "LblTx", label or ".".join(path))
 
         def _close_ctgy(ctgy: ET.Element, _path: list[str], under: list[Any]) -> None:
@@ -7071,21 +7600,24 @@ def build_gaeb_xml(
                     (_to_dec(getattr(p, "total", 0)) or Decimal("0") for p in under if not is_excluded_from_total(p)),
                     Decimal("0"),
                 )
-                _emit_category_totals(ctgy, subtotal)
+                _emit_category_totals(ctgy, subtotal + _summed_delta(under))
 
         def _tree_item(itemlist: ET.Element, leaf: str, ordinal: str, pos: Any) -> None:
-            _emit_item(itemlist, pos, "", leaf_override=leaf, oz_override=ordinal)
+            _emit_item(itemlist, pos, "", leaf_override=leaf, oz_override=rest_oz.get(ordinal, ordinal))
 
+        placed = [(pos_key.get(id(p)) or str(getattr(p, "ordinal", "") or "").strip(), p) for p in all_items]
         write_oz_body(
             boq_body,
             tree_layout,
-            [(str(getattr(p, "ordinal", "") or ""), p) for p in all_items],
+            [pair for pair in placed if pair[0] not in rest_oz] + [pair for pair in placed if pair[0] in rest_oz],
             emit_item=_tree_item,
             open_category=_open_ctgy,
             close_category=_close_ctgy,
         )
         if is_priced and active_markups:
             mk_ctgy = ET.SubElement(boq_body, "BoQCtgy", ID=_mint_id("oeCtgy"), RNoPart=_rnopart("Z", 0))
+            if full_text:
+                _set_ml_text(mk_ctgy, "LblTx", "Markups")
             mk_body = ET.SubElement(mk_ctgy, "BoQBody")
             mk_list = ET.SubElement(mk_body, "Itemlist")
             running_subtotal = _to_dec(boq_data.direct_cost) or Decimal("0")
@@ -7126,7 +7658,7 @@ def build_gaeb_xml(
                         ),
                         Decimal("0"),
                     )
-                _emit_category_totals(ctgy, subtotal)
+                _emit_category_totals(ctgy, subtotal + _summed_delta(section.positions))
 
         # Ungrouped positions → their own category (so the root stays a pure
         # category list). Kept distinct from sections; no label needed.
@@ -7140,14 +7672,20 @@ def build_gaeb_xml(
                 _emit_item(ung_list, pos, "", "U")
             if is_priced:
                 ung_sub = sum(
-                    (_to_dec(getattr(p, "total", 0)) or Decimal("0") for p in boq_data.positions),
+                    (
+                        _to_dec(getattr(p, "total", 0)) or Decimal("0")
+                        for p in boq_data.positions
+                        if not is_excluded_from_total(p)
+                    ),
                     Decimal("0"),
-                )
+                ) + _summed_delta(boq_data.positions)
                 _emit_category_totals(ung, ung_sub)
 
         # Markups → their own category (priced phase only).
         if is_priced and active_markups:
             mk_ctgy = ET.SubElement(boq_body, "BoQCtgy", ID=_mint_id("oeCtgy"), RNoPart=_rnopart("Z", 0))
+            if full_text:
+                _set_ml_text(mk_ctgy, "LblTx", "Markups")
             mk_body = ET.SubElement(mk_ctgy, "BoQBody")
             mk_list = ET.SubElement(mk_body, "Itemlist")
             running_subtotal = _to_dec(boq_data.direct_cost) or Decimal("0")
@@ -7173,6 +7711,11 @@ def build_gaeb_xml(
                 _emit_markup_item(root_itemlist, m, idx, base)
                 running_subtotal += _to_dec(getattr(m, "amount", 0)) or Decimal("0")
 
+    # The price-component declaration of the source bill (X83 / X86), after the OZ mask.
+    if full_text:
+        bkdn_at = max((i for i, el in enumerate(boq_info) if el.tag == "BoQBkdn"), default=-1) + 1
+        write_up_comp_info(boq_info, up_comp_info(gaeb_header), dp_code, bkdn_at)
+
     # ── BoQInfo / Totals (reconciliation), priced phase only ───────────────
     # The X84 schema places <Totals> as the last child of <BoQInfo> (the X83
     # schema forbids it - the request is unpriced). Total = sum of item ITs
@@ -7194,9 +7737,15 @@ def build_gaeb_xml(
         from app.modules.boq.pdf_export import _tax_split
 
         _, _, subtotal_excluding_tax, _ = _tax_split(boq_data)
+        line_delta = _summed_delta(all_items)
         totals_el = ET.SubElement(boq_info, "Totals")
-        ET.SubElement(totals_el, "Total").text = _fmt_price(boq_data.direct_cost)
-        ET.SubElement(totals_el, "TotalNet").text = _fmt_price(subtotal_excluding_tax)
+        ET.SubElement(totals_el, "Total").text = _fmt_price(
+            (_to_dec(boq_data.direct_cost) or Decimal("0")) + line_delta
+        )
+        ET.SubElement(totals_el, "TotalNet").text = _fmt_price(subtotal_excluding_tax + line_delta)
+
+    if bim_linked[0]:
+        append_bim_catalogue(boq_info)
 
     # ── Serialize to XML string ───────────────────────────────────────────
     # The provenance line is an XML COMMENT - every conformant parser (and
@@ -7353,6 +7902,8 @@ def _prepared_row_to_create(
         unit_rate=Decimal(str(pr.get("unit_rate", 0) or 0)),
         classification=pr.get("classification") or {},
         source=pr.get("source", "excel_import"),
+        confidence=pr.get("confidence"),
+        cad_element_ids=list(pr.get("cad_element_ids") or []),
         metadata=dict(pr.get("metadata") or {}),
     )
 
@@ -7374,7 +7925,8 @@ def _resolve_import_parent(
     so by the time a row is created every ancestor it can name already has an
     id. Three rules, most explicit first:
 
-    * a SECTION nests under the deepest previously created section whose
+    * a SECTION that names its parent (``import_parent_section``) nests under it; otherwise
+      under the deepest previously created section whose
       dotted ordinal is a proper prefix of its own ("01.02" under "01");
       no such ancestor means top-level;
     * an ITEM that names its enclosing section (the GAEB importer stamps
@@ -7387,6 +7939,11 @@ def _resolve_import_parent(
       keep their historic behaviour.
     """
     if pr.get("is_section"):
+        named = (pr.get("metadata") or {}).get("import_parent_section", _NO_SECTION_SIGNAL)
+        if named is not _NO_SECTION_SIGNAL:
+            # The reader names the parent chapter itself (BC3 codes are not dotted paths).
+            key = str(named or "").strip()
+            return section_id_by_ordinal.get(key) if key else None
         parts = [p for p in str(pr.get("ordinal") or "").strip().split(".") if p]
         for cut in range(len(parts) - 1, 0, -1):
             parent = section_id_by_ordinal.get(".".join(parts[:cut]))
@@ -7732,7 +8289,7 @@ async def _read_excel_upload(file: UploadFile) -> tuple[bytes, list[dict[str, An
         )
 
     # Read file content
-    content = await file.read()
+    content = await read_upload_limited(file, "estimate", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -8539,20 +9096,18 @@ async def import_boq_gaeb(
     await service._ensure_boq_writable(boq_id)
 
     filename = (file.filename or "").lower()
-    if not filename.endswith((".x81", ".x83", ".x84", ".xml")):
+    if not filename.endswith((".x81", ".x82", ".x83", ".x84", ".x85", ".x86", ".xml")):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=("Unsupported file type. Please upload a GAEB XML file (.x81, .x83, .x84, or .xml)."),
+            detail=translate("api_errors.gaeb_file_type_unsupported"),
         )
 
-    content = await file.read()
+    content = await read_upload_limited(file, "estimate", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded file is empty.",
+            detail=translate("api_errors.upload_empty"),
         )
-    # No upload size cap - per product policy.
-
     # ── Epic I5: this route runs the registered GAEB importer ──────────────
     # It used to walk the XML inline instead, and that walker never worked on
     # a conformant GAEB file. GAEB DA XML 3.3 puts an item's wording in
@@ -8730,6 +9285,8 @@ async def _persist_imported_boq(
                 "unit_rate": row.unit_rate,
                 "classification": _carry_national_code(row.classification, code_key, is_section=is_section),
                 "source": row.source,
+                "confidence": getattr(row, "confidence", None),
+                "cad_element_ids": list(getattr(row, "cad_element_ids", None) or []),
                 "metadata": {**meta, "import_source": file_name},
                 "is_section": is_section,
             }
@@ -8879,6 +9436,13 @@ async def _persist_imported_markups(
     markup_items = meta.get("markup_items") if isinstance(meta, dict) else None
     if not isinstance(markup_items, list) or not markup_items:
         return
+    sheet_items = [mk for mk in markup_items if isinstance(mk, dict) and mk.get("source") == "sheet_export"]
+    if sheet_items:
+        # Our own CSV / Excel export read back: a new bill gets its markups again,
+        # a bill that already has markups keeps them (a re-import is no second stack).
+        if not await service.list_markups(boq_id):
+            await _persist_sheet_markups(boq_id, sheet_items, service=service, errors=errors)
+        markup_items = [mk for mk in markup_items if mk not in sheet_items]
 
     def _dec_or_none(raw: Any) -> Decimal | None:
         if raw is None or (isinstance(raw, str) and not raw.strip()):
@@ -8957,6 +9521,53 @@ async def _persist_imported_markups(
                 ordinal,
                 exc,
             )
+
+
+async def _persist_sheet_markups(
+    boq_id: uuid.UUID,
+    items: list[dict[str, Any]],
+    *,
+    service: BOQService,
+    errors: list[dict[str, Any]],
+) -> None:
+    """Recreate the markups an export of this application wrote under its Direct Cost line.
+
+    A line with its definition (Metadata JSON) comes back as that markup, so a
+    percentage keeps following the bill; an older file states only the amount,
+    which comes back as a fixed amount so the bill total still agrees.
+    """
+    from app.modules.boq.schemas import MarkupCreate
+
+    for order, mk in enumerate(items):
+        name = str(mk.get("name") or "").strip() or "Markup"
+        spec = mk.get("markup") if isinstance(mk.get("markup"), dict) else {}
+        try:
+            amount = Decimal(str(mk.get("it") or "0"))
+            kind = str(spec.get("markup_type") or "")
+            common = {
+                "name": name,
+                "category": str(spec.get("category") or "overhead"),
+                "apply_to": str(spec.get("apply_to") or "direct_cost"),
+                "is_active": bool(spec.get("is_active", True)),
+                "sort_order": order,
+                "metadata": {"source": "sheet_import", "exported_amount": str(amount)},
+            }
+            if kind == "percentage":
+                data = MarkupCreate(
+                    markup_type="percentage", percentage=float(Decimal(str(spec.get("percentage") or "0"))), **common
+                )
+            elif kind == "fixed":
+                data = MarkupCreate(
+                    markup_type="fixed", fixed_amount=Decimal(str(spec.get("fixed_amount") or "0")), **common
+                )
+            elif amount >= 0:
+                data = MarkupCreate(markup_type="fixed", fixed_amount=amount, **{**common, "apply_to": "direct_cost"})
+            else:
+                continue
+            await service.add_markup(boq_id, data)
+        except Exception as exc:  # noqa: BLE001 - never abort an import on a markup
+            errors.append({"ordinal": name, "error": f"Markup persistence failed: {exc}"})
+            logger.warning("Sheet markup persistence error (BOQ %s, %s): %s", boq_id, name, exc)
 
 
 @router.post(
@@ -9063,7 +9674,7 @@ async def import_boq_auto(
     # came back as a row error (or a 200 with nothing imported) instead.
     await service._ensure_boq_writable(boq_id)
 
-    content = await file.read()
+    content = await read_upload_limited(file, "model", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -9509,7 +10120,7 @@ async def import_preview(
     from app.modules.boq.importers import REGISTERED_IMPORTERS, ImportedBOQ, ImporterParseError
     from app.modules.boq.schemas import ImportPreviewPosition, ImportPreviewResponse
 
-    content = await file.read()
+    content = await read_upload_limited(file, "estimate", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -10017,14 +10628,12 @@ async def smart_import(
     filename = (file.filename or "unknown").lower()
     ext = filename.rsplit(".", 1)[-1] if "." in filename else ""
 
-    content = await file.read()
+    content = await read_upload_limited(file, "model", what="File")
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={"code": "spreadsheet_empty_file", "params": {}, "message": "Uploaded file is empty."},
         )
-
-    # No upload size cap - per product policy.
 
     # ── 1. Extract text/data based on file type ────────────────────────
     native: ImportedBOQ | None = None
@@ -10328,6 +10937,34 @@ def _get_position_co2(pos: Any) -> dict[str, Any] | None:
     if isinstance(meta, dict) and "co2" in meta:
         return meta["co2"]
     return None
+
+
+# ── Position Pareto / ABC ─────────────────────────────────────────────────────
+
+
+@router.get(
+    "/boqs/{boq_id}/abc-report/",
+    response_model=AbcReport,
+    summary="Pareto / ABC report of the bill's positions",
+    dependencies=[Depends(RequirePermission("boq.read"))],
+)
+async def get_abc_report(
+    boq_id: uuid.UUID,
+    _user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: BOQService = Depends(_get_service),
+) -> AbcReport:
+    """Rank the bill's priced positions by total; A reaches about 80 % of the cost, B the next 15 %."""
+    await _verify_boq_owner(session, boq_id, _user_id, payload)
+    boq_data = await service.get_boq_with_positions(boq_id)
+    return build_abc_report(
+        [
+            {"id": p.id, "ordinal": p.ordinal, "description": p.description, "unit": p.unit, "total": p.total}
+            for p in boq_data.positions or []
+            if (p.unit or "").strip().lower() != "section"
+        ]
+    )
 
 
 # ── Resource Summary ──────────────────────────────────────────────────────────
@@ -10720,6 +11357,19 @@ async def enrich_resources(
                         raw = _json.loads(raw)
                     if isinstance(raw, list):
                         components = raw
+                elif items and items[0].code == str(cost_item_code) and resource_type_of(items[0].classification):
+                    # A single-line item (no breakdown) keeps its labour / material /
+                    # equipment type: one resource priced at the position's own rate.
+                    components = [
+                        {
+                            "name": pos.description or items[0].description,
+                            "code": items[0].code,
+                            "type": resource_type_of(items[0].classification),
+                            "unit": pos.unit,
+                            "quantity": 1,
+                            "unit_rate": float(pos.unit_rate or 0),
+                        }
+                    ]
             except Exception:
                 logger.debug("Assembly expand: component lookup by code failed", exc_info=True)
 

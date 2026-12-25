@@ -38,6 +38,7 @@ from app.core.file_signature import (
     mime_for_signature,
 )
 from app.core.file_signature import require as require_signature
+from app.core.i18n import t
 from app.core.storage import module_uploads_dir
 from app.core.valuation_grid import ValuationGridResponse, ValuationNote
 from app.dependencies import (
@@ -89,6 +90,7 @@ from app.modules.subcontractors.schemas import (
     InsuranceOverrideRequest,
     InsuranceOverrideView,
     LienWaiverFormFields,
+    LienWaiverListResponse,
     LienWaiverResponse,
     MonthlyRatingComputeRequest,
     PayAppStatementResponse,
@@ -107,6 +109,7 @@ from app.modules.subcontractors.schemas import (
     PrequalificationUpdate,
     PrequalRequest,
     PrequalView,
+    ProgressSuggestionResponse,
     ProjectInsuranceDashboard,
     RatingCreate,
     RatingResponse,
@@ -1044,12 +1047,55 @@ async def payment_release_check(
     svc = SubcontractorService(session)
     await _verify_payment_application_project(payment_id, user_id, session, svc)
     required, result = await svc.lien_waiver_status(payment_id)
+    payment = await svc.payments.get_by_id(payment_id)
+    agreement = await svc.agreements.get_by_id(payment.agreement_id)
     return PaymentReleaseCheck(
         payment_application_id=payment_id,
+        subcontractor_id=agreement.subcontractor_id if agreement is not None else None,
         waiver_required=required,
         blocked=result.blocked,
         reasons=result.reasons,
     )
+
+
+@router.get(
+    "/payment-applications/{payment_id}/lien-waivers",
+    response_model=LienWaiverListResponse,
+)
+async def list_payment_application_lien_waivers(
+    payment_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    _perm: None = Depends(RequirePermission("subcontractors.read")),
+) -> LienWaiverListResponse:
+    """The lien waivers filed against one pay application, newest first."""
+    svc = SubcontractorService(session)
+    await _verify_payment_application_project(payment_id, user_id, session, svc)
+    rows = await svc.lien_waivers.list_for_payment_app(payment_id)
+    return LienWaiverListResponse(items=[_serialize_lien_waiver(w) for w in rows], total=len(rows))
+
+
+@router.get("/invoices/{invoice_id}/lien-waivers", response_model=LienWaiverListResponse)
+async def list_invoice_lien_waivers(
+    invoice_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    _perm: None = Depends(RequirePermission("subcontractors.read")),
+) -> LienWaiverListResponse:
+    """The lien waivers behind a payable raised from a subcontractor pay application."""
+    from sqlalchemy import select  # noqa: PLC0415
+
+    from app.modules.finance.models import Invoice  # noqa: PLC0415
+
+    invoice = await session.get(Invoice, invoice_id)
+    visible = await accessible_project_ids(session, user_id)
+    if invoice is None or (visible is not None and invoice.project_id not in visible):
+        raise HTTPException(status_code=404, detail={"code": "invoice_not_found"})
+    rows = await session.execute(
+        select(LienWaiver).where(LienWaiver.invoice_id == invoice_id).order_by(LienWaiver.created_at.desc())
+    )
+    found = list(rows.scalars())
+    return LienWaiverListResponse(items=[_serialize_lien_waiver(w) for w in found], total=len(found))
 
 
 @router.post(
@@ -1924,6 +1970,11 @@ async def upload_lien_waiver(
                 },
             )
 
+    payable_invoice_id = None
+    if form_payload.payment_application_id is not None and pay_app is not None:
+        raw_invoice = (pay_app.metadata_ or {}).get("payable_invoice_id")
+        payable_invoice_id = uuid.UUID(str(raw_invoice)) if raw_invoice else None
+
     # Disk write - per-subcontractor folder so listings stay cheap.
     target_dir = LIEN_WAIVERS_DIR / str(sub_id)
     ext = Path(file.filename or "waiver.pdf").suffix or ".pdf"
@@ -1948,6 +1999,7 @@ async def upload_lien_waiver(
     entity = LienWaiver(
         subcontractor_id=sub_id,
         payment_application_id=form_payload.payment_application_id,
+        invoice_id=payable_invoice_id,
         waiver_type=form_payload.waiver_type,
         document_url=rel_path,
         mime_type=safe_mime,
@@ -1965,6 +2017,42 @@ async def upload_lien_waiver(
     return _serialize_lien_waiver(entity)
 
 
+@router.get("/subcontractors/{sub_id}/lien-waivers/{waiver_id}/download")
+async def download_lien_waiver(
+    sub_id: uuid.UUID,
+    waiver_id: uuid.UUID,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    _perm: None = Depends(RequirePermission("subcontractors.read")),
+) -> StreamingResponse:
+    """Download the uploaded waiver or tax form, under the same visibility as the list."""
+    svc = SubcontractorService(session)
+    entity = await svc.lien_waivers.get_by_id(waiver_id)
+    if entity is None or entity.subcontractor_id != sub_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=t("api_errors.portal_document_not_found"),
+        )
+    if entity.payment_application_id is not None:
+        await _verify_payment_application_project(entity.payment_application_id, user_id, session, svc)
+    path = LIEN_WAIVERS_DIR / str(sub_id) / Path(entity.document_url).name
+    try:
+        data = await asyncio.to_thread(path.read_bytes)
+    except OSError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=t("api_errors.portal_document_not_found"),
+        ) from None
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type=entity.mime_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": attachment_disposition(path.name),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.delete(
     "/subcontractors/{sub_id}/lien-waivers/{waiver_id}",
     status_code=204,
@@ -1973,7 +2061,7 @@ async def delete_lien_waiver(
     sub_id: uuid.UUID,
     waiver_id: uuid.UUID,
     session: SessionDep,
-    _user: CurrentUserId,
+    user_id: CurrentUserId,
     _perm: None = Depends(RequirePermission("subcontractors.delete")),
 ) -> None:
     """Delete a lien waiver record (file remains on disk for audit).
@@ -1989,6 +2077,9 @@ async def delete_lien_waiver(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Lien waiver not found",
         )
+    # Stand-alone W-9 / W-8 forms belong to no project, as in the list route.
+    if entity.payment_application_id is not None:
+        await _verify_payment_application_project(entity.payment_application_id, user_id, session, svc)
     await svc.lien_waivers.delete(waiver_id)
     await session.commit()
 
@@ -2280,6 +2371,25 @@ async def get_pay_application_statement(
     svc = SubcontractorService(session)
     await _verify_payment_application_project(payment_id, user_id, session, svc)
     return PayAppStatementResponse.model_validate(await svc.pay_app_statement(payment_id))
+
+
+@router.get(
+    "/agreements/{agreement_id}/progress-suggestion",
+    response_model=ProgressSuggestionResponse,
+)
+async def suggest_pay_application_lines(
+    agreement_id: uuid.UUID,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    as_of: str | None = Query(default=None, description="ISO date; the latest reading up to this day is used"),
+    _perm: None = Depends(RequirePermission("subcontractors.read")),
+) -> ProgressSuggestionResponse:
+    """Amounts the next pay application could claim, from measured site progress. Saves nothing."""
+    svc = SubcontractorService(session)
+    await _verify_agreement_project(agreement_id, user_id, session, svc)
+    return ProgressSuggestionResponse.model_validate(
+        await svc.progress_suggestion(agreement_id, as_of=_optional_date(as_of, "as_of"))
+    )
 
 
 @router.post(

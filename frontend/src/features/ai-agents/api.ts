@@ -106,12 +106,16 @@ export interface TrustEnvelope {
   outcome_note?: string | null;
 }
 
+// 'skipped': an automated run that did not execute (no AI credentials, or the
+// event-trigger rate limit); the reason is in failure_reason.
+export type AgentRunStatus = 'running' | 'completed' | 'failed' | 'skipped';
+
 export interface AgentRun {
   id: string;
   agent_name: string;
   project_id: string | null;
   user_id: string;
-  status: 'running' | 'completed' | 'failed';
+  status: AgentRunStatus;
   // How the run was initiated: 'manual' | 'schedule' | 'event:<name>'.
   trigger_source: string;
   failure_reason: string | null;
@@ -134,7 +138,7 @@ export interface AgentRunListItem {
   agent_name: string;
   project_id: string | null;
   user_id: string;
-  status: 'running' | 'completed' | 'failed';
+  status: AgentRunStatus;
   // How the run was initiated: 'manual' | 'schedule' | 'event:<name>'.
   trigger_source: string;
   failure_reason: string | null;
@@ -241,6 +245,15 @@ export interface ApplyProposalsResult {
   currency: string | null;
   created_ordinals: string[];
   skipped_reasons: string[];
+  /** Why each line was skipped, as a code the UI translates. */
+  skipped_items?: SkippedProposal[];
+}
+
+export interface SkippedProposal {
+  code: 'no_currency' | 'currency_mismatch' | 'add_failed' | string;
+  description: string;
+  currency?: string | null;
+  project_currency?: string | null;
 }
 
 /** A BOQ a run's proposals can be applied to (subset of the BOQ list item). */

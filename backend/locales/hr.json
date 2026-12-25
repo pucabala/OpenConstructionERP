@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Tablica {table} ima redak zaglavlja.",
   "document_tables.rules.header_fail": "Tablica {table} nema redak zaglavlja; stupci su numerirani.",
   "costs.catalog_name_unavailable": "Ovaj naziv ne može se koristiti za novi katalog. Odaberite drugi naziv.",
+  "costs.region_outside_catalog": "Regija stavke u katalogu mora biti regija samog kataloga.",
+  "takeoff.proposal_not_accepted": "Prihvatite ovo predloženo mjerenje prije nego ga unesete u troškovnik.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Open-source procjena građevinskih troškova"
@@ -173,7 +175,25 @@
         "empty": "Oba troškovnika su identična.",
         "total": "Ukupno"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Razine ponude: raspodjela troškova po razini",
+      "title_positions": "Razine ponude po stavkama",
+      "tier_low": "Niska razina",
+      "tier_mid": "Srednja razina",
+      "tier_high": "Visoka razina",
+      "cat_material_main": "Glavni materijali",
+      "cat_material_auxiliary": "Pomoćni materijali",
+      "cat_labour": "Rad",
+      "cat_equipment": "Oprema",
+      "cat_subcontract": "Podugovaranje",
+      "cat_site_costs": "Troškovi gradilišta",
+      "cat_markups": "Marže i porezi",
+      "cat_other": "Ostalo i neraspoređeno",
+      "col_category": "Kategorija troška",
+      "empty": "U ovim troškovnicima nema procijenjenih stavki."
+    },
+    "markup_negative_percentage": "Negativan postotak dopušten je samo na stavci prilagodbe ponude (ponuda ispod cjenika)."
   },
   "cad": {
     "converting": "Konverzija...",
@@ -323,7 +343,11 @@
     "revised_budget": "Revidirani proračun",
     "status": "Status",
     "title": "Financije",
-    "variance": "Odstupanje"
+    "variance": "Odstupanje",
+    "errors": {
+      "payment_settles_nothing": "Ovo plaćanje ne bi ništa podmirilo: na računu ništa nije ostalo otvoreno ili su iznos i zadržani iznos oba nula.",
+      "claim_not_found": "Privremena situacija nije pronađena"
+    }
   },
   "gantt": {
     "baseline": "Osnovna linija",
@@ -432,7 +456,18 @@
       "type_subcontractor": "Podizvođač",
       "type_kickoff": "Početni",
       "type_closeout": "Primopredaja",
-      "type_commercial": "Komercijalni"
+      "type_commercial": "Komercijalni",
+      "meeting_status": "Status:",
+      "col_name": "Ime",
+      "col_company": "Tvrtka",
+      "attendee_present": "Prisutan",
+      "attendee_absent": "Odsutan",
+      "attendee_excused": "Ispričan",
+      "meeting_status_draft": "Nacrt",
+      "meeting_status_scheduled": "Zakazano",
+      "meeting_status_in_progress": "U tijeku",
+      "meeting_status_completed": "Završeno",
+      "meeting_status_cancelled": "Otkazano"
     }
   },
   "modules": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Napomene",
         "sig_issued": "Izdavanje",
         "sig_received": "Primitak",
-        "register_filename": "evidencija-dostavnica"
+        "register_filename": "evidencija-dostavnica",
+        "item_document": "Dokument",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Br. licence",
         "offer_subtotal": "Međuzbroj {name}",
         "offer_net_total": "Ukupno neto",
+        "offer_rounding": "Zaokruživanje",
         "offer_tax_on": "{label} {rate}% na {base}",
+        "offer_inclusions": "Uključeno",
         "offer_exclusions": "Isključenja",
         "offer_assumptions": "Pretpostavke",
         "offer_preliminaries": "Pripremni radovi",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Pri potpisivanju",
         "offer_completion": "Po završetku",
         "offer_days_after": "{days} dana nakon {event}",
+        "offer_on_acceptance": "Po primopredaji radova",
+        "offer_days_after_acceptance": "{days} dana nakon primopredaje radova",
+        "offer_on_activity": "Nakon povezane aktivnosti",
+        "offer_days_after_activity": "{days} dana nakon povezane aktivnosti",
         "ai_generated": "Generirao AI",
         "drawing": "Nacrt",
         "cost_estimate": "PROCJENA TROŠKOVA",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} uključen u cijene",
         "client": "Naručitelj",
         "client_address": "Adresa naručitelja",
+        "client_tax_id": "Porezni broj klijenta",
         "project_number": "Broj projekta",
         "payment_terms": "Uvjeti plaćanja"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Ovaj PDF sadrži ugrađeni e-račun prema normi EN 16931 (Factur-X / ZUGFeRD). Mjerodavan je ugrađeni XML.",
         "date_format": "%d.%m.%Y.",
         "decimal_separator": ",",
-        "group_separator": "."
+        "group_separator": ".",
+        "doc_title_credit_note": "KNJIŽNO ODOBRENJE",
+        "vat_group": "PDV {category} {rate} % na {basis}",
+        "vat_exemption": "Razlog oslobođenja od PDV-a: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Nema"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Zahtjev i potvrda o plaćanju",
+        "doc_title": "Zahtjev za plaćanje (redoslijed redaka G702/G703)",
+        "notice": "Numerirano redoslijedom redaka G702/G703. Ovo nije objavljeni AIA obrazac.",
+        "contractor_statement": "Izvođač potvrđuje da ovaj zahtjev prikazuje izvedene radove i uskladištene materijale na kraju gornjeg razdoblja, vrednovane po ugovornim cijenama, da su podizvođači i dobavljači primili svoj udio ranijih plaćanja, te traži plaćanje retka 8.",
+        "certifier_statement": "Ovjeritelj je provjerio ovaj zahtjev prema napretku na gradilištu i dostavljenim zapisima te preporučuje isplatu ovjerenog iznosa. Potpis ne mijenja nijedno pravo ni obvezu iz ugovora.",
+        "signature": "Potpis",
+        "name_and_title": "Ime i funkcija",
+        "date": "Datum",
+        "notary_state": "Država / okrug",
+        "notary_sworn": "Prisegnuto preda mnom dana",
+        "notary_public": "Javni bilježnik",
+        "notary_commission": "Ovlast istječe",
+        "change_previous": "Odobreno u ranijim razdobljima",
+        "change_this_period": "Odobreno u ovom razdoblju",
+        "change_later": "Odobreno nakon završetka razdoblja",
+        "change_undated": "Bez zabilježenog datuma odobrenja",
+        "project": "Projekt",
+        "project_address": "Adresa projekta",
+        "owner": "Investitor",
+        "contractor": "Izvođač",
+        "architect": "Arhitekt / inženjer",
+        "contract": "Ugovor",
+        "application_no": "Zahtjev br.",
+        "application_date": "Datum zahtjeva",
+        "period_from": "Razdoblje od",
+        "period_to": "Razdoblje do",
+        "contract_date": "Datum ugovora",
+        "currency": "Valuta",
+        "line_1": "1. Izvorni iznos ugovora",
+        "line_2": "2. Neto promjena prema izmjenama ugovora",
+        "line_3": "3. Iznos ugovora do danas (1 + 2)",
+        "line_4": "4. Ukupno izvedeno i uskladišteno do danas",
+        "line_5": "5. Zadržani iznos",
+        "line_5a": "a. od izvedenih radova",
+        "line_5b": "b. od uskladištenog materijala",
+        "line_6": "6. Ukupno zarađeno minus zadržano (4 - 5)",
+        "line_7": "7. Minus ranije potvrde o plaćanju",
+        "line_8": "8. Trenutno dospjelo plaćanje",
+        "line_9": "9. Preostalo za dovršetak uključujući zadržano",
+        "change_orders": "Izmjene ugovora",
+        "additions": "Dodaci",
+        "deductions": "Odbitci",
+        "totals": "Ukupno",
+        "net_change_line2": "Neto promjena (redak 2)",
+        "net_change": "Neto promjena",
+        "schedule_note": "Troškovnik zbraja {total}, a to je {difference} od retka 3.",
+        "certification": "Ovjera",
+        "notary": "Javni bilježnik",
+        "certified_by": "Ovjerio",
+        "certified_on": "Ovjereno dana",
+        "architect_certified": "Ovjerio arhitekt",
+        "owner_certified": "Ovjerio investitor",
+        "amount_certified": "Ovjereni iznos",
+        "continuation_sheet": "List nastavka",
+        "col_item": "Stavka",
+        "col_description": "Opis radova",
+        "col_scheduled": "Planirana vrijednost",
+        "col_previous": "Iz prethodnog",
+        "col_this_period": "Ovo razdoblje",
+        "col_stored": "Uskladišteno",
+        "col_total_completed": "Ukupno izvedeno",
+        "col_balance": "Preostalo za dovršetak",
+        "col_retainage": "Zadržano",
+        "col_retainage_work": "I, od izvedenih radova",
+        "col_retainage_stored": "I, od uskladištenog materijala",
+        "grand_total": "Sveukupno",
+        "schedule_less_line3": "Troškovnik minus redak 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Paket primopredaje",
+        "default_title": "Digitalna primopredaja i paket primopredaje",
+        "default_project": "Projekt",
+        "project_type": "Vrsta projekta",
+        "built": "Izrađeno",
+        "banner_ready": "SPREMNO - dovršeno {pct}% - sve obvezne stavke provjerene",
+        "banner_open": "Dovršeno {pct}% - otvorenih obveznih stavki: {missing}",
+        "required_items": "Obvezne stavke",
+        "delivered": "Isporučeno",
+        "checklist": "Kontrolna lista",
+        "col_item": "Stavka",
+        "col_status": "Status",
+        "col_evidence": "Dokaz",
+        "col_verified": "Provjereno",
+        "outstanding": "Otvorene obvezne stavke",
+        "name_punch": "Otklanjanje nedostataka",
+        "title_punch": "Dokaz o otklanjanju nedostataka",
+        "name_inspection": "Potvrde o završnom pregledu",
+        "title_inspection": "Potvrde o završnom pregledu",
+        "name_commissioning": "Potvrde o puštanju u pogon",
+        "title_commissioning": "Potvrde o ispitivanju i puštanju u pogon"
+      },
+      "labels": {
+        "status": {
+          "empty": "Prazno",
+          "bound": "Povezano",
+          "verified": "Provjereno"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Ocjena varijanti",
+        "sheet_trade": "Po strukama",
+        "title_appraisal": "Ocjena projektnih varijanti - {name}",
+        "file_prefix": "Ocjena projektnih varijanti",
+        "file_fallback": "ocjena",
+        "meta_matrix": "Valuta usporedbe: {ccy}    Osnova: {baseline}    Varijante: {count}    Izrađeno: {generated}",
+        "section_options": "Varijante",
+        "h_no": "Br.",
+        "h_option": "Varijanta",
+        "h_direct": "Izravni trošak",
+        "h_markups": "Dodaci",
+        "h_total": "Ukupno",
+        "h_delta": "Odstupanje od osnove",
+        "h_delta_pct": "Odstupanje %",
+        "h_cost_m2": "Trošak po m2",
+        "h_gfa": "Bruto površina (m2)",
+        "h_duration": "Trajanje (dani)",
+        "h_finish": "Završetak",
+        "h_delta_days": "Odstupanje u danima od osnove",
+        "h_carbon": "Ugrađeni ugljik A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Ugljik po m2 (kgCO2e/m2)",
+        "h_elements": "Elementi",
+        "h_positions": "Stavke",
+        "h_validation": "Validacija",
+        "h_note": "Napomena",
+        "role_baseline": "Osnova",
+        "role_recommended": "Preporučeno",
+        "role_linked": "Povezani troškovnik",
+        "no_options": "U ovom skupu još nema varijanti.",
+        "section_recommendation": "Preporuka",
+        "recommended_option": "Preporučena varijanta",
+        "none": "Nema",
+        "confidence": "Pouzdanost (0-1)",
+        "basis": "Obrazloženje",
+        "fairness_heading": "Provjera usporedivosti: {status}",
+        "h_severity": "Ozbiljnost",
+        "h_check": "Provjera",
+        "fairness_ok": "OK",
+        "fairness_none": "Nisu iznesene primjedbe o usporedivosti.",
+        "title_trade": "Trošak po strukama - {name}",
+        "meta_trade": "Valuta usporedbe: {ccy}    Struke: {count}    Izrađeno: {generated}",
+        "section_trade": "Trošak po strukama (jedan stupac po varijanti)",
+        "h_trade": "Struka",
+        "h_classification": "Klasifikacija",
+        "h_base_qty": "Osnovna količina",
+        "h_base_unit": "Osnovna jedinica",
+        "total": "UKUPNO",
+        "no_trade_rows": "Ni u jednoj varijanti još nema procijenjenih stavki.",
+        "unclassified": "Nerazvrstano",
+        "reason.lowestCostPerM2": "Najniži trošak po m2 među procijenjenim varijantama.",
+        "reason.lowestTotal": "Najniži ukupni iznos među procijenjenim varijantama.",
+        "reason.onlyOption": "Jedina procijenjena varijanta u skupu.",
+        "reason.none": "Nijednu varijantu nije bilo moguće procijeniti, pa još nema preporuke.",
+        "fairness.singleOption": "U skupu je samo jedna varijanta, nema s čime usporediti.",
+        "fairness.noBaseline": "Nije odabrana osnovna varijanta, pa odstupanja nisu prikazana.",
+        "fairness.unpricedOptions": "Neprocijenjenih varijanti: {count}; računaju se kao nula.",
+        "fairness.mixedCurrencyOption": "Varijanti koje u vlastitom troškovniku miješaju valute: {count}; svaki je iznos prije zbrajanja preračunat u valutu usporedbe, nikad miješan.",
+        "fairness.comparisonCurrencyUnavailable": "Traženu valutu usporedbe {requested} nije bilo moguće primijeniti; iznosi su prikazani u {used}.",
+        "fairness.missingGfa": "Barem jedna procijenjena varijanta nema bruto površinu, pa njezin trošak po m2 nije smislen.",
+        "fairness.mixedGfa": "Varijante koriste različite bruto površine, pa trošak po m2 čitajte oprezno.",
+        "fairness.validationPending": "Nijedna varijanta još nije validirana.",
+        "fairness.partialProgramme": "Raspored je povezan u {answered} od {total} varijanti, pa stupac trajanja ne rangira cijeli skup.",
+        "fairness.partialCarbon": "Popis ugljika povezan je u {answered} od {total} varijanti, pa stupac ugljika ne rangira cijeli skup."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Upozorenja",
+          "error": "Zahtijeva pozornost",
+          "pending": "Na čekanju"
+        },
+        "severity": {
+          "error": "Pogreška",
+          "warning": "Upozorenje",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Struka",
+          "none": "Nerazvrstano"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Dostava {number}",
+        "heading": "NASLOVNICA DOSTAVE",
+        "number": "Broj",
+        "subject": "Predmet",
+        "reason": "Razlog",
+        "sent_at": "Poslano",
+        "status": "Status",
+        "notes": "Napomene",
+        "items": "Stavke",
+        "recipients": "Primatelji",
+        "no_items": "Nema stavki.",
+        "no_recipients": "Nema primatelja.",
+        "col_kind": "Vrsta",
+        "col_name": "Naziv",
+        "col_version": "Verzija",
+        "col_email": "E-pošta",
+        "col_role": "Uloga",
+        "generated_by": "Izrađeno u OpenConstructionERP - Dostave datoteka."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Izrađeno {timestamp}",
+        "no_data": "(nema podataka)",
+        "no_rows": "(nema redaka)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Gumb u nastavku otvara troškovnik. Jedinične cijene unesite online, nacrt možete spremiti u bilo kojem trenutku, a ponudu predajte prije isteka roka. Korisnički račun nije potreban.",
       "link_personal": "Ova je poveznica osobna za vašu tvrtku. Molimo vas da je ne prosljeđujete.",
       "cta": "Otvori troškovnik i unesi cijene",
-      "no_link": "Molimo pregledajte podatke o paketu i dostavite svoju ponudu prije gore navedenog roka."
+      "no_link": "Molimo pregledajte podatke o paketu i dostavite svoju ponudu prije gore navedenog roka.",
+      "reminder": "Podsjetnik: rok za dostavu ponuda približava se, a vašu ponudu još nismo zaprimili."
     },
     "notification_email": {
       "greeting": "Poštovani, {name},",
@@ -2566,6 +2832,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "API ključ za AI nije valjan ili je istekao. Otvorite Postavke > AI i ažurirajte ključ.",
       "model_outdated": "Naziv AI modela je zastario ili nije dostupan. Otvorite Postavke > AI i unesite važeći naziv modela za svog pružatelja.",
       "not_configured": "AI nije konfiguriran. Postavite AI pružatelja u Postavkama."
     }
@@ -2907,6 +3174,7 @@
       "row": {
         "envelope": "Proračunski okvir",
         "demand": "Potreba",
+        "restricted_demand": "od toga u projektima koje ne možete otvoriti",
         "gap": "Manjak"
       }
     }
@@ -2941,5 +3209,71 @@
     "unassigned": "Problem '{title}' je otvoren i nije nikome dodijeljen",
     "stale": "Problem '{title}' prijavljen je {raised}; trenutačna revizija je {current}",
     "urgent_no_due": "Hitan problem '{title}' nema rok"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Ovaj potencijalni klijent već je pretvoren.",
+    "portal_document_no_access": "Nemate pristup ovom dokumentu.",
+    "portal_document_file_missing": "Ova datoteka više ne postoji.",
+    "portal_document_file_gone": "Ova datoteka više nije pohranjena na poslužitelju.",
+    "crm_stage_not_found": "Faza prodajnog lijevka nije pronađena",
+    "crm_deal_created_closed": "Posao se stvara kao otvoren. Zatvorite ga opcijom Dobiveno ili Izgubljeno.",
+    "crm_closing_stage": "Otvoreni posao ne može biti u fazi dobiveno ili izgubljeno. Koristite Dobiveno ili Izgubljeno.",
+    "portal_user_suspended": "Ovaj korisnik portala je suspendiran. Najprije ga ponovno aktivirajte.",
+    "portal_document_not_found": "Dokument nije pronađen",
+    "portal_handover_item_not_found": "Stavka primopredaje nije pronađena",
+    "po_number_locked": "Narudžba {number} je u stanju {status}; njezin se broj može mijenjati samo dok je nacrt.",
+    "po_number_taken": "Broj narudžbe '{number}' već postoji u ovom projektu.",
+    "po_invoice_already_created": "Račun {number} već je izrađen iz narudžbenice {po_number}. Otvorite ga u Financijama umjesto ponovne izrade.",
+    "position_not_found": "Stavka nije pronađena",
+    "trade_template_unknown": "Nepoznat predložak za struku",
+    "layout_not_found": "Raspored nije pronađen",
+    "document_kind_unknown": "Nepoznata vrsta dokumenta",
+    "chat_session_not_found": "Sesija razgovora nije pronađena",
+    "chat_message_not_found": "Poruka razgovora nije pronađena",
+    "award_package_no_boq": "Paket nema povezan troškovnik u koji bi se cijene mogle upisati",
+    "award_package_status": "Paket u statusu {status} ne može se dodijeliti",
+    "award_bid_status": "Ponuda u statusu {status} ne može se dodijeliti",
+    "upload_lost": "Prijenos je izgubljen. Pošaljite datoteku ponovno.",
+    "rfi_answer_via_respond": "Za odgovor na upit (RFI) upotrijebite radnju Odgovori.",
+    "rfi_close_needs_response": "Upit (RFI) nije moguće zatvoriti bez službenog odgovora.",
+    "rfi_close_bad_status": "Upit (RFI) sa statusom '{status}' nije moguće zatvoriti.",
+    "ncr_close_via_action": "Izvješće o nesukladnosti (NCR) zatvorite radnjom Zatvori, a ne izmjenom statusa.",
+    "submittal_submit_via_action": "Dostavu pošaljite radnjom Pošalji, a ne izmjenom statusa.",
+    "diary_already_exists": "Dnevnik projekta {project_id} za {diary_date} već postoji.",
+    "punch_reopen_reason_required": "Navedite zašto se ova stavka ponovno otvara.",
+    "bid_status_fixed_after_award": "Ovaj paket natječaja ima status {status}, pa se status pobjedničke ponude više ne može mijenjati.",
+    "bid_has_no_price": "Ova ponuda ne sadrži cijenu i ne može se dodijeliti.",
+    "change_order_link_other_project": "Povezana narudžbenica ili RFI pripada drugom projektu.",
+    "locale_unsupported": "Jezik '{locale_code}' nije dostupan. Odaberite jedan od jezika ponuđenih u Postavkama.",
+    "timezone_unknown": "Vremenska zona '{zone}' nije poznata. Upotrijebite IANA naziv kao što je Europe/Berlin.",
+    "duplicate_record": "Ovaj zapis već postoji. Promijenite vrijednost koja mora biti jedinstvena ili uredite postojeći zapis.",
+    "validation_rules_not_loaded": "Pravila provjere '{rule_set}' nisu učitana u ovoj instalaciji.",
+    "propdev_payment_on_cancelled_schedule": "Plan plaćanja je otkazan pa se za njegove rate ne može evidentirati uplata.",
+    "timesheet_changed_concurrently": "Ovu evidenciju radnog vremena upravo je promijenio netko drugi. Ponovno je učitajte da biste vidjeli trenutačni status.",
+    "document_revision_archived": "Ovaj je dokument arhiviran. Arhiviranim dokumentima ne može se dodati nova revizija.",
+    "attachment_too_large": "Privitak je prevelik (najviše {max_mb} MB).",
+    "transmittal_item_outside_project": "Stavka popratnice upućuje na dokument ili reviziju koji nisu u ovom projektu.",
+    "permit_window_ended": "Radno razdoblje ove dozvole je isteklo. Izdajte novu dozvolu za radove.",
+    "permit_self_approval": "Dozvolu ne može odobriti osoba koja ju je zatražila.",
+    "permit_jsa_other_project": "Povezana analiza sigurnosti rada pripada drugom projektu.",
+    "gaeb_file_type_unsupported": "Nepodržana vrsta datoteke. Učitajte GAEB XML datoteku (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Učitana datoteka je prazna.",
+    "ai_agents_project_halted": "Svi su agenti zaustavljeni na ovom projektu. Nijedno pokretanje ne može započeti.",
+    "ai_agents_run_already_applied": "Ovi su prijedlozi već primijenjeni na ovaj troškovnik. Ponovna primjena udvostručila bi svaku stavku.",
+    "photo_too_large": "Fotografija je prevelika (najviše {max_mb} MB). Smanjite sliku ili je prenesite u nižoj rezoluciji.",
+    "user_not_found": "Korisnik nije pronađen",
+    "form_template_archived": "Arhivirani predložak nije moguće ispuniti.",
+    "calibration_tenant_write_required": "Promjena kalibracije na razini cijele organizacije zahtijeva qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Šifra specifikacije '{code}' već postoji",
+      "procured_no_delete": "Naručena specifikacija ne može se izbrisati",
+      "positions_not_in_project": "Neke stavke nisu u ovom projektu",
+      "already_candidate": "Ovaj artikl je već kandidat",
+      "reject_approved_candidate": "Odobrite drugog kandidata prije odbijanja ovoga",
+      "attachment_not_of_item": "Privitak ne pripada ovom artiklu",
+      "procure_needs_approval": "Samo odobrena specifikacija može se označiti kao naručena"
+    }
   }
 }

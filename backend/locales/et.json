@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Tabelil {table} on päiserida.",
   "document_tables.rules.header_fail": "Tabelil {table} pole päiserida; selle veerud on nummerdatud.",
   "costs.catalog_name_unavailable": "Seda nime ei saa uue kataloogi jaoks kasutada. Valige teine nimi.",
+  "costs.region_outside_catalog": "Kataloogi kirje piirkond peab olema kataloogi enda piirkond.",
+  "takeoff.proposal_not_accepted": "Aktsepteerige see pakutud mõõtmine enne selle eelarvesse lisamist.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Avatud lähtekoodiga ehituskulude kalkulatsioon"
@@ -187,7 +189,25 @@
         "empty": "Kaks eelarvet on identsed.",
         "total": "Kokku"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Pakkumise tasemed: kulude jaotus tasemeti",
+      "title_positions": "Pakkumise tasemed positsioonide kaupa",
+      "tier_low": "Madal tase",
+      "tier_mid": "Keskmine tase",
+      "tier_high": "Kõrge tase",
+      "cat_material_main": "Põhimaterjalid",
+      "cat_material_auxiliary": "Abimaterjalid",
+      "cat_labour": "Tööjõud",
+      "cat_equipment": "Seadmed",
+      "cat_subcontract": "Alltöövõtt",
+      "cat_site_costs": "Ehitusplatsi kulud",
+      "cat_markups": "Juurdehindlused ja maksud",
+      "cat_other": "Muu ja jaotamata",
+      "col_category": "Kulukategooria",
+      "empty": "Neis hinnangutes pole hinnastatud positsioone."
+    },
+    "markup_negative_percentage": "Negatiivne protsent on lubatud ainult pakkumuse korrigeerimise real (pakkumus alla hinnakirja)."
   },
   "costs": {
     "title": "Kuluandmebaas",
@@ -408,7 +428,11 @@
     "committed": "Kohustatud",
     "actual": "Tegelik",
     "forecast": "Prognoos",
-    "variance": "Hälve"
+    "variance": "Hälve",
+    "errors": {
+      "payment_settles_nothing": "See makse ei tasuks midagi: arvel pole midagi tasumata või on summa ja kinnipeetav osa mõlemad nullid.",
+      "claim_not_found": "Vahearvet ei leitud"
+    }
   },
   "procurement": {
     "title": "Hanked",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Alltöövõtja",
       "type_kickoff": "Alustamine",
       "type_closeout": "Üleandmine",
-      "type_commercial": "Kommertsalane"
+      "type_commercial": "Kommertsalane",
+      "meeting_status": "Olek:",
+      "col_name": "Nimi",
+      "col_company": "Ettevõte",
+      "attendee_present": "Kohal",
+      "attendee_absent": "Puudub",
+      "attendee_excused": "Vabandatud",
+      "meeting_status_draft": "Mustand",
+      "meeting_status_scheduled": "Planeeritud",
+      "meeting_status_in_progress": "Käimas",
+      "meeting_status_completed": "Lõpetatud",
+      "meeting_status_cancelled": "Tühistatud"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Märkused",
         "sig_issued": "Väljastaja",
         "sig_received": "Vastuvõtja",
-        "register_filename": "saatelehtede-register"
+        "register_filename": "saatelehtede-register",
+        "item_document": "Dokument",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Loa nr",
         "offer_subtotal": "Vahesumma {name}",
         "offer_net_total": "Neto kokku",
+        "offer_rounding": "Ümardamine",
         "offer_tax_on": "{label} {rate}% summalt {base}",
+        "offer_inclusions": "Hinda kuulub",
         "offer_exclusions": "Välistused",
         "offer_assumptions": "Eeldused",
         "offer_preliminaries": "Ettevalmistustööd",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Allkirjastamisel",
         "offer_completion": "Valmimisel",
         "offer_days_after": "{days} päeva pärast: {event}",
+        "offer_on_acceptance": "Tööde vastuvõtmisel",
+        "offer_days_after_acceptance": "{days} päeva pärast tööde vastuvõtmist",
+        "offer_on_activity": "Pärast seotud tegevust",
+        "offer_days_after_activity": "{days} päeva pärast seotud tegevust",
         "ai_generated": "AI genereeritud",
         "drawing": "Joonis",
         "cost_estimate": "MAKSUMUSE HINDAMINE",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} sisaldub hindades",
         "client": "Klient",
         "client_address": "Kliendi aadress",
+        "client_tax_id": "Kliendi maksukood",
         "project_number": "Projekti number",
         "payment_terms": "Maksetingimused"
       }
@@ -1512,7 +1556,10 @@
         "footer": "See PDF sisaldab manustatud EN 16931 e-arvet (Factur-X / ZUGFeRD). Kehtiv dokument on manustatud XML.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ",",
-        "group_separator": " "
+        "group_separator": " ",
+        "doc_title_credit_note": "KREEDITARVE",
+        "vat_group": "Käibemaks {category} {rate}% summalt {basis}",
+        "vat_exemption": "Käibemaksust vabastamise alus: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Puudub"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Maksetaotlus ja maksetõend",
+        "doc_title": "Maksetaotlus (ridade järjekord G702/G703)",
+        "notice": "Nummerdatud ridade järjekorras G702/G703. See ei ole avaldatud AIA vorm.",
+        "contractor_statement": "Töövõtja kinnitab, et see taotlus näitab tehtud töid ja ladustatud materjale ülaltoodud perioodi lõpus lepingu hindades, et alltöövõtjad ja tarnijad on saanud oma osa varasematest maksetest, ning taotleb rea 8 tasumist.",
+        "certifier_statement": "Kinnitaja on võrrelnud taotlust ehitusplatsi edenemise ja esitatud dokumentidega ning soovitab tasuda kinnitatud summa. Allkiri ei muuda lepingust tulenevaid õigusi ega kohustusi.",
+        "signature": "Allkiri",
+        "name_and_title": "Nimi ja ametinimetus",
+        "date": "Kuupäev",
+        "notary_state": "Osariik / maakond",
+        "notary_sworn": "Vannutatud minu ees",
+        "notary_public": "Notar",
+        "notary_commission": "Volitus lõpeb",
+        "change_previous": "Heaks kiidetud varasematel perioodidel",
+        "change_this_period": "Heaks kiidetud sellel perioodil",
+        "change_later": "Heaks kiidetud pärast perioodi lõppu",
+        "change_undated": "Heakskiitmise kuupäev puudub",
+        "project": "Projekt",
+        "project_address": "Projekti aadress",
+        "owner": "Tellija",
+        "contractor": "Töövõtja",
+        "architect": "Arhitekt / insener",
+        "contract": "Leping",
+        "application_no": "Taotluse nr",
+        "application_date": "Taotluse kuupäev",
+        "period_from": "Periood alates",
+        "period_to": "Periood kuni",
+        "contract_date": "Lepingu kuupäev",
+        "currency": "Valuuta",
+        "line_1": "1. Algne lepingusumma",
+        "line_2": "2. Muudatustellimuste netomuutus",
+        "line_3": "3. Lepingusumma seisuga (1 + 2)",
+        "line_4": "4. Kokku tehtud ja ladustatud seisuga",
+        "line_5": "5. Kinnipeetav summa",
+        "line_5a": "a. tehtud töödelt",
+        "line_5b": "b. ladustatud materjalilt",
+        "line_6": "6. Kokku teenitud miinus kinnipeetav (4 - 5)",
+        "line_7": "7. Millest varasemad maksetõendid",
+        "line_8": "8. Praegu makstav summa",
+        "line_9": "9. Lõpetamata jääk koos kinnipeetavaga",
+        "change_orders": "Muudatustellimused",
+        "additions": "Lisandused",
+        "deductions": "Mahaarvamised",
+        "totals": "Kokku",
+        "net_change_line2": "Netomuutus (rida 2)",
+        "net_change": "Netomuutus",
+        "schedule_note": "Tööde loetelu summa on {total}, mis erineb real 3 olevast summast {difference} võrra.",
+        "certification": "Kinnitus",
+        "notary": "Notar",
+        "certified_by": "Kinnitas",
+        "certified_on": "Kinnitatud",
+        "architect_certified": "Arhitekti kinnitus",
+        "owner_certified": "Tellija kinnitus",
+        "amount_certified": "Kinnitatud summa",
+        "continuation_sheet": "Jätkuleht",
+        "col_item": "Nr",
+        "col_description": "Töö kirjeldus",
+        "col_scheduled": "Planeeritud väärtus",
+        "col_previous": "Varasemast",
+        "col_this_period": "See periood",
+        "col_stored": "Ladustatud",
+        "col_total_completed": "Kokku tehtud",
+        "col_balance": "Lõpetamata jääk",
+        "col_retainage": "Kinnipeetav",
+        "col_retainage_work": "I, tehtud töödelt",
+        "col_retainage_stored": "I, ladustatud materjalilt",
+        "grand_total": "Üldsumma",
+        "schedule_less_line3": "Tööde loetelu miinus rida 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Üleandmispakett",
+        "default_title": "Digitaalne üleandmine ja üleandmispakett",
+        "default_project": "Projekt",
+        "project_type": "Projekti tüüp",
+        "built": "Koostatud",
+        "banner_ready": "VALMIS - {pct}% valmis - kõik nõutud punktid on kontrollitud",
+        "banner_open": "{pct}% valmis - nõutud punkte lahtised: {missing}",
+        "required_items": "Nõutud punktid",
+        "delivered": "Üle antud",
+        "checklist": "Kontrollnimekiri",
+        "col_item": "Punkt",
+        "col_status": "Olek",
+        "col_evidence": "Tõend",
+        "col_verified": "Kontrollitud",
+        "outstanding": "Lahtised nõutud punktid",
+        "name_punch": "Puuduste kõrvaldamine",
+        "title_punch": "Puuduste kõrvaldamise tõend",
+        "name_inspection": "Lõppkontrolli tunnistused",
+        "title_inspection": "Lõppkontrolli tunnistused",
+        "name_commissioning": "Kasutuselevõtu tunnistused",
+        "title_commissioning": "Katsetuste ja kasutuselevõtu tunnistused"
+      },
+      "labels": {
+        "status": {
+          "empty": "Tühi",
+          "bound": "Seotud",
+          "verified": "Kontrollitud"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Variantide hindamine",
+        "sheet_trade": "Erialade kaupa",
+        "title_appraisal": "Projektivariantide hindamine - {name}",
+        "file_prefix": "Projektivariantide hindamine",
+        "file_fallback": "hindamine",
+        "meta_matrix": "Võrdlusvaluuta: {ccy}    Alus: {baseline}    Variante: {count}    Koostatud: {generated}",
+        "section_options": "Variandid",
+        "h_no": "Nr",
+        "h_option": "Variant",
+        "h_direct": "Otsekulud",
+        "h_markups": "Juurdehindlused",
+        "h_total": "Kogusumma",
+        "h_delta": "Kõrvalekalle alusest",
+        "h_delta_pct": "Kõrvalekalle %",
+        "h_cost_m2": "Maksumus m2 kohta",
+        "h_gfa": "Brutopind (m2)",
+        "h_duration": "Kestus (päevi)",
+        "h_finish": "Lõpp",
+        "h_delta_days": "Kõrvalekalle päevades alusest",
+        "h_carbon": "Siseneetud süsinik A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Süsinik m2 kohta (kgCO2e/m2)",
+        "h_elements": "Elemendid",
+        "h_positions": "Positsioonid",
+        "h_validation": "Valideerimine",
+        "h_note": "Märkus",
+        "role_baseline": "Alus",
+        "role_recommended": "Soovitatud",
+        "role_linked": "Seotud eelarve",
+        "no_options": "Selles komplektis pole veel variante.",
+        "section_recommendation": "Soovitus",
+        "recommended_option": "Soovitatud variant",
+        "none": "Puudub",
+        "confidence": "Kindlus (0-1)",
+        "basis": "Põhjendus",
+        "fairness_heading": "Võrreldavuse kontroll: {status}",
+        "h_severity": "Tõsidus",
+        "h_check": "Kontroll",
+        "fairness_ok": "OK",
+        "fairness_none": "Võrreldavuse kohta ei esitatud etteheiteid.",
+        "title_trade": "Maksumus erialade kaupa - {name}",
+        "meta_trade": "Võrdlusvaluuta: {ccy}    Erialad: {count}    Koostatud: {generated}",
+        "section_trade": "Maksumus erialade kaupa (üks veerg variandi kohta)",
+        "h_trade": "Eriala",
+        "h_classification": "Klassifikatsioon",
+        "h_base_qty": "Alguskogus",
+        "h_base_unit": "Algühik",
+        "total": "KOKKU",
+        "no_trade_rows": "Üheski variandis pole veel hinnastatud positsioone.",
+        "unclassified": "Klassifitseerimata",
+        "reason.lowestCostPerM2": "Madalaim maksumus m2 kohta hinnastatud variantide seas.",
+        "reason.lowestTotal": "Madalaim kogusumma hinnastatud variantide seas.",
+        "reason.onlyOption": "Komplekti ainus hinnastatud variant.",
+        "reason.none": "Ühtegi varianti ei õnnestunud hinnastada, seega pole veel soovitust.",
+        "fairness.singleOption": "Komplektis on ainult üks variant, seega pole millegagi võrrelda.",
+        "fairness.noBaseline": "Alusvarianti pole valitud, seetõttu kõrvalekaldeid ei näidata.",
+        "fairness.unpricedOptions": "Hinnastamata variante: {count}; need loetakse nulliks.",
+        "fairness.mixedCurrencyOption": "Variante, mis segavad oma eelarves valuutasid: {count}; iga summa teisendati enne liitmist võrdlusvaluutasse, mitte kunagi segatud.",
+        "fairness.comparisonCurrencyUnavailable": "Soovitud võrdlusvaluutat {requested} ei saanud rakendada; summad on näidatud valuutas {used}.",
+        "fairness.missingGfa": "Vähemalt ühel hinnastatud variandil puudub brutopind, seega selle maksumus m2 kohta pole tähenduslik.",
+        "fairness.mixedGfa": "Variandid kasutavad erinevat brutopinda, seega lugege maksumust m2 kohta ettevaatlikult.",
+        "fairness.validationPending": "Ühtegi varianti pole veel valideeritud.",
+        "fairness.partialProgramme": "{total} variandist {answered} on seotud ajakavaga, seega kestuse veerg ei järjesta kogu komplekti.",
+        "fairness.partialCarbon": "{total} variandist {answered} on seotud süsinikuinventuuriga, seega süsiniku veerg ei järjesta kogu komplekti."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Hoiatused",
+          "error": "Vajab tähelepanu",
+          "pending": "Ootel"
+        },
+        "severity": {
+          "error": "Viga",
+          "warning": "Hoiatus",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Eriala",
+          "none": "Klassifitseerimata"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Saatmine {number}",
+        "heading": "SAATMISE KAASKIRI",
+        "number": "Number",
+        "subject": "Teema",
+        "reason": "Põhjus",
+        "sent_at": "Saadetud",
+        "status": "Olek",
+        "notes": "Märkmed",
+        "items": "Punktid",
+        "recipients": "Saajad",
+        "no_items": "Punkte pole.",
+        "no_recipients": "Saajaid pole.",
+        "col_kind": "Liik",
+        "col_name": "Nimi",
+        "col_version": "Versioon",
+        "col_email": "E-post",
+        "col_role": "Roll",
+        "generated_by": "Koostatud OpenConstructionERP-s - Failide saatmised."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Koostatud {timestamp}",
+        "no_data": "(andmeid pole)",
+        "no_rows": "(ridu pole)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Allolev nupp avab mahtude loendi. Sisestage ühikuhinnad veebis, salvestage vajaduse korral mustand ja esitage pakkumine enne tähtaega. Kontot pole vaja.",
       "link_personal": "See link on mõeldud ainult teie ettevõttele. Palun ärge edastage seda.",
       "cta": "Ava mahtude loend ja sisesta hinnad",
-      "no_link": "Palun tutvuge paketi andmetega ja esitage oma pakkumine enne ülaltoodud tähtaega."
+      "no_link": "Palun tutvuge paketi andmetega ja esitage oma pakkumine enne ülaltoodud tähtaega.",
+      "reminder": "Meeldetuletus: pakkumiste esitamise tähtaeg läheneb ning me ei ole teie pakkumist veel saanud."
     },
     "notification_email": {
       "greeting": "Tere, {name}!",
@@ -2567,6 +2833,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "AI API võti on kehtetu või aegunud. Avage Seaded > AI ja värskendage võtit.",
       "model_outdated": "AI mudeli nimi on aegunud või pole saadaval. Avage Seaded > AI ja määrake oma teenusepakkuja jaoks kehtiv mudeli nimi.",
       "not_configured": "AI pole seadistatud. Seadistage seadetes AI teenusepakkuja."
     }
@@ -2908,6 +3175,7 @@
       "row": {
         "envelope": "Eelarve",
         "demand": "Vajadus",
+        "restricted_demand": "sellest projektides, mida te ei saa avada",
         "gap": "Puudujääk"
       }
     }
@@ -2942,5 +3210,71 @@
     "unassigned": "Probleem '{title}' on avatud ja vastutajat pole määratud",
     "stale": "Probleem '{title}' tõstatati {raised}; praegune redaktsioon on {current}",
     "urgent_no_due": "Kiireloomulisel probleemil '{title}' puudub tähtaeg"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "See müügivihje on juba teisendatud.",
+    "portal_document_no_access": "Teil puudub juurdepääs sellele dokumendile.",
+    "portal_document_file_missing": "Seda faili enam ei ole.",
+    "portal_document_file_gone": "Seda faili ei hoita enam serveris.",
+    "crm_stage_not_found": "Müügitoru etappi ei leitud",
+    "crm_deal_created_closed": "Tehing luuakse avatuna. Sulgege see valikuga Võidetud või Kaotatud.",
+    "crm_closing_stage": "Avatud tehing ei saa olla võidetud ega kaotatud etapis. Kasutage valikut Võidetud või Kaotatud.",
+    "portal_user_suspended": "See portaali kasutaja on peatatud. Aktiveerige ta esmalt uuesti.",
+    "portal_document_not_found": "Dokumenti ei leitud",
+    "portal_handover_item_not_found": "Üleandmise üksust ei leitud",
+    "po_number_locked": "Tellimus {number} on olekus {status}; selle numbrit saab muuta ainult mustandina.",
+    "po_number_taken": "Tellimuse number '{number}' on selles projektis juba olemas.",
+    "po_invoice_already_created": "Arve {number} on ostutellimusest {po_number} juba loodud. Avage see jaotises Rahandus, selle asemel et seda uuesti luua.",
+    "position_not_found": "Positsiooni ei leitud",
+    "trade_template_unknown": "Tundmatu töövaldkonna mall",
+    "layout_not_found": "Paigutust ei leitud",
+    "document_kind_unknown": "Tundmatu dokumendi liik",
+    "chat_session_not_found": "Vestlusseanssi ei leitud",
+    "chat_message_not_found": "Vestlussõnumit ei leitud",
+    "award_package_no_boq": "Paketil puudub seotud koguste nimekiri, kuhu hinnad tagasi kirjutada",
+    "award_package_status": "Staatuses {status} paketti ei saa välja anda",
+    "award_bid_status": "Staatuses {status} pakkumust ei saa välja anda",
+    "upload_lost": "Üleslaadimine kadus. Palun saatke fail uuesti.",
+    "rfi_answer_via_respond": "Päringule (RFI) vastamiseks kasutage toimingut Vasta.",
+    "rfi_close_needs_response": "Päringut (RFI) ei saa sulgeda ilma ametliku vastuseta.",
+    "rfi_close_bad_status": "Päringut (RFI) olekuga '{status}' ei saa sulgeda.",
+    "ncr_close_via_action": "Sulgege mittevastavusaruanne (NCR) toiminguga Sulge, mitte olekut muutes.",
+    "submittal_submit_via_action": "Esitage dokument toiminguga Esita, mitte olekut muutes.",
+    "diary_already_exists": "Projekti {project_id} päevik kuupäevaks {diary_date} on juba olemas.",
+    "punch_reopen_reason_required": "Märkige, miks see kirje uuesti avatakse.",
+    "bid_status_fixed_after_award": "Selle hankepaketi olek on {status}, seega võidupakkumise olekut ei saa enam muuta.",
+    "bid_has_no_price": "Selles pakkumises ei ole hinda ja seda ei saa välja valida.",
+    "change_order_link_other_project": "Seotud ostutellimus või RFI kuulub teise projekti.",
+    "locale_unsupported": "Keel '{locale_code}' pole saadaval. Valige üks seadetes pakutud keeltest.",
+    "timezone_unknown": "Ajavöönd '{zone}' on tundmatu. Kasutage IANA nime, näiteks Europe/Berlin.",
+    "duplicate_record": "See kirje on juba olemas. Muutke väärtust, mis peab olema kordumatu, või muutke olemasolevat kirjet.",
+    "validation_rules_not_loaded": "Valideerimisreegleid '{rule_set}' pole selles paigalduses laaditud.",
+    "propdev_payment_on_cancelled_schedule": "Maksegraafik on tühistatud, seega selle osamaksetele ei saa makset registreerida.",
+    "timesheet_changed_concurrently": "Keegi teine muutis just seda tööajatabelit. Laadige see uuesti, et näha selle praegust olekut.",
+    "document_revision_archived": "See dokument on arhiveeritud. Arhiveeritud dokumentidele ei saa lisada uut revisjoni.",
+    "attachment_too_large": "Manus on liiga suur (kuni {max_mb} MB).",
+    "transmittal_item_outside_project": "Saatekirja rida viitab dokumendile või revisjonile, mis ei kuulu sellesse projekti.",
+    "permit_window_ended": "Selle loa tööaeg on lõppenud. Koostage tööde jaoks uus luba.",
+    "permit_self_approval": "Luba ei saa kinnitada isik, kes seda taotles.",
+    "permit_jsa_other_project": "Seotud tööohutuse analüüs kuulub teise projekti.",
+    "gaeb_file_type_unsupported": "Failitüüpi ei toetata. Laadige üles GAEB XML-fail (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Üles laaditud fail on tühi.",
+    "ai_agents_project_halted": "Kõik agendid on selles projektis peatatud. Ühtegi käivitust ei saa alustada.",
+    "ai_agents_run_already_applied": "Need ettepanekud on sellele mahuloendile juba rakendatud. Uuesti rakendamine dubleeriks iga rea.",
+    "photo_too_large": "Foto on liiga suur (max {max_mb} MB). Vähendage pilti või laadige see üles väiksema eraldusvõimega.",
+    "user_not_found": "Kasutajat ei leitud",
+    "form_template_archived": "Arhiveeritud malli ei saa täita.",
+    "calibration_tenant_write_required": "Kogu organisatsiooni kalibreerimise muutmiseks on vaja õigust qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Spetsifikatsiooni kood '{code}' on juba olemas",
+      "procured_no_delete": "Tellitud spetsifikatsiooni ei saa kustutada",
+      "positions_not_in_project": "Mõned positsioonid ei kuulu sellesse projekti",
+      "already_candidate": "See toode on juba kandidaat",
+      "reject_approved_candidate": "Kinnitage enne selle tagasilükkamist mõni teine kandidaat",
+      "attachment_not_of_item": "Manus ei kuulu selle toote juurde",
+      "procure_needs_approval": "Tellituks saab märkida ainult kinnitatud spetsifikatsiooni"
+    }
   }
 }

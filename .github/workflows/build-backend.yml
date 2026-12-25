@@ -12,6 +12,7 @@ on:
       - "deploy/docker/Dockerfile.unified"
       - ".github/workflows/build-backend.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -34,11 +35,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Prepare fork Dockerfile (CPU torch for semantic extras)
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+
+          src = Path("deploy/docker/Dockerfile.unified").read_text(encoding="utf-8")
+          target = 'RUN pip install --no-cache-dir "./backend[${OE_EXTRAS}]"'
+          count = src.count(target)
+          assert count == 2, f"Expected 2 occurrences of {target!r}, found {count}"
+          replacement = (
+              "# Fork: install CPU-only torch before [semantic] so pip does not pull multi-GB CUDA wheels.\n"
+              'RUN case ",${OE_EXTRAS}," in \\\n'
+              "      *,semantic,*|*,semantic-encoder,*) \\\n"
+              "        pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu ;; \\\n"
+              "    esac \\\n"
+              '    && pip install --no-cache-dir "./backend[${OE_EXTRAS}]"'
+          )
+          Path("/tmp/Dockerfile.unified.fork").write_text(
+              src.replace(target, replacement), encoding="utf-8"
+          )
+          EOF
+
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/docker/Dockerfile.unified
+          file: /tmp/Dockerfile.unified.fork
           target: api
           # Fork: ship the local BGE-M3 stack (FlagEmbedding + CPU torch) so the
           # CWICR ranker runs on this host.

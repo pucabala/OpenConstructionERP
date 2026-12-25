@@ -8,6 +8,7 @@
  * made) and reopenable from the panel at any time.
  */
 
+import { WizardMaturityBadge } from '@/features/modules/wizardMaturity';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -94,7 +95,23 @@ export function ProcessesWizard() {
   const ref = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  useFocusTrap(ref, wizardOpen);
+  const isTopmost = useFocusTrap(ref, wizardOpen);
+
+  // Escape closes the wizard alone. Captured and stopped here, or a page-level
+  // Escape handler underneath (viewers, "back" shortcuts) fires too and the
+  // user is taken off the page they were on.
+  const dismissed = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!wizardOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !isTopmost()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      dismissed.current();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [wizardOpen, isTopmost]);
 
   const processes = data?.processes ?? [];
   const modules = useMemo(() => {
@@ -146,6 +163,8 @@ export function ProcessesWizard() {
     void sendFirstRun(qc, { module_ids: startNow ? [...picked] : [], start_now: startNow });
   };
 
+  dismissed.current = () => finish(false);
+
   const toggle = (id: string) =>
     setPicked((s) => {
       const n = new Set(s);
@@ -155,7 +174,12 @@ export function ProcessesWizard() {
     });
 
   return createPortal(
-    <div className="fixed inset-0 z-modal flex items-center justify-center p-0 sm:p-4" data-testid="processes-wizard">
+    // React events bubble through the portal to the header; keep clicks here.
+    <div
+      className="fixed inset-0 z-modal flex items-center justify-center p-0 sm:p-4"
+      data-testid="processes-wizard"
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" aria-hidden />
       <div
         ref={ref}
@@ -169,6 +193,7 @@ export function ProcessesWizard() {
             <h2 id="processes-wizard-title" className="oe-section-title">
               {t('processes.wizard.title', { defaultValue: 'What will you use?' })}
             </h2>
+            <WizardMaturityBadge id="processes" />
             <p className="mt-1 text-sm text-content-secondary">
               {t('processes.wizard.intro', {
                 defaultValue:

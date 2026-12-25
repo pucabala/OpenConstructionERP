@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Le tableau {table} a une ligne d'en-tête.",
   "document_tables.rules.header_fail": "Le tableau {table} n'a pas de ligne d'en-tête ; ses colonnes sont numérotées.",
   "costs.catalog_name_unavailable": "Ce nom ne peut pas être utilisé pour un nouveau catalogue. Choisissez un autre nom.",
+  "costs.region_outside_catalog": "La région d'un article d'un catalogue doit être celle du catalogue lui-même.",
+  "takeoff.proposal_not_accepted": "Acceptez cette mesure suggérée avant de l'inscrire dans un métré.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Estimation des coûts de construction open-source"
@@ -187,7 +189,25 @@
         "empty": "Les deux estimatifs sont identiques.",
         "total": "Total"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Niveaux de devis : répartition des coûts par niveau",
+      "title_positions": "Niveaux de devis par poste",
+      "tier_low": "Niveau bas",
+      "tier_mid": "Niveau moyen",
+      "tier_high": "Niveau haut",
+      "cat_material_main": "Matériaux principaux",
+      "cat_material_auxiliary": "Matériaux auxiliaires",
+      "cat_labour": "Main-d'œuvre",
+      "cat_equipment": "Matériel",
+      "cat_subcontract": "Sous-traitance",
+      "cat_site_costs": "Frais de chantier",
+      "cat_markups": "Marges et taxes",
+      "cat_other": "Autres et non affectés",
+      "col_category": "Catégorie de coût",
+      "empty": "Aucun poste chiffré dans ces estimations."
+    },
+    "markup_negative_percentage": "Un pourcentage négatif n'est autorisé que sur une ligne d'ajustement d'offre (offre inférieure au bordereau de prix)."
   },
   "costs": {
     "title": "Base de prix",
@@ -408,7 +428,11 @@
     "committed": "Engagé",
     "actual": "Réel",
     "forecast": "Prévision",
-    "variance": "Écart"
+    "variance": "Écart",
+    "errors": {
+      "payment_settles_nothing": "Ce paiement ne réglerait rien : la facture n'a plus rien d'ouvert, ou le montant et la retenue sont tous deux nuls.",
+      "claim_not_found": "Situation de travaux introuvable"
+    }
   },
   "procurement": {
     "title": "Achats",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Sous-traitant",
       "type_kickoff": "Lancement",
       "type_closeout": "Réception",
-      "type_commercial": "Commercial"
+      "type_commercial": "Commercial",
+      "meeting_status": "Statut :",
+      "col_name": "Nom",
+      "col_company": "Entreprise",
+      "attendee_present": "Présent",
+      "attendee_absent": "Absent",
+      "attendee_excused": "Excusé",
+      "meeting_status_draft": "Brouillon",
+      "meeting_status_scheduled": "Planifiée",
+      "meeting_status_in_progress": "En cours",
+      "meeting_status_completed": "Terminée",
+      "meeting_status_cancelled": "Annulée"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Remarques",
         "sig_issued": "Émis par",
         "sig_received": "Reçu par",
-        "register_filename": "registre-bordereaux-envoi"
+        "register_filename": "registre-bordereaux-envoi",
+        "item_document": "Document",
+        "item_revision": "Ind."
       },
       "labels": {
         "status": {
@@ -1415,7 +1452,7 @@
         "offer_by_others": "par un tiers",
         "offer_not_included": "Non compris dans le total",
         "offer_schedule": "Échéancier de paiement",
-        "offer_instalment": "Échéance",
+        "offer_instalment": "Versement",
         "offer_amount": "HT",
         "offer_gross": "TTC",
         "offer_due": "Échéance",
@@ -1426,18 +1463,24 @@
         "offer_date": "Date",
         "offer_valid_until": "Valable jusqu'au",
         "offer_reference": "Votre référence",
-        "offer_project": "Chantier",
+        "offer_project": "Projet",
         "offer_site": "Chantier",
         "offer_contact": "Contact",
         "offer_subtotal": "Sous-total {name}",
         "offer_net_total": "Total HT",
+        "offer_rounding": "Arrondi",
         "offer_tax_on": "{label} {rate}% sur {base}",
+        "offer_inclusions": "Prestations incluses",
         "offer_exclusions": "Exclusions",
         "offer_assumptions": "Hypothèses",
         "offer_draft": "BROUILLON",
         "offer_signing": "À la signature",
         "offer_completion": "À l'achèvement",
         "offer_days_after": "{days} jours après {event}",
+        "offer_on_acceptance": "À la réception des travaux",
+        "offer_days_after_acceptance": "{days} jours après la réception des travaux",
+        "offer_on_activity": "À la fin de la tâche liée",
+        "offer_days_after_activity": "{days} jours après la fin de la tâche liée",
         "ai_generated": "Généré par IA",
         "drawing": "Plan",
         "cost_estimate": "ESTIMATION DES COÛTS",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} incluse dans les prix",
         "client": "Client",
         "client_address": "Adresse du client",
+        "client_tax_id": "Numéro fiscal du client",
         "project_number": "Numéro de projet",
         "payment_terms": "Conditions de paiement"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Ce PDF intègre une facture électronique EN 16931 (Factur-X / ZUGFeRD). Le XML intégré fait foi.",
         "date_format": "%d/%m/%Y",
         "decimal_separator": ",",
-        "group_separator": " "
+        "group_separator": " ",
+        "doc_title_credit_note": "AVOIR",
+        "vat_group": "TVA {category} {rate} % sur {basis}",
+        "vat_exemption": "Motif d'exonération de TVA : {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Aucune"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Demande et certificat de paiement",
+        "doc_title": "Demande de paiement (ordre des lignes G702/G703)",
+        "notice": "Numéroté selon l'ordre des lignes G702/G703. Ce n'est pas un formulaire AIA publié.",
+        "contractor_statement": "L'entrepreneur confirme que cette demande présente les travaux exécutés et les matériaux stockés à la fin de la période ci-dessus, aux prix du contrat, que les sous-traitants et fournisseurs ont reçu leur part des paiements précédents, et demande le paiement de la ligne 8.",
+        "certifier_statement": "Le certificateur a vérifié cette demande par rapport à l'avancement du chantier et aux pièces fournies, et recommande le paiement du montant certifié. La signature ne modifie aucun droit ni aucune obligation du contrat.",
+        "signature": "Signature",
+        "name_and_title": "Nom et fonction",
+        "date": "Date",
+        "notary_state": "État / comté",
+        "notary_sworn": "Attesté devant moi le",
+        "notary_public": "Notaire",
+        "notary_commission": "Fin de mandat",
+        "change_previous": "Approuvé lors de périodes précédentes",
+        "change_this_period": "Approuvé durant cette période",
+        "change_later": "Approuvé après la fin de la période",
+        "change_undated": "Sans date d'approbation enregistrée",
+        "project": "Projet",
+        "project_address": "Adresse du projet",
+        "owner": "Maître d'ouvrage",
+        "contractor": "Entrepreneur",
+        "architect": "Architecte / ingénieur",
+        "contract": "Contrat",
+        "application_no": "Demande n°",
+        "application_date": "Date de la demande",
+        "period_from": "Période du",
+        "period_to": "Période au",
+        "contract_date": "Date du contrat",
+        "currency": "Devise",
+        "line_1": "1. Montant initial du contrat",
+        "line_2": "2. Variation nette par avenants",
+        "line_3": "3. Montant du contrat à ce jour (1 + 2)",
+        "line_4": "4. Total exécuté et stocké à ce jour",
+        "line_5": "5. Retenue de garantie",
+        "line_5a": "a. sur les travaux exécutés",
+        "line_5b": "b. sur les matériaux stockés",
+        "line_6": "6. Total acquis moins retenue (4 - 5)",
+        "line_7": "7. Moins les certificats de paiement précédents",
+        "line_8": "8. Paiement actuellement dû",
+        "line_9": "9. Solde restant, retenue comprise",
+        "change_orders": "Avenants",
+        "additions": "Ajouts",
+        "deductions": "Déductions",
+        "totals": "Totaux",
+        "net_change_line2": "Variation nette (ligne 2)",
+        "net_change": "Variation nette",
+        "schedule_note": "Le bordereau des prix totalise {total}, soit {difference} d'écart avec la ligne 3.",
+        "certification": "Certification",
+        "notary": "Notaire",
+        "certified_by": "Certifié par",
+        "certified_on": "Certifié le",
+        "architect_certified": "Certifié par l'architecte",
+        "owner_certified": "Certifié par le maître d'ouvrage",
+        "amount_certified": "Montant certifié",
+        "continuation_sheet": "Feuille de continuation",
+        "col_item": "Poste",
+        "col_description": "Description des travaux",
+        "col_scheduled": "Valeur prévue",
+        "col_previous": "Des périodes précédentes",
+        "col_this_period": "Cette période",
+        "col_stored": "Stocké",
+        "col_total_completed": "Total exécuté",
+        "col_balance": "Solde à terminer",
+        "col_retainage": "Retenue",
+        "col_retainage_work": "I, sur travaux exécutés",
+        "col_retainage_stored": "I, sur matériaux stockés",
+        "grand_total": "Total général",
+        "schedule_less_line3": "Bordereau moins ligne 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Dossier de clôture",
+        "default_title": "Remise numérique et dossier de clôture",
+        "default_project": "Projet",
+        "project_type": "Type de projet",
+        "built": "Généré",
+        "banner_ready": "PRÊT - {pct} % complet - tous les éléments requis sont vérifiés",
+        "banner_open": "{pct} % complet - {missing} élément(s) requis en attente",
+        "required_items": "Éléments requis",
+        "delivered": "Livrés",
+        "checklist": "Liste de contrôle",
+        "col_item": "Élément",
+        "col_status": "Statut",
+        "col_evidence": "Justificatif",
+        "col_verified": "Vérifié",
+        "outstanding": "Éléments requis en attente",
+        "name_punch": "Levée des réserves",
+        "title_punch": "Justificatifs de levée des réserves",
+        "name_inspection": "Certificats d'inspection finale",
+        "title_inspection": "Certificats d'inspection finale",
+        "name_commissioning": "Certificats de mise en service",
+        "title_commissioning": "Certificats d'essais et de mise en service"
+      },
+      "labels": {
+        "status": {
+          "empty": "Vide",
+          "bound": "Lié",
+          "verified": "Vérifié"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Évaluation des variantes",
+        "sheet_trade": "Par corps d'état",
+        "title_appraisal": "Évaluation des variantes de conception - {name}",
+        "file_prefix": "Évaluation des variantes de conception",
+        "file_fallback": "evaluation",
+        "meta_matrix": "Devise de comparaison : {ccy}    Référence : {baseline}    Variantes : {count}    Généré : {generated}",
+        "section_options": "Variantes",
+        "h_no": "N°",
+        "h_option": "Variante",
+        "h_direct": "Coût direct",
+        "h_markups": "Majorations",
+        "h_total": "Total général",
+        "h_delta": "Écart par rapport à la référence",
+        "h_delta_pct": "Écart %",
+        "h_cost_m2": "Coût par m2",
+        "h_gfa": "Surface de plancher (m2)",
+        "h_duration": "Durée (jours)",
+        "h_finish": "Fin",
+        "h_delta_days": "Écart en jours par rapport à la référence",
+        "h_carbon": "Carbone intrinsèque A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Carbone par m2 (kgCO2e/m2)",
+        "h_elements": "Éléments",
+        "h_positions": "Postes",
+        "h_validation": "Validation",
+        "h_note": "Remarque",
+        "role_baseline": "Référence",
+        "role_recommended": "Recommandée",
+        "role_linked": "Estimation liée",
+        "no_options": "Aucune variante dans cet ensemble pour l'instant.",
+        "section_recommendation": "Recommandation",
+        "recommended_option": "Variante recommandée",
+        "none": "Aucune",
+        "confidence": "Confiance (0-1)",
+        "basis": "Justification",
+        "fairness_heading": "Contrôle d'équité : {status}",
+        "h_severity": "Gravité",
+        "h_check": "Contrôle",
+        "fairness_ok": "OK",
+        "fairness_none": "Aucune réserve d'équité n'a été relevée.",
+        "title_trade": "Coût par corps d'état - {name}",
+        "meta_trade": "Devise de comparaison : {ccy}    Corps d'état : {count}    Généré : {generated}",
+        "section_trade": "Coût par corps d'état (une colonne par variante)",
+        "h_trade": "Corps d'état",
+        "h_classification": "Classification",
+        "h_base_qty": "Quantité de référence",
+        "h_base_unit": "Unité de référence",
+        "total": "TOTAL",
+        "no_trade_rows": "Aucun poste chiffré dans aucune variante pour l'instant.",
+        "unclassified": "Non classé",
+        "reason.lowestCostPerM2": "Coût par m2 le plus bas parmi les variantes chiffrées.",
+        "reason.lowestTotal": "Total général le plus bas parmi les variantes chiffrées.",
+        "reason.onlyOption": "La seule variante chiffrée de l'ensemble.",
+        "reason.none": "Aucune variante n'a pu être chiffrée, donc aucune n'est recommandée pour l'instant.",
+        "fairness.singleOption": "Une seule variante dans l'ensemble, il n'y a rien à comparer.",
+        "fairness.noBaseline": "Aucune variante de référence n'a été choisie, les écarts ne sont donc pas affichés.",
+        "fairness.unpricedOptions": "{count} variante(s) ne sont pas encore chiffrées et comptent pour zéro.",
+        "fairness.mixedCurrencyOption": "{count} variante(s) mélangent des devises dans leur propre métré ; chaque total a été converti dans la devise de comparaison avant d'être additionné, jamais mélangé.",
+        "fairness.comparisonCurrencyUnavailable": "La devise de comparaison demandée {requested} n'a pas pu être appliquée ; les montants sont affichés en {used}.",
+        "fairness.missingGfa": "Au moins une variante chiffrée n'a pas de surface de plancher, son coût par m2 n'est donc pas significatif.",
+        "fairness.mixedGfa": "Les variantes utilisent des surfaces de plancher différentes, lisez donc le coût par m2 avec prudence.",
+        "fairness.validationPending": "Aucune variante n'a encore été validée.",
+        "fairness.partialProgramme": "{answered} variante(s) sur {total} sont liées à un planning, la colonne de durée ne classe donc pas tout l'ensemble.",
+        "fairness.partialCarbon": "{answered} variante(s) sur {total} sont liées à un inventaire carbone, la colonne carbone ne classe donc pas tout l'ensemble."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Avertissements",
+          "error": "Attention requise",
+          "pending": "En attente"
+        },
+        "severity": {
+          "error": "Erreur",
+          "warning": "Avertissement",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Corps d'état",
+          "none": "Non classé"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Transmission {number}",
+        "heading": "BORDEREAU DE TRANSMISSION",
+        "number": "Numéro",
+        "subject": "Objet",
+        "reason": "Motif",
+        "sent_at": "Envoyé le",
+        "status": "Statut",
+        "notes": "Remarques",
+        "items": "Éléments",
+        "recipients": "Destinataires",
+        "no_items": "Aucun élément.",
+        "no_recipients": "Aucun destinataire.",
+        "col_kind": "Type",
+        "col_name": "Nom",
+        "col_version": "Version",
+        "col_email": "E-mail",
+        "col_role": "Rôle",
+        "generated_by": "Généré par OpenConstructionERP - Transmissions de fichiers."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Généré le {timestamp}",
+        "no_data": "(aucune donnée)",
+        "no_rows": "(aucune ligne)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Le bouton ci-dessous ouvre le bordereau des prix. Saisissez vos prix unitaires en ligne, enregistrez un brouillon quand vous le souhaitez et remettez votre offre avant la date limite. Aucun compte n'est nécessaire.",
       "link_personal": "Ce lien est réservé à votre entreprise. Merci de ne pas le transférer.",
       "cta": "Ouvrir le bordereau et saisir les prix",
-      "no_link": "Merci d'examiner le dossier et de nous transmettre votre offre avant la date limite indiquée."
+      "no_link": "Merci d'examiner le dossier et de nous transmettre votre offre avant la date limite indiquée.",
+      "reminder": "Rappel : la date limite approche et nous n'avons pas encore reçu votre offre."
     },
     "notification_email": {
       "greeting": "Bonjour {name},",
@@ -2421,6 +2687,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "La clé API de l'IA est invalide ou expirée. Ouvrez Paramètres > IA et mettez la clé à jour.",
       "model_outdated": "Le nom du modèle d'IA est obsolète ou indisponible. Ouvrez Paramètres > IA et indiquez un nom de modèle valide.",
       "not_configured": "IA non configurée. Veuillez ajouter votre clé API dans les Paramètres."
     }
@@ -2883,6 +3150,7 @@
       "row": {
         "envelope": "Enveloppe",
         "demand": "Besoin",
+        "restricted_demand": "dont dans des projets que vous ne pouvez pas ouvrir",
         "gap": "Écart"
       }
     }
@@ -2917,5 +3185,71 @@
     "unassigned": "Le problème '{title}' est ouvert sans personne assignée",
     "stale": "Le problème '{title}' a été signalé le {raised} ; la révision actuelle est {current}",
     "urgent_no_due": "Le problème urgent '{title}' n'a pas d'échéance"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Ce prospect a déjà été converti.",
+    "portal_document_no_access": "Vous n'avez pas accès à ce document.",
+    "portal_document_file_missing": "Ce fichier n'existe plus.",
+    "portal_document_file_gone": "Ce fichier n'est plus stocké sur le serveur.",
+    "crm_stage_not_found": "Étape du pipeline introuvable",
+    "crm_deal_created_closed": "Une affaire est créée ouverte. Utilisez Gagnée ou Perdue pour la clôturer.",
+    "crm_closing_stage": "Une affaire ouverte ne peut pas être dans une étape gagnée ou perdue. Utilisez Gagnée ou Perdue.",
+    "portal_user_suspended": "Cet utilisateur du portail est suspendu. Réactivez-le d'abord.",
+    "portal_document_not_found": "Document introuvable",
+    "portal_handover_item_not_found": "Élément de remise introuvable",
+    "po_number_locked": "La commande {number} est au statut {status} ; son numéro ne peut être modifié que tant qu'elle est un brouillon.",
+    "po_number_taken": "Le numéro de commande '{number}' existe déjà dans ce projet.",
+    "po_invoice_already_created": "La facture {number} a déjà été créée à partir du bon de commande {po_number}. Ouvrez-la dans Finances au lieu de la recréer.",
+    "position_not_found": "Poste introuvable",
+    "trade_template_unknown": "Modèle de corps d'état inconnu",
+    "layout_not_found": "Mise en page introuvable",
+    "document_kind_unknown": "Type de document inconnu",
+    "chat_session_not_found": "Session de chat introuvable",
+    "chat_message_not_found": "Message de chat introuvable",
+    "award_package_no_boq": "Le lot n'a pas de BOQ lié dans lequel reporter les prix",
+    "award_package_status": "Un lot au statut {status} ne peut pas être attribué",
+    "award_bid_status": "Une offre au statut {status} ne peut pas être attribuée",
+    "upload_lost": "Le fichier téléversé a été perdu. Veuillez le renvoyer.",
+    "rfi_answer_via_respond": "Utilisez l'action Répondre pour répondre à une demande d'information (RFI).",
+    "rfi_close_needs_response": "Impossible de clôturer une demande d'information (RFI) sans réponse officielle.",
+    "rfi_close_bad_status": "Impossible de clôturer une demande d'information (RFI) au statut « {status} ».",
+    "ncr_close_via_action": "Clôturez une non-conformité (NCR) avec l'action Clôturer, et non en modifiant le statut.",
+    "submittal_submit_via_action": "Soumettez un document avec l'action Soumettre, et non en modifiant le statut.",
+    "diary_already_exists": "Le journal de chantier du projet {project_id} pour le {diary_date} existe déjà.",
+    "punch_reopen_reason_required": "Indiquez pourquoi cet élément est rouvert.",
+    "bid_status_fixed_after_award": "Ce lot d'appel d'offres est au statut {status} ; le statut de l'offre retenue ne peut plus être modifié.",
+    "bid_has_no_price": "Cette offre ne contient aucun prix et ne peut pas être attribuée.",
+    "change_order_link_other_project": "Un bon de commande ou une RFI lié appartient à un autre projet.",
+    "locale_unsupported": "La langue '{locale_code}' n'est pas disponible. Choisissez l'une des langues proposées dans les paramètres.",
+    "timezone_unknown": "Le fuseau horaire '{zone}' est inconnu. Utilisez un nom IANA tel que Europe/Berlin.",
+    "duplicate_record": "Cet enregistrement existe déjà. Modifiez la valeur qui doit être unique, ou modifiez l'enregistrement existant.",
+    "validation_rules_not_loaded": "Les règles de validation « {rule_set} » ne sont pas chargées sur cette installation.",
+    "propdev_payment_on_cancelled_schedule": "L'échéancier de paiement est annulé : aucun paiement ne peut être enregistré sur ses échéances.",
+    "timesheet_changed_concurrently": "Cette feuille de temps vient d'être modifiée par quelqu'un d'autre. Rechargez-la pour voir son statut actuel.",
+    "document_revision_archived": "Ce document est archivé. Un document archivé ne peut pas recevoir de nouvelle révision.",
+    "attachment_too_large": "La pièce jointe est trop volumineuse (maximum {max_mb} Mo).",
+    "transmittal_item_outside_project": "Un élément du bordereau désigne un document ou une révision qui n'appartient pas à ce projet.",
+    "permit_window_ended": "La période de travail de ce permis est terminée. Établissez un nouveau permis pour ces travaux.",
+    "permit_self_approval": "Un permis ne peut pas être approuvé par la personne qui l'a demandé.",
+    "permit_jsa_other_project": "L'analyse de sécurité des tâches liée appartient à un autre projet.",
+    "gaeb_file_type_unsupported": "Type de fichier non pris en charge. Importez un fichier GAEB XML (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Le fichier importé est vide.",
+    "ai_agents_project_halted": "Tous les agents sont arrêtés sur ce projet. Aucune exécution ne peut démarrer.",
+    "ai_agents_run_already_applied": "Ces propositions ont déjà été appliquées à ce DQE. Les appliquer à nouveau dupliquerait chaque ligne.",
+    "photo_too_large": "Photo trop volumineuse (max. {max_mb} Mo). Réduisez l'image ou envoyez-la en plus basse résolution.",
+    "user_not_found": "Utilisateur introuvable",
+    "form_template_archived": "Un modèle archivé ne peut pas être rempli.",
+    "calibration_tenant_write_required": "Modifier un étalonnage commun à toute l'organisation exige qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Le code de spécification '{code}' existe déjà",
+      "procured_no_delete": "Une spécification commandée ne peut pas être supprimée",
+      "positions_not_in_project": "Certaines positions n'appartiennent pas à ce projet",
+      "already_candidate": "Cet article est déjà un candidat",
+      "reject_approved_candidate": "Approuvez un autre candidat avant de rejeter celui-ci",
+      "attachment_not_of_item": "La pièce jointe n'appartient pas à cet article",
+      "procure_needs_approval": "Seule une spécification approuvée peut être marquée comme commandée"
+    }
   }
 }

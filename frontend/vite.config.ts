@@ -10,6 +10,7 @@ import react from '@vitejs/plugin-react';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
+import { BUILD_TARGET } from './vite.build-target';
 import { cpSync, existsSync, readFileSync, readdirSync, createReadStream, statSync } from 'fs';
 import type { Plugin } from 'vite';
 import { STATIC_ASSETS_CACHE, isStaticAssetRequest } from './src/pwa/staticAssetRoute';
@@ -442,6 +443,8 @@ export default defineConfig({
           process.env.E2E_BACKEND ??
           'http://127.0.0.1:8000',
         changeOrigin: true,
+        // The backend builds the map style URLs from X-Forwarded-Host; changeOrigin hides the real host.
+        xfwd: true,
         // 30 minutes. Catalogue v3 installs (`/costs/catalogues-v3/{id}/install`)
         // download a 200–500 MB snapshot from Hugging Face, stream it
         // multipart into Qdrant, then poll Qdrant for collection
@@ -505,6 +508,9 @@ export default defineConfig({
     ],
   },
   build: {
+    target: BUILD_TARGET,
+    // Gzipping every chunk only for the size report got the build OOM-killed on 16 GB CI runners.
+    reportCompressedSize: false,
     // Keep heavy, route-only vendor chunks out of the entry HTML's eager
     // <link rel="modulepreload"> set. They are reached only through lazy()
     // routes (geo hub globe, flow editor, 3D viewer, PDF/takeoff, Excel

@@ -41,6 +41,10 @@ import {
   Palette,
   RotateCcw,
   type LucideIcon,
+  SlidersHorizontal,
+  AppWindow,
+  ExternalLink,
+  Link2,
 } from 'lucide-react';
 import {
   LEARN_GROUP_ID,
@@ -54,9 +58,13 @@ import { LEARN_ANCHOR_ATTR, anchorRect, flyLearn } from './learnFlight';
 import { SidebarToolsCollapse } from './SidebarToolsCollapse';
 import { PRESET_WORKSPACES, resolveWorkspace, shownTab, workspaceSectionByRoute } from './workspaces';
 import { useCompanyWorkspace } from './useCompanyWorkspace';
+import { useCompanyMenuView } from '@/features/menu-studio/useCompanyMenuView';
+import { rowDescription } from '@/features/menu-studio/rowDescription';
+import { useMenuStudioStore } from '@/features/menu-studio/useMenuStudioStore';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useModuleStore } from '@/stores/useModuleStore';
 import { useToastStore } from '@/stores/useToastStore';
+import { copyTextNow, copyToClipboard } from '@/shared/lib/browser';
 import { apiGet } from '@/shared/lib/api';
 import { UpdateBadge, UpdateNotification } from '@/shared/ui/UpdateChecker';
 import { AcademyMark } from '@/shared/ui/Logo';
@@ -157,7 +165,7 @@ type AdminGridItem = NavItem & { onClick?: () => void };
 // (Settings -> Modules / Governance links), which declutters the left menu.
 // Their routes stay live, so any deep link or the Settings entries still work.
 // Audit Log used to sit here as a role-gated tile. It moved into Settings
-// (Settings -> Audit log, Manager+ only) so the admin grid stays short and
+// (Settings -> Audit log, admin only) so the admin grid stays short and
 // the security surfaces live together under Settings. Its route
 // (`/admin/audit-log`) stays live for deep links. The slot it vacated now
 // holds the "Edit menu" action tile (see `editMenuGridItem` below), which
@@ -276,11 +284,14 @@ export const ROUTE_BACKEND_MODULE: Record<string, string | readonly string[]> = 
   '/bim/rules': 'oe_bim_hub',
   '/bim/rules?mode=requirements': ['oe_requirements', 'oe_bim_requirements'],
   '/requirements/matrix': 'oe_requirements',
+  '/requirement-spec': 'oe_requirement_spec',
   '/geo': 'oe_geo_hub',
   // AI & tools
   '/ai-agents': 'oe_ai_agents',
   '/ai-agents/catalogue': 'oe_ai_agents',
   '/document-assistant': 'oe_doc_assistant',
+  '/ai-agents/document': 'oe_doc_assistant',
+  '/ai-agents/rules': 'oe_agent_rules',
   '/project-skills': 'oe_project_skills',
   '/advisor': 'oe_ai',
   '/chat': 'oe_erp_chat',
@@ -301,6 +312,7 @@ export const ROUTE_BACKEND_MODULE: Record<string, string | readonly string[]> = 
   '/bid-management': 'oe_bid_management',
   '/tenders': 'oe_bid_management',
   '/win-loss': 'oe_win_loss',
+  '/tendering/solicitations': 'oe_solicitations',
   '/norms-registry': 'oe_norms_registry',
   '/estimate-archive': 'oe_estimate_archive',
   '/tendering': 'oe_tendering',
@@ -390,6 +402,7 @@ export const ROUTE_BACKEND_MODULE: Record<string, string | readonly string[]> = 
   '/site-logistics': 'oe_site_logistics',
   '/commissioning': 'oe_commissioning',
   '/esg': 'oe_esg',
+  '/product-specs': 'oe_product_specs',
   '/forms': 'oe_forms',
   // Delivery-lifecycle registers (v11.11 backend, surfaced in this wave).
   '/site-prep': 'oe_site_prep',
@@ -649,7 +662,14 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   // for its users: the workspace rows in their order, then every other screen
   // under "More modules". Advanced mode is unchanged, and so is Simple mode
   // for a profile without a workspace.
-  const workspace = useCompanyWorkspace();
+  // A published company menu (Menu Studio) wins over the profile's workspace:
+  // its rows in its sections and order, every other screen under More modules.
+  const companyMenu = useCompanyMenuView();
+  const profileWorkspace = useCompanyWorkspace();
+  const workspace = companyMenu.workspace ?? profileWorkspace;
+  const menuDensity = companyMenu.workspace ? companyMenu.density : 'normal';
+  const openMenuStudio = useMenuStudioStore((s) => s.openStudio);
+  const sidebarEditRequest = useMenuStudioStore((s) => s.sidebarEditRequest);
   const workspaceActive = workspace !== null && !isAdvanced;
   const workspaceItems = useMemo(
     () => (workspaceActive && workspace ? resolveWorkspace(workspace) : []),
@@ -840,6 +860,13 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     setEditingHiddenGroups(hiddenGroups);
     setEditMode(true);
   }, [hiddenModules, hiddenGroups]);
+  // "Edit rows in the sidebar" from Menu Studio's My menu opens this editor.
+  const lastEditRequest = useRef(sidebarEditRequest);
+  useEffect(() => {
+    if (sidebarEditRequest === lastEditRequest.current) return;
+    lastEditRequest.current = sidebarEditRequest;
+    enterEditMode();
+  }, [sidebarEditRequest, enterEditMode]);
 
   const cancelEditMode = useCallback(() => {
     setEditMode(false);
@@ -1429,11 +1456,12 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
       >
         <SidebarItem
           item={item}
-          label={t(item.labelKey, { defaultValue: item.defaultLabel })}
+          label={(item.label ?? t(item.labelKey, { defaultValue: item.defaultLabel }))}
           onClick={onClose}
           badge={badgeMap[item.to]}
           seq={seq}
-          compact={notNeeded}
+          compact={notNeeded || menuDensity === 'compact'}
+          description={menuDensity === 'descriptions' ? rowDescription(item, t) : undefined}
           isPinned={pinned.includes(item.to)}
           onTogglePin={togglePin}
           activeRoute={activeRoute}
@@ -1637,12 +1665,12 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
             label: t(group.labelKey, { defaultValue: group.defaultLabel ?? group.id }),
             items: applyOrder(groupItems(group), menuLayout.order[group.id], (item) => item.to).map((item) => ({
               to: item.to,
-              label: t(item.labelKey, { defaultValue: item.defaultLabel }),
+              label: (item.label ?? t(item.labelKey, { defaultValue: item.defaultLabel })),
             })),
           }))}
           allItems={Object.values(ALL_NAV_ITEMS)
             .filter(passesRowGates)
-            .map((item) => ({ to: item.to, label: t(item.labelKey, { defaultValue: item.defaultLabel }) }))}
+            .map((item) => ({ to: item.to, label: (item.label ?? t(item.labelKey, { defaultValue: item.defaultLabel })) }))}
           onClose={() => setOrganizerOpen(false)}
         />
       )}
@@ -1699,7 +1727,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
                   <div className="min-w-0 flex-1">
                     <SidebarItem
                       item={item}
-                      label={t(item.labelKey, { defaultValue: item.defaultLabel })}
+                      label={(item.label ?? t(item.labelKey, { defaultValue: item.defaultLabel }))}
                       onClick={onClose}
                       badge={badgeMap[item.to]}
                       isPinned={true}
@@ -1717,7 +1745,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
                       {([-1, 1] as const).map((delta) => {
                         const label = t(delta < 0 ? 'nav.pinned_move_up' : 'nav.pinned_move_down', {
                           defaultValue: delta < 0 ? 'Move {{item}} up' : 'Move {{item}} down',
-                          item: t(item.labelKey, { defaultValue: item.defaultLabel }),
+                          item: (item.label ?? t(item.labelKey, { defaultValue: item.defaultLabel })),
                         });
                         const edge = delta < 0 ? i === 0 : i === pinnedItems.length - 1;
                         return (
@@ -1778,9 +1806,15 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
           <div data-testid="sidebar-workspace">
             <NavGroupSection
               label={t(workspace.labelKey, { defaultValue: workspace.defaultLabel })}
-              description={t('sidebar.workspace_hint', {
-                defaultValue: 'Picked for your company profile. Every other screen is under More modules.',
-              })}
+              description={
+                companyMenu.workspace
+                  ? t('menu_studio.sidebar_hint', {
+                      defaultValue: 'Set up for your company in Menu Studio. Every other screen is under More modules.',
+                    })
+                  : t('sidebar.workspace_hint', {
+                      defaultValue: 'Picked for your company profile. Every other screen is under More modules.',
+                    })
+              }
               isCollapsed={collapsed[`workspace:${workspace.presetKey}`] ?? false}
               onToggle={() => toggleGroup(`workspace:${workspace.presetKey}`)}
               iconified={iconified}
@@ -1803,7 +1837,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
                       // document language is set to match.
                       className="px-2.5 pb-0.5 pt-2.5 text-2xs font-semibold text-content-quaternary"
                     >
-                      {t(section.labelKey, { defaultValue: section.defaultLabel })}
+                      {section.label ?? t(section.labelKey, { defaultValue: section.defaultLabel })}
                     </li>,
                     row,
                   ];
@@ -2032,18 +2066,19 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
           <div className={clsx('pt-1.5 pb-0.5', iconified ? 'px-1 flex justify-center' : 'px-3')}>
             <button
               type="button"
-              onClick={enterEditMode}
-              title={t('sidebar.edit_menu', { defaultValue: 'Edit menu' })}
-              aria-label={iconified ? t('sidebar.edit_menu', { defaultValue: 'Edit menu' }) : undefined}
+              onClick={() => openMenuStudio(companyMenu.canPublish ? 'company' : 'mine')}
+              data-testid="sidebar-customize-menu"
+              title={t('menu_studio.customize', { defaultValue: 'Customize menu' })}
+              aria-label={iconified ? t('menu_studio.customize', { defaultValue: 'Customize menu' }) : undefined}
               className={clsx(
                 'flex items-center rounded-lg border border-border-light bg-surface-secondary/30 text-content-secondary hover:border-content-tertiary hover:bg-surface-secondary hover:text-content-primary transition-colors',
                 iconified ? 'h-7 w-7 justify-center' : 'w-full justify-center gap-1.5 px-2.5 py-1.5',
               )}
             >
-              <Pencil size={12} strokeWidth={2} aria-hidden />
+              <SlidersHorizontal size={12} strokeWidth={2} aria-hidden />
               {!iconified && (
                 <span className="text-2xs font-medium">
-                  {t('sidebar.edit_menu', { defaultValue: 'Edit menu' })}
+                  {t('menu_studio.customize', { defaultValue: 'Customize menu' })}
                 </span>
               )}
             </button>
@@ -2333,6 +2368,20 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
         <RowIconMenu
           x={rowMenu.x}
           y={rowMenu.y}
+          route={rowMenu.route}
+          isPinned={pinned.includes(rowMenu.route)}
+          onTogglePin={() => {
+            togglePin(rowMenu.route);
+            setRowMenu(null);
+          }}
+          onHide={
+            hiddenModules.includes(rowMenu.route)
+              ? undefined
+              : () => {
+                  setHiddenModules([...hiddenModules, rowMenu.route]);
+                  setRowMenu(null);
+                }
+          }
           hasOverride={Boolean(iconOverrides[rowMenu.route])}
           onCustomise={() => {
             setIconTarget({ route: rowMenu.route, label: rowMenu.label, icon: rowMenu.icon });
@@ -2363,9 +2412,13 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
 /** The right-click menu of a sidebar row: change or reset its icon. Opened
  *  by the context-menu key (Shift+F10) too; Shift+right-click keeps the
  *  browser's own menu. */
-function RowIconMenu({
+export function RowIconMenu({
   x,
   y,
+  route,
+  isPinned,
+  onTogglePin,
+  onHide,
   hasOverride,
   onCustomise,
   onReset,
@@ -2373,6 +2426,11 @@ function RowIconMenu({
 }: {
   x: number;
   y: number;
+  route: string;
+  isPinned: boolean;
+  onTogglePin: () => void;
+  /** Absent when the row cannot be hidden (already hidden). */
+  onHide?: () => void;
   hasOverride: boolean;
   onCustomise: () => void;
   onReset: () => void;
@@ -2406,18 +2464,73 @@ function RowIconMenu({
     };
   }, [onClose]);
 
-  const left = Math.max(8, Math.min(x, window.innerWidth - 228));
-  const top = Math.max(8, Math.min(y, window.innerHeight - 96));
+  const url = new URL(route, window.location.origin).toString();
+  const addToast = useToastStore((st) => st.addToast);
+  const openTab = () => {
+    window.open(url, '_blank', 'noopener');
+    onClose();
+  };
+  // A sized popup is a separate browser window, handy beside the main one on a second screen.
+  const openWindow = () => {
+    const w = Math.min(1440, window.screen.availWidth);
+    const h = Math.min(960, window.screen.availHeight);
+    window.open(url, '_blank', `noopener,popup,width=${w},height=${h}`);
+    onClose();
+  };
+  const copyLink = () => {
+    // Copy inside the click first: after an await the page may have lost focus and the clipboard keeps an old value.
+    const report = (ok: boolean) =>
+      addToast(
+        ok
+          ? { type: 'success', title: t('sidebar.row_link_copied', { defaultValue: 'Link copied' }), message: url }
+          : { type: 'error', title: t('sidebar.row_link_copy_failed', { defaultValue: 'Could not copy the link' }), message: url },
+      );
+    if (copyTextNow(url)) report(true);
+    else void copyToClipboard(url).then(report);
+    onClose();
+  };
+  const left = Math.max(8, Math.min(x, window.innerWidth - 236));
+  const top = Math.max(8, Math.min(y, window.innerHeight - 300));
   const itemClass =
     'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-sm text-content-primary hover:bg-surface-secondary focus-visible:bg-surface-secondary focus-visible:outline-none';
   return createPortal(
     <div
       ref={ref}
       role="menu"
-      aria-label={t('settings.menu_icons_row_menu', { defaultValue: 'Menu item icon' })}
-      className="fixed z-popover w-52 rounded-lg border border-border-light bg-surface-elevated p-1 shadow-lg animate-fade-in"
+      aria-label={t('sidebar.row_menu', { defaultValue: 'Menu item actions' })}
+      className="fixed z-popover w-56 rounded-lg border border-border-light bg-surface-elevated p-1 shadow-lg animate-fade-in"
       style={{ left, top }}
     >
+      <button type="button" role="menuitem" onClick={openTab} className={itemClass}>
+        <ExternalLink size={14} aria-hidden className="shrink-0 text-content-tertiary" />
+        {t('sidebar.row_open_tab', { defaultValue: 'Open in new tab' })}
+      </button>
+      <button type="button" role="menuitem" onClick={openWindow} className={itemClass}>
+        <AppWindow size={14} aria-hidden className="shrink-0 text-content-tertiary" />
+        {t('sidebar.row_open_window', { defaultValue: 'Open in new window' })}
+      </button>
+      <button type="button" role="menuitem" onClick={copyLink} className={itemClass}>
+        <Link2 size={14} aria-hidden className="shrink-0 text-content-tertiary" />
+        {t('sidebar.row_copy_link', { defaultValue: 'Copy link' })}
+      </button>
+      <div className="my-1 h-px bg-border-light" role="separator" />
+      <button type="button" role="menuitem" onClick={onTogglePin} className={itemClass}>
+        {isPinned ? (
+          <PinOff size={14} aria-hidden className="shrink-0 text-content-tertiary" />
+        ) : (
+          <Pin size={14} aria-hidden className="shrink-0 text-content-tertiary" />
+        )}
+        {isPinned
+          ? t('sidebar.row_unpin', { defaultValue: 'Unpin from top' })
+          : t('sidebar.row_pin', { defaultValue: 'Pin to top' })}
+      </button>
+      {onHide && (
+        <button type="button" role="menuitem" onClick={onHide} className={itemClass}>
+          <EyeOff size={14} aria-hidden className="shrink-0 text-content-tertiary" />
+          {t('sidebar.row_hide', { defaultValue: 'Hide from menu' })}
+        </button>
+      )}
+      <div className="my-1 h-px bg-border-light" role="separator" />
       <button type="button" role="menuitem" onClick={onCustomise} className={itemClass}>
         <Palette size={14} aria-hidden className="shrink-0 text-content-tertiary" />
         {t('settings.menu_icons_customise', { defaultValue: 'Customise icon…' })}
@@ -2797,9 +2910,12 @@ function SidebarItem({
   isItemHidden,
   onToggleHidden,
   onRowMenu,
+  description,
 }: {
   item: NavItem;
   label: string;
+  /** One line under the label (Menu Studio density "With descriptions"). */
+  description?: string;
   onClick?: () => void;
   badge?: number;
   seq?: number | null;
@@ -3001,12 +3117,24 @@ function SidebarItem({
             overflow a single 264px line, so labels may wrap onto a second
             line instead of clipping mid-word. The title tooltip stays as
             the safety net for labels that exceed even two lines. */}
-        <span
-          className={clsx('min-w-0 leading-snug', labelMode === 'single' ? 'truncate whitespace-nowrap' : 'break-words')}
-          title={label}
-        >
-          {label}
-        </span>
+        {description ? (
+          <span className="flex min-w-0 flex-col">
+            <span
+              className={clsx('min-w-0 leading-snug', labelMode === 'single' ? 'truncate whitespace-nowrap' : 'break-words')}
+              title={label}
+            >
+              {label}
+            </span>
+            <span className="truncate text-2xs font-normal leading-tight text-content-tertiary">{description}</span>
+          </span>
+        ) : (
+          <span
+            className={clsx('min-w-0 leading-snug', labelMode === 'single' ? 'truncate whitespace-nowrap' : 'break-words')}
+            title={label}
+          >
+            {label}
+          </span>
+        )}
         {/* Right-edge cluster — kbd hint first, badges last, so the
             BETA / NEW chips always sit at the absolute right margin
             (flush against the row edge) instead of being pushed inward
@@ -3174,7 +3302,7 @@ function AdminGrid({
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeRoute === item.to;
-          const label = t(item.labelKey, { defaultValue: item.defaultLabel });
+          const label = (item.label ?? t(item.labelKey, { defaultValue: item.defaultLabel }));
           const tileClass = clsx(
             'relative flex h-9 w-9 items-center justify-center rounded-md transition-colors duration-fast ease-oe',
             isActive
@@ -3228,7 +3356,7 @@ function AdminGrid({
       {items.map((item) => {
         const Icon = item.icon;
         const isActive = activeRoute === item.to;
-        const label = t(item.labelKey, { defaultValue: item.defaultLabel });
+        const label = (item.label ?? t(item.labelKey, { defaultValue: item.defaultLabel }));
         const editable = editMode && !!onToggleHidden;
         const isHidden = editable ? (hiddenSet?.includes(item.to) ?? false) : false;
         const editLabel = isHidden

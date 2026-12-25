@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, UploadFile
 
+from app.core.upload_limits import read_upload_limited
 from app.dependencies import RequirePermission
 from app.modules.inbound_email.schemas import InboundEmailAnalysisOut
 from app.modules.inbound_email.service import analyze_inbound_email
@@ -27,6 +28,6 @@ async def parse_inbound_email(
     file: UploadFile = File(description="A stored RFC-822 message (.eml) to import."),
 ) -> InboundEmailAnalysisOut:
     """Parse an uploaded stored message and flag any delay signals in it."""
-    raw = await file.read()
+    raw = await read_upload_limited(file, "list", what="Message")
     analysis = analyze_inbound_email(raw)
     return InboundEmailAnalysisOut.model_validate(analysis)

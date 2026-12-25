@@ -14,7 +14,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Copy, KeyRound, ListChecks, Plug, ScrollText, ShieldCheck, Trash2 } from 'lucide-react';
+import { Bot, Copy, KeyRound, ListChecks, Plug, ScrollText, Wrench, ShieldCheck, Trash2 } from 'lucide-react';
 import { Badge, Button, Card, ConfirmDialog, Input } from '@/shared/ui';
 import type { BadgeVariant } from '@/shared/ui';
 import { copyToClipboard } from '@/shared/lib/browser';
@@ -29,6 +29,7 @@ import {
   getMcpValidation,
   listMcpCalls,
   listMcpTokens,
+  listMcpTools,
   mcpKeys,
   revokeMcpToken,
   updateMcpSettings,
@@ -83,6 +84,7 @@ export function McpSettingsPanel({ origin }: McpSettingsPanelProps) {
   const tokensQ = useQuery({ queryKey: mcpKeys.tokens, queryFn: listMcpTokens });
   const callsQ = useQuery({ queryKey: mcpKeys.calls, queryFn: () => listMcpCalls(25) });
   const validationQ = useQuery({ queryKey: mcpKeys.validation, queryFn: getMcpValidation });
+  const toolsQ = useQuery({ queryKey: mcpKeys.tools, queryFn: listMcpTools });
   const pendingQ = useQuery({
     queryKey: mcpKeys.pending,
     queryFn: () => listChatActions({ source: 'mcp', status: 'proposed', limit: 1 }),
@@ -183,6 +185,9 @@ export function McpSettingsPanel({ origin }: McpSettingsPanelProps) {
                 'Let a desktop assistant or IDE read your projects with your permissions. Changes it suggests wait for you to apply them.',
             })}
           </p>
+          <a href="/ai-agents/proposals" className="mt-1 inline-block text-sm font-medium text-oe-blue hover:underline" data-testid="mcp-proposals-link">
+            {t('mcp.review_proposals', { defaultValue: 'Review agent proposals' })}
+          </a>
         </div>
       </div>
 
@@ -471,6 +476,32 @@ export function McpSettingsPanel({ origin }: McpSettingsPanelProps) {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="mt-6" aria-labelledby="mcp-tools-heading">
+        <h4 id="mcp-tools-heading" className="oe-card-title flex items-center gap-2">
+          <Wrench size={16} aria-hidden />
+          {t('mcp.tools_heading', { defaultValue: 'Available tools' })}
+        </h4>
+        <ul className="mt-2 grid gap-1 sm:grid-cols-2" data-testid="mcp-tools">
+          {(toolsQ.data ?? []).map((tool) => (
+            <li key={tool.name} className="flex min-w-0 items-center gap-2 text-xs" title={tool.description}>
+              <code className="truncate" dir="ltr">
+                {tool.name}
+              </code>
+              <Badge size="sm" variant={tool.kind === 'read' ? 'neutral' : 'blue'}>
+                {tool.kind === 'read'
+                  ? t('mcp.tool_kind_read', { defaultValue: 'Read' })
+                  : t('mcp.tool_kind_propose', { defaultValue: 'Proposal' })}
+              </Badge>
+              {!tool.available && (
+                <Badge size="sm" variant="warning">
+                  {t('mcp.tool_module_off', { defaultValue: 'Module off' })}
+                </Badge>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <ConfirmDialog {...confirmProps} />

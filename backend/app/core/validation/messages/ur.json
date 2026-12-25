@@ -166,6 +166,10 @@
     "unreviewed_proposals": {
       "fail": "مقدار نکالنے کی {count} تجاویز ابھی جائزے کی منتظر ہیں اور یہاں ان کی قیمت شامل نہیں",
       "suggestion": "جائزے کی قطار مکمل کریں تاکہ تصدیق شدہ مقداریں نقشے سے مطابقت رکھیں"
+    },
+    "unsure_accepted": {
+      "fail": "{count} اے آئی مقداریں غیر یقینی نشان زد ہونے کے باوجود قبول کی گئیں",
+      "suggestion": "قیمت لگانے سے پہلے ہر ایک کو نقشے سے جانچیں"
     }
   },
   "boq_quality": {
@@ -1095,6 +1099,31 @@
     "boq_not_found": "مقداروں کا بل نہیں ملا",
     "session_not_found": "سیشن نہیں ملا",
     "document_not_found": "دستاویز نہیں ملی",
+    "carbon_activity_not_found": "سرگرمی نہیں ملی",
+    "invalid_user": "غلط صارف",
+    "interface_not_found_in_project": "اس پروجیکٹ میں انٹرفیس نہیں ملا",
+    "interface_action_not_found": "اس پروجیکٹ میں انٹرفیس ایکشن نہیں ملا",
+    "interface_reference_exists": "اس پروجیکٹ میں ریفرنس {reference} والا انٹرفیس پہلے سے موجود ہے",
+    "takeoff_invalid_project_id": "غلط project_id (UUID ہونا ضروری ہے)",
+    "takeoff_invalid_job_id": "غلط job_id (UUID ہونا ضروری ہے)",
+    "takeoff_too_many_uploads": "بہت زیادہ اپ لوڈز۔ براہ کرم تھوڑا انتظار کریں اور دوبارہ کوشش کریں۔",
+    "takeoff_invalid_batch_id": "غلط بیچ آئی ڈی",
+    "ocr_too_many_requests": "OCR کی بہت زیادہ درخواستیں، ایک منٹ بعد دوبارہ کوشش کریں",
+    "takeoff_pick_two_revisions": "دو مختلف ترمیمات منتخب کریں",
+    "takeoff_drawing_unanalysable": "ڈرائنگ کا تجزیہ نہیں کیا جا سکا",
+    "takeoff_analyse_first": "پہلے دستاویز کا تجزیہ کریں",
+    "takeoff_section_not_found": "اس بل آف کوانٹیٹیز میں سیکشن نہیں ملا",
+    "dwg_drawing_not_retryable": "اس ڈرائنگ کی پروسیسنگ اس کی موجودہ حالت میں دوبارہ نہیں کی جا سکتی",
+    "dwg_stored_file_missing": "محفوظ شدہ فائل اب موجود نہیں ہے - ڈرائنگ دوبارہ اپ لوڈ کریں",
+    "takeoff_pdf_missing_reupload": "اس دستاویز کی محفوظ شدہ PDF اب ڈسک پر موجود نہیں ہے۔ تلاش کے لیے اسے دوبارہ اپ لوڈ کریں۔",
+    "takeoff_page_unreadable": "اس صفحے کو پڑھا نہیں جا سکا۔ ممکن ہے PDF خراب ہو یا پاس ورڈ سے محفوظ ہو۔",
+    "takeoff_document_not_found": "Takeoff دستاویز نہیں ملی",
+    "takeoff_pdf_unreadable": "یہ PDF پڑھا نہیں جا سکا۔ یہ خراب یا پاس ورڈ سے محفوظ ہو سکتی ہے۔",
+    "takeoff_schedule_file_type": "شیڈول .xlsx یا .csv فائل ہونا چاہیے",
+    "takeoff_schedule_too_large": "شیڈول فائل بہت بڑی ہے",
+    "tender_package_closed": "پیکج '{status}' ہے اور اب نئی بولیاں قبول نہیں کرتا",
+    "boq_variants_min_two": "کم، درمیانہ اور زیادہ میں سے کم از کم دو دیں۔",
+    "boq_variants_same_project": "تمام مختلف صورتیں ایک ہی منصوبے سے تعلق رکھتی ہوں۔",
     "documents_batch_delete_referenced": "دوسرے ریکارڈ اب بھی اس بیچ کی دستاویزات کا حوالہ دیتے ہیں۔ حذف ہونے سے ٹوٹنے والے روابط کا جائزہ لیں اور acknowledge_references سے تصدیق کریں۔",
     "invitation_not_found": "دعوت نہیں ملی",
     "agreement_not_found": "معاہدہ نہیں ملا",
@@ -1143,7 +1172,12 @@
     "boq_budget_no_positions": "مقداروں کی فہرست میں کوئی آئٹم نہیں: بجٹ کرنے کو کچھ نہیں۔",
     "boq_fix_unit_rate_required": "غیر منفی 'unit_rate' پیرامیٹر درکار ہے",
     "levy_code_taken": "اس کوڈ کا چارج کیٹلاگ میں پہلے سے موجود ہے۔",
-    "role_required": "اس کارروائی کے لیے {role} یا اس سے اوپر کا کردار درکار ہے"
+    "role_required": "اس کارروائی کے لیے {role} یا اس سے اوپر کا کردار درکار ہے",
+    "file_type_not_allowed": "اس قسم کی فائل کی اجازت نہیں ہے۔",
+    "unknown_role": "نامعلوم کردار {role}۔",
+    "menu_not_found": "کمپنی کا ابھی کوئی مینو نہیں ہے۔",
+    "menu_file_too_large": "فائل مینو ہونے کے لیے بہت بڑی ہے۔",
+    "eot_decision_by_action": "مدت میں توسیع کے دعوے پر دیے گئے دن اور فیصلہ اسے منظور یا مسترد کر کے درج ہوتے ہیں، دعوے میں ترمیم کر کے نہیں۔"
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -1160,6 +1194,62 @@
       "removed_needs_contract_line": "مد {line} حذف کام کے طور پر نشان زد ہے مگر قیمتوں کے جدول کی کسی مد سے منسلک نہیں، اس لیے حذف کرنے کے لیے معاہدے کا کوئی آئٹم نہیں",
       "modified_needs_contract_line": "مد {line} تبدیل شدہ کام کے طور پر نشان زد ہے مگر قیمتوں کے جدول کی کسی مد سے منسلک نہیں، اس لیے بدلنے کے لیے معاہدے کا کوئی آئٹم نہیں",
       "suggestion": "مد کے ماخذ ربط میں تبدیلی کی قسم یا مقدار درست کریں، یا متاثرہ معاہدے کی مد بتائیں"
+    },
+    "api_errors": {
+      "status_cannot_be_changed_from_current": "تبدیلی کے ذریعے حیثیت {current} سے {requested} نہیں ہو سکتی؛ ریکارڈ کی کارروائی استعمال کریں۔",
+      "variation_amount_exceeds_the_high_value": "تبدیلی کی رقم اعلیٰ قدر کی منظوری کی حد سے زیادہ ہے؛ 'variations.approve_high_value' کی اجازت درکار ہے۔",
+      "daywork_sheet_is_status_and_is": "یومیہ کام کی شیٹ {status} ہے اور اب تبدیل نہیں ہو سکتی",
+      "site_measurement_is_agreed_with_the": "سائٹ کی پیمائش مالک کے ساتھ طے ہو چکی ہے اور اب تبدیل نہیں ہو سکتی",
+      "disruption_claim_is_agreed_and_is": "خلل کا کلیم طے ہو چکا ہے اور اب تبدیل نہیں ہو سکتا",
+      "extension_of_time_claim_is_granted": "مدت میں توسیع کا کلیم منظور ہو چکا ہے اور اب تبدیل نہیں ہو سکتا",
+      "source_id_is_required_for_this": "اس ماخذ کی قسم کے لیے source_id درکار ہے",
+      "field_event_not_found_in_this": "اس منصوبے میں فیلڈ واقعہ نہیں ملا",
+      "notice_not_found": "نوٹس نہیں ملا",
+      "cannot_transition_notice_from_status_to": "نوٹس کی حیثیت {status} سے {to_status} میں نہیں بدلی جا سکتی",
+      "variation_request_not_found": "تبدیلی کی درخواست نہیں ملی",
+      "variation_request_is_status_and_can": "تبدیلی کی درخواست {status} ہے اور اب تبدیل نہیں ہو سکتی؛ اس کے بجائے نئی درخواست بنائیں",
+      "cannot_transition_vr_from_status_to": "VR کی حیثیت {status} سے {to_status} میں نہیں بدلی جا سکتی",
+      "variation_request_is_status_and_is": "تبدیلی کی درخواست {status} ہے اور اس فیصلے کے ریکارڈ کے طور پر محفوظ ہے",
+      "no_variation_boq": "اس تبدیلی کی درخواست کے پاس ابھی تک مقدار کا بل (BOQ) نہیں ہے۔",
+      "source_position_not_in_project": "یہ آئٹم اس منصوبے کے کسی تخمینی بل میں نہیں ہیں، اس لیے اس منصوبے کی تبدیلی ان سے دائرہ کار نہیں لے سکتی۔ کسی دوسری تبدیلی کا اپنا بل تخمینی دائرہ کار نہیں ہے۔",
+      "contract_line_not_in_project": "قدر کے شیڈول کی یہ سطریں اس منصوبے کے کسی معاہدے سے تعلق نہیں رکھتیں، اس لیے ان پر اس منصوبے کی تبدیلی نہیں بنائی جا سکتی۔",
+      "variation_boq_exists": "اس تبدیلی کی درخواست کا مقدار کا بل پہلے سے موجود ہے۔ دوسرا بل کھولنے کے بجائے اسی بل میں ترمیم کریں۔",
+      "line_not_in_variation_boq": "یہ سطر اس تبدیلی کی درخواست کے مقدار کے بل کا حصہ نہیں ہے، اس لیے اس کا ماخذ یہاں درج نہیں ہو سکتا۔",
+      "variation_request_decided": "اس تبدیلی کی درخواست کا فیصلہ ہو چکا ہے، اس لیے وہ رقم بدلی نہیں جا سکتی جس پر فیصلہ ہوا تھا۔",
+      "mixed_currency_boq": "اس بل میں مختلف کرنسیاں ملی ہیں، اس لیے اس کا کل جمع درخواست میں درج نہیں ہو سکتا۔ پہلے سطریں ایک کرنسی میں طے کریں۔",
+      "variation_order_not_found": "تبدیلی آرڈر نہیں ملا",
+      "variation_order_is_status_and_is": "تبدیلی آرڈر {status} ہے اور اب تبدیل نہیں ہو سکتا",
+      "cannot_transition_vo_from_status_to": "VO کی حیثیت {status} سے {to_status} میں نہیں بدلی جا سکتی",
+      "variation_order_is_status_and_is_2": "تبدیلی آرڈر {status} ہے اور بند ریکارڈ کے طور پر محفوظ ہے",
+      "only_approved_vrs_can_be_converted": "صرف منظور شدہ VR تبدیل ہو سکتے ہیں (موجودہ: {status})",
+      "variation_request_was_concurrently_converted_current": "تبدیلی کی درخواست اسی وقت تبدیل ہو گئی (موجودہ: {current_status})۔ ہر منظور شدہ VR کے لیے صرف ایک VO بن سکتا ہے۔",
+      "cannot_create_a_change_order_for": "منسوخ شدہ تبدیلی آرڈر کے لیے تبدیلی آرڈر نہیں بن سکتا۔",
+      "cost_impact_line_not_found": "لاگت پر اثر کی سطر نہیں ملی",
+      "bulk_payload_exceeds_bulk_lines_max": "بلک ڈیٹا {bulk_lines_max} سطروں سے زیادہ ہے",
+      "schedule_impact_line_not_found": "شیڈول پر اثر کی سطر نہیں ملی",
+      "daywork_sheet_not_found": "یومیہ کام کی شیٹ نہیں ملی",
+      "cannot_sign_daywork_in_status_status": "یومیہ کام کی حیثیت {status} میں دستخط نہیں ہو سکتے",
+      "cannot_transition_daywork_from_status_to": "یومیہ کام کی حیثیت {status} سے {to_status} میں نہیں بدلی جا سکتی",
+      "daywork_line_not_found": "یومیہ کام کی سطر نہیں ملی",
+      "disruption_claim_not_found": "خلل کا کلیم نہیں ملا",
+      "cannot_transition_disruption_claim_from_status": "خلل کے کلیم کی حیثیت {status} سے {to_status} میں نہیں بدلی جا سکتی",
+      "eot_claim_not_found": "EOT کلیم نہیں ملا",
+      "cannot_transition_eot_claim_from_status": "EOT کلیم کی حیثیت {status} سے {to_status} میں نہیں بدلی جا سکتی",
+      "final_account_already_exists_for_this": "اس منصوبے کے لیے حتمی حساب پہلے ہی موجود ہے",
+      "the_final_account_is_closed_and": "حتمی حساب بند ہو چکا ہے اور اسی قدر پر محفوظ ہے جس پر یہ بند ہوا تھا۔",
+      "cannot_close_final_account_from_status": "حیثیت {status} سے حتمی حساب بند نہیں ہو سکتا",
+      "the_amount_being_approved_differs_from": "منظور کی جانے والی رقم جمع شدہ قیمت کی حالت سے مختلف ہے، اس لیے منظوری کے لیے وجہ درکار ہے۔ agreed_variance_note بھیجیں اور بتائیں کہ کیا طے ہوا۔",
+      "contracts_module_unavailable": "معاہدوں کے قدر شیڈول کی سطریں پڑھی نہیں جا سکتیں: معاہدوں کا ماڈیول انسٹال نہیں ہے۔",
+      "key_does_not_belong_to_this": "{field} اس منصوبے سے تعلق نہیں رکھتا۔",
+      "status_cannot_be_changed_by_editing": "تبدیلی کے ذریعے حیثیت نہیں بدلی جا سکتی؛ شروع، مکمل یا منسوخ کی کارروائی استعمال کریں۔",
+      "a_reason_is_required_to_void": "تبدیلی آرڈر منسوخ کرنے کے لیے وجہ درکار ہے۔",
+      "failed_to_mirror_variation_order_into": "تبدیلی آرڈر کو تبدیلی آرڈرز ماڈیول میں منتقل نہیں کیا جا سکا؛ ترقی واپس کر دی گئی۔",
+      "this_variation_order_already_has_a": "اس تبدیلی آرڈر کے ساتھ پہلے ہی ایک منسلک تبدیلی آرڈر موجود ہے۔",
+      "failed_to_create_linked_change_order": "منسلک تبدیلی آرڈر نہیں بن سکا؛ کارروائی واپس کر دی گئی۔",
+      "a_final_account_is_closed_through": "حتمی حساب اپنی حیثیت بدل کر نہیں، بلکہ اپنی بندش کی کارروائی سے بند ہوتا ہے۔",
+      "cannot_move_a_final_account_from": "حتمی حساب کو {status} سے {target} میں نہیں لے جایا جا سکتا۔ اجازت شدہ: {detail}۔",
+      "the_variation_request_belongs_to_another": "تبدیلی کی درخواست کسی دوسرے منصوبے سے تعلق رکھتی ہے۔",
+      "a_new_variation_order_starts_as": "نیا تبدیلی آرڈر جاری شدہ حیثیت سے شروع ہوتا ہے؛ شروع، مکمل یا منسوخ کی کارروائی استعمال کریں۔"
     }
   },
   "cases": {
@@ -1513,7 +1603,10 @@
     "discount_not_found": "رعایتی معاہدہ نہیں ملا",
     "discount_basis": "رعایت کا فیصد یا مقررہ نیٹ قیمت دیں (مقررہ نیٹ قیمت کے لیے آئٹم درکار ہے)",
     "attachment_not_found": "منسلکہ نہیں ملا",
-    "price_missing": "لائن \"{line}\" کی کوئی موجودہ قیمت نہیں: فی یونٹ قیمت درج کریں یا سپلائر کی قیمتوں کی فہرست درآمد کریں"
+    "price_missing": "لائن \"{line}\" کی کوئی موجودہ قیمت نہیں: فی یونٹ قیمت درج کریں یا سپلائر کی قیمتوں کی فہرست درآمد کریں",
+    "category_code_exists": "کوڈ {code} والی زمرہ پہلے سے موجود ہے",
+    "warehouse_code_exists": "کوڈ {code} والا گودام پہلے سے موجود ہے",
+    "price_list_item_twice": "قیمتوں کی فہرست میں ایک آئٹم ایک سے زیادہ بار آیا ہے"
   },
   "boq_drawing": {
     "takeoff_without_revision": {
@@ -2284,12 +2377,15 @@
       "duplicate_link": "کام {ref} \"{name}\": پیشرو {predecessor} سے دوسرا ربط چھوڑ دیا گیا، ہر جوڑے کے لیے ایک ربط رکھا جاتا ہے۔",
       "self_link": "کام {ref} ‏«{name}» خود سے منسلک ہے، ربط چھوڑ دیا گیا۔",
       "unknown_link_type": "کام {ref} ‏«{name}»: ربط کی قسم {type} نامعلوم ہے اور اختتام سے آغاز کے طور پر پڑھی جاتی ہے۔",
-      "suggestion": "ماخذ پروگرام میں منطقی روابط چیک کریں۔"
+      "suggestion": "ماخذ پروگرام میں منطقی روابط چیک کریں۔",
+      "dangling_assignment": "کام {ref}: ایک اسائنمنٹ فائل میں موجود نہ وسیلہ {resource} یا کام کی طرف اشارہ کرتی ہے؛ اسے چھوڑ دیا جاتا ہے۔"
     },
     "values_in_range": {
       "percent_out_of_range": "کام {ref} ‏«{name}»: {value}% تکمیل 0-100 سے باہر ہے اور محدود کی جاتی ہے۔",
       "outline_gap": "کام {ref} ‏«{name}» ایک خاکہ سطح چھوڑتا ہے ({level})؛ اسے اوپر کے قریب ترین خلاصہ کام کے نیچے رکھا جاتا ہے۔",
-      "suggestion": "ماخذ پروگرام میں فیصد تکمیل اور حاشیے چیک کریں۔"
+      "suggestion": "ماخذ پروگرام میں فیصد تکمیل اور حاشیے چیک کریں۔",
+      "unnamed_task": "کام {ref} کا کوئی نام نہیں؛ اسے «{name}» کے نام سے درآمد کیا جاتا ہے تاکہ اس کے ذیلی کام اور لنکس اپنی جگہ برقرار رہیں۔",
+      "unnamed_resource": "وسیلہ {ref} کا کوئی نام نہیں؛ اسے «{name}» کے نام سے درآمد کیا جاتا ہے۔"
     },
     "calendar_work_days": {
       "calendar_no_work_days": "کیلنڈر {calendar} میں کوئی کام کا دن نہیں ہے۔",
@@ -3156,5 +3252,138 @@
       "fail": "کنٹینر {name} کا originator کوڈ {originator} ہے، لیکن یہ تنظیم {org_code} کی ملکیت ہے۔",
       "suggestion": "originator فیلڈ کو مالک تنظیم کے کوڈ پر سیٹ کریں، یا کنٹینر کو درست تنظیم میں منتقل کریں۔"
     }
+  },
+  "design_ai_chat": {
+    "not_configured": "AI معاون دستیاب نہیں: اس ERP سرور پر کوئی AI کلید ترتیب نہیں دی گئی۔ اپنے ERP منتظم سے کلید شامل کرنے کو کہیں، یا ترتیبات > AI میں اپنی کلید شامل کریں۔",
+    "rate_limited": "آپ نے مختصر وقت میں بہت زیادہ AI درخواستیں بھیجی ہیں۔ تقریباً ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔",
+    "provider_limit": "AI سروس فی الحال اپنی استعمال کی حد تک پہنچ گئی ہے۔ چند منٹ بعد دوبارہ کوشش کریں؛ اگر یہ جاری رہے تو اپنے ERP منتظم کو بتائیں۔",
+    "key_refused": "AI فراہم کنندہ نے آپ کی ترتیبات میں محفوظ API کلید مسترد کر دی۔ ترتیبات > AI کھولیں اور کلید کی جانچ کریں۔"
+  },
+  "senegal": {
+    "tva_line_present": {
+      "fail": "بل میں TVA کی کوئی لائن نہیں ہے",
+      "suggestion": "ذیلی مجموعے کے بعد TVA کو الگ لائن کے طور پر شامل کریں، تعمیراتی کاموں کے لیے 18 %"
+    },
+    "tva_rate_known": {
+      "fail": "TVA لائن {percent} % لگا رہی ہے، جو نہ 18 % کی معیاری شرح ہے نہ 10 % کی کم شرح",
+      "suggestion": "TVA لائن کو 18 % پر رکھیں، یا 10 % پر جہاں Code general des impots کم شرح کی اجازت دے"
+    },
+    "xof_whole_amounts": {
+      "fail": "{where}: رقم {amount} میں اعشاری حصہ ہے، لیکن CFA فرانک کی کوئی چھوٹی اکائی نہیں ہے",
+      "suggestion": "رقم کو فرانک کی پوری تعداد تک راؤنڈ کریں"
+    },
+    "dqe_item_numbering": {
+      "fail": "آئٹم {ordinal} باب.آئٹم کی شکل میں نمبر شدہ نہیں ہے (جیسے 1.1 یا 2.3.1)",
+      "suggestion": "ہر قیمت والی لائن کو باب اور آئٹم سے نمبر دیں، جیسے DQE اپنی قیمتیں درج کرتا ہے، مثلاً 2.3"
+    }
+  },
+  "boq_pricing": {
+    "buildup_has_resources": {
+      "fail": "آئٹم {ordinal} ریسورس بلڈ اپ سے قیمت زدہ ہے، لیکن کوئی ریسورس قطار اس کی قیمت نہیں لگاتی",
+      "suggestion": "لیبر، مشینری یا مواد کی قطاریں شامل کریں، یا آئٹم کو یونٹ قیمت پر منتقل کریں"
+    },
+    "unit_price_has_rate": {
+      "fail": "آئٹم {ordinal} یونٹ قیمت سے قیمت زدہ ہے، لیکن ریٹ صفر ہے",
+      "suggestion": "پیش کردہ یونٹ قیمت درج کریں، یا آئٹم کو ریسورس بلڈ اپ پر منتقل کریں"
+    },
+    "mode_known": {
+      "fail": "آئٹم {ordinal} میں قیمت کا ایسا طریقہ ہے جسے تخمینہ نہیں پہچانتا",
+      "suggestion": "قیمت کا طریقہ یونٹ قیمت یا ریسورس بلڈ اپ پر رکھیں"
+    },
+    "parked_buildup_diverges": {
+      "fail": "آئٹم {ordinal}: پیش کردہ یونٹ قیمت محفوظ شدہ ریسورس بلڈ اپ سے مختلف ہے",
+      "suggestion": "اس پر بھروسہ کرنے سے پہلے اپنے بلڈ اپ سے موازنہ کریں، یا بلڈ اپ پر واپس جائیں"
+    }
+  },
+  "boq_trade_template": {
+    "has_sections": {
+      "fail": "ٹریڈ ٹیمپلیٹ {template} میں کوئی سیکشن نہیں",
+      "suggestion": "ٹیمپلیٹ میں کم از کم ایک سیکشن شامل کریں"
+    },
+    "section_described": {
+      "fail": "ٹریڈ ٹیمپلیٹ {template}: سیکشن {ordinal} کی کوئی تفصیل نہیں",
+      "suggestion": "ہر سیکشن کی تفصیل لکھیں"
+    },
+    "ordinal_unique": {
+      "fail": "ٹریڈ ٹیمپلیٹ {template}: ترتیب نمبر {ordinal} دو بار استعمال ہوا ہے",
+      "suggestion": "سیکشنز کو ایسے نمبر دیں کہ کوئی نمبر دہرایا نہ جائے"
+    }
+  },
+  "boq_layout": {
+    "name_present": {
+      "fail": "لے آؤٹ کا کوئی نام نہیں",
+      "suggestion": "لے آؤٹ کو نام دیں تاکہ کمپنی اسے تلاش کر سکے"
+    },
+    "has_columns": {
+      "fail": "لے آؤٹ میں کوئی کالم نہیں",
+      "suggestion": "کم از کم ایک حسب ضرورت کالم شامل کریں، یا لے آؤٹ محفوظ نہ کریں"
+    },
+    "column_name_unique": {
+      "fail": "کالم {column} لے آؤٹ میں دو بار آیا ہے",
+      "suggestion": "ڈپلیکیٹ کالم کا نام بدلیں یا اسے حذف کریں"
+    },
+    "column_name_not_reserved": {
+      "fail": "کالم {column} ایسا نام استعمال کرتا ہے جو بل پہلے سے رکھتا ہے",
+      "suggestion": "کالم کے لیے کوئی اور نام چنیں"
+    },
+    "column_type_known": {
+      "fail": "کالم {column} کی ایسی قسم ہے جسے بل نہیں پہچانتا",
+      "suggestion": "متن، عدد، تاریخ، انتخاب یا حسابی قسم استعمال کریں"
+    },
+    "calculated_has_formula": {
+      "fail": "حسابی کالم {column} میں فارمولا نہیں ہے",
+      "suggestion": "فارمولا درج کریں یا کالم کی قسم بدلیں"
+    }
+  },
+  "boq_quantity_factor": {
+    "out_of_range": {
+      "fail": "آئٹم {ordinal}: مقدار کا فیکٹر {factor} صفر سے 10 کی حد سے باہر ہے",
+      "suggestion": "صفر سے بڑا اور زیادہ سے زیادہ 10 فیکٹر درج کریں"
+    },
+    "no_reason": {
+      "fail": "آئٹم {ordinal}: مقدار کے فیکٹر {factor} کی کوئی وجہ درج نہیں",
+      "suggestion": "وجہ کے ساتھ نوٹ شامل کریں، جیسے ضیاع، مٹی کا پھولنا، اوورلیپ یا زائد کھدائی"
+    }
+  },
+  "allowances": {
+    "overdrawn": {
+      "fail": "نکالی گئی رقم {drawn} مختص رقم {held} سے زیادہ ہے۔",
+      "suggestion": "اگر کام کا دائرہ واقعی بڑھا ہے تو مختص رقم بڑھائیں، یا زائد رقم کسی اور ذخیرے یا ویری ایشن میں ڈالیں۔"
+    },
+    "release_exceeds_drawn": {
+      "fail": "نکالی گئی رقم سے زیادہ واپس کی گئی ہے: کل نکالی گئی رقم {drawn} ہے۔",
+      "suggestion": "واپسی ہٹا دیں، یا پہلے وہ نکاسی درج کریں جو یہ واپس کرتی ہے۔"
+    }
+  },
+  "preliminaries": {
+    "priced_at_zero": {
+      "fail": "وقت پر مبنی لائن {label} کی قیمت صفر ہے: اسے فی مدت شرح اور مدتوں کی تعداد دونوں درکار ہیں۔",
+      "suggestion": "شرح اور مدتوں کی تعداد درج کریں، یا ضرورت نہ ہو تو لائن حذف کر دیں۔"
+    },
+    "fixed_ignores_rate": {
+      "fail": "لائن {label} ایک مقررہ رقم ہے، اس لیے اس کی شرح اور مدتیں شمار نہیں ہوتیں۔",
+      "suggestion": "اسے وقت پر مبنی لائن بنائیں، یا شرح اور مدتیں صاف کر دیں۔"
+    },
+    "time_ignores_fixed": {
+      "fail": "لائن {label} وقت پر مبنی ہے، اس لیے اس کی مقررہ رقم {amount} شمار نہیں ہوتی۔",
+      "suggestion": "اسے مقررہ رقم بنائیں، یا مقررہ رقم صاف کر دیں۔"
+    }
+  },
+  "price_index": {
+    "duplicate_period": {
+      "fail": "سیریز میں {period} کی قدر پہلے سے موجود ہے۔",
+      "suggestion": "دوسری قدر شامل کرنے کے بجائے اس مہینے کی موجودہ قدر میں ترمیم کریں۔"
+    },
+    "period_gap": {
+      "fail": "سیریز میں {periods} کی قدر موجود نہیں؛ ان مہینوں کی طرف یا ان سے قیمتوں کی ایڈجسٹمنٹ شمار نہیں ہو سکتی۔",
+      "suggestion": "ہر غائب مہینے کے لیے شائع شدہ انڈیکس کی قدر شامل کریں۔"
+    },
+    "factor_jump": {
+      "fail": "انڈیکس {previous_period} میں {previous} سے {period} میں {factor} ہو گیا، یعنی {change} % کی تبدیلی۔",
+      "suggestion": "عدد کو شائع شدہ انڈیکس سے ملائیں؛ عموماً اعشاریہ کا کھسک جانا وجہ ہوتا ہے۔"
+    }
+  },
+  "guarantees": {
+    "credit_line_exists": "یہ کریڈٹ لائن پہلے سے موجود ہے"
   }
 }

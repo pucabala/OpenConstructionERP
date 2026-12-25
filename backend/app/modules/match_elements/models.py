@@ -28,6 +28,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -47,6 +48,14 @@ class MatchSession(Base):
         Index("ix_match_session_project", "project_id"),
         Index("ix_match_session_project_active", "project_id", "is_archived"),
         Index("ix_match_session_bim_model", "bim_model_id"),
+        # One design session per project: it follows the revision chain.
+        Index(
+            "uq_match_session_design_project",
+            "project_id",
+            unique=True,
+            postgresql_where=text("source = 'design'"),
+            sqlite_where=text("source = 'design'"),
+        ),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(
@@ -539,7 +548,7 @@ class MatchStageState(Base):
         nullable=True,
     )
     # LLM provider/model - only set when prompt_template_id is set. e.g.
-    # ``"anthropic/claude-sonnet-4-6"``, ``"openai/gpt-4o"``,
+    # ``"anthropic/claude-sonnet-5.5"``, ``"openai/gpt-4o"``,
     # ``"local/ollama-mistral"``.
     llm_provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(
@@ -593,7 +602,7 @@ class MatchPromptTemplate(Base):
     # surface is the same regardless of provider.
     user_template: Mapped[str] = mapped_column(Text, nullable=False)
     # Comma-separated list of allowed providers, or empty for "any". e.g.
-    # ``"anthropic/claude-sonnet-4-6,openai/gpt-4o"``.
+    # ``"anthropic/claude-sonnet-5.5,openai/gpt-4o"``.
     allowed_providers: Mapped[str | None] = mapped_column(String(512), nullable=True)
     version: Mapped[int] = mapped_column(
         Integer,

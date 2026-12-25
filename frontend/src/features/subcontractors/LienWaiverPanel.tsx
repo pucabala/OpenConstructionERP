@@ -7,7 +7,7 @@
  * summary. Uploads go to
  *   POST /api/v1/subcontractors/subcontractors/{id}/lien-waivers/upload
  * which gates the file against the document magic-byte allow-list
- * (pdf, png, jpeg, gif, webp). The server returns 415 for any other
+ * (see ``waiverFiles.ts``). The server returns 415 for any other
  * format and we render that as a Toast.
  *
  * Free-standing W-9 / W-8 tax forms are stored alongside per-draw
@@ -24,7 +24,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Upload, FileSignature, Trash2, Loader2 } from 'lucide-react';
+import { Upload, Download, FileSignature, Trash2, Loader2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -35,7 +35,13 @@ import { DateDisplay } from '@/shared/ui/DateDisplay';
 import { useToastStore } from '@/stores/useToastStore';
 import { apiGet, apiDelete, getErrorMessage, getAuthToken, API_BASE } from '@/shared/lib/api';
 import { fmtFixed } from '@/shared/lib/formatters';
-import { listAgreements, listPaymentApplications, type PaymentApplication } from './api';
+import {
+  downloadLienWaiver,
+  listAgreements,
+  listPaymentApplications,
+  type PaymentApplication,
+} from './api';
+import { WAIVER_FILE_ACCEPT } from './waiverFiles';
 
 // Six values to match the backend ``_VALID_WAIVER_TYPES`` enum. Each is
 // labelled by ``subcontractors.waiver_type.<value>``, kept short so it fits a
@@ -57,10 +63,6 @@ function isTaxForm(waiverType: string): boolean {
 function offersUsTaxForms(country: string | null | undefined): boolean {
   return (country ?? '').trim().toUpperCase() === 'US';
 }
-
-// MIME allow-list shown in the <input accept=…> attribute. The server
-// still re-validates by magic bytes — this is a UX nudge only.
-const ACCEPT = '.pdf,.png,.jpg,.jpeg,.gif,.webp,application/pdf,image/*';
 
 interface LienWaiver {
   id: string;
@@ -221,6 +223,14 @@ export function LienWaiverPanel({ subcontractorId, country }: LienWaiverPanelPro
     }
   };
 
+  const handleDownload = async (waiverId: string) => {
+    try {
+      await downloadLienWaiver(subcontractorId, waiverId);
+    } catch (err) {
+      addToast({ type: 'error', title: getErrorMessage(err) });
+    }
+  };
+
   const handleDelete = async (waiverId: string) => {
     try {
       await apiDelete(
@@ -291,7 +301,7 @@ export function LienWaiverPanel({ subcontractorId, country }: LienWaiverPanelPro
           <input
             ref={fileInputRef}
             type="file"
-            accept={ACCEPT}
+            accept={WAIVER_FILE_ACCEPT}
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -312,6 +322,12 @@ export function LienWaiverPanel({ subcontractorId, country }: LienWaiverPanelPro
           </Button>
         </div>
       </div>
+
+      {!isTaxForm(uploadType) && (
+        <p className="text-xs text-content-tertiary" data-testid="waiver-own-form">
+          {t('subcontractors.lien_waiver.own_form')}
+        </p>
+      )}
 
       {!isTaxForm(uploadType) && payApps.length > 0 && (
         <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -434,7 +450,20 @@ export function LienWaiverPanel({ subcontractorId, country }: LienWaiverPanelPro
                   <td className="text-content-secondary">
                     <DateDisplay value={w.created_at} />
                   </td>
-                  <td className="text-right">
+                  <td className="whitespace-nowrap text-right">
+                    <button
+                      type="button"
+                      onClick={() => void handleDownload(w.id)}
+                      className={clsx(
+                        'inline-flex items-center justify-center rounded p-1 text-content-tertiary',
+                        'hover:bg-surface-secondary hover:text-content-primary',
+                      )}
+                      aria-label={t('common.download', { defaultValue: 'Download' })}
+                      title={t('common.download', { defaultValue: 'Download' })}
+                      data-testid={`waiver-download-${w.id}`}
+                    >
+                      <Download size={12} />
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(w.id)}

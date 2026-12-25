@@ -82,10 +82,14 @@ class ActionError(Exception):
         params: dict[str, Any] | None = None,
     ) -> None:
         self.code = code or self.default_code
-        self.message = message or labels.ERRORS.get(self.code) or labels.ERRORS[self.default_code]
+        self.params = params or {}
+        text = message or labels.ERRORS.get(self.code) or labels.ERRORS[self.default_code]
+        # The model reads the English sentence: fill its {{placeholders}} as the dock does.
+        for key, value in self.params.items():
+            text = text.replace("{{" + key + "}}", str(value))
+        self.message = text
         self.field_errors = field_errors or {}
         self.options = options or []
-        self.params = params or {}
         super().__init__(self.message)
 
     @property
@@ -253,8 +257,23 @@ class ActionContext:
 
         return permission_registry.role_has_permission(self.role, permission)
 
+    @property
+    def may_write(self) -> bool:
+        """Chat writes need an editing role on top of the module permission; a viewer only reads."""
+        return self.role.strip().lower() not in ("viewer", "")
+
+    def can_apply(self, permissions: tuple[str, ...]) -> bool:
+        """Whether this person may apply an action needing ``permissions``: editing role and every permission."""
+        return self.may_write and all(self.has_permission(p) for p in permissions)
+
     def require_permissions(self, permissions: tuple[str, ...]) -> None:
-        """Raise 403 unless every permission is held, like ``RequirePermission`` on the route."""
+        """Raise 403 unless every permission is held and the role may write, like the route plus the editor rule."""
+        if not self.may_write:
+            raise ActionPermissionError(
+                labels.ERRORS["forbidden"],
+                code="forbidden",
+                params={"permission": "role.editor"},
+            )
         for permission in permissions:
             if not self.has_permission(permission):
                 raise ActionPermissionError(
@@ -591,15 +610,28 @@ class ActionDraft:
     target: ActionEntityRef | None = None
     before_state: dict[str, Any] | None = None
     notes: list[ActionNote] = field(default_factory=list)
+    # Geometry to draw over the document before the person accepts (kind "shapes"): one dict per
+    # shape, ``{id, type, page, points, value, unit, confidence, label}``. Empty for most actions.
+    shapes: list[dict[str, Any]] = field(default_factory=list)
+    # A card layout other than the field table (e.g. "assembly"); the dock reads the payload.
+    kind: str | None = None
+    # The weakest shape confidence (snap, detector): the card's confidence never exceeds it.
+    confidence_cap: float | None = None
 
     def preview(self) -> dict[str, Any]:
         """The JSON stored in ``ChatAction.preview``."""
-        return {
+        out: dict[str, Any] = {
             "fields": [f.model_dump(mode="json") for f in self.fields],
             "subtitle": self.subtitle,
             "target": self.target.model_dump(mode="json") if self.target else None,
             "notes": [n.model_dump(mode="json") for n in self.notes],
         }
+        if self.kind:
+            out["kind"] = self.kind
+        if self.shapes:
+            out["kind"] = "shapes"
+            out["shapes"] = self.shapes
+        return out
 
 
 @dataclass
@@ -645,6 +677,8 @@ class ActionSpec(ABC):
     # Manifest names of the modules the change is written to (``"oe_rfi"``). The registry offers
     # the tool, and the service applies the change, only while all of them are loaded and enabled.
     modules: ClassVar[tuple[str, ...]] = ()
+    # Build receives the model's own confidence as ``_model_confidence`` (it combines it per shape).
+    takes_model_confidence: ClassVar[bool] = False
 
     @property
     def title(self) -> str:
@@ -675,6 +709,10 @@ class ActionSpec(ABC):
             "description": self.tool_description,
             "input_schema": self.input_schema(),
         }
+
+    def permissions_for(self, payload: dict[str, Any]) -> tuple[str, ...]:
+        """Permissions applying this payload needs; a spec whose target varies overrides it."""
+        return self.apply_permissions
 
     # Keys a PATCH may carry besides the editable fields (e.g. a picked member id).
     patch_aliases: ClassVar[frozenset[str]] = frozenset()

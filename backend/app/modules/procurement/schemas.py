@@ -228,6 +228,8 @@ class POUpdate(BaseModel):
     # drops it, after which ``tax_amount`` is absolute again.
     tax_rate_pct: str | None = Field(default=None, max_length=20)
     status: str | None = Field(default=None, max_length=50)
+    # Renumbering is accepted on a draft only; the service refuses it later.
+    po_number: str | None = Field(default=None, max_length=50)
     payment_terms: str | None = Field(default=None, max_length=100)
     delivery_address: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=5000)
@@ -238,6 +240,13 @@ class POUpdate(BaseModel):
     # smaller band wins). Unset keeps the one-cent rounding band.
     invoice_tolerance_pct: str | None = Field(default=None, max_length=20)
     invoice_tolerance_abs: str | None = Field(default=None, max_length=50)
+
+    @field_validator("po_number")
+    @classmethod
+    def _po_number_not_blank(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("po_number must not be blank")
+        return v
 
     @field_validator("amount_subtotal", "tax_amount", "amount_total")
     @classmethod
@@ -498,6 +507,14 @@ class PORetainageReleaseListResponse(BaseModel):
     limit: int = 100
 
 
+class POInvoiceCreateRequest(BaseModel):
+    """Optional body of ``POST /{po_id}/create-invoice/``: what the invoice bills for and its scanned copy."""
+
+    category: str | None = Field(default=None, pattern=r"^(material|equipment|subcontractor|other)$", max_length=30)
+    # Documents-module ids of the supplier's invoice (PDF or image), same project as the order.
+    document_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+
 class POInvoiceCreatedResponse(BaseModel):
     """Result of converting a PO into a draft payable invoice.
 
@@ -614,6 +631,12 @@ class GRItemCreate(BaseModel):
     @classmethod
     def _check_non_negative_decimal(cls, v: str) -> str:
         return _validate_non_negative_decimal(v)
+
+    @model_validator(mode="after")
+    def _rejected_is_part_of_received(self) -> "GRItemCreate":
+        if Decimal(self.quantity_rejected) > Decimal(self.quantity_received):
+            raise ValueError("quantity rejected cannot exceed quantity received on the same line")
+        return self
 
     @model_validator(mode="after")
     def _serials_fit_the_received_quantity(self) -> "GRItemCreate":

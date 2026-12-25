@@ -28,6 +28,7 @@ from app.core.validation.engine import (
 from app.modules.tendering.messages import translate
 
 SEALED_RULE_SET = "tendering_sealed"
+PRICE_ROUND_RULE_SET = "tendering_price_round"
 
 
 def _data(context: ValidationContext) -> dict[str, Any]:
@@ -164,6 +165,114 @@ class SealedDualOpeningDistinct(_SealedRule):
         ]
 
 
+class _TenderFindingRule(ValidationRule):
+    """A rule whose verdict comes from a pure function; the message key is the rule id tail."""
+
+    standard = "universal"
+    severity = Severity.WARNING
+    category = RuleCategory.COMPLIANCE
+    message_group = ""
+
+    def _findings(self, data: dict[str, Any]) -> list[dict[str, str]]:
+        raise NotImplementedError
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        """One failed result per finding, worded in the caller's locale."""
+        data = context.data if isinstance(context.data, dict) else {}
+        locale = _locale(context)
+        out: list[RuleResult] = []
+        for finding in self._findings(data):
+            key = finding["rule_id"].rsplit(".", 1)[-1]
+            params = {k: v for k, v in finding.items() if k != "rule_id"}
+            out.append(
+                RuleResult(
+                    rule_id=self.rule_id,
+                    rule_name=self.name,
+                    severity=self.severity,
+                    category=self.category,
+                    passed=False,
+                    message=translate(f"{self.message_group}.{key}.fail", locale),
+                    element_ref=next(iter(params.values()), None),
+                    suggestion=translate(f"{self.message_group}.{key}.suggestion", locale),
+                    details={"check": finding["rule_id"], **params},
+                )
+            )
+        return out
+
+
+class ReminderPackageIsRemindable(_TenderFindingRule):
+    rule_id = "tendering.reminder.remindable"
+    name = "Package can be reminded"
+    description = "A deadline reminder needs a package deadline and at least one invited firm with an email."
+    message_group = "tendering_reminder"
+
+    def _findings(self, data: dict[str, Any]) -> list[dict[str, str]]:
+        from app.modules.tendering.reminders import findings
+
+        if "package" not in data:  # another check of the set; nothing to remind about
+            return []
+        return findings(data.get("package"), list(data.get("recipients") or []))
+
+
+class ExcerptsStayInScope(_TenderFindingRule):
+    rule_id = "tendering.excerpt.consistent"
+    name = "Drawing excerpts match the package"
+    description = "Every excerpt line is a line of the package, and every excerpt document belongs to the project."
+    message_group = "tendering_excerpt"
+
+    def _findings(self, data: dict[str, Any]) -> list[dict[str, str]]:
+        from app.modules.tendering.scope_excerpts import documents_missing, lines_outside_scope
+
+        entries = list(data.get("entries") or [])
+        found = lines_outside_scope(entries, set(map(str, data.get("scope_ids") or [])))
+        if data.get("known_document_ids") is not None:
+            found += documents_missing(entries, set(map(str, data["known_document_ids"])))
+        return found
+
+
+class SectionAwardIsConsistent(_TenderFindingRule):
+    rule_id = "tendering.section_award.consistent"
+    name = "Section award is consistent"
+    description = "A section is awarded to a bid of the same package that prices at least one line of it."
+    message_group = "tendering_section_award"
+
+    def _findings(self, data: dict[str, Any]) -> list[dict[str, str]]:
+        from app.modules.tendering.section_award import check_award
+
+        return [f for entry in data.get("awards") or [] for f in check_award(entry)]
+
+
+def register_tender_price_round_rules() -> None:
+    """Register the price-round rules with the platform rule registry."""
+    for rule in (ReminderPackageIsRemindable(), ExcerptsStayInScope(), SectionAwardIsConsistent()):
+        rule_registry.register(rule, [PRICE_ROUND_RULE_SET])
+
+
+async def excerpt_findings(entries: list[dict[str, Any]], scope_ids: set[str]) -> list[dict[str, Any]]:
+    """Run the ``tendering_price_round`` set over a package's excerpts through the engine.
+
+    Returns one finding per problem in the shape of :func:`scope_excerpts.lines_outside_scope`,
+    plus ``message`` in the caller's language.
+    """
+    from app.core.i18n import get_locale  # noqa: PLC0415
+    from app.core.validation.engine import validation_engine  # noqa: PLC0415
+
+    register_tender_price_round_rules()
+    report = await validation_engine.validate(
+        data={"entries": entries, "scope_ids": sorted(scope_ids)},
+        rule_sets=[PRICE_ROUND_RULE_SET],
+        target_type="tender_excerpts",
+        metadata={"locale": get_locale()},
+    )
+    out: list[dict[str, Any]] = []
+    for r in report.results:
+        if r.passed or r.is_engine_error:
+            continue
+        details = dict(r.details or {})
+        out.append({"rule_id": details.pop("check", r.rule_id), **details, "message": r.message})
+    return out
+
+
 def register_tendering_validation_rules() -> None:
     """Register the sealed-mode rules with the platform rule registry."""
     for rule in (
@@ -180,6 +289,9 @@ def register_tendering_validation_rules() -> None:
     register_award_rules()
     register_tendering_exchange_rules()
     register_tendering_award_rules()
+    register_tender_price_round_rules()
+    register_tendering_plan_rules()
+    register_tendering_price_mirror_rules()
 
 
 # ── Addenda, revisions, questions and bid bonds ─────────────────────────────
@@ -769,3 +881,126 @@ def register_tendering_award_rules() -> None:
     """Register the award rules with the platform rule registry."""
     for rule in (AwardMandantMissing(), AwardLosersNotNotified()):
         rule_registry.register(rule, [ENTITY_AWARD_RULE_SET])
+
+
+# ── Procurement plan of a bill ──────────────────────────────────────────────
+# Reads the plan built by ``procurement_plan.build_plan``.
+
+PLAN_RULE_SET = "tendering_plan"
+
+
+class PlanEveryTradePackaged(_SealedRule):
+    rule_id = "tendering_plan.every_trade_packaged"
+    name = "Every trade of the bill is in a package"
+    description = "A trade with priced lines and no live package is bought by nobody."
+    severity = Severity.WARNING
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        rows = [r for r in _data(context).get("sections") or [] if isinstance(r, dict)]
+        if not rows:
+            return []
+        return [
+            self._result(
+                r.get("state") != "unpackaged",
+                str(r.get("section_id") or ""),
+                f"Section {r.get('ordinal') or ''} {r.get('description') or ''} is in no tender package".strip(),
+                "Split the bill into packages, or add the section to an existing one",
+            )
+            for r in rows
+        ]
+
+
+class PlanNoLineInTwoPackages(_SealedRule):
+    rule_id = "tendering_plan.no_line_in_two_packages"
+    name = "No line is tendered twice"
+    description = "A line in two whole-line packages is bought twice unless one package is split by cost component."
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        overlaps = _data(context).get("overlaps") or []
+        return [
+            self._result(
+                not overlaps,
+                "bill",
+                f"{len(overlaps)} line(s) are in more than one tender package",
+                "Remove the line from one package, or limit one of them to a cost component",
+            )
+        ]
+
+
+class PlanAwardWithinBudget(_SealedRule):
+    rule_id = "tendering_plan.award_within_budget"
+    name = "Awards stay within the budget of their lines"
+    description = "An award more than 10% above the BOQ budget of the lines it covers is flagged."
+    severity = Severity.WARNING
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        out: list[RuleResult] = []
+        for pk in _data(context).get("packages") or []:
+            pct = pk.get("delta_pct") if isinstance(pk, dict) else None
+            if pct is None:
+                continue
+            out.append(
+                self._result(
+                    _dec(pct) <= Decimal("10"),
+                    str(pk.get("package_id") or ""),
+                    f"The award of {pk.get('name')} is {pct}% above the budget of its lines",
+                    "Check the awarded prices against the bill, or approve the overrun",
+                )
+            )
+        return out
+
+
+# ── Preisspiegel of a package ───────────────────────────────────────────────
+# Reads the mirror built by ``price_mirror.build_price_mirror``.
+
+MIRROR_RULE_SET = "tendering_price_mirror"
+
+
+class MirrorBidFullyPriced(_SealedRule):
+    rule_id = "tendering_price_mirror.bid_fully_priced"
+    name = "Every bid prices every line"
+    description = "A bid with unpriced lines is cheaper on paper than it is; its total cannot be ranked."
+    severity = Severity.WARNING
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        return [
+            self._result(
+                not b.get("missing"),
+                str(b.get("bid_id") or ""),
+                f"{b.get('company_name')} left {b.get('missing')} line(s) unpriced",
+                "Ask the bidder for the missing prices before ranking the bids",
+            )
+            for b in _data(context).get("bidders") or []
+            if isinstance(b, dict) and b.get("comparable")
+        ]
+
+
+class MirrorNoOutlierPrices(_SealedRule):
+    rule_id = "tendering_price_mirror.no_outlier_prices"
+    name = "No price is far from the median"
+    description = "A unit price 15% or more away from the median of its line is flagged for a check."
+    severity = Severity.WARNING
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        return [
+            self._result(
+                not (b.get("high") or b.get("low")),
+                str(b.get("bid_id") or ""),
+                f"{b.get('company_name')} has {int(b.get('high') or 0)} high and {int(b.get('low') or 0)} low outlier price(s)",
+                "Check those lines with the bidder for a misread item, unit or quantity",
+            )
+            for b in _data(context).get("bidders") or []
+            if isinstance(b, dict) and b.get("comparable")
+        ]
+
+
+def register_tendering_price_mirror_rules() -> None:
+    """Register the price-mirror rules with the platform rule registry."""
+    for rule in (MirrorBidFullyPriced(), MirrorNoOutlierPrices()):
+        rule_registry.register(rule, [MIRROR_RULE_SET])
+
+
+def register_tendering_plan_rules() -> None:
+    """Register the procurement-plan rules with the platform rule registry."""
+    for rule in (PlanEveryTradePackaged(), PlanNoLineInTwoPackages(), PlanAwardWithinBudget()):
+        rule_registry.register(rule, [PLAN_RULE_SET])

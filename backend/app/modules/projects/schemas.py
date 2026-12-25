@@ -11,6 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _CURRENCY_CODE_RE = re.compile(r"^[A-Z]{3}$")
+
+#: Lifecycle statuses a project can hold; mirrors CURATED_PROJECT_STATUSES in the
+#: frontend plus ``template`` (the list filter offers it).
+PROJECT_STATUSES: tuple[str, ...] = ("active", "on_hold", "finished", "cancelled", "archived", "template")
 _DECIMAL_RE = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 _UNIT_CODE_RE = re.compile(r"^[A-Za-z0-9._/²³-]{1,20}$")
 #: A project's works, the vocabulary of ``contracts.country_defaults.CEILING_WORKS``.
@@ -144,6 +148,9 @@ def _validate_vat_rate(value: str | None) -> str | None:
     if rate < 0 or rate > 100:
         raise ValueError("default_vat_rate must be between 0 and 100")
     return cleaned
+
+
+UNIT_SYSTEMS = ("metric", "imperial")
 
 
 def _validate_custom_units(value: list[str] | None) -> list[str] | None:
@@ -417,6 +424,10 @@ class ProjectCreate(BaseModel):
     client_id: str | None = Field(default=None, max_length=36)
     parent_project_id: UUID | None = None
     address: dict[str, Any] | None = None
+    unit_system: str | None = Field(
+        default=None,
+        description="Display unit system, 'metric' or 'imperial'. Omitted: the country's default is stored.",
+    )
     country_code: str | None = Field(
         default=None,
         max_length=2,
@@ -456,6 +467,13 @@ class ProjectCreate(BaseModel):
     @classmethod
     def _lower_color(cls, v: str | None) -> str | None:
         return _normalise_color(v)
+
+    @field_validator("unit_system", mode="after")
+    @classmethod
+    def _check_unit_system(cls, v: str | None) -> str | None:
+        if v is not None and v not in UNIT_SYSTEMS:
+            raise ValueError("unit_system must be 'metric' or 'imperial'")
+        return v
 
     @field_validator("country_code", mode="after")
     @classmethod
@@ -604,6 +622,15 @@ class ProjectUpdate(BaseModel):
     compliance_rule_packs: list[str] | None = None
     metadata: dict[str, Any] | None = None
 
+    @field_validator("metadata", mode="after")
+    @classmethod
+    def _check_unit_system(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
+        # ``metadata.unit_system`` is the project's display unit system. It never
+        # rewrites stored quantities, so only the two known values are accepted.
+        if v and "unit_system" in v and v["unit_system"] not in UNIT_SYSTEMS:
+            raise ValueError("metadata.unit_system must be 'metric' or 'imperial'")
+        return v
+
     # Phase 12 expansion fields
     project_code: str | None = Field(default=None, max_length=50)
     project_type: str | None = Field(default=None, max_length=50)
@@ -733,6 +760,16 @@ class ProjectUpdate(BaseModel):
         # A-PROJ-02: same soft normalisation as ProjectCreate.
         return _normalise_currency(v)
 
+    @field_validator("status", mode="after")
+    @classmethod
+    def _check_status(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if cleaned not in PROJECT_STATUSES:
+            raise ValueError(f"status: '{v}' is not a project status. Use one of: {', '.join(PROJECT_STATUSES)}.")
+        return cleaned
+
     @field_validator("region", "classification_standard", mode="after")
     @classmethod
     def _trim_region_std(cls, v: str | None) -> str | None:
@@ -820,6 +857,7 @@ class ProjectResponse(BaseModel):
     # Set through the legal entities module, read-only here.
     legal_entity_id: UUID | None = None
     legal_entity_branch_id: UUID | None = None
+    company_contact_id: UUID | None = None
     works: str | None = None
     color: str | None = None
     external_folder_url: str | None = None
@@ -1498,6 +1536,13 @@ class ProjectCardMetrics(BaseModel):
 # ── Project backup / restore schemas ────────────────────────────────────
 
 
+class BackupPositionImage(BaseModel):
+    """Image bytes of a BOQ position, embedded once per distinct image."""
+
+    filename: str
+    data_b64: str
+
+
 class BackupPositionData(BaseModel):
     """Single BOQ position inside a project backup archive."""
 
@@ -1524,6 +1569,7 @@ class BackupPositionData(BaseModel):
     stage_id: str | None = None
     reference_code: str | None = None
     norm_work_key: str | None = None
+    image_ref: str | None = None
     sort_order: int = 0
     metadata: dict[str, Any] = Field(default_factory=dict)
     children: list["BackupPositionData"] = Field(default_factory=list)
@@ -1640,6 +1686,7 @@ class ProjectBackupData(BaseModel):
     wbs_nodes: list[BackupWBSData] = Field(default_factory=list)
     milestones: list[BackupMilestoneData] = Field(default_factory=list)
     boqs: list[BackupBOQData] = Field(default_factory=list)
+    position_images: dict[str, BackupPositionImage] = Field(default_factory=dict)
 
 
 class ProjectBackupResponse(BaseModel):

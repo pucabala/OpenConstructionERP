@@ -47,6 +47,10 @@ etree = pytest.importorskip("lxml.etree")
 
 from app.modules.boq.router import build_gaeb_xml
 
+# The published schema is fetched at run time when asked to; without this the
+# suite's outbound-HTTP guard blocked the fetch and these tests always skipped.
+pytestmark = pytest.mark.allow_network
+
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "gaeb"
 _CONFORMANCE = {
     "83": _FIXTURES / "oce_conformance_x83.x83",
@@ -73,12 +77,34 @@ def _load_schema(dp_code: str) -> etree.XMLSchema:
 #: (Angebotsaufforderung), goes out without prices, so a position has no unit
 #: price, item total or bidder comment, and there are no surcharge positions
 #: and no totals. X84, the priced bid (Angebotsabgabe), carries all of them.
-_PRICED_ONLY_ELEMENTS = frozenset({"UP", "IT", "BidComm", "MarkupItem", "Totals"})
+_PRICED_ONLY_ELEMENTS = frozenset({"UP", "IT", "BidComm", "MarkupItem", "Totals", *(f"UPComp{i}" for i in range(1, 7))})
+#: What the call for bids (and not the bid) declares: the position-type markers
+#: of the tender, the open-quantity flag, the quantity split and the declaration
+#: of the unit-price components. The published X84 has none of them.
+_UNPRICED_ONLY_ELEMENTS = frozenset(
+    {
+        "ALNGroupNo",
+        "ALNSerNo",
+        "LumpSumItem",
+        "HourIt",
+        "KeyIt",
+        "UPBkdn",
+        "MarkupIt",
+        "QtyTBD",
+        "QtySplit",
+        "NoUPComps",
+        # The published bid has neither unit, Bedarfsposition marker nor Kurztext.
+        "QU",
+        "Provis",
+        "OutlineText",
+        *(f"LblUPComp{i}" for i in range(1, 7)),
+    }
+)
 _PRICED_ONLY_TYPES = frozenset({"UnitPrice", "Money", "Percent", "SurchargePosition", "Totals"})
 
 #: The shared types whose content model is where the prices go, and so the
 #: only shared declarations allowed to differ between the two files.
-_PHASE_SHAPED_TYPES = frozenset({"Position", "PositionList", "Category", "BillInfo"})
+_PHASE_SHAPED_TYPES = frozenset({"Position", "PositionList", "Category", "BillInfo", "CompleteTextBlock"})
 
 _XS = "{http://www.w3.org/2001/XMLSchema}"
 
@@ -108,6 +134,7 @@ def _profile_drift(x83_text: str, x84_text: str) -> list[str]:
             ("element", e.get("name") or "", e.get("type") or "")
             for e in node.iter(f"{_XS}element")
             if not (priced_out and e.get("name") in _PRICED_ONLY_ELEMENTS)
+            and not (not priced_out and e.get("name") in _UNPRICED_ONLY_ELEMENTS)
         ]
         attributes = [
             ("attribute", a.get("name") or "", a.get("type") or "", a.get("use") or "")
@@ -187,32 +214,36 @@ def test_profile_accepts_our_conformance_fixture(dp_code: str) -> None:
 
 # ── The schema GAEB publishes (opt-in, never redistributed) ──────────────────
 
+_LV_ARCHIVE = "https://www.gaeb.de/wp-content/uploads/2021/06/2021-05_Leistungsverzeichnis.zip"
+_QD_ARCHIVE = "https://www.gaeb.de/wp-content/uploads/2023/09/2023-01_Mengenermittlung.zip"
+_INVOICE_ARCHIVE = "https://www.gaeb.de/wp-content/uploads/2021/06/2021-05_Rechnung.zip"
+#: Phase -> (schema file, archive of the GAEB DA XML 3.3 release that
+#: carries it). The publisher offers each package for download without
+#: registration.
 _OFFICIAL_XSD = {
-    "83": "GAEB_DA_XML_83_3.3_2021-05.xsd",
-    "84": "GAEB_DA_XML_84_3.3_2021-05.xsd",
+    **{dp: (f"GAEB_DA_XML_{dp}_3.3_2021-05.xsd", _LV_ARCHIVE) for dp in ("81", "82", "83", "84", "85", "86")},
+    "31": ("GAEB_DA_XML_31_3.3_2023-01.xsd", _QD_ARCHIVE),
+    "89": ("GAEB_DA_XML_89_3.3_2021-05.xsd", _INVOICE_ARCHIVE),
 }
-# The bill-of-quantities package of the GAEB DA XML 3.3 (2021-05) schema
-# release, offered for download by the publisher without registration.
-_OFFICIAL_ARCHIVE = "https://www.gaeb.de/wp-content/uploads/2021/06/2021-05_Leistungsverzeichnis.zip"
 _SKIP_REASON = (
     "the schema published by GAEB is not in this repository; set GAEB_XSD_DIR to a local copy, "
     "or OCE_GAEB_FETCH_XSD=1 to fetch one"
 )
 
 
-def _fetch_official_schemas(target: Path) -> bool:
-    """Download and unpack the published schema archive into ``target``.
+def _fetch_official_archive(archive_url: str, target: Path) -> bool:
+    """Download and unpack one published schema archive into ``target``.
 
     Returns False on any failure. A test that cannot reach the publisher
-    skips rather than fails: an unreachable web server says nothing about
-    our exporter.
+    skips rather than fails (unless ``OCE_GAEB_REQUIRE_XSD`` is set): an
+    unreachable web server says nothing about our exporter.
     """
     import io
     import urllib.request
     import zipfile
 
     try:
-        with urllib.request.urlopen(_OFFICIAL_ARCHIVE, timeout=60) as response:  # noqa: S310
+        with urllib.request.urlopen(archive_url, timeout=60) as response:  # noqa: S310
             payload = response.read()
         target.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
@@ -221,36 +252,34 @@ def _fetch_official_schemas(target: Path) -> bool:
                     (target / name).write_bytes(archive.read(name))
     except Exception:  # noqa: BLE001 - any failure means "no oracle available"
         return False
-    return all((target / name).exists() for name in _OFFICIAL_XSD.values())
+    return True
 
 
-def _official_dir() -> Path | None:
-    """Locate a local copy of the published 3.3 schema set, or None."""
+def _official_xsd_path(dp_code: str) -> Path | None:
+    """Locate the published 3.3 schema of one phase, or None."""
+    name, archive_url = _OFFICIAL_XSD[dp_code]
     configured = os.environ.get("GAEB_XSD_DIR")
     if configured:
-        candidate = Path(configured)
-        if all((candidate / name).exists() for name in _OFFICIAL_XSD.values()):
-            return candidate
-        return None
+        candidate = Path(configured) / name
+        return candidate if candidate.exists() else None
 
     if os.environ.get("OCE_GAEB_FETCH_XSD", "").lower() not in ("1", "true", "yes"):
         return None
 
     cache = Path(tempfile.gettempdir()) / "oce-gaeb-xsd-3.3-2021-05"
-    if all((cache / name).exists() for name in _OFFICIAL_XSD.values()):
-        return cache
-    if _fetch_official_schemas(cache):
-        return cache
-    return None
+    if not (cache / name).exists():
+        _fetch_official_archive(archive_url, cache)
+    return cache / name if (cache / name).exists() else None
 
 
 def _load_official_schema(dp_code: str) -> etree.XMLSchema:
-    directory = _official_dir()
-    if directory is None:
+    path = _official_xsd_path(dp_code)
+    if path is None:
+        if os.environ.get("OCE_GAEB_REQUIRE_XSD", "").lower() in ("1", "true", "yes"):
+            pytest.fail(f"OCE_GAEB_REQUIRE_XSD is set but the published DA{dp_code} schema is unavailable")
         pytest.skip(_SKIP_REASON)
     parser = etree.XMLParser(load_dtd=False, no_network=True)
-    root = etree.parse(str(directory / _OFFICIAL_XSD[dp_code]), parser)
-    return etree.XMLSchema(root)
+    return etree.XMLSchema(etree.parse(str(path), parser))
 
 
 @pytest.mark.parametrize("dp_code", ["83", "84"])
@@ -268,20 +297,125 @@ def test_published_schema_accepts_our_conformance_fixture(dp_code: str) -> None:
     )
 
 
-@pytest.mark.parametrize("gaeb_format", ["x83", "x84"])
+@pytest.mark.parametrize("gaeb_format", ["x81", "x82", "x83", "x84", "x85", "x86"])
 def test_published_schema_accepts_our_export(gaeb_format: str) -> None:
     """The exporter's output is accepted by the schema GAEB publishes.
 
     The independent conformance check. The profile tests cannot replace it:
     those compare our writer against our own description of the format.
     """
-    dp_code = "84" if gaeb_format == "x84" else "83"
+    dp_code = gaeb_format[1:]
     schema = _load_official_schema(dp_code)
     xml = build_gaeb_xml(_build_demo_boq(), project_name="XSD Demo", project_currency="EUR", gaeb_format=gaeb_format)
     doc = etree.fromstring(xml.encode("utf-8"))
     assert schema.validate(doc), f"published schema rejected the {gaeb_format} export: " + "; ".join(
         f"{e.line}:{e.message}" for e in schema.error_log[:12]
     )
+
+
+def _bill_from_fixture(name: str) -> SimpleNamespace:
+    """Import one of our fixtures and shape it as the exporter's input.
+
+    Sections are keyed by ordinal, which is how the exporter rebuilds the
+    category tree, so a parent with no items of its own still nests its
+    children.
+    """
+    import asyncio
+    import uuid
+
+    from app.modules.boq.importers.gaeb_xml import GAEBXMLImporter
+
+    imported = asyncio.run(GAEBXMLImporter.parse((_FIXTURES / name).read_bytes()))
+    sections: list[SimpleNamespace] = []
+    current: SimpleNamespace | None = None
+    loose: list[SimpleNamespace] = []
+    for row in imported.positions:
+        if row.is_section:
+            current = SimpleNamespace(
+                id=uuid.uuid4(), ordinal=row.ordinal, description=row.description, positions=[], metadata=row.metadata
+            )
+            sections.append(current)
+            continue
+        qty, rate = Decimal(str(row.quantity)), Decimal(str(row.unit_rate))
+        position = SimpleNamespace(
+            id=uuid.uuid4(),
+            ordinal=row.ordinal,
+            description=row.description,
+            unit=row.unit,
+            quantity=qty,
+            unit_rate=rate,
+            total=(qty * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+            classification=row.classification,
+            metadata=row.metadata,
+        )
+        (current.positions if current is not None else loose).append(position)
+    direct = sum((p.total for s in sections for p in s.positions), Decimal(0)) + sum(
+        (p.total for p in loose), Decimal(0)
+    )
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        project_id=uuid.uuid4(),
+        name="LV",
+        sections=sections,
+        positions=loose,
+        markups=[],
+        direct_cost=direct,
+        net_total=direct,
+        grand_total=direct,
+        metadata=imported.metadata,
+    )
+
+
+@pytest.mark.parametrize("gaeb_format", ["x81", "x82", "x83", "x84", "x85", "x86"])
+@pytest.mark.parametrize(
+    "fixture",
+    [
+        "oce_conformance_x83.x83",
+        "oce_conformance_x84.x84",
+        "frankfurt_rohbau_x83.x83",
+        "synthetic_drywall_provis_x83.x83",
+    ],
+)
+def test_published_schema_accepts_every_phase_exported_from_every_fixture(fixture: str, gaeb_format: str) -> None:
+    """Import -> export in any phase stays valid against the published schema.
+
+    An X84 states no unit, and every phase but the bid requires ``QU``; this
+    pair once exported without one and the published schema rejected it.
+    """
+    schema = _load_official_schema(gaeb_format[1:])
+    xml = build_gaeb_xml(_bill_from_fixture(fixture), project_name="P", project_currency="EUR", gaeb_format=gaeb_format)
+    doc = etree.fromstring(xml.encode("utf-8"))
+    assert schema.validate(doc), f"published schema rejected {fixture} as {gaeb_format}: " + "; ".join(
+        f"{e.line}:{e.message}" for e in schema.error_log[:8]
+    )
+
+
+def test_published_schema_accepts_our_x31_export() -> None:
+    from app.modules.boq.gaeb_x31 import X31Attachment, build_x31_xml
+
+    schema = _load_official_schema("31")
+    exported = build_x31_xml(
+        [("01.0010", Decimal("125.5")), ("01.0020", Decimal("42")), ("02.0010", Decimal("-3.5"))],
+        boq_name="LV Rohbau",
+        project_name="Neubau",
+        attachments=[X31Attachment(name="Skizze1", type="png", data=b"\x89PNG synthetic", text="Fundament")],
+    )
+    doc = etree.fromstring(exported.xml.encode("utf-8"))
+    assert schema.validate(doc), "; ".join(f"{e.line}:{e.message}" for e in schema.error_log[:8])
+
+
+@pytest.mark.parametrize("retention", ["0", "572.00"])
+def test_published_schema_accepts_our_x89_export(retention: str) -> None:
+    from app.modules.boq.gaeb_x89 import build_x89_xml, invoice_lines_from_claim
+    from tests.unit import test_gaeb_x89_invoice as invoice_case
+
+    schema = _load_official_schema("89")
+    lines, _ = invoice_lines_from_claim(
+        invoice_case.CLAIM_2, invoice_case.SOV, invoice_case.POSITIONS, position_for_line=invoice_case._position_for
+    )
+    exported = build_x89_xml(invoice_case._invoice(lines, retention=retention))
+    doc = etree.fromstring(exported.xml.encode("utf-8"))
+    assert schema.validate(doc), "; ".join(f"{e.line}:{e.message}" for e in schema.error_log[:8])
 
 
 # ── Demo LV (pure data) ──────────────────────────────────────────────────────

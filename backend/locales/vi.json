@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Bảng {table} có dòng tiêu đề.",
   "document_tables.rules.header_fail": "Bảng {table} không có dòng tiêu đề; các cột được đánh số.",
   "costs.catalog_name_unavailable": "Không thể dùng tên này cho danh mục mới. Hãy chọn tên khác.",
+  "costs.region_outside_catalog": "Khu vực của một mục trong danh mục phải là khu vực của chính danh mục đó.",
+  "takeoff.proposal_not_accepted": "Hãy chấp nhận phép đo được đề xuất này trước khi đưa vào bảng khối lượng.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Dự toán chi phí xây dựng mã nguồn mở"
@@ -187,7 +189,25 @@
         "empty": "Hai dự toán giống hệt nhau.",
         "total": "Tổng"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Mức báo giá: phân tách chi phí theo mức",
+      "title_positions": "Mức báo giá theo hạng mục",
+      "tier_low": "Mức thấp",
+      "tier_mid": "Mức trung bình",
+      "tier_high": "Mức cao",
+      "cat_material_main": "Vật liệu chính",
+      "cat_material_auxiliary": "Vật liệu phụ",
+      "cat_labour": "Nhân công",
+      "cat_equipment": "Thiết bị",
+      "cat_subcontract": "Thầu phụ",
+      "cat_site_costs": "Chi phí hiện trường",
+      "cat_markups": "Phụ phí và thuế",
+      "cat_other": "Khác và chưa phân bổ",
+      "col_category": "Loại chi phí",
+      "empty": "Không có hạng mục nào được định giá trong các dự toán này."
+    },
+    "markup_negative_percentage": "Chỉ cho phép tỷ lệ phần trăm âm trên dòng điều chỉnh giá thầu (giá thầu thấp hơn bảng đơn giá)."
   },
   "costs": {
     "title": "Cơ sở dữ liệu chi phí",
@@ -408,7 +428,11 @@
     "committed": "Đã cam kết",
     "actual": "Thực tế",
     "forecast": "Dự báo",
-    "variance": "Chênh lệch"
+    "variance": "Chênh lệch",
+    "errors": {
+      "payment_settles_nothing": "Khoản thanh toán này sẽ không tất toán gì: hóa đơn không còn khoản nào mở, hoặc số tiền và khoản giữ lại đều bằng không.",
+      "claim_not_found": "Không tìm thấy hồ sơ thanh toán theo tiến độ"
+    }
   },
   "procurement": {
     "title": "Mua sắm",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Nhà thầu phụ",
       "type_kickoff": "Khởi công",
       "type_closeout": "Bàn giao",
-      "type_commercial": "Thương mại"
+      "type_commercial": "Thương mại",
+      "meeting_status": "Trạng thái:",
+      "col_name": "Tên",
+      "col_company": "Công ty",
+      "attendee_present": "Có mặt",
+      "attendee_absent": "Vắng mặt",
+      "attendee_excused": "Vắng có phép",
+      "meeting_status_draft": "Bản nháp",
+      "meeting_status_scheduled": "Đã lên lịch",
+      "meeting_status_in_progress": "Đang diễn ra",
+      "meeting_status_completed": "Hoàn thành",
+      "meeting_status_cancelled": "Đã hủy"
     }
   },
   "inspections": {
@@ -997,7 +1032,9 @@
         "action_required": "Việc cần thực hiện",
         "no_cover_note": "Không có ghi chú kèm theo.",
         "register_filename": "so-theo-doi-phieu-chuyen-tai-lieu",
-        "sig_received": "Người nhận"
+        "sig_received": "Người nhận",
+        "item_document": "Tài liệu",
+        "item_revision": "Phiên bản"
       }
     },
     "furniture": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Số giấy phép",
         "offer_subtotal": "Cộng {name}",
         "offer_net_total": "Tổng chưa thuế",
+        "offer_rounding": "Làm tròn",
         "offer_tax_on": "{label} {rate}% trên {base}",
+        "offer_inclusions": "Bao gồm",
         "offer_exclusions": "Loại trừ",
         "offer_assumptions": "Giả định",
         "offer_preliminaries": "Công tác chuẩn bị",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Khi ký kết",
         "offer_completion": "Khi hoàn thành",
         "offer_days_after": "{days} ngày sau {event}",
+        "offer_on_acceptance": "Khi nghiệm thu công trình",
+        "offer_days_after_acceptance": "{days} ngày sau khi nghiệm thu công trình",
+        "offer_on_activity": "Sau công việc liên kết",
+        "offer_days_after_activity": "{days} ngày sau công việc liên kết",
         "ai_generated": "Do AI tạo",
         "drawing": "Bản vẽ",
         "cost_estimate": "DỰ TOÁN CHI PHÍ",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} đã bao gồm trong giá",
         "client": "Khách hàng",
         "client_address": "Địa chỉ khách hàng",
+        "client_tax_id": "Mã số thuế của khách hàng",
         "project_number": "Số dự án",
         "payment_terms": "Điều khoản thanh toán"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Tệp PDF này có kèm hóa đơn điện tử EN 16931 (Factur-X / ZUGFeRD). Tệp XML nhúng là chứng từ có hiệu lực.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "GIẤY BÁO CÓ",
+        "vat_group": "Thuế GTGT {category} {rate}% trên {basis}",
+        "vat_exemption": "Lý do miễn thuế GTGT: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Không"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Đề nghị và giấy chứng nhận thanh toán",
+        "doc_title": "Đề nghị thanh toán (thứ tự dòng G702/G703)",
+        "notice": "Đánh số theo thứ tự dòng G702/G703. Đây không phải mẫu AIA đã công bố.",
+        "contractor_statement": "Nhà thầu xác nhận đề nghị này thể hiện khối lượng đã thực hiện và vật liệu đã dự trữ đến cuối kỳ nêu trên theo đơn giá hợp đồng, nhà thầu phụ và nhà cung cấp đã nhận phần của họ trong các khoản thanh toán trước, và đề nghị thanh toán dòng 8.",
+        "certifier_statement": "Bên chứng nhận đã đối chiếu đề nghị này với tiến độ tại công trường và hồ sơ được cung cấp, và khuyến nghị thanh toán số tiền được chứng nhận. Chữ ký không làm thay đổi quyền hay nghĩa vụ nào theo hợp đồng.",
+        "signature": "Chữ ký",
+        "name_and_title": "Họ tên và chức vụ",
+        "date": "Ngày",
+        "notary_state": "Tiểu bang / quận",
+        "notary_sworn": "Tuyên thệ trước tôi vào ngày",
+        "notary_public": "Công chứng viên",
+        "notary_commission": "Ngày hết hạn ủy quyền",
+        "change_previous": "Đã duyệt ở các kỳ trước",
+        "change_this_period": "Đã duyệt trong kỳ này",
+        "change_later": "Đã duyệt sau khi hết kỳ",
+        "change_undated": "Không có ngày duyệt được ghi nhận",
+        "project": "Dự án",
+        "project_address": "Địa chỉ dự án",
+        "owner": "Chủ đầu tư",
+        "contractor": "Nhà thầu",
+        "architect": "Kiến trúc sư / kỹ sư",
+        "contract": "Hợp đồng",
+        "application_no": "Đề nghị số",
+        "application_date": "Ngày đề nghị",
+        "period_from": "Kỳ từ",
+        "period_to": "Kỳ đến",
+        "contract_date": "Ngày hợp đồng",
+        "currency": "Tiền tệ",
+        "line_1": "1. Giá trị hợp đồng ban đầu",
+        "line_2": "2. Thay đổi ròng theo lệnh thay đổi",
+        "line_3": "3. Giá trị hợp đồng đến nay (1 + 2)",
+        "line_4": "4. Tổng đã thực hiện và dự trữ đến nay",
+        "line_5": "5. Tiền giữ lại",
+        "line_5a": "a. từ công việc đã thực hiện",
+        "line_5b": "b. từ vật liệu đã dự trữ",
+        "line_6": "6. Tổng đã đạt trừ tiền giữ lại (4 - 5)",
+        "line_7": "7. Trừ các giấy chứng nhận thanh toán trước",
+        "line_8": "8. Khoản thanh toán đến hạn hiện tại",
+        "line_9": "9. Số dư còn lại gồm tiền giữ lại",
+        "change_orders": "Lệnh thay đổi",
+        "additions": "Tăng thêm",
+        "deductions": "Khấu trừ",
+        "totals": "Tổng cộng",
+        "net_change_line2": "Thay đổi ròng (dòng 2)",
+        "net_change": "Thay đổi ròng",
+        "schedule_note": "Bảng tiên lượng cộng lại là {total}, chênh {difference} so với dòng 3.",
+        "certification": "Chứng nhận",
+        "notary": "Công chứng viên",
+        "certified_by": "Chứng nhận bởi",
+        "certified_on": "Chứng nhận ngày",
+        "architect_certified": "Kiến trúc sư chứng nhận",
+        "owner_certified": "Chủ đầu tư chứng nhận",
+        "amount_certified": "Số tiền được chứng nhận",
+        "continuation_sheet": "Trang tiếp theo",
+        "col_item": "Mục",
+        "col_description": "Mô tả công việc",
+        "col_scheduled": "Giá trị theo kế hoạch",
+        "col_previous": "Từ kỳ trước",
+        "col_this_period": "Kỳ này",
+        "col_stored": "Đã dự trữ",
+        "col_total_completed": "Tổng đã thực hiện",
+        "col_balance": "Số dư còn lại",
+        "col_retainage": "Tiền giữ lại",
+        "col_retainage_work": "I, từ công việc đã thực hiện",
+        "col_retainage_stored": "I, từ vật liệu đã dự trữ",
+        "grand_total": "Tổng cộng chung",
+        "schedule_less_line3": "Bảng tiên lượng trừ dòng 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Gói bàn giao",
+        "default_title": "Bàn giao số và gói bàn giao",
+        "default_project": "Dự án",
+        "project_type": "Loại dự án",
+        "built": "Đã tạo",
+        "banner_ready": "SẴN SÀNG - hoàn thành {pct}% - mọi hạng mục bắt buộc đã được xác minh",
+        "banner_open": "Hoàn thành {pct}% - còn {missing} hạng mục bắt buộc chưa xong",
+        "required_items": "Hạng mục bắt buộc",
+        "delivered": "Đã bàn giao",
+        "checklist": "Danh mục kiểm tra",
+        "col_item": "Hạng mục",
+        "col_status": "Trạng thái",
+        "col_evidence": "Bằng chứng",
+        "col_verified": "Đã xác minh",
+        "outstanding": "Hạng mục bắt buộc còn tồn đọng",
+        "name_punch": "Khắc phục tồn đọng",
+        "title_punch": "Bằng chứng khắc phục tồn đọng",
+        "name_inspection": "Chứng nhận kiểm tra cuối cùng",
+        "title_inspection": "Chứng nhận kiểm tra cuối cùng",
+        "name_commissioning": "Chứng nhận chạy thử và nghiệm thu",
+        "title_commissioning": "Chứng nhận thử nghiệm và vận hành thử"
+      },
+      "labels": {
+        "status": {
+          "empty": "Trống",
+          "bound": "Đã liên kết",
+          "verified": "Đã xác minh"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Đánh giá phương án",
+        "sheet_trade": "Theo hạng mục công việc",
+        "title_appraisal": "Đánh giá phương án thiết kế - {name}",
+        "file_prefix": "Đánh giá phương án thiết kế",
+        "file_fallback": "danh-gia",
+        "meta_matrix": "Tiền tệ so sánh: {ccy}    Cơ sở: {baseline}    Phương án: {count}    Đã tạo: {generated}",
+        "section_options": "Phương án",
+        "h_no": "STT",
+        "h_option": "Phương án",
+        "h_direct": "Chi phí trực tiếp",
+        "h_markups": "Phụ phí",
+        "h_total": "Tổng cộng",
+        "h_delta": "Chênh lệch so với cơ sở",
+        "h_delta_pct": "Chênh lệch %",
+        "h_cost_m2": "Chi phí trên m2",
+        "h_gfa": "Diện tích sàn (m2)",
+        "h_duration": "Thời gian (ngày)",
+        "h_finish": "Kết thúc",
+        "h_delta_days": "Chênh lệch ngày so với cơ sở",
+        "h_carbon": "Carbon hàm chứa A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Carbon trên m2 (kgCO2e/m2)",
+        "h_elements": "Cấu kiện",
+        "h_positions": "Vị trí",
+        "h_validation": "Kiểm tra hợp lệ",
+        "h_note": "Ghi chú",
+        "role_baseline": "Cơ sở",
+        "role_recommended": "Được đề xuất",
+        "role_linked": "Dự toán liên kết",
+        "no_options": "Bộ này chưa có phương án nào.",
+        "section_recommendation": "Đề xuất",
+        "recommended_option": "Phương án được đề xuất",
+        "none": "Không có",
+        "confidence": "Độ tin cậy (0-1)",
+        "basis": "Căn cứ",
+        "fairness_heading": "Kiểm tra tính công bằng: {status}",
+        "h_severity": "Mức độ",
+        "h_check": "Kiểm tra",
+        "fairness_ok": "OK",
+        "fairness_none": "Không có lo ngại nào về tính công bằng.",
+        "title_trade": "Chi phí theo hạng mục công việc - {name}",
+        "meta_trade": "Tiền tệ so sánh: {ccy}    Hạng mục công việc: {count}    Đã tạo: {generated}",
+        "section_trade": "Chi phí theo hạng mục công việc (một cột cho mỗi phương án)",
+        "h_trade": "Hạng mục công việc",
+        "h_classification": "Phân loại",
+        "h_base_qty": "Khối lượng cơ sở",
+        "h_base_unit": "Đơn vị cơ sở",
+        "total": "TỔNG",
+        "no_trade_rows": "Chưa có vị trí nào được định giá trong bất kỳ phương án nào.",
+        "unclassified": "Chưa phân loại",
+        "reason.lowestCostPerM2": "Chi phí trên m2 thấp nhất trong các phương án đã định giá.",
+        "reason.lowestTotal": "Tổng cộng thấp nhất trong các phương án đã định giá.",
+        "reason.onlyOption": "Phương án duy nhất được định giá trong bộ.",
+        "reason.none": "Không phương án nào định giá được, nên chưa đề xuất phương án nào.",
+        "fairness.singleOption": "Bộ chỉ có một phương án nên không có gì để so sánh.",
+        "fairness.noBaseline": "Chưa chọn phương án cơ sở nên không hiển thị chênh lệch.",
+        "fairness.unpricedOptions": "{count} phương án chưa được định giá và được tính bằng không.",
+        "fairness.mixedCurrencyOption": "{count} phương án trộn nhiều loại tiền trong dự toán riêng; mỗi tổng được quy đổi sang tiền tệ so sánh trước khi cộng, không bao giờ trộn lẫn.",
+        "fairness.comparisonCurrencyUnavailable": "Không thể áp dụng tiền tệ so sánh được yêu cầu {requested}; số liệu hiển thị bằng {used}.",
+        "fairness.missingGfa": "Có ít nhất một phương án đã định giá không có diện tích sàn nên chi phí trên m2 không có ý nghĩa.",
+        "fairness.mixedGfa": "Các phương án dùng diện tích sàn khác nhau, nên hãy đọc chi phí trên m2 cẩn thận.",
+        "fairness.validationPending": "Chưa có phương án nào được kiểm tra hợp lệ.",
+        "fairness.partialProgramme": "{answered} trong {total} phương án liên kết tiến độ nên cột thời gian không xếp hạng toàn bộ.",
+        "fairness.partialCarbon": "{answered} trong {total} phương án liên kết kiểm kê carbon nên cột carbon không xếp hạng toàn bộ."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Cảnh báo",
+          "error": "Cần chú ý",
+          "pending": "Đang chờ"
+        },
+        "severity": {
+          "error": "Lỗi",
+          "warning": "Cảnh báo",
+          "info": "Thông tin"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Hạng mục công việc",
+          "none": "Chưa phân loại"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Phiếu chuyển {number}",
+        "heading": "TRANG BÌA PHIẾU CHUYỂN",
+        "number": "Số",
+        "subject": "Chủ đề",
+        "reason": "Lý do",
+        "sent_at": "Gửi lúc",
+        "status": "Trạng thái",
+        "notes": "Ghi chú",
+        "items": "Hạng mục",
+        "recipients": "Người nhận",
+        "no_items": "Không có hạng mục.",
+        "no_recipients": "Không có người nhận.",
+        "col_kind": "Loại",
+        "col_name": "Tên",
+        "col_version": "Phiên bản",
+        "col_email": "Email",
+        "col_role": "Vai trò",
+        "generated_by": "Tạo bởi OpenConstructionERP - Chuyển tệp."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Đã tạo {timestamp}",
+        "no_data": "(không có dữ liệu)",
+        "no_rows": "(không có dòng)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Nút bên dưới mở bảng tiên lượng. Hãy nhập đơn giá trực tuyến, lưu bản nháp bất cứ lúc nào và nộp trước thời hạn. Không cần tài khoản.",
       "link_personal": "Liên kết này dành riêng cho công ty của Quý vị. Vui lòng không chuyển tiếp.",
       "cta": "Mở bảng tiên lượng và nhập đơn giá",
-      "no_link": "Vui lòng xem chi tiết gói thầu và gửi chào giá của Quý vị trước thời hạn nêu trên."
+      "no_link": "Vui lòng xem chi tiết gói thầu và gửi chào giá của Quý vị trước thời hạn nêu trên.",
+      "reminder": "Nhắc nhở: thời hạn nộp hồ sơ dự thầu sắp đến, nhưng chúng tôi vẫn chưa nhận được hồ sơ của quý công ty."
     },
     "notification_email": {
       "greeting": "Kính gửi {name},",
@@ -2563,6 +2829,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Khóa API AI không hợp lệ hoặc đã hết hạn. Mở Cài đặt > AI và cập nhật khóa API.",
       "model_outdated": "Tên mô hình AI đã cũ hoặc không khả dụng. Hãy mở Cài đặt > AI và nhập tên mô hình hợp lệ hiện tại của nhà cung cấp.",
       "not_configured": "AI chưa được cấu hình. Vui lòng thiết lập nhà cung cấp AI trong Cài đặt."
     }
@@ -2904,6 +3171,7 @@
       "row": {
         "envelope": "Ngân sách",
         "demand": "Nhu cầu",
+        "restricted_demand": "Trong đó thuộc các dự án bạn không mở được",
         "gap": "Chênh lệch"
       }
     }
@@ -2938,5 +3206,71 @@
     "unassigned": "Vấn đề '{title}' đang mở và chưa giao cho ai",
     "stale": "Vấn đề '{title}' được nêu ngày {raised}; phiên bản hiện tại là {current}",
     "urgent_no_due": "Vấn đề khẩn '{title}' không có hạn xử lý"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Khách hàng tiềm năng này đã được chuyển đổi.",
+    "portal_document_no_access": "Bạn không có quyền truy cập tài liệu này.",
+    "portal_document_file_missing": "Tệp này không còn tồn tại.",
+    "portal_document_file_gone": "Tệp này không còn được lưu trên máy chủ.",
+    "crm_stage_not_found": "Không tìm thấy giai đoạn trong quy trình bán hàng",
+    "crm_deal_created_closed": "Cơ hội được tạo ở trạng thái mở. Dùng Thắng hoặc Thua để đóng.",
+    "crm_closing_stage": "Cơ hội đang mở không thể nằm ở giai đoạn thắng hoặc thua. Hãy dùng Thắng hoặc Thua.",
+    "portal_user_suspended": "Người dùng cổng này đã bị tạm ngưng. Hãy kích hoạt lại trước.",
+    "portal_document_not_found": "Không tìm thấy tài liệu",
+    "portal_handover_item_not_found": "Không tìm thấy mục bàn giao",
+    "po_number_locked": "Đơn đặt hàng {number} đang ở trạng thái {status}; chỉ đổi được số khi còn là bản nháp.",
+    "po_number_taken": "Số đơn đặt hàng '{number}' đã tồn tại trong dự án này.",
+    "po_invoice_already_created": "Hóa đơn {number} đã được tạo từ đơn đặt hàng {po_number}. Hãy mở nó trong mục Tài chính thay vì tạo lại.",
+    "position_not_found": "Không tìm thấy hạng mục",
+    "trade_template_unknown": "Mẫu công việc không xác định",
+    "layout_not_found": "Không tìm thấy bố cục",
+    "document_kind_unknown": "Loại tài liệu không xác định",
+    "chat_session_not_found": "Không tìm thấy phiên trò chuyện",
+    "chat_message_not_found": "Không tìm thấy tin nhắn trò chuyện",
+    "award_package_no_boq": "Gói thầu không có BOQ liên kết để ghi lại đơn giá",
+    "award_package_status": "Gói thầu ở trạng thái {status} không thể trao thầu",
+    "award_bid_status": "Hồ sơ dự thầu ở trạng thái {status} không thể trao thầu",
+    "upload_lost": "Tệp đã tải lên bị mất. Vui lòng gửi lại tệp.",
+    "rfi_answer_via_respond": "Dùng thao tác Trả lời để trả lời yêu cầu thông tin (RFI).",
+    "rfi_close_needs_response": "Không thể đóng yêu cầu thông tin (RFI) khi chưa có phản hồi chính thức.",
+    "rfi_close_bad_status": "Không thể đóng yêu cầu thông tin (RFI) có trạng thái '{status}'.",
+    "ncr_close_via_action": "Hãy đóng báo cáo không phù hợp (NCR) bằng thao tác Đóng, không phải bằng cách sửa trạng thái.",
+    "submittal_submit_via_action": "Hãy gửi hồ sơ bằng thao tác Gửi, không phải bằng cách sửa trạng thái.",
+    "diary_already_exists": "Nhật ký công trường của dự án {project_id} ngày {diary_date} đã tồn tại.",
+    "punch_reopen_reason_required": "Hãy nêu lý do mở lại mục này.",
+    "bid_status_fixed_after_award": "Gói thầu này đang ở trạng thái {status} nên không thể đổi trạng thái của hồ sơ dự thầu trúng thầu nữa.",
+    "bid_has_no_price": "Hồ sơ dự thầu này không có giá và không thể được trao thầu.",
+    "change_order_link_other_project": "Đơn đặt hàng hoặc RFI được liên kết thuộc về một dự án khác.",
+    "locale_unsupported": "Ngôn ngữ '{locale_code}' không khả dụng. Hãy chọn một trong các ngôn ngữ có trong Cài đặt.",
+    "timezone_unknown": "Múi giờ '{zone}' không xác định. Hãy dùng tên IANA như Europe/Berlin.",
+    "duplicate_record": "Bản ghi này đã tồn tại. Hãy đổi giá trị phải là duy nhất, hoặc sửa bản ghi hiện có.",
+    "validation_rules_not_loaded": "Các quy tắc kiểm tra '{rule_set}' chưa được tải trên bản cài đặt này.",
+    "propdev_payment_on_cancelled_schedule": "Lịch thanh toán đã bị hủy nên không thể ghi nhận khoản thanh toán cho các đợt của lịch này.",
+    "timesheet_changed_concurrently": "Bảng chấm công này vừa được người khác thay đổi. Hãy tải lại để xem trạng thái hiện tại.",
+    "document_revision_archived": "Tài liệu này đã được lưu trữ. Không thể thêm bản sửa đổi mới cho tài liệu đã lưu trữ.",
+    "attachment_too_large": "Tệp đính kèm quá lớn (tối đa {max_mb} MB).",
+    "transmittal_item_outside_project": "Một mục của phiếu chuyển giao trỏ tới tài liệu hoặc bản sửa đổi không thuộc dự án này.",
+    "permit_window_ended": "Thời gian làm việc của giấy phép này đã kết thúc. Hãy cấp giấy phép mới cho công việc.",
+    "permit_self_approval": "Người đã xin giấy phép không thể tự phê duyệt giấy phép đó.",
+    "permit_jsa_other_project": "Bản phân tích an toàn công việc được liên kết thuộc dự án khác.",
+    "gaeb_file_type_unsupported": "Loại tệp không được hỗ trợ. Hãy tải lên tệp GAEB XML (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Tệp đã tải lên trống.",
+    "ai_agents_project_halted": "Tất cả tác tử đã bị dừng trong dự án này. Không thể bắt đầu lần chạy nào.",
+    "ai_agents_run_already_applied": "Các đề xuất này đã được áp dụng vào BOQ này. Áp dụng lại sẽ nhân đôi mọi dòng.",
+    "photo_too_large": "Ảnh quá lớn (tối đa {max_mb} MB). Hãy thu nhỏ ảnh hoặc tải lên với độ phân giải thấp hơn.",
+    "user_not_found": "Không tìm thấy người dùng",
+    "form_template_archived": "Không thể điền mẫu đã lưu trữ.",
+    "calibration_tenant_write_required": "Thay đổi hiệu chuẩn cấp toàn tổ chức cần quyền qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Mã đặc tả '{code}' đã tồn tại",
+      "procured_no_delete": "Không thể xóa đặc tả đã đặt hàng",
+      "positions_not_in_project": "Một số hạng mục không thuộc dự án này",
+      "already_candidate": "Mặt hàng này đã là ứng viên",
+      "reject_approved_candidate": "Hãy phê duyệt ứng viên khác trước khi từ chối ứng viên này",
+      "attachment_not_of_item": "Tệp đính kèm không thuộc mặt hàng này",
+      "procure_needs_approval": "Chỉ đặc tả đã phê duyệt mới có thể được đánh dấu là đã đặt hàng"
+    }
   }
 }

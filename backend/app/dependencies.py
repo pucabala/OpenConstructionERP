@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jwt import PyJWTError
+from jwt import ExpiredSignatureError, PyJWTError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import HTTPConnection
@@ -131,7 +131,9 @@ def decode_access_token(
         from app.middleware.request_id import get_request_id
 
         request_id = get_request_id()
-        logger.warning("JWT decode rejected (request_id=%s): %s", request_id or "-", exc)
+        # An expired token is routine (the client refreshes it), not a security signal.
+        level = logging.DEBUG if isinstance(exc, ExpiredSignatureError) else logging.WARNING
+        logger.log(level, "JWT decode rejected (request_id=%s): %s", request_id or "-", exc)
         detail = "Invalid or expired token"
         if request_id:
             detail = f"{detail} (request_id: {request_id})"
@@ -830,6 +832,42 @@ class RequirePermissionOrApiKey:
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Missing permission: {self.permission}",
         )
+
+
+class RequirePermissionOrApiKeyPayload(RequirePermissionOrApiKey):
+    """Like :class:`RequirePermissionOrApiKey`, but returns a JWT-shaped payload dict.
+
+    A bearer caller is returned unchanged, with no new check. An API-key caller is gated by the
+    owner's live role and the key's own scopes, and comes back as ``sub``/``role`` of the
+    owner. With ``optional=True`` a request that carries neither a bearer nor a key gets
+    ``None`` instead of 401, for routes that already serve anonymous readers.
+    """
+
+    def __init__(self, permission: str, *, optional: bool = False) -> None:
+        super().__init__(permission)
+        self.optional = optional
+
+    async def __call__(  # type: ignore[override]
+        self,
+        request: Request,
+        payload: Annotated[dict[str, Any] | None, Depends(get_optional_user_payload)],
+        response: Response = None,  # type: ignore[assignment]
+    ) -> dict[str, Any] | None:
+        if payload is not None:
+            return payload  # a bearer caller keeps the route's existing rules
+        if self.optional and not request.headers.get("x-api-key"):
+            return None
+        principal = await resolve_api_key_principal(request)
+        if response is not None and principal.rate_limit is not None:
+            response.headers["X-RateLimit-Limit"] = str(principal.rate_limit)
+            response.headers["X-RateLimit-Remaining"] = str(principal.rate_remaining or 0)
+        role = getattr(principal.user, "role", "") or ""
+        self._authorize(role, None, principal.scopes)
+        from app.core import cost_scope
+
+        if cost_scope.in_request():
+            cost_scope.bind_caller(principal.user.id)
+        return {"sub": str(principal.user.id), "role": role, "permissions": []}
 
 
 class RequireRole:

@@ -243,13 +243,14 @@ def bidder_lines(positions: list[Any], metadata: Mapping[str, Any] | None) -> tu
         ``(lines, priceable)``: the rows in bill order as plain dicts, and the
         priceable positions keyed by their id string.
     """
-    from app.modules.boq.service import _is_section, is_empty_position
-    from app.modules.tendering.service import _positions_in_scope
+    from app.core.unit_conversion import display_unit_for
+    from app.modules.boq.service import is_empty_position
+    from app.modules.tendering.service import _positions_in_scope, is_heading_row
 
     in_scope = _positions_in_scope(positions, dict(metadata or {}))
     priceable: dict[str, Any] = {}
     for position in in_scope:
-        if _is_section(position) or is_empty_position(position):
+        if is_heading_row(position) or is_empty_position(position):
             continue
         priceable[str(position.id)] = position
 
@@ -277,7 +278,7 @@ def bidder_lines(positions: list[Any], metadata: Mapping[str, Any] | None) -> tu
         while parent_id and str(parent_id) in by_id and str(parent_id) not in seen:
             seen.add(str(parent_id))
             parent = by_id[str(parent_id)]
-            if _is_section(parent):
+            if is_heading_row(parent):
                 headings.add(str(parent_id))
             parent_id = getattr(parent, "parent_id", None)
 
@@ -301,6 +302,7 @@ def bidder_lines(positions: list[Any], metadata: Mapping[str, Any] | None) -> tu
                 "short_text": str(getattr(position, "description", "") or ""),
                 "long_text": _long_text(position),
                 "unit": str(getattr(position, "unit", "") or "") if kind == "item" else "",
+                "unit_label": display_unit_for(str(getattr(position, "unit", "") or "")) if kind == "item" else "",
                 "quantity": _decimal_text(getattr(position, "quantity", "")) if kind == "item" else "",
                 "depth": depth(pid),
                 # Components of the line the bidder is not asked to price.
@@ -423,12 +425,12 @@ def price_lines(
                 position_id=str(position.id),
                 description=position.description or "",
                 unit=position.unit or "",
-                quantity=float(quantity),
+                quantity=quantity,
                 unit_rate=unit_price,
                 # Exact product, not rounded: leveling reads a gap above
                 # 0.01 between rate x quantity and the line sum as a scaled
                 # line.
-                total=float(line_sum),
+                total=line_sum,
             )
         )
     unpriced = [pid for pid in priceable if pid not in priced]
@@ -464,11 +466,40 @@ def reset_rate_limits() -> None:
             limiter._requests.clear()
 
 
-def bid_link_url(token: str) -> str:
-    """The web-app address of a bidder link."""
+def public_origin(headers: Mapping[str, str] | None, fallback_url: str = "") -> str:
+    """The scheme and host a request was made on, as its user typed it.
+
+    Reads ``X-Forwarded-Proto`` / ``X-Forwarded-Host`` first (the app sits
+    behind a proxy), then ``Origin``, then ``Host`` with the scheme of
+    ``fallback_url``. Returns ``""`` when nothing names a host.
+    """
+    if not headers:
+        return ""
+    lower = {str(k).lower(): str(v) for k, v in headers.items()}
+    host = lower.get("x-forwarded-host", "").split(",")[0].strip()
+    proto = lower.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if not host:
+        origin = lower.get("origin", "").strip()
+        if origin.startswith(("http://", "https://")) and origin != "null":
+            return origin.rstrip("/")
+        host = lower.get("host", "").strip()
+    if not host or any(c in host for c in "/\\ @"):
+        return ""
+    if proto not in ("http", "https"):
+        proto = "https" if fallback_url.startswith("https") else "http"
+    return f"{proto}://{host}"
+
+
+def bid_link_url(token: str, origin: str = "") -> str:
+    """The web-app address of a bidder link.
+
+    A configured ``PUBLIC_BASE_URL`` wins; else the public origin of the staff
+    request that made the link; else the configured frontend address.
+    """
     from app.config import get_settings
 
-    base = (get_settings().resolved_frontend_url or "").rstrip("/")
+    settings = get_settings()
+    base = (settings.public_base_url or origin or settings.resolved_frontend_url or "").rstrip("/")
     # Under ``/tendering/`` on purpose: the production proxy forwards an
     # allowlist of top-level segments to the app, and ``tendering`` is on it,
     # so the link works without a proxy change. The route itself is public
@@ -653,6 +684,7 @@ class BidPortalService:
         *,
         actor_id: str | None,
         reopen: bool = False,
+        origin: str = "",
     ) -> BidInvitationCreated:
         """Make (or remake) a recipient's link and return its URL, once.
 
@@ -684,7 +716,8 @@ class BidPortalService:
             actor_id,
         )
         base = self.to_response(invitation, package.deadline)
-        return BidInvitationCreated(**base.model_dump(), url=bid_link_url(token), replaced_count=replaced)
+        await self.tendering.advance_status(package.id, "collecting")
+        return BidInvitationCreated(**base.model_dump(), url=bid_link_url(token, origin), replaced_count=replaced)
 
     async def revoke(self, package_id: uuid.UUID, invitation_id: uuid.UUID) -> BidInvitationResponse:
         """Revoke one link. A link of another package answers 404."""
@@ -844,7 +877,46 @@ class BidPortalService:
             )
             for link, doc in pairs
         ]
+        view.excerpts = await self._excerpts(package, {doc.id: link.id for link, doc in pairs})
         return view
+
+    async def _excerpts(self, package: TenderPackage, link_by_document: dict[uuid.UUID, uuid.UUID]) -> list[Any]:
+        """The package's drawing excerpts as a bidder reads them: document link, page, label, item numbers."""
+        from app.modules.boq.models import Position
+        from app.modules.tendering.schemas import BidPortalExcerpt
+        from app.modules.tendering.scope_excerpts import read_excerpts
+
+        entries = read_excerpts(package.metadata_)
+        wanted: set[uuid.UUID] = set()
+        for entry in entries:
+            for raw in entry.get("position_ids") or []:
+                try:
+                    wanted.add(uuid.UUID(str(raw)))
+                except ValueError:
+                    continue
+        ordinal_of: dict[str, str] = {}
+        if wanted and package.boq_id is not None:
+            rows = await self.session.execute(
+                select(Position.id, Position.ordinal).where(Position.id.in_(wanted), Position.boq_id == package.boq_id)
+            )
+            ordinal_of = {str(r[0]): str(r[1]) for r in rows}
+        out: list[BidPortalExcerpt] = []
+        for entry in entries:
+            try:
+                link_id = link_by_document.get(uuid.UUID(str(entry["document_id"])))
+            except ValueError:
+                link_id = None
+            if link_id is None:
+                continue
+            out.append(
+                BidPortalExcerpt(
+                    document_id=link_id,
+                    page=entry.get("page"),
+                    label=str(entry.get("label") or ""),
+                    ordinals=[ordinal_of[str(p)] for p in entry.get("position_ids") or [] if str(p) in ordinal_of],
+                )
+            )
+        return out
 
     @staticmethod
     def _submitted_amount(invitation: TenderBidInvitation) -> str | None:
@@ -993,7 +1065,7 @@ class BidPortalService:
         return await self.tendering.update_bid(bid_id, update)
 
     async def link_for_bid(
-        self, bid_id: uuid.UUID, *, actor_id: str | None, reopen: bool = False
+        self, bid_id: uuid.UUID, *, actor_id: str | None, reopen: bool = False, origin: str = ""
     ) -> BidInvitationCreated:
         """A price-entry link for a bid the buyer entered by hand.
 
@@ -1041,7 +1113,8 @@ class BidPortalService:
         replaced = await self.retire_others(package.id, invitation.recipient_id, keep=invitation.id)
         logger.info("Bidder link made for a manual bid: package=%s bid=%s by=%s", package.id, bid.id, actor_id)
         base = self.to_response(invitation, package.deadline)
-        return BidInvitationCreated(**base.model_dump(), url=bid_link_url(token), replaced_count=replaced)
+        await self.tendering.advance_status(package.id, "collecting")
+        return BidInvitationCreated(**base.model_dump(), url=bid_link_url(token, origin), replaced_count=replaced)
 
     async def submit(self, token: str, body: BidPortalPricesRequest) -> BidPortalView:
         """Submit the bid: write the ``TenderBid`` and make the link read-only.

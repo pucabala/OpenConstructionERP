@@ -99,23 +99,56 @@ def test_spread_markups_into_unit_rates_and_gap() -> None:
         {"kind": "item", "ordinal": "2", "description": "B", "quantity": "1", "unit_rate": "70.00", "role": "base"},
     ]
     built = pricing.build_lines(items, currency="EUR", markups=[{"label": "Overhead", "amount": "10.00"}])
-    assert [ln["unit_rate"] for ln in built["lines"]] == ["11", "77"]
+    assert [ln["unit_rate"] for ln in built["lines"]] == ["11.00", "77.00"]
     t = pricing.totals(built["lines"], currency="EUR", estimate_net=built["estimate_net"])
     assert t["net"] == "110.00"
     assert t["rounding_gap"] == "0.00"
     assert all("overhead" not in ln["description"].lower() for ln in built["lines"])
 
 
-def test_spread_rounding_gap_is_reported_and_net_is_the_printed_sum() -> None:
+def test_spread_rounding_goes_to_the_largest_line_so_net_equals_the_estimate() -> None:
     items = [
         {"kind": "item", "ordinal": "1", "description": "A", "quantity": "7", "unit_rate": "3.33", "role": "base"},
         {"kind": "item", "ordinal": "2", "description": "B", "quantity": "3", "unit_rate": "1.11", "role": "base"},
     ]
     built = pricing.build_lines(items, currency="EUR", markups=[{"label": "x", "amount": "1.00"}])
     t = pricing.totals(built["lines"], currency="EUR", estimate_net=built["estimate_net"])
-    printed = sum(Decimal(ln["total"]) for ln in built["lines"])
-    assert Decimal(t["net"]) == printed
-    assert Decimal(t["rounding_gap"]) == printed - built["estimate_net"]
+    assert not any(ln.get("rounding") for ln in built["lines"])
+    largest, other = built["lines"]
+    assert Decimal(other["total"]) == Decimal(other["quantity"]) * Decimal(other["unit_rate"])
+    shift = Decimal(largest["rounding_adjustment"])
+    assert Decimal(largest["total"]) == Decimal(largest["quantity"]) * Decimal(largest["unit_rate"]) + shift
+    assert all(len(ln["unit_rate"].split(".")[1]) == 2 for ln in built["lines"])
+    assert Decimal(t["net"]) == built["estimate_net"]
+    assert t["rounding_gap"] == "0.00"
+
+
+def test_a_line_with_quantity_one_takes_the_remainder_in_rate_and_total() -> None:
+    items = [
+        {"kind": "item", "ordinal": "1", "description": "A", "quantity": "7", "unit_rate": "3.33", "role": "base"},
+        {"kind": "item", "ordinal": "2", "description": "Sub", "quantity": "1", "unit_rate": "5.00", "role": "base"},
+    ]
+    built = pricing.build_lines(items, currency="EUR", markups=[{"label": "x", "amount": "1.00"}])
+    measured, sub = built["lines"]
+    assert "rounding_adjustment" not in measured
+    assert sub["rounding_adjustment"] == "-0.02"
+    assert sub["unit_rate"] == sub["total"]
+    assert sum(Decimal(ln["total"]) for ln in built["lines"]) == built["estimate_net"]
+
+
+def test_a_rounding_line_only_when_no_priced_line_can_take_it() -> None:
+    items = [{"kind": "item", "ordinal": "1", "description": "A", "quantity": "0", "unit_rate": "0", "role": "base"}]
+    built = pricing.build_lines(items, currency="EUR", estimate_net=Decimal("0.01"))
+    assert built["lines"][-1]["rounding"] is True
+
+
+def test_no_rounding_line_when_the_printed_lines_already_add_up() -> None:
+    items = [
+        {"kind": "item", "ordinal": "1", "description": "A", "quantity": "2", "unit_rate": "16.30", "role": "base"}
+    ]
+    built = pricing.build_lines(items, currency="USD")
+    assert [ln["unit_rate"] for ln in built["lines"]] == ["16.30"]
+    assert not any(ln.get("rounding") for ln in built["lines"])
 
 
 def test_lines_mode_prints_neutral_markup_lines() -> None:
@@ -134,7 +167,9 @@ def test_zero_decimal_currency() -> None:
     items = [
         {"kind": "item", "ordinal": "1", "description": "A", "quantity": "3", "unit_rate": "333.5", "role": "base"}
     ]
-    assert pricing.build_lines(items, currency="JPY")["lines"][0]["total"] == "1001"
+    lines = pricing.build_lines(items, currency="JPY")["lines"]
+    assert (lines[0]["unit_rate"], lines[0]["total"], lines[0]["rounding_adjustment"]) == ("334", "1001", "-1")
+    assert len(lines) == 1
 
 
 def test_daywork_rate_has_no_total() -> None:
@@ -261,3 +296,9 @@ def test_contract_payload_maps_each_instalment_to_a_milestone() -> None:
     assert out["total_value"] == "1000.00"
     assert [m["kind"] for m in out["milestones"]] == ["deposit", "final"]
     assert [m["percent_of_contract"] for m in out["milestones"]] == ["30.0000", "70.0000"]
+
+
+def test_a_sentence_with_an_empty_placeholder_is_left_out() -> None:
+    text = "Thank you for the opportunity to bid. We propose to perform the work below at {site_address}."
+    assert pricing.resolve(text, {"site_address": ""}) == "Thank you for the opportunity to bid."
+    assert pricing.resolve(text, {"site_address": "1 Main St"}).endswith("at 1 Main St.")

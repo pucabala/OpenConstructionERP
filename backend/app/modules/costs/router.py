@@ -32,7 +32,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -41,6 +41,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import cost_scope
+from app.core.active_markets import ActiveMarkets
 from app.core.document_locale import resolve_document_locale
 from app.core.file_signature import (
     SIGNATURE_BYTES_REQUIRED,
@@ -58,6 +59,7 @@ from app.dependencies import (
     CurrentUserPayload,
     OptionalUserPayload,
     RequirePermission,
+    RequirePermissionOrApiKeyPayload,
     RequireRole,
     SessionDep,
     accessible_project_ids,
@@ -91,6 +93,7 @@ from app.modules.costs.pricelist_router import router as pricelist_router
 from app.modules.costs.region_currency import REGION_CURRENCY
 from app.modules.costs.repository import synonym_text_predicate  # noqa: F401
 from app.modules.costs.resource_pricing import ResourcePriceService
+from app.modules.costs.resource_type import parse_resource_type
 from app.modules.costs.schemas import (
     BenchmarkRequest,
     BenchmarkResponse,
@@ -147,6 +150,12 @@ _MAX_COST_ZIP_ENTRIES = 10_000
 _ALLOWED_COST_IMPORT_SIGNATURES: frozenset[str] = frozenset({"zip", "ole"})
 
 router = APIRouter(tags=["costs"])
+
+# Read routes of the cost base also accept an X-API-Key whose owner may read costs.
+CostReaderPayload = Annotated[dict[str, Any], Depends(RequirePermissionOrApiKeyPayload("costs.read"))]
+CostReaderPayloadOptional = Annotated[
+    dict[str, Any] | None, Depends(RequirePermissionOrApiKeyPayload("costs.read", optional=True))
+]
 router.include_router(pricelist_router)  # the loader mounts this router only
 logger = logging.getLogger(__name__)
 
@@ -431,7 +440,7 @@ def _localize_response_payload(
 
 @router.get("/autocomplete/", response_model=list[CostAutocompleteItem])
 async def autocomplete_cost_items(
-    user_id: CurrentUserId = None,  # type: ignore[assignment]
+    user: CostReaderPayload = None,  # type: ignore[assignment]
     service: CostItemService = Depends(_get_service),
     q: str = Query(
         ...,
@@ -765,7 +774,7 @@ def _slim_list_row(payload: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/")
 async def search_cost_items(
-    user: CurrentUserPayload = None,  # type: ignore[assignment]
+    user: CostReaderPayload = None,  # type: ignore[assignment]
     service: CostItemService = Depends(_get_service),
     catalog_service: CostCatalogService = Depends(_get_catalog_service),
     q: str | None = Query(
@@ -807,6 +816,10 @@ async def search_cost_items(
     region: str | None = Query(default=None, description="Filter by region (e.g. DE_BERLIN)"),
     category: str | None = Query(
         default=None, description="Filter by classification.collection (construction category)"
+    ),
+    resource_type: str | None = Query(
+        default=None,
+        description="Filter by resource type: labor | material | equipment | subcontractor | other.",
     ),
     classification_path: str | None = Query(
         default=None,
@@ -907,6 +920,7 @@ async def search_cost_items(
         source=source,
         region=region,
         category=category,
+        resource_type=_query_str(resource_type),
         classification_path=classification_path,
         catalog_id=catalog_id,
         min_rate=min_rate,
@@ -930,6 +944,7 @@ async def search_cost_items(
         and not name
         and not description
         and not category
+        and not resource_type
         and not classification_path
         and catalog_id is None
         and not unit
@@ -3378,7 +3393,7 @@ async def list_v3_catalogues() -> dict:
     * ``coming_soon`` - registry knows the region but the snapshot
       hasn't shipped yet. CTA is disabled with a "coming soon" hint.
     """
-    from app.modules.costs.cwicr_v3_catalogue import CWICR_V3_CATALOGUES
+    from app.modules.costs.cwicr_v3_catalogue import CWICR_V3_CATALOGUES, catalogue_positions, total_positions
 
     qdrant_url = _v3_qdrant_url()
 
@@ -3412,8 +3427,12 @@ async def list_v3_catalogues() -> dict:
         snapshot_cached = cache_path.exists() and cache_path.stat().st_size > 1_000_000
         collection = unified_name if cat.region in unified_regions else cat.collection
 
+        # A national base never lives in a shared language collection, so only
+        # its own region in the unified collection says it is loaded.
         if cat.region in unified_regions or (
-            cat.collection in server_collections and cwicr_unified.collection_layout() != "unified"
+            cat.collection in server_collections
+            and cwicr_unified.collection_layout() != "unified"
+            and not base_registry.is_national_region(cat.region)
         ):
             install_status = "loaded"
         elif not cat.available:
@@ -3430,6 +3449,7 @@ async def list_v3_catalogues() -> dict:
                 "currency": cat.currency,
                 "collection": collection,
                 "size_mb": cat.size_mb,
+                "positions": catalogue_positions(cat.region)[1],
                 "available": cat.available,
                 "snapshot_cached": snapshot_cached,
                 "install_status": install_status,
@@ -3444,6 +3464,9 @@ async def list_v3_catalogues() -> dict:
 
     return {
         "catalogues": catalogues,
+        # Distinct positions, each base counted once: all bases, and those loaded here.
+        "positions_total": total_positions(),
+        "positions_loaded": total_positions(c["region"] for c in catalogues if c["install_status"] == "loaded"),
         # Public-demo flag so the frontend can disable installs and show the
         # "download to self-host" notice. False on every normal install.
         "demo_mode": _demo_mode_enabled(),
@@ -3707,6 +3730,7 @@ async def semantic_search(
     region: str | None = Query(default=None, description="Filter by region"),
     limit: int = Query(default=25, ge=1, le=500),
     category: str | None = Query(default=None, description="Filter by classification collection"),
+    resource_type: str | None = Query(default=None, description="Filter by resource type"),
     classification_path: str | None = Query(default=None, description="Slash-delimited classification prefix"),
     catalog_id: str | None = Query(default=None, description="Filter to one user-owned cost catalog"),
     unit: str | None = Query(default=None, description="Filter by unit"),
@@ -3737,6 +3761,7 @@ async def semantic_search(
     """
     filters = {
         "category": _query_str(category),
+        "resource_type": _query_str(resource_type),
         "classification_path": _query_str(classification_path),
         "unit": _query_str(unit),
         "source": _query_str(source),
@@ -4302,7 +4327,7 @@ async def _enforce_item_catalog_ownership(
 @router.get("/{item_id:uuid}")
 async def get_cost_item(
     item_id: uuid.UUID,
-    user: OptionalUserPayload,
+    user: CostReaderPayloadOptional,
     service: CostItemService = Depends(_get_service),
     catalog_service: CostCatalogService = Depends(_get_catalog_service),
     locale: str | None = Query(
@@ -4350,8 +4375,9 @@ class MassApplyPreviewRequest(BaseModel):
 async def preview_mass_apply(
     item_id: uuid.UUID,
     data: MassApplyPreviewRequest,
-    _user_id: CurrentUserId,
+    user: CostReaderPayloadOptional,
     service: CostItemService = Depends(_get_service),
+    catalog_service: CostCatalogService = Depends(_get_catalog_service),
 ) -> MassApplyPreviewResponse:
     """Preview the effective rate + line total of applying an item to a length.
 
@@ -4361,6 +4387,7 @@ async def preview_mass_apply(
     returned. A plain per-unit item simply echoes the catalog rate, so the
     same endpoint is safe to call for any item. Read-only; never persists.
     """
+    await _enforce_item_catalog_ownership(await service.get_cost_item(item_id), user, catalog_service)
     payload = await service.mass_apply_preview(item_id, data.quantity)
     return MassApplyPreviewResponse.model_validate(payload)
 
@@ -4649,6 +4676,26 @@ _COST_COLUMN_ALIASES: dict[str, list[str]] = {
         "категория",
         "группа",
     ],
+    "resource_type": [
+        "resource type",
+        "resource_type",
+        "resourcetype",
+        "cost type",
+        "cost_type",
+        "costtype",
+        "type",
+        "kind",
+        "typ",
+        "kostenart",
+        "ressourcentyp",
+        "tipo",
+        "tipo de recurso",
+        "tipo risorsa",
+        "type de ressource",
+        "тип",
+        "тип ресурса",
+        "вид ресурса",
+    ],
 }
 
 # Canonical column keys the importer understands, in display order.
@@ -4659,6 +4706,7 @@ _COST_CANONICAL_COLUMNS: tuple[str, ...] = (
     "rate",
     "currency",
     "classification",
+    "resource_type",
 )
 
 
@@ -4712,10 +4760,45 @@ def _resolve_cost_column_map(
     return column_map
 
 
-def _safe_float(value: Any, default: float = 0.0) -> float:
+_AMBIGUOUS_DOT_NUMBER = _re.compile(r"[+-]?\d{1,3}\.\d{3}")
+_AMBIGUOUS_COMMA_NUMBER = _re.compile(r"[+-]?\d{1,3},\d{3}")
+_COMMA_DECIMAL_EVIDENCE = _re.compile(r"\d\.\d{3},\d|\d,\d{1,2}$|\d,\d{4,}$")
+_POINT_DECIMAL_EVIDENCE = _re.compile(r"\d,\d{3}\.\d|\d\.\d{1,2}$|\d\.\d{4,}$")
+
+
+def _is_ambiguous_dot_number(value: Any) -> bool:
+    """``"1.234"``: a thousands group in a file that writes a decimal comma, a decimal in one that writes a point."""
+    return isinstance(value, str) and _AMBIGUOUS_DOT_NUMBER.fullmatch(_re.sub(r"[^0-9.,+-]", "", value)) is not None
+
+
+def _rate_dot_convention(rates: Iterator[Any] | Any) -> bool | None:
+    """Whether a rate column writes a dot as the thousands separator.
+
+    ``True`` when some cell can only be read with a decimal comma ("1.234,56",
+    "12,5"), ``False`` when some can only be read with a decimal point
+    ("1,234.56", "12.5"), ``None`` when the column never says: "1.234" then stays
+    ambiguous and the import warns about it.
+    """
+    comma = point = False
+    for value in rates:
+        if not isinstance(value, str):
+            continue
+        text = _re.sub(r"[^0-9.,+-]", "", value)
+        comma = comma or _COMMA_DECIMAL_EVIDENCE.search(text) is not None
+        point = point or _POINT_DECIMAL_EVIDENCE.search(text) is not None
+        if comma and point:
+            return None
+    if comma != point:
+        return comma
+    return None
+
+
+def _safe_float(value: Any, default: float = 0.0, *, dot_thousands: bool | None = None) -> float:
     """Parse a value to float, returning *default* on failure.
 
     Handles strings with comma decimal separators (e.g. "1.234,56" -> 1234.56).
+    ``dot_thousands`` is the file's convention (see :func:`_rate_dot_convention`):
+    when true a lone "1.234" is one thousand two hundred thirty-four.
     """
     if value is None:
         return default
@@ -4724,6 +4807,15 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
     text = str(value).strip()
     if not text:
         return default
+    # Accounting negative: "(1,234.50)" is minus 1234.5, never plus.
+    if _re.fullmatch(r"\(.*\d.*\)", text):
+        inner = _safe_float(text[1:-1], default=_math.nan, dot_thousands=dot_thousands)
+        return default if _math.isnan(inner) else -abs(inner)
+    if dot_thousands and _is_ambiguous_dot_number(text):
+        return float(_re.sub(r"[^0-9+-]", "", text))
+    # The mirror case: a column that writes "1,234.50" reads a lone "1,250" as 1250, not 1.25.
+    if dot_thousands is False and _AMBIGUOUS_COMMA_NUMBER.fullmatch(_re.sub(r"[^0-9.,+-]", "", text)):
+        return float(_re.sub(r"[^0-9+-]", "", text))
     # Scientific notation ("1E+05") parses directly but would be mangled by
     # the separator stripping below ("1E+05" -> "+05" -> 5), so try the raw
     # string first. Reject non-finite results ("inf", "nan") - those are not
@@ -4741,6 +4833,11 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
     # code in any language (₽ € $ £ ₺ ¥ kr zł Kč RUB ...), and percent.
     # Keeping only digits, separators and sign is locale-agnostic, so no
     # currency list to maintain.
+    # A unit, year or abbreviation written after the number ("12,5 €/m2",
+    # "1 234,56 руб.", "RUB 1,500 (2024)") must not feed digits or a dot into it.
+    lead = _re.match(r"[^\d+-]*([+-]?\d(?:[\d\s.,'\u2019\u00a0\u202f]*\d)?)", text)
+    if lead and _re.search(r"[^\W_]", text[lead.end() :]):
+        text = lead.group(1)
     text = _re.sub(r"[^0-9.,+-]", "", text)
     if not text:
         return default
@@ -4773,72 +4870,160 @@ def _safe_float(value: Any, default: float = 0.0) -> float:
         return default
 
 
+_MOJIBAKE_MARKS = ("\u00e2\u20ac", "\u00c3\u00a9", "\u00c3\u00bc", "\u00c3\u00b6", "\u00c3\u00a4", "\u00c2\u00b0")
+
+
+def _repair_mojibake(text: str) -> str:
+    """Undo UTF-8 text that was read as Windows-1252 once upstream (an em dash shown as a-circumflex + euro + quote).
+
+    Left unchanged unless the text carries a tell-tale pair and re-decoding is lossless.
+    """
+    if not any(mark in text for mark in _MOJIBAKE_MARKS):
+        return text
+    try:
+        return text.encode("cp1252").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return text
+
+
+def _cost_csv_encoding(content_bytes: bytes) -> str:
+    """The codec to read a price-list CSV with, found without decoding the whole file at once.
+
+    A byte-order mark names UTF-16/32; a file that decodes as UTF-8 from end to end
+    (checked chunk by chunk) is UTF-8; anything else is a single-byte code page,
+    which the BOQ importer's reader picks from the first 64 KB (Windows-1252, or
+    -1250 for Czech/Polish headers).
+    """
+    import codecs
+
+    from app.modules.boq.importers._encoding import wide_bom_codec
+    from app.modules.boq.importers.excel import _decode_csv
+
+    wide = wide_bom_codec(content_bytes)
+    if wide is not None:
+        return wide
+    decoder = codecs.getincrementaldecoder("utf-8-sig")()
+    try:
+        for start in range(0, len(content_bytes), 1 << 20):
+            decoder.decode(content_bytes[start : start + (1 << 20)], final=False)
+        decoder.decode(b"", final=True)
+        return "utf-8-sig"
+    except UnicodeDecodeError:
+        pass
+    try:
+        return _decode_csv(content_bytes[: 1 << 16])[1]
+    except UnicodeDecodeError as exc:
+        raise ValueError("Unable to decode CSV file -- unsupported encoding") from exc
+
+
+def _cost_csv_reader(content_bytes: bytes) -> Iterator[list[str]]:
+    """Rows of a price-list CSV, decoded and split as the stream is read.
+
+    Excel writes UTF-8 with a mark, UTF-16 for "Unicode text" and the local code
+    page for a plain "CSV"; a European file separates fields with ";" and writes a
+    decimal comma, which a sniffer working on the first rows alone confuses with a
+    delimiter. The delimiter is read from the first 16 KB, a leading ``sep=`` line
+    is honoured and skipped.
+    """
+    from app.modules.boq.importers.excel import _sep_directive, _sniff_delimiter
+
+    encoding = _cost_csv_encoding(content_bytes)
+    sample = content_bytes[:20000].decode(encoding, errors="ignore")
+    named, sample = _sep_directive(sample)
+    delimiter = named or _sniff_delimiter(sample)
+    text = io.TextIOWrapper(io.BytesIO(content_bytes), encoding=encoding, errors="replace", newline="")
+    rows = csv.reader(text, delimiter=delimiter)
+    first = True
+    for row in rows:
+        if first:
+            first = False
+            if named and row and row[0].lower().startswith("sep="):
+                continue
+        yield row
+
+
+class _CostRows:
+    """The data rows of a price-list CSV as a sequence that is read from the bytes each time.
+
+    Nothing is kept: ``for`` walks the file again, so a file of hundreds of
+    thousands of rows costs one row of memory, not a list of dicts.
+    ``len`` counts once and remembers.
+    """
+
+    def __init__(self, content_bytes: bytes, column_map: dict[int, str]) -> None:
+        self._content = content_bytes
+        self._column_map = column_map
+        self._length: int | None = None
+
+    _skip_none = False
+
+    def _data_rows(self) -> Iterator[Any]:
+        reader = _cost_csv_reader(self._content)
+        next((r for r in reader if any(c.strip() for c in r)), None)  # the header
+        yield from reader
+
+    def _cell(self, val: Any) -> Any:
+        return val.strip() if isinstance(val, str) else val
+
+    def __iter__(self) -> Iterator[dict[str, Any]]:
+        count = 0
+        for raw_row in self._data_rows():
+            row: dict[str, Any] = {}
+            for idx, val in enumerate(raw_row):
+                canonical = self._column_map.get(idx)
+                if canonical and not (val is None and self._skip_none):
+                    row[canonical] = self._cell(val)
+            if row:
+                count += 1
+                yield row
+        self._length = count
+
+    def __len__(self) -> int:
+        if self._length is None:
+            for _ in self:
+                pass
+        return self._length or 0
+
+    def __bool__(self) -> bool:
+        return next(iter(self), None) is not None
+
+    def __getitem__(self, index: int) -> dict[str, Any]:
+        import itertools
+
+        if index < 0:
+            raise IndexError("negative index")
+        try:
+            return next(itertools.islice(iter(self), index, None))
+        except StopIteration:
+            raise IndexError(index) from None
+
+
 def _parse_cost_rows_from_csv(
     content_bytes: bytes,
     overrides: dict[str, str] | None = None,
-) -> tuple[list[dict[str, Any]], set[str]]:
-    """Parse rows from a CSV file for cost import.
-
-    Tries UTF-8 first, then Latin-1 as fallback (common for DACH region files).
+) -> tuple[_CostRows, set[str]]:
+    """Parse rows from a CSV file for cost import, streaming.
 
     Returns:
-        ``(rows, mapped_keys)`` where ``mapped_keys`` is the set of canonical
-        column names the header row resolved to (auto-detection + overrides),
-        so the caller can enforce required-column coverage with a clear error
-        instead of silently dropping unmapped columns.
+        ``(rows, mapped_keys)`` where ``rows`` is a re-iterable sequence read lazily
+        from the bytes and ``mapped_keys`` is the set of canonical column names the
+        header row resolved to (auto-detection + overrides), so the caller can
+        enforce required-column coverage with a clear error instead of silently
+        dropping unmapped columns.
     """
-    for encoding in ("utf-8-sig", "utf-8", "latin-1"):
-        try:
-            text = content_bytes.decode(encoding)
-            break
-        except UnicodeDecodeError:
-            continue
-    else:
-        raise ValueError("Unable to decode CSV file -- unsupported encoding")
-
-    sniffer = csv.Sniffer()
-    try:
-        dialect = sniffer.sniff(text[:4096], delimiters=",;\t|")
-    except csv.Error:
-        dialect = csv.excel  # type: ignore[assignment]
-
-    reader = csv.reader(io.StringIO(text), dialect)
-    raw_headers = next(reader, None)
+    reader = _cost_csv_reader(content_bytes)
+    raw_headers = next((r for r in reader if any(c.strip() for c in r)), None)
     if not raw_headers:
         raise ValueError("CSV file is empty or has no header row")
 
     column_map = _resolve_cost_column_map(list(raw_headers), overrides)
-
-    rows: list[dict[str, Any]] = []
-    for raw_row in reader:
-        row: dict[str, Any] = {}
-        for idx, val in enumerate(raw_row):
-            canonical = column_map.get(idx)
-            if canonical:
-                row[canonical] = val.strip() if isinstance(val, str) else val
-        if row:
-            rows.append(row)
-
-    return rows, set(column_map.values())
+    return _CostRows(content_bytes, column_map), set(column_map.values())
 
 
 def _csv_headers_and_sample(content_bytes: bytes, sample: int = 5) -> tuple[list[str], list[list[str]]]:
     """Return (raw_headers, first ``sample`` data rows) for the mapping preview."""
-    text = None
-    for encoding in ("utf-8-sig", "utf-8", "latin-1"):
-        try:
-            text = content_bytes.decode(encoding)
-            break
-        except UnicodeDecodeError:
-            continue
-    if text is None:
-        raise ValueError("Unable to decode CSV file -- unsupported encoding")
-    try:
-        dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
-    except csv.Error:
-        dialect = csv.excel  # type: ignore[assignment]
-    reader = csv.reader(io.StringIO(text), dialect)
-    raw_headers = next(reader, None)
+    reader = _cost_csv_reader(content_bytes)
+    raw_headers = next((r for r in reader if any(c.strip() for c in r)), None)
     if not raw_headers:
         raise ValueError("CSV file is empty or has no header row")
     rows: list[list[str]] = []
@@ -4849,40 +5034,50 @@ def _csv_headers_and_sample(content_bytes: bytes, sample: int = 5) -> tuple[list
     return [str(h) for h in raw_headers], rows
 
 
+class _CostXlsxRows(_CostRows):
+    """The data rows of the first sheet of a price-list workbook, read with openpyxl's read-only mode each pass."""
+
+    _skip_none = True
+
+    def _data_rows(self) -> Iterator[Any]:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(io.BytesIO(self._content), read_only=True, data_only=True)
+        try:
+            ws = wb.active
+            rows = ws.iter_rows(values_only=True) if ws is not None else iter(())
+            next(rows, None)  # the header
+            yield from rows
+        finally:
+            wb.close()
+
+    def _cell(self, val: Any) -> Any:
+        return val
+
+
 def _parse_cost_rows_from_excel(
     content_bytes: bytes,
     overrides: dict[str, str] | None = None,
-) -> tuple[list[dict[str, Any]], set[str]]:
-    """Parse rows from an Excel (.xlsx) file for cost import.
+) -> tuple[_CostRows, set[str]]:
+    """Parse rows from an Excel (.xlsx) file for cost import, streaming.
 
     Returns ``(rows, mapped_keys)`` - see :func:`_parse_cost_rows_from_csv`.
     """
     from openpyxl import load_workbook
 
     wb = load_workbook(io.BytesIO(content_bytes), read_only=True, data_only=True)
-    ws = wb.active
-    if ws is None:
-        raise ValueError("Excel file has no worksheets")
-
-    rows_iter = ws.iter_rows(values_only=True)
-    raw_headers = next(rows_iter, None)
+    try:
+        ws = wb.active
+        if ws is None:
+            raise ValueError("Excel file has no worksheets")
+        raw_headers = next(ws.iter_rows(values_only=True), None)
+    finally:
+        wb.close()
     if not raw_headers:
         raise ValueError("Excel file is empty or has no header row")
 
     column_map = _resolve_cost_column_map(list(raw_headers), overrides)
-
-    rows: list[dict[str, Any]] = []
-    for raw_row in rows_iter:
-        row: dict[str, Any] = {}
-        for idx, val in enumerate(raw_row):
-            canonical = column_map.get(idx)
-            if canonical and val is not None:
-                row[canonical] = val
-        if row:
-            rows.append(row)
-
-    wb.close()
-    return rows, set(column_map.values())
+    return _CostXlsxRows(content_bytes, column_map), set(column_map.values())
 
 
 def _excel_headers_and_sample(content_bytes: bytes, sample: int = 5) -> tuple[list[str], list[list[str]]]:
@@ -5009,7 +5204,7 @@ async def preview_cost_file(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported file type. Please upload an Excel (.xlsx) or CSV (.csv) file.",
         )
-    content = await file.read()
+    content = await file.read(_MAX_COST_UPLOAD_BYTES + 1)
     is_csv = _validate_cost_upload(content, filename)
     try:
         headers, sample = _csv_headers_and_sample(content) if is_csv else _excel_headers_and_sample(content)
@@ -5200,7 +5395,7 @@ async def import_cost_file(
         )
 
     # Read file content
-    content = await file.read()
+    content = await file.read(_MAX_COST_UPLOAD_BYTES + 1)
     if not content:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -5368,6 +5563,13 @@ async def import_cost_file(
     auto_code_salt = uuid.uuid4().hex[:6]
     mixed_currency_count = 0
     rate_parse_failures = 0
+    missing_unit_count = 0
+    missing_unit_rows: list[str] = []
+    # One pass over the rate column settles whether a dot there is a thousands
+    # separator; a "1.234" the column cannot settle is imported as written and reported.
+    rate_dot_convention = _rate_dot_convention(row.get("rate") for row in rows)
+    ambiguous_rates: list[str] = []
+    unknown_types: dict[str, int] = {}
 
     # The import is ATOMIC, and this is where that is decided rather than
     # inherited. Nothing below commits: ``bulk_import`` adds and flushes, and
@@ -5392,7 +5594,7 @@ async def import_cost_file(
         for row_idx, row in enumerate(rows, start=2):
             try:
                 code = str(row.get("code", "")).strip()
-                description = str(row.get("description", "")).strip()
+                description = _repair_mojibake(str(row.get("description", "")).strip())
 
                 # Skip rows without both code and description
                 if not code and not description:
@@ -5418,20 +5620,29 @@ async def import_cost_file(
                     skipped += 1
                     continue
 
-                # Parse unit (default: pcs)
-                unit = str(row.get("unit", "pcs")).strip()
-                if not unit:
+                # A row with no unit still imports (a catalogue line needs one) as ``pcs``,
+                # but it is reported so nobody prices it believing the unit was read.
+                unit = str(row.get("unit", "")).strip()
+                unit_missing = not unit
+                if unit_missing:
                     unit = "pcs"
+                    if len(missing_unit_rows) < 20:
+                        missing_unit_rows.append(code)
+                    missing_unit_count += 1
 
                 # Parse rate. NaN sentinel distinguishes "value present but
                 # unparseable" from a genuine 0 - _safe_float itself never
                 # returns NaN (non-finite direct parses fall to the default).
                 raw_rate = row.get("rate")
-                rate = _safe_float(raw_rate, default=_math.nan)
+                if rate_dot_convention is None and _is_ambiguous_dot_number(raw_rate):
+                    ambiguous_rates.append(str(raw_rate).strip())
+                rate = _safe_float(raw_rate, default=_math.nan, dot_thousands=rate_dot_convention)
                 if _math.isnan(rate):
                     if raw_rate is not None and str(raw_rate).strip():
                         rate_parse_failures += 1
                     rate = 0.0
+                if rate < 0:
+                    raise ValueError(f"Rate {str(raw_rate).strip()!r} is negative; a unit rate must be 0 or more")
 
                 # Parse currency - empty if absent, never country-default. Inside
                 # a catalog, an empty row currency inherits the CATALOG currency;
@@ -5449,6 +5660,16 @@ async def import_cost_file(
                 class_value = str(row.get("classification", "")).strip()
                 if class_value:
                     classification["code"] = class_value
+
+                # Resource type: labour / material / equipment from a "type" column.
+                # A value that names none is stored as material and reported.
+                raw_type = str(row.get("resource_type", "")).strip()
+                if raw_type:
+                    parsed_type = parse_resource_type(raw_type)
+                    if parsed_type is None:
+                        unknown_types[raw_type] = unknown_types.get(raw_type, 0) + 1
+                        parsed_type = "material"
+                    classification["resource_type"] = parsed_type
 
                 items_to_import.append(
                     CostItemCreate(
@@ -5549,6 +5770,50 @@ async def import_cost_file(
         # Rows whose rate cell held a value that could not be parsed to a
         # number (imported with rate 0). Surfaced as a warning, not a block.
         "rate_parse_failures": rate_parse_failures,
+        # Rows with no unit, imported as ``pcs``: the unit was assumed, not read.
+        "missing_unit_count": missing_unit_count,
+        "warnings": (
+            [
+                {
+                    "code": "missing_unit",
+                    "count": missing_unit_count,
+                    "examples": missing_unit_rows[:5],
+                    "message": "Some rows have no unit and were imported as pcs. Check their units before pricing with them.",
+                }
+            ]
+            if missing_unit_count
+            else []
+        )
+        + (
+            [
+                {
+                    "code": "ambiguous_rate_separator",
+                    "count": len(ambiguous_rates),
+                    "examples": ambiguous_rates[:5],
+                    "message": (
+                        "Rates like '1.234' were read as a decimal point; nothing else in the rate column "
+                        "shows whether a dot separates thousands. Check them or write the rates with a decimal comma."
+                    ),
+                }
+            ]
+            if ambiguous_rates
+            else []
+        )
+        + (
+            [
+                {
+                    "code": "unknown_resource_type",
+                    "count": sum(unknown_types.values()),
+                    "examples": list(unknown_types)[:5],
+                    "message": (
+                        "Some type values are not labor, material, equipment, subcontractor or other. "
+                        "They were imported as material."
+                    ),
+                }
+            ]
+            if unknown_types
+            else []
+        ),
     }
 
 
@@ -5835,7 +6100,11 @@ async def _find_cwicr_file(db_id: str) -> Path | None:
     dependencies=[Depends(RequirePermission("costs.read"))],
     include_in_schema=False,
 )
-async def get_base_catalog(session: SessionDep) -> dict:
+async def get_base_catalog(
+    session: SessionDep,
+    markets: ActiveMarkets,
+    scope: Literal["all", "profile"] = Query("all", description="'profile' keeps only the company's markets"),
+) -> dict:
     """Return the full catalog of loadable CWICR cost bases.
 
     Enumerates the nine base families and every loadable market variant with its
@@ -5854,7 +6123,7 @@ async def get_base_catalog(session: SessionDep) -> dict:
     # every screen and every browser shows what the rows hold rather than what
     # one browser remembers clicking.
     states = {region: state.public() for region, state in (await base_state.read_all_base_states(session)).items()}
-    return base_registry.public_catalog(loaded_counts, states)
+    return base_registry.public_catalog(loaded_counts, states, markets if scope == "profile" else None)
 
 
 @router.post(
@@ -8068,6 +8337,10 @@ async def suggest_costs_for_element_by_id(
     except Exception as exc:  # pragma: no cover - defensive
         logger.exception("suggest_costs_for_element_by_id: failed to load element")
         raise HTTPException(status_code=500, detail="Failed to load BIM element") from exc
+
+    from app.modules.bim_hub.router import _verify_model_access
+
+    await _verify_model_access(bim_service, element.model_id, str(_user_id))
 
     # BIMElement has no `classification` column; pull from metadata if present.
     classification: dict[str, str] | None = None

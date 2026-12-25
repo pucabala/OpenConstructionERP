@@ -41,7 +41,8 @@ import {
   Sparkles,
   MapPin,
   MessageSquare,
-  FileEdit,
+  FileDiff,
+  BotMessageSquare,
   Replace,
   ShieldAlert,
   ClipboardCheck,
@@ -117,6 +118,8 @@ import {
 
 export interface NavItem {
   labelKey: string;
+  /** A name already resolved by the company menu; when set it is shown instead of `labelKey`. */
+  label?: string;
   /** Human English fallback shown until the `labelKey` locale string is
    *  added, passed to i18next as `defaultValue` so the row never renders a
    *  raw key (mirrors `NavGroup.defaultLabel`). */
@@ -136,7 +139,7 @@ export interface NavItem {
   defaultHelp?: string;
   /** Optional role gate — hide the entry unless the JWT role matches.
    *  Used for admin-only items like the Audit Log (`audit.view`
-   *  permission, MANAGER+ on the backend). */
+   *  permission, admin only on the backend). */
   roleGate?: ('admin' | 'manager' | 'editor' | 'viewer')[];
   /** Hide entirely unless the current JWT role is `admin`. Distinct
    *  from `roleGate` (which is a multi-role allow-list) — `adminOnly`
@@ -478,7 +481,8 @@ export const navGroups: NavGroup[] = [
       { labelKey: 'nav.model_issues', to: '/bcf', icon: MessageSquare, badge: 'BETA' },
       { labelKey: 'openings.title', to: '/openings', icon: SquareDashed, badge: 'BETA', moduleKey: 'openings' },
       { labelKey: 'nav.bim_rules', to: '/bim/rules?mode=requirements', icon: SlidersHorizontal },
-      { labelKey: 'nav.eir_matrix', to: '/requirements/matrix', icon: FileCheck, advancedOnly: true, badge: 'BETA' },
+      { labelKey: 'nav.eir_matrix', to: '/requirements/matrix', icon: FileCheck, advancedOnly: true },
+      { labelKey: 'requirementSpec.title', to: '/requirement-spec', icon: ListChecks, badge: 'BETA' },
     ],
   },
   // ── 7. SCHEDULING ──────────────────────────────────────────────────
@@ -550,6 +554,15 @@ export const navGroups: NavGroup[] = [
         advancedOnly: true,
         helpKey: 'sidebar.help.win_loss',
         defaultHelp: 'How each bid ended: winning price, money left on the table, hit rate by client, trade and size.',
+      },
+      {
+        labelKey: 'nav.solicitations',
+        defaultLabel: 'Solicitations',
+        to: '/tendering/solicitations',
+        icon: Scale,
+        advancedOnly: true,
+        helpKey: 'sidebar.help.solicitations',
+        defaultHelp: 'Bid invitations before any project: offers, awards by lot, the pre-bid estimate and bid bonds.',
       },
       { labelKey: 'nav.contracts', to: '/contracts', icon: FileSignature },
       {
@@ -623,6 +636,13 @@ export const navGroups: NavGroup[] = [
           'Read supplier quotes, check them against the document, level and confirm.',
       },
       {
+        labelKey: 'product_specs.title',
+        to: '/product-specs',
+        icon: Boxes,
+        helpKey: 'sidebar.help.product_specs',
+        defaultHelp: 'Price on a neutral spec now; compare equivalent products and approve one later.',
+      },
+      {
         labelKey: 'nav.supplier_catalogs',
         to: '/supplier-catalogs',
         icon: ShoppingCart,
@@ -680,7 +700,7 @@ export const navGroups: NavGroup[] = [
         defaultHelp: 'The estimate behind the contract rates, sealed and fingerprinted; price changes from it.',
       },
       { labelKey: 'moc.title', to: '/moc', icon: Replace, advancedOnly: true },
-      { labelKey: 'nav.change_orders', to: '/changeorders', icon: FileEdit, advancedOnly: true },
+      { labelKey: 'nav.change_orders', to: '/changeorders', icon: FileDiff, advancedOnly: true },
       { labelKey: 'nav.change_intelligence', to: '/change-intelligence', icon: BrainCircuit, advancedOnly: true },
       { labelKey: 'nav.claims_evidence', to: '/claims-evidence', icon: ShieldCheck, advancedOnly: true },
       { labelKey: 'nav.value', to: '/value', icon: TrendingUp, advancedOnly: true },
@@ -1042,7 +1062,7 @@ export const navGroups: NavGroup[] = [
     hideInSimple: true,
     items: [
       { labelKey: 'nav.ai_estimate', to: '/ai-estimate', icon: Sparkles, badge: 'BETA' },
-      { labelKey: 'nav.ai_estimator', to: '/ai-estimator', icon: Wand2, badge: 'BETA' },
+      { labelKey: 'nav.ai_estimator', to: '/ai-estimator', icon: Wand2 },
       { labelKey: 'nav.estimate_copilot', to: '/estimate-copilot', icon: Bot, badge: 'BETA' },
     ],
   },
@@ -1069,9 +1089,11 @@ export const navGroups: NavGroup[] = [
       { labelKey: 'nav.ai_agents', to: '/ai-agents', icon: Bot, badge: 'BETA' },
       { labelKey: 'nav.project_agents', defaultLabel: 'Project Agents', to: '/ai-agents/catalogue', icon: Bot, moduleKey: 'ai_agents', badge: 'BETA' },
       { labelKey: 'nav.doc_assistant', defaultLabel: 'Document Assistant', to: '/document-assistant', icon: MessageSquare, moduleKey: 'doc_assistant' },
+      { labelKey: 'agent_rules.title', defaultLabel: 'Agent rules', to: '/ai-agents/rules', icon: Bot, moduleKey: 'agent_rules' },
+      { labelKey: 'document_agent.title', defaultLabel: 'Document agent', to: '/ai-agents/document', icon: MessageSquare, moduleKey: 'doc_assistant' },
       { labelKey: 'nav.project_skills', defaultLabel: 'Project Skills', to: '/project-skills', icon: BookCheck, moduleKey: 'project_skills' },
       { labelKey: 'nav.ai_advisor', to: '/advisor', icon: MessageSquare },
-      { labelKey: 'nav.erp_chat', to: '/chat', icon: MessageSquare },
+      { labelKey: 'nav.erp_chat', to: '/chat', icon: BotMessageSquare },
       { labelKey: 'nav.pipelines', to: '/pipelines', icon: GitBranch, moduleKey: 'pipelines', advancedOnly: true, badge: 'BETA' },
       // The register of modules built on this instance. Readable by anyone, so
       // no role gate here: the build and remove controls on the page are what

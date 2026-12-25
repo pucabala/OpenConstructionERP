@@ -1,6 +1,6 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP​‌‍⁠​‌‍⁠​‌‍⁠​‌‍⁠
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
-import { useState, useCallback, useRef, useMemo, useEffect, useLayoutEffect, forwardRef } from 'react';
+import { useState, useCallback, useRef, useMemo, useEffect, useLayoutEffect, forwardRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { ICellRendererParams, Column, GridApi } from 'ag-grid-community';
@@ -29,13 +29,14 @@ import {
   Trash2,
   Pencil,
   FileText,
-  FileBox,
+  PencilRuler,
   CheckCircle2,
   ExternalLink,
   Check,
   AlertTriangle,
   Link2,
   ArrowLeftRight,
+  RefreshCw,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueries } from '@tanstack/react-query';
@@ -59,6 +60,7 @@ import { resolveRowModelId } from './resolveRowModelId';
 import { bimHighlightUrl } from '@/features/bim/bimModelPath';
 import { MiniGeometryPreview } from '@/shared/ui/MiniGeometryPreview';
 import { fetchBIMElementsByIds, fetchBIMElementProperties } from '@/features/bim/api';
+import { SectionImageButton } from './PositionImageCell';
 import type { BIMElementData } from '@/shared/ui/BIMViewer/ElementManager';
 import { fmtList, fmtFixed } from '@/shared/lib/formatters';
 import { reuseNumberFormat } from '@/shared/lib/money';
@@ -67,6 +69,7 @@ import { getNumberLocale } from '@/stores/usePreferencesStore';
 import { quantityFractionDigits } from './quantityFormat';
 import { bimLinkState, bimLinkTooltip, readBimLinkRecord } from './bimLinkProvenance';
 import { RestoreModelQuantityButton } from './RestoreModelQuantityButton';
+import { PositionBimUnlinkButton, KEEP_POPOVER_ATTR } from './PositionBimUnlinkButton';
 import { localizedUnitCode } from '@/shared/lib/unitLabels';
 import type { DisplayQuantityApi } from '@/shared/hooks/useDisplayQuantity';
 import { useFxRatesStore, getFxRate } from '@/stores/useFxRatesStore';
@@ -74,6 +77,7 @@ import { isFormula, evaluateFormula } from './cellEditors';
 import { VariantPicker } from '@/features/costs/VariantPicker';
 import type { CostVariant, VariantStats } from '@/features/costs/api';
 import { designRecordText } from '@/shared/lib/designRecordName';
+import { useUpdateFromTakeoff } from '../updateFromTakeoff';
 
 /* ── Variant suffix stripper ──────────────────────────────────────────
  *  Legacy CWICR position-mode applies appended "(Variant: <label>)" /
@@ -158,6 +162,8 @@ export interface SectionGroupContext {
   onAddPosition: (sectionId?: string) => void;
   /** Issue #136 — create a section nested under this one (sub-section). */
   onAddSubSection?: (parentSectionId: string) => void;
+  /** Open the section's default quantity factor dialog. */
+  onSetSectionFactor?: (sectionId: string) => void;
   currencySymbol: string;
   currencyCode?: string;
   locale?: string;
@@ -456,6 +462,27 @@ export function SectionFullWidthRenderer(params: ICellRendererParams) {
           </>
         );
       })()}
+
+      <SectionImageButton {...params} />
+
+      {data.quantity_factor != null && String(data.quantity_factor) !== '' && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!readOnly) ctx.onSetSectionFactor?.(data.id);
+          }}
+          className="shrink-0 h-5 flex items-center px-1.5 rounded text-2xs font-semibold tabular-nums
+                     bg-oe-blue-subtle text-oe-blue-text hover:bg-oe-blue hover:text-white transition-colors"
+          title={t('boq.qty_factor_section_chip', {
+            defaultValue: 'Section default factor {{factor}}: lines here without their own factor use it',
+            factor: String(data.quantity_factor),
+          })}
+          data-testid="section-qty-factor"
+        >
+          x{String(data.quantity_factor)}
+        </button>
+      )}
 
       <div className="flex-1" />
 
@@ -813,6 +840,8 @@ export type FullGridContext = ActionsContext & ResourceGridContext & SectionGrou
   projectId?: string | null;
   /** Units system of the project's market (falls back to the tenant default). */
   unitsSystem?: UnitsSystem;
+  /** Product-spec chip for a position row; absent when the module is off. */
+  renderSpecChip?: (row: Record<string, unknown>) => ReactNode;
   /**
    * Issue #435 - present only when the bill belongs to a variation request.
    * Keyed by position id; a line missing from the map is untraced and paints
@@ -836,12 +865,6 @@ export type FullGridContext = ActionsContext & ResourceGridContext & SectionGrou
   /** Show the compact inline cost-driver split pill in the description cell.
    *  Set by the toolbar's tri-state button only in its `pill` position. */
   showResourceSplitPill?: boolean;
-  /**
-   * Render the inline AI copilot panel for a position id. Supplied by the host
-   * (BOQEditorPage) so this renderer stays decoupled from the copilot
-   * component; called by ResourceFullWidthRenderer for the injected copilot row.
-   */
-  renderInlineCopilot?: (positionId: string) => JSX.Element | null;
   onApplyAnomalySuggestion?: (positionId: string, suggestedRate: number) => void;
   /** First ready BIM model ID for the current project (used for mini 3D previews). */
   bimModelId?: string | null;
@@ -1351,7 +1374,7 @@ export function DescriptionCellRenderer(params: ICellRendererParams) {
   const descTextCls = !descMultiline
     ? // flex-1 + min-w-24: the position text keeps the room, the chips beside it shrink first.
       'truncate min-w-24 flex-1'
-    : `whitespace-pre-wrap break-words min-w-0 flex-1 ${textFull ? '' : 'line-clamp-2'}`;
+    : `whitespace-pre-wrap break-words min-w-24 flex-1 ${textFull ? '' : 'line-clamp-2'}`;
   const descAlignCls = descMultiline ? 'items-start leading-[18px]' : 'items-center';
 
   const meta = (data.metadata ?? {}) as Record<string, unknown>;
@@ -1394,7 +1417,14 @@ export function DescriptionCellRenderer(params: ICellRendererParams) {
   ) : null;
   const editBtn = openTexts ? <TextEditButton onOpen={openTexts} label={editLabel} /> : null;
   // Kurztext line(s) on top, Langtext under it, the edit pencil at the right.
-  const withTexts = (head: JSX.Element): JSX.Element => {
+  const specChip = positionId && ctx?.renderSpecChip ? ctx.renderSpecChip(data as Record<string, unknown>) : null;
+  const withTexts = (head0: JSX.Element): JSX.Element => {
+    const head = specChip ? (
+      <span className="flex min-w-0 items-center gap-1">
+        {head0}
+        <span className="shrink-0">{specChip}</span>
+      </span>
+    ) : head0;
     if (!longBlock && !editBtn) return head;
     return (
       <div className={`flex w-full min-w-0 gap-1 ${descMultiline ? 'items-start py-[5px]' : 'items-center h-full'}`}>
@@ -1522,7 +1552,7 @@ export function DescriptionCellRenderer(params: ICellRendererParams) {
   const breakdownPill =
     breakdownEntries.length > 0 && ctx?.showResourceSplitPill ? (
       <span
-        className="min-w-0 truncate rounded text-2xs font-medium px-1 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 cursor-help"
+        className="min-w-0 max-w-[40%] truncate rounded text-2xs font-medium px-1 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 cursor-help"
         title={t('boq.resource_breakdown_tip', {
           defaultValue: 'Cost driver split - sourced from the linked assembly',
         })}
@@ -1989,14 +2019,14 @@ export function BimLinkCellRenderer(params: ICellRendererParams) {
           onClick={handleOpenPdf}
           onMouseDown={(e) => e.stopPropagation()}
           className="h-6 w-6 inline-flex items-center justify-center rounded
-                     bg-semantic-error/10 text-semantic-error
-                     hover:bg-semantic-error/25 transition-colors cursor-pointer"
+                     bg-oe-blue/10 text-oe-blue
+                     hover:bg-oe-blue/25 transition-colors cursor-pointer"
           title={pdfSource
             ? `${t('boq.pdf_link_tooltip_v2', { defaultValue: 'PDF takeoff - click for details & navigation' })} - ${pdfSource}`
             : t('boq.pdf_link_tooltip_v2', { defaultValue: 'PDF takeoff - click for details & navigation' })}
           aria-label={t('boq.pdf_link_tooltip_v2', { defaultValue: 'PDF takeoff - click for details & navigation' })}
         >
-          <FileText size={12} />
+          <Ruler size={12} aria-hidden />
         </button>
       )}
       {hasDwgLink && (
@@ -2005,14 +2035,14 @@ export function BimLinkCellRenderer(params: ICellRendererParams) {
           onClick={handleOpenDwg}
           onMouseDown={(e) => e.stopPropagation()}
           className="h-6 w-6 inline-flex items-center justify-center rounded
-                     bg-semantic-warning/10 text-semantic-warning
-                     hover:bg-semantic-warning/25 transition-colors cursor-pointer"
+                     bg-oe-blue/10 text-oe-blue
+                     hover:bg-oe-blue/25 transition-colors cursor-pointer"
           title={dwgSource
             ? `${t('boq.dwg_link_tooltip_v2', { defaultValue: 'DWG drawing - click for details & navigation' })} - ${dwgSource}`
             : t('boq.dwg_link_tooltip_v2', { defaultValue: 'DWG drawing - click for details & navigation' })}
           aria-label={t('boq.dwg_link_tooltip_v2', { defaultValue: 'DWG drawing - click for details & navigation' })}
         >
-          <FileBox size={12} />
+          <PencilRuler size={12} aria-hidden />
         </button>
       )}
 
@@ -2122,6 +2152,8 @@ const BimLinkPopover = forwardRef<
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.(`[${KEEP_POPOVER_ATTR}]`)) return;
       if (innerRef.current && !innerRef.current.contains(e.target as Node)) {
         onClose();
       }
@@ -2434,6 +2466,14 @@ const BimLinkPopover = forwardRef<
             <ExternalLink size={12} />
             {t('boq.open_in_bim', { defaultValue: 'Open in BIM' })}
           </button>
+          {canApply && (
+            <PositionBimUnlinkButton
+              positionId={positionData!.id as string}
+              boqId={(positionData?.boq_id as string | undefined) ?? null}
+              elementCount={elementIds.length}
+              onDone={onClose}
+            />
+          )}
           <button
             onClick={onClose}
             aria-label={t('common.close', { defaultValue: 'Close' })}
@@ -2862,7 +2902,7 @@ const BimLinkPopover = forwardRef<
             window.location.href = bimHighlightUrl(modelId, elementIds);
           }}
         >
-          <Boxes size={14} />
+          <Cuboid size={14} />
           {t('boq.open_in_bim_viewer', { defaultValue: 'Open in BIM Viewer' })}
         </a>
       </div>
@@ -2972,6 +3012,10 @@ function PdfDwgSourcePopover(props: PdfDwgSourcePopoverProps) {
 
   const canApply =
     !!positionData?.id && !!onApplyQuantity && measurementValue !== null;
+  // A row fed by a takeoff measurement can always pull the live figure from the
+  // server, even when no value was copied into its metadata at link time.
+  const updateFromTakeoff = useUpdateFromTakeoff();
+  const canUpdateFromTakeoff = kind === 'pdf' && !!positionData?.id && !!onApplyQuantity && !!measurementId;
 
   const applyQuantity = () => {
     if (!canApply || measurementValue === null) return;
@@ -3003,9 +3047,7 @@ function PdfDwgSourcePopover(props: PdfDwgSourcePopoverProps) {
   const accent = kind === 'pdf'
     ? 'from-rose-500 to-rose-600 ring-semantic-error/20'
     : 'from-amber-500 to-amber-600 ring-semantic-warning/20';
-  const accentBg = kind === 'pdf'
-    ? 'bg-semantic-error/10 text-semantic-error'
-    : 'bg-semantic-warning/10 text-semantic-warning';
+  const accentBg = 'bg-oe-blue/10 text-oe-blue';
 
   return (
     <div
@@ -3022,7 +3064,7 @@ function PdfDwgSourcePopover(props: PdfDwgSourcePopoverProps) {
       <div className="flex items-center justify-between px-3.5 py-2 border-b border-border-light dark:border-border-dark bg-surface-secondary/30">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className={`h-5 w-5 inline-flex items-center justify-center rounded ${accentBg}`}>
-            {kind === 'pdf' ? <FileText size={12} /> : <FileBox size={12} />}
+            {kind === 'pdf' ? <Ruler size={12} /> : <PencilRuler size={12} />}
           </span>
           <span className="oe-overline">
             {kind === 'pdf'
@@ -3113,6 +3155,21 @@ function PdfDwgSourcePopover(props: PdfDwgSourcePopoverProps) {
           >
             <ArrowRight size={12} />
             {t('boq.source_apply_qty', { defaultValue: 'Set as quantity' })}
+          </button>
+        )}
+        {canUpdateFromTakeoff && (
+          <button
+            type="button"
+            onClick={() => {
+              void updateFromTakeoff(positionData!.id as string);
+              onClose();
+            }}
+            className="h-8 px-2.5 flex items-center justify-center gap-1.5 rounded-md text-2xs font-semibold text-semantic-warning bg-semantic-warning/10 hover:bg-semantic-warning/20 transition-colors"
+            title={t('takeoff_drift.update_row_hint', { defaultValue: 'Write the linked measured quantity into this position, replacing a hand-typed figure' })}
+            data-testid="pdf-popover-update-from-takeoff"
+          >
+            <RefreshCw size={12} />
+            {t('takeoff_drift.update_from_takeoff', { defaultValue: 'Update from takeoff' })}
           </button>
         )}
         <button
@@ -4936,8 +4993,9 @@ export function EditableResourceRow({ data, ctx, slots, leftPad }: { data: Recor
                    text-content-tertiary hover:text-oe-blue-text hover:bg-oe-blue-subtle
                    opacity-0 group-hover/res:opacity-100 transition-all"
         title={ctx.t('boq.save_to_catalog', { defaultValue: 'Save to My Catalog' })}
+        aria-label={ctx.t('boq.save_to_catalog', { defaultValue: 'Save to My Catalog' })}
       >
-        <BookmarkPlus size={10} />
+        <BookmarkPlus size={12} />
       </button>
       <button aria-label={t('common.remove', { defaultValue: 'Remove' })}
         onClick={(e) => {
@@ -5370,8 +5428,11 @@ function VariantHeaderResourceRow({
           title={ctx.t('boq.rs_save_variant_to_catalog', {
             defaultValue: 'Save as a regular article in your catalog',
           })}
+          aria-label={ctx.t('boq.rs_save_variant_to_catalog', {
+            defaultValue: 'Save as a regular article in your catalog',
+          })}
         >
-          <BookmarkPlus size={10} />
+          <BookmarkPlus size={12} />
         </button>
       )}
     </span>
@@ -5462,13 +5523,6 @@ export function ResourceFullWidthRenderer(params: ICellRendererParams) {
   const leftPad = computeLeftPad(slots);
 
   if (!ctx) return null;
-
-  // Inline AI copilot panel — the host renders the component (via context) so
-  // this file stays decoupled from it. Fills the fixed-height full-width row.
-  if (data?._isCopilot) {
-    const pid = data._copilotPositionId as string;
-    return <div className="h-full w-full">{ctx.renderInlineCopilot?.(pid) ?? null}</div>;
-  }
 
   // Section row — delegate to SectionFullWidthRenderer
   if (data?._isSection) {
@@ -5772,11 +5826,11 @@ export function QuantityCellRenderer(params: ICellRendererParams) {
     );
   }
 
-  // Source badge: BIM → Cuboid, PDF → Ruler, DWG → FileBox. Same icons used
+  // Source badge: BIM → Cuboid, PDF → Ruler, DWG → PencilRuler. Same icons used
   // by the link-buttons next to the description column so provenance is
   // visually consistent across the grid.
   if (hasBimSource || hasPdfSource || hasDwgSource) {
-    const Icon = hasBimSource ? Cuboid : hasPdfSource ? Ruler : FileBox;
+    const Icon = hasBimSource ? Cuboid : hasPdfSource ? Ruler : PencilRuler;
     return (
       <span
         className={`flex items-center justify-end gap-1 w-full h-full text-xs tabular-nums leading-[32px] ${colorClass}`}

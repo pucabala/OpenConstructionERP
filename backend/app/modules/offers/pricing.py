@@ -106,6 +106,8 @@ def build_lines(
     presentation: str = "spread",
     markup_section_label: str = "",
     default_tax_rate: Decimal = ZERO,
+    rounding_label: str = "Rounding",
+    estimate_net: Decimal | None = None,
 ) -> dict[str, Any]:
     """Price the offer lines the customer sees.
 
@@ -115,6 +117,19 @@ def build_lines(
     markups as ``{label, amount}``; how they appear is ``presentation``: ``spread`` pro rata into the
     unit rates, ``lines`` as lines with their own customer-facing label, ``section`` as a section.
     Cost, direct cost and markup percentages never appear in the output.
+
+    ``estimate_net`` is the figure the printed lines must add up to; without it, the direct cost
+    of ``items`` plus ``markups``. A caller that passes items already at sale rates (markups
+    folded in per bucket by the bill) passes the bill's net here.
+
+    Every printed unit rate is rounded to the currency's minor unit and every line total is
+    quantity x printed rate. The cents those roundings lose or gain are put on one line, so the
+    lines always add up to the estimate net exactly and the client sees no rounding line: the
+    largest priced line with quantity 1 or a lump sum takes them (rate and total stay consistent);
+    when there is none, the largest priced line takes them in its total and carries
+    ``rounding_adjustment``. Both carry ``rounding_adjustment`` (never shown to the client) so the
+    editor can say which line took the cents. Only an offer with no priced line at all gets a
+    separate rounding line.
     """
     pres = presentation if presentation in MARKUP_PRESENTATIONS else "spread"
     direct = ZERO
@@ -144,7 +159,7 @@ def build_lines(
         role = it.get("role") if it.get("role") in LINE_ROLES else "base"
         qty = dec(it.get("quantity"))
         raw_rate = dec(it.get("unit_rate"))
-        rate = quantize(raw_rate * (1 + factor), currency) if factor and pres == "spread" else raw_rate
+        rate = quantize(raw_rate * (1 + factor) if factor and pres == "spread" else raw_rate, currency)
         total = _line_total(qty, rate, currency)
         tax_rate = it.get("tax_rate")
         lines.append(
@@ -154,7 +169,7 @@ def build_lines(
                 "description": str(it.get("description") or ""),
                 "unit": str(it.get("unit") or ""),
                 "quantity": plain(qty),
-                "unit_rate": "" if role == "lump_sum" else plain(rate),
+                "unit_rate": "" if role == "lump_sum" else money_str(rate, currency),
                 "total": "" if role == "daywork_rate" else money_str(total, currency),
                 "role": role,
                 "alternative_of": str(it.get("alternative_of") or "") if role == "alternative" else "",
@@ -164,6 +179,8 @@ def build_lines(
                 if tax_rate not in (None, "")
                 else plain(default_tax_rate),
                 "position_id": str(it.get("position_id") or ""),
+                # Frozen with the line, so an issued offer keeps the picture it was sent with.
+                "image_document_id": str(it.get("image_document_id") or ""),
             }
         )
 
@@ -191,8 +208,112 @@ def build_lines(
                 }
             )
 
-    estimate_net = direct + markup_total
+    if estimate_net is None:
+        estimate_net = direct + markup_total
+    printed = sum(
+        (dec(ln["total"]) for ln in lines if ln.get("kind") == "item" and ln.get("role") in COUNTED_ROLES), ZERO
+    )
+    remainder = quantize(estimate_net - printed, currency)
+    if remainder != 0 and _absorb(lines, remainder, currency):
+        remainder = ZERO
+    if remainder != 0 and any(ln.get("kind") == "item" for ln in lines):
+        lines.append(
+            {
+                "kind": "item",
+                "ordinal": "",
+                "description": rounding_label,
+                "unit": "",
+                "quantity": "1",
+                "unit_rate": "",
+                "total": money_str(remainder, currency),
+                "role": "lump_sum",
+                "alternative_of": "",
+                "by_others": False,
+                "section": "",
+                "tax_rate": plain(default_tax_rate),
+                "position_id": "",
+                "rounding": True,
+            }
+        )
     return {"lines": lines, "estimate_net": estimate_net, "direct_total": direct, "markup_total": markup_total}
+
+
+def _absorb(lines: list[dict[str, Any]], remainder: Decimal, currency: str) -> bool:
+    """Put a rounding remainder on one printed line (see :func:`build_lines`). False when none fits."""
+    candidates = [
+        (idx, ln)
+        for idx, ln in enumerate(lines)
+        if ln.get("kind") == "item"
+        and ln.get("role") in ("base", "lump_sum", "provisional_sum")
+        and not ln.get("by_others")
+        and dec(ln.get("total")) != 0
+    ]
+    if not candidates:
+        return False
+    exact = [(i, ln) for i, ln in candidates if ln["role"] == "lump_sum" or dec(ln.get("quantity")) == 1]
+    _idx, line = max(exact or candidates, key=lambda c: (abs(dec(c[1]["total"])), c[0]))
+    new_total = dec(line["total"]) + remainder
+    line["total"] = money_str(new_total, currency)
+    if exact and line["unit_rate"] != "":
+        line["unit_rate"] = money_str(new_total, currency)
+    line["rounding_adjustment"] = money_str(remainder, currency)
+    return True
+
+
+def markup_comparison(
+    folded: Sequence[Mapping[str, Any]],
+    itemised: Sequence[Mapping[str, Any]],
+    *,
+    currency: str,
+) -> dict[str, Any]:
+    """Line-by-line picture of "markups in unit prices" against "markups as lines".
+
+    ``folded`` and ``itemised`` are the printed lines of the same bill built both ways. Rows pair the
+    priced item lines by position; markup and rounding lines exist only in ``itemised``. The net is
+    the sum of the printed totals and is identical in both pictures; ``totals_match`` says so.
+    """
+
+    def priced(lines: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+        return [
+            ln for ln in lines if ln.get("kind") == "item" and ln.get("role") != "markup" and not ln.get("rounding")
+        ]
+
+    after_items, before_items = priced(folded), priced(itemised)
+    rows: list[dict[str, Any]] = []
+    residual: dict[str, str] | None = None
+    for a, b in zip(after_items, before_items, strict=False):
+        adjusted = a.get("rounding_adjustment") or ""
+        rows.append(
+            {
+                "ordinal": str(a.get("ordinal") or ""),
+                "description": str(a.get("description") or ""),
+                "unit": str(a.get("unit") or ""),
+                "quantity": str(a.get("quantity") or ""),
+                "role": str(a.get("role") or ""),
+                "unit_rate_before": str(b.get("unit_rate") or ""),
+                "unit_rate_after": str(a.get("unit_rate") or ""),
+                "total_before": str(b.get("total") or ""),
+                "total_after": str(a.get("total") or ""),
+                "rounding_adjustment": str(adjusted),
+            }
+        )
+        if adjusted and residual is None:
+            residual = {"ordinal": rows[-1]["ordinal"], "amount": str(adjusted)}
+    folded_net = sum((dec(ln.get("total")) for ln in folded if ln.get("role") in COUNTED_ROLES), ZERO)
+    itemised_net = sum((dec(ln.get("total")) for ln in itemised if ln.get("role") in COUNTED_ROLES), ZERO)
+    markups = [
+        {"label": str(ln.get("description") or ""), "amount": str(ln.get("total") or "")}
+        for ln in itemised
+        if ln.get("kind") == "item" and ln.get("role") == "markup"
+    ]
+    return {
+        "rows": rows,
+        "markups": markups,
+        "net_folded": money_str(folded_net, currency),
+        "net_itemised": money_str(itemised_net, currency),
+        "totals_match": folded_net == itemised_net,
+        "residual": residual,
+    }
 
 
 # -- Totals ----------------------------------------------------------------------------------
@@ -328,9 +449,11 @@ def compose(
     markups: Sequence[Mapping[str, Any]] = (),
     presentation: str = "spread",
     markup_section_label: str = "",
+    rounding_label: str = "Rounding",
     tax_mode: str = "standard",
     tax_rate: Decimal = ZERO,
     instalments: Sequence[Mapping[str, Any]] = (),
+    estimate_net: Decimal | None = None,
 ) -> dict[str, Any]:
     """Lines, totals and resolved schedule of an offer in one pass: what an offer record stores."""
     rate = tax_rate if tax_mode == "standard" else ZERO
@@ -341,6 +464,8 @@ def compose(
         presentation=presentation,
         markup_section_label=markup_section_label,
         default_tax_rate=rate,
+        rounding_label=rounding_label,
+        estimate_net=estimate_net,
     )
     summed = totals(built["lines"], currency=currency, tax_mode=tax_mode, estimate_net=built["estimate_net"])
     resolved = schedule(instalments, net=dec(summed["net"]), tax_total=dec(summed["tax_total"]), currency=currency)
@@ -405,7 +530,17 @@ def resolve(text: str, values: Mapping[str, str]) -> str:
         name = match.group(1)
         return str(values[name]) if name in PLACEHOLDERS and name in values else match.group(0)
 
-    return _PLACEHOLDER_RE.sub(sub, text or "")
+    def blank(sentence: str) -> bool:
+        return any(
+            n in PLACEHOLDERS and n in values and not str(values[n]).strip() for n in _PLACEHOLDER_RE.findall(sentence)
+        )
+
+    # A sentence whose placeholder has no value ("... at {site_address}.") is left out, not printed half empty.
+    kept = [_PLACEHOLDER_RE.sub(sub, part) for part in _SENTENCE_RE.split(text or "") if not blank(part)]
+    return "".join(kept).strip() if len(kept) != len(_SENTENCE_RE.split(text or "")) else "".join(kept)
+
+
+_SENTENCE_RE = re.compile(r"(?<=[.!?])(?=\s)|(?<=\n)")
 
 
 _SEP_BY_LANG = {

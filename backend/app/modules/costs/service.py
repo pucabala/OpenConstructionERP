@@ -707,6 +707,7 @@ class CostItemService:
             source=query.source,
             region=query.region,
             category=query.category,
+            resource_type=query.resource_type,
             classification_path=query.classification_path,
             catalog_id=query.catalog_id,
             min_rate=query.min_rate,
@@ -774,6 +775,7 @@ class CostItemService:
             source=query.source,
             region=query.region,
             category=query.category,
+            resource_type=query.resource_type,
             classification_path=query.classification_path,
             catalog_id=query.catalog_id,
             min_rate=query.min_rate,
@@ -829,6 +831,7 @@ class CostItemService:
             source=query.source,
             region=query.region,
             category=query.category,
+            resource_type=query.resource_type,
             classification_path=query.classification_path,
             catalog_id=query.catalog_id,
             min_rate=query.min_rate,
@@ -885,6 +888,19 @@ class CostItemService:
         # would silently drop every key the caller did not resend.
         if "metadata" in fields:
             fields["metadata_"] = merge_metadata(item.metadata_, fields.pop("metadata"))
+
+        # An item of a user catalogue is keyed by that catalogue's name as its region;
+        # moving it into another region would put it into someone else's database.
+        if "region" in fields and item.catalog_id is not None and fields["region"] != item.region:
+            catalog = await self.session.get(CostCatalog, item.catalog_id)
+            if catalog is not None and (fields["region"] or "") != str(catalog.name).strip()[:50]:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail={
+                        "code": "region_outside_catalog",
+                        "message": translate("costs.region_outside_catalog"),
+                    },
+                )
 
         # Check code uniqueness if code or region is being changed
         new_code = fields.get("code", item.code)

@@ -8,7 +8,9 @@
 import { apiGet, apiPost, apiPatch, apiDelete } from '@/shared/lib/api';
 import { isModuleLoaded } from '@/shared/lib/moduleProbe';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { postWithUploadProgress } from '@/shared/lib/uploadWithProgress';
+import { readTextWithProgress, type EntityLoadProgress } from './lib/entity-load-progress';
+import { createRateTracker, postWithUploadProgress, type UploadProgressDetail } from '@/shared/lib/uploadWithProgress';
+import { RESUMABLE_THRESHOLD_BYTES, uploadResumable } from '@/features/file-manager/resumableUpload';
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
 
@@ -42,6 +44,8 @@ export interface DwgDrawing {
   layer_count: number;
   entity_count: number;
   thumbnail_url: string | null;
+  /** Size of the stored file in bytes; the basis of the expected conversion time. */
+  size_bytes?: number;
   /** Persisted drawing-level scale. 1 = raw DXF units (metres). */
   scale_denominator?: number;
   /** Which scale strategy the user picked last for this drawing. */
@@ -163,6 +167,9 @@ export interface DxfEntity {
    *  block's own space. A member is therefore never drawn or fitted where it
    *  lies - only through the INSERTs that place it. */
   block?: string;
+  /** Placed block copies only: the layer of the top-level INSERT that placed
+   *  them. The copy is visible only while both this and `layer` are on. */
+  host_layer?: string;
 }
 
 export interface DxfLayer {
@@ -288,6 +295,7 @@ export async function uploadDrawing(
   name: string,
   discipline: string,
   onProgress?: (percent: number) => void,
+  onDetail?: (detail: UploadProgressDetail) => void,
 ): Promise<DwgDrawing> {
   const token = useAuthStore.getState().accessToken;
   const form = new FormData();
@@ -299,6 +307,21 @@ export async function uploadDrawing(
     ...(discipline ? { discipline } : {}),
   });
 
+  // Big drawings go in resumable chunks and reach the same ingest as one POST.
+  if (onProgress && file.size >= RESUMABLE_THRESHOLD_BYTES) {
+    const rate = createRateTracker();
+    const sent = await uploadResumable(file, {
+      projectId,
+      category: 'dwg_drawing',
+      completeParams: { name, discipline },
+      onProgress: (percent) => {
+        onProgress(percent);
+        onDetail?.(rate(Math.round((percent / 100) * file.size), file.size));
+      },
+    });
+    return sent.result as unknown as DwgDrawing;
+  }
+
   const url = `/api/v1/dwg_takeoff/drawings/upload/?${params.toString()}`;
   const headers = {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -306,7 +329,7 @@ export async function uploadDrawing(
   };
   // fetch cannot report upload progress; XHR can.
   const res = onProgress
-    ? await postWithUploadProgress(url, headers, form, onProgress)
+    ? await postWithUploadProgress(url, headers, form, onProgress, undefined, onDetail)
     : await fetch(url, { method: 'POST', headers, body: form });
   if (!res.ok) {
     const err = await res.text();
@@ -387,13 +410,38 @@ export async function importDrawingFromDocument(
 export async function fetchEntities(
   drawingId: string,
   visibleLayers?: string[],
+  onProgress?: (p: EntityLoadProgress) => void,
 ): Promise<DxfEntity[]> {
   let url = `/v1/dwg_takeoff/drawings/${drawingId}/entities/`;
   if (visibleLayers && visibleLayers.length > 0) {
     const layers = visibleLayers.map((l) => encodeURIComponent(l)).join(',');
     url += `?layers=${layers}`;
   }
+  if (!onProgress) return apiGet<DxfEntity[]>(url);
+  // Streamed so the viewer can show bytes received; any failure falls back to
+  // the regular client, which also owns token refresh and error shaping.
+  try {
+    const token = useAuthStore.getState().accessToken;
+    const res = await fetch(`/api${url}`, {
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'X-DDC-Client': 'OE/1.0' },
+    });
+    if (res.ok && res.body) {
+      const text = await readTextWithProgress(res, (loaded, total) =>
+        onProgress({ phase: 'download', loaded, total }),
+      );
+      onProgress({ phase: 'parse', loaded: text.length, total: text.length });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return JSON.parse(text) as DxfEntity[];
+    }
+  } catch {
+    /* fall through to the regular client */
+  }
   return apiGet<DxfEntity[]>(url);
+}
+
+/** Retry a failed conversion from the file the server already holds. */
+export async function retryDrawingConversion(drawingId: string): Promise<DwgDrawing> {
+  return apiPost<DwgDrawing>(`/v1/dwg_takeoff/drawings/${drawingId}/retry/`);
 }
 
 export async function fetchThumbnail(drawingId: string): Promise<string> {
@@ -485,11 +533,25 @@ export async function deleteAnnotation(id: string): Promise<void> {
 export async function linkAnnotationToBoq(
   annotId: string,
   boqPositionId: string,
+  options?: { pushQuantity?: boolean },
 ): Promise<DwgAnnotation> {
   const raw = await apiPost<RawAnnotation>(`/v1/dwg_takeoff/annotations/${annotId}/link-boq/`, {
     position_id: boqPositionId,
+    push_quantity: options?.pushQuantity ?? false,
   });
   return normaliseAnnotation(raw);
+}
+
+/** Write a group's summed quantity into a position; the server converts it or answers 422. */
+export async function linkGroupToBoq(
+  groupId: string,
+  data: { positionId: string; quantity: number; unit: string },
+): Promise<void> {
+  await apiPost(`/v1/dwg_takeoff/groups/${groupId}/link-boq/`, {
+    position_id: data.positionId,
+    quantity: data.quantity,
+    unit: data.unit,
+  });
 }
 
 /* ── Pins ──────────────────────────────────────────────────────────────── */

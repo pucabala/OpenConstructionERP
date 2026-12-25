@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "Tabell {table} har en rubrikrad.",
   "document_tables.rules.header_fail": "Tabell {table} saknar rubrikrad; kolumnerna är numrerade.",
   "costs.catalog_name_unavailable": "Det här namnet kan inte användas för en ny katalog. Välj ett annat namn.",
+  "costs.region_outside_catalog": "Regionen för en post i en katalog måste vara katalogens egen region.",
+  "takeoff.proposal_not_accepted": "Godkänn den föreslagna mätningen innan den förs in i en kalkyl.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Byggkalkylering med öppen källkod"
@@ -187,7 +189,25 @@
         "empty": "De två kalkylerna är identiska.",
         "total": "Summa"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Offertnivåer: kostnadsfördelning per nivå",
+      "title_positions": "Offertnivåer per post",
+      "tier_low": "Låg nivå",
+      "tier_mid": "Mellannivå",
+      "tier_high": "Hög nivå",
+      "cat_material_main": "Huvudmaterial",
+      "cat_material_auxiliary": "Hjälpmaterial",
+      "cat_labour": "Arbete",
+      "cat_equipment": "Maskiner",
+      "cat_subcontract": "Underentreprenad",
+      "cat_site_costs": "Platskostnader",
+      "cat_markups": "Påslag och skatter",
+      "cat_other": "Övrigt och ofördelat",
+      "col_category": "Kostnadskategori",
+      "empty": "Inga prissatta poster i dessa kalkyler."
+    },
+    "markup_negative_percentage": "En negativ procentsats är bara tillåten på en rad för anbudsjustering (ett anbud under prislistan)."
   },
   "costs": {
     "title": "Prisdatabas",
@@ -408,7 +428,11 @@
     "committed": "Bundet",
     "actual": "Utfall",
     "forecast": "Prognos",
-    "variance": "Avvikelse"
+    "variance": "Avvikelse",
+    "errors": {
+      "payment_settles_nothing": "Den här betalningen skulle inte reglera något: fakturan har inget kvar att betala, eller så är både belopp och innehållning noll.",
+      "claim_not_found": "Delbetalningsbegäran hittades inte"
+    }
   },
   "procurement": {
     "title": "Inköp",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Underentreprenör",
       "type_kickoff": "Startmöte",
       "type_closeout": "Slutbesiktning",
-      "type_commercial": "Kommersiellt"
+      "type_commercial": "Kommersiellt",
+      "meeting_status": "Status:",
+      "col_name": "Namn",
+      "col_company": "Företag",
+      "attendee_present": "Närvarande",
+      "attendee_absent": "Frånvarande",
+      "attendee_excused": "Anmält förhinder",
+      "meeting_status_draft": "Utkast",
+      "meeting_status_scheduled": "Planerat",
+      "meeting_status_in_progress": "Pågår",
+      "meeting_status_completed": "Avslutat",
+      "meeting_status_cancelled": "Inställt"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Anteckningar",
         "sig_issued": "Utfärdande",
         "sig_received": "Mottagande",
-        "register_filename": "oversandningsregister"
+        "register_filename": "oversandningsregister",
+        "item_document": "Dokument",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Licensnr",
         "offer_subtotal": "Delsumma {name}",
         "offer_net_total": "Summa netto",
+        "offer_rounding": "Avrundning",
         "offer_tax_on": "{label} {rate} % på {base}",
+        "offer_inclusions": "Ingår",
         "offer_exclusions": "Undantag",
         "offer_assumptions": "Förutsättningar",
         "offer_preliminaries": "Förberedande arbeten",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Vid undertecknande",
         "offer_completion": "Vid färdigställande",
         "offer_days_after": "{days} dagar efter {event}",
+        "offer_on_acceptance": "Vid slutbesiktning",
+        "offer_days_after_acceptance": "{days} dagar efter slutbesiktning",
+        "offer_on_activity": "Efter den kopplade aktiviteten",
+        "offer_days_after_activity": "{days} dagar efter den kopplade aktiviteten",
         "ai_generated": "AI-genererad",
         "drawing": "Ritning",
         "cost_estimate": "KOSTNADSKALKYL",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} ingår i priserna",
         "client": "Kund",
         "client_address": "Kundens adress",
+        "client_tax_id": "Kundens skatte-ID",
         "project_number": "Projektnummer",
         "payment_terms": "Betalningsvillkor"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Denna PDF innehåller en inbäddad EN 16931-e-faktura (Factur-X / ZUGFeRD). Den inbäddade XML-filen är det gällande dokumentet.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ",",
-        "group_separator": " "
+        "group_separator": " ",
+        "doc_title_credit_note": "KREDITFAKTURA",
+        "vat_group": "Moms {category} {rate} % på {basis}",
+        "vat_exemption": "Skäl till momsbefrielse: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Ingen"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Betalningsansökan och betalningsintyg",
+        "doc_title": "Betalningsansökan (radordning G702/G703)",
+        "notice": "Numrerad i radordningen G702/G703. Detta är inte en publicerad AIA-blankett.",
+        "contractor_statement": "Entreprenören bekräftar att ansökan visar utfört arbete och lagrat material vid utgången av perioden ovan, värderat till kontraktspriser, att underentreprenörer och leverantörer har fått sin andel av tidigare betalningar, och begär betalning av rad 8.",
+        "certifier_statement": "Intygsgivaren har kontrollerat ansökan mot framdriften på arbetsplatsen och de lämnade uppgifterna och rekommenderar betalning av det intygade beloppet. Underskriften ändrar ingen rättighet eller skyldighet enligt kontraktet.",
+        "signature": "Underskrift",
+        "name_and_title": "Namn och titel",
+        "date": "Datum",
+        "notary_state": "Delstat / län",
+        "notary_sworn": "Svuret inför mig den",
+        "notary_public": "Notarie",
+        "notary_commission": "Uppdraget upphör",
+        "change_previous": "Godkänt under tidigare perioder",
+        "change_this_period": "Godkänt under denna period",
+        "change_later": "Godkänt efter periodens slut",
+        "change_undated": "Utan registrerat godkännandedatum",
+        "project": "Projekt",
+        "project_address": "Projektadress",
+        "owner": "Beställare",
+        "contractor": "Entreprenör",
+        "architect": "Arkitekt / ingenjör",
+        "contract": "Kontrakt",
+        "application_no": "Ansökan nr",
+        "application_date": "Ansökningsdatum",
+        "period_from": "Period från",
+        "period_to": "Period till",
+        "contract_date": "Kontraktsdatum",
+        "currency": "Valuta",
+        "line_1": "1. Ursprunglig kontraktssumma",
+        "line_2": "2. Nettoändring genom ändringsorder",
+        "line_3": "3. Kontraktssumma hittills (1 + 2)",
+        "line_4": "4. Totalt utfört och lagrat hittills",
+        "line_5": "5. Innehållet belopp",
+        "line_5a": "a. av utfört arbete",
+        "line_5b": "b. av lagrat material",
+        "line_6": "6. Totalt intjänat minus innehållet (4 - 5)",
+        "line_7": "7. Avgår tidigare betalningsintyg",
+        "line_8": "8. Aktuell förfallen betalning",
+        "line_9": "9. Återstående belopp inklusive innehållet",
+        "change_orders": "Ändringsorder",
+        "additions": "Tillägg",
+        "deductions": "Avdrag",
+        "totals": "Summor",
+        "net_change_line2": "Nettoändring (rad 2)",
+        "net_change": "Nettoändring",
+        "schedule_note": "Mängdförteckningen summerar till {total}, vilket är {difference} från rad 3.",
+        "certification": "Intygande",
+        "notary": "Notarie",
+        "certified_by": "Intygat av",
+        "certified_on": "Intygat den",
+        "architect_certified": "Intygat av arkitekten",
+        "owner_certified": "Intygat av beställaren",
+        "amount_certified": "Intygat belopp",
+        "continuation_sheet": "Fortsättningsblad",
+        "col_item": "Post",
+        "col_description": "Beskrivning av arbetet",
+        "col_scheduled": "Planerat värde",
+        "col_previous": "Från tidigare",
+        "col_this_period": "Denna period",
+        "col_stored": "Lagrat",
+        "col_total_completed": "Totalt utfört",
+        "col_balance": "Återstår",
+        "col_retainage": "Innehållet belopp",
+        "col_retainage_work": "I, av utfört arbete",
+        "col_retainage_stored": "I, av lagrat material",
+        "grand_total": "Totalsumma",
+        "schedule_less_line3": "Mängdförteckning minus rad 3"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Slutleveranspaket",
+        "default_title": "Digital överlämning och slutleveranspaket",
+        "default_project": "Projekt",
+        "project_type": "Projekttyp",
+        "built": "Skapad",
+        "banner_ready": "KLAR - {pct} % klart - alla obligatoriska punkter kontrollerade",
+        "banner_open": "{pct} % klart - {missing} obligatorisk(a) punkt(er) öppen/öppna",
+        "required_items": "Obligatoriska punkter",
+        "delivered": "Levererade",
+        "checklist": "Checklista",
+        "col_item": "Punkt",
+        "col_status": "Status",
+        "col_evidence": "Underlag",
+        "col_verified": "Kontrollerad",
+        "outstanding": "Öppna obligatoriska punkter",
+        "name_punch": "Åtgärdande av anmärkningar",
+        "title_punch": "Underlag för åtgärdade anmärkningar",
+        "name_inspection": "Slutbesiktningsintyg",
+        "title_inspection": "Slutbesiktningsintyg",
+        "name_commissioning": "Intyg om driftsättning",
+        "title_commissioning": "Intyg om provning och driftsättning"
+      },
+      "labels": {
+        "status": {
+          "empty": "Tom",
+          "bound": "Kopplad",
+          "verified": "Kontrollerad"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Alternativbedömning",
+        "sheet_trade": "Per yrkesområde",
+        "title_appraisal": "Bedömning av projektalternativ - {name}",
+        "file_prefix": "Bedömning av projektalternativ",
+        "file_fallback": "bedomning",
+        "meta_matrix": "Jämförelsevaluta: {ccy}    Bas: {baseline}    Alternativ: {count}    Skapad: {generated}",
+        "section_options": "Alternativ",
+        "h_no": "Nr",
+        "h_option": "Alternativ",
+        "h_direct": "Direkt kostnad",
+        "h_markups": "Pålägg",
+        "h_total": "Totalsumma",
+        "h_delta": "Avvikelse från bas",
+        "h_delta_pct": "Avvikelse %",
+        "h_cost_m2": "Kostnad per m2",
+        "h_gfa": "Bruttoarea (m2)",
+        "h_duration": "Varaktighet (dagar)",
+        "h_finish": "Slut",
+        "h_delta_days": "Avvikelse i dagar från bas",
+        "h_carbon": "Bunden koldioxid A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Koldioxid per m2 (kgCO2e/m2)",
+        "h_elements": "Element",
+        "h_positions": "Poster",
+        "h_validation": "Validering",
+        "h_note": "Anmärkning",
+        "role_baseline": "Bas",
+        "role_recommended": "Rekommenderat",
+        "role_linked": "Länkad kalkyl",
+        "no_options": "Inga alternativ i den här uppsättningen ännu.",
+        "section_recommendation": "Rekommendation",
+        "recommended_option": "Rekommenderat alternativ",
+        "none": "Inget",
+        "confidence": "Säkerhet (0-1)",
+        "basis": "Motivering",
+        "fairness_heading": "Rimlighetskontroll: {status}",
+        "h_severity": "Allvarlighet",
+        "h_check": "Kontroll",
+        "fairness_ok": "OK",
+        "fairness_none": "Inga rimlighetsinvändningar framfördes.",
+        "title_trade": "Kostnad per yrkesområde - {name}",
+        "meta_trade": "Jämförelsevaluta: {ccy}    Yrkesområden: {count}    Skapad: {generated}",
+        "section_trade": "Kostnad per yrkesområde (en kolumn per alternativ)",
+        "h_trade": "Yrkesområde",
+        "h_classification": "Klassificering",
+        "h_base_qty": "Basmängd",
+        "h_base_unit": "Basenhet",
+        "total": "SUMMA",
+        "no_trade_rows": "Inga prissatta poster i något alternativ ännu.",
+        "unclassified": "Oklassificerad",
+        "reason.lowestCostPerM2": "Lägsta kostnad per m2 bland de prissatta alternativen.",
+        "reason.lowestTotal": "Lägsta totalsumma bland de prissatta alternativen.",
+        "reason.onlyOption": "Det enda prissatta alternativet i uppsättningen.",
+        "reason.none": "Inget alternativ kunde prissättas, så inget rekommenderas ännu.",
+        "fairness.singleOption": "Bara ett alternativ i uppsättningen, så det finns inget att jämföra med.",
+        "fairness.noBaseline": "Inget basalternativ valdes, så avvikelserna visas inte.",
+        "fairness.unpricedOptions": "{count} alternativ är inte prissatta ännu och räknas som noll.",
+        "fairness.mixedCurrencyOption": "{count} alternativ blandar valutor i sin egen kalkyl; varje summa räknades om till jämförelsevalutan före summering, aldrig blandad.",
+        "fairness.comparisonCurrencyUnavailable": "Den begärda jämförelsevalutan {requested} kunde inte användas; beloppen visas i {used}.",
+        "fairness.missingGfa": "Minst ett prissatt alternativ saknar bruttoarea, så dess kostnad per m2 är inte meningsfull.",
+        "fairness.mixedGfa": "Alternativen använder olika bruttoareor, så läs kostnaden per m2 med försiktighet.",
+        "fairness.validationPending": "Inget alternativ har validerats ännu.",
+        "fairness.partialProgramme": "{answered} av {total} alternativ har en tidplan kopplad, så varaktighetskolumnen rankar inte hela uppsättningen.",
+        "fairness.partialCarbon": "{answered} av {total} alternativ har en kolinventering kopplad, så kolkolumnen rankar inte hela uppsättningen."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Varningar",
+          "error": "Kräver uppmärksamhet",
+          "pending": "Väntar"
+        },
+        "severity": {
+          "error": "Fel",
+          "warning": "Varning",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Yrkesområde",
+          "none": "Oklassificerad"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Översändande {number}",
+        "heading": "FÖLJEBREV FÖR ÖVERSÄNDANDE",
+        "number": "Nummer",
+        "subject": "Ärende",
+        "reason": "Orsak",
+        "sent_at": "Skickat",
+        "status": "Status",
+        "notes": "Anteckningar",
+        "items": "Punkter",
+        "recipients": "Mottagare",
+        "no_items": "Inga punkter.",
+        "no_recipients": "Inga mottagare.",
+        "col_kind": "Typ",
+        "col_name": "Namn",
+        "col_version": "Version",
+        "col_email": "E-post",
+        "col_role": "Roll",
+        "generated_by": "Skapad av OpenConstructionERP - Filöversändanden."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Skapad {timestamp}",
+        "no_data": "(inga data)",
+        "no_rows": "(inga rader)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Knappen nedan öppnar mängdförteckningen. Fyll i dina á-priser online, spara ett utkast när du vill och lämna anbudet före sista anbudsdag. Inget konto behövs.",
       "link_personal": "Länken är personlig för ert företag. Vidarebefordra den inte.",
       "cta": "Öppna mängdförteckningen och prissätt",
-      "no_link": "Granska uppgifterna om paketet och lämna ert anbud före sista anbudsdag ovan."
+      "no_link": "Granska uppgifterna om paketet och lämna ert anbud före sista anbudsdag ovan.",
+      "reminder": "Påminnelse: sista dag för inlämning närmar sig, och vi har ännu inte mottagit ert anbud."
     },
     "notification_email": {
       "greeting": "Hej {name},",
@@ -2565,6 +2831,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "AI API-nyckeln är ogiltig eller har gått ut. Öppna Inställningar > AI och uppdatera nyckeln.",
       "model_outdated": "Namnet på AI-modellen är föråldrat eller inte tillgängligt. Öppna Inställningar > AI och ange ett aktuellt giltigt modellnamn för din leverantör.",
       "not_configured": "AI är inte konfigurerat. Ange en AI-leverantör i Inställningar."
     }
@@ -2906,6 +3173,7 @@
       "row": {
         "envelope": "Ram",
         "demand": "Behov",
+        "restricted_demand": "varav i projekt som du inte kan öppna",
         "gap": "Gap"
       }
     }
@@ -2940,5 +3208,71 @@
     "unassigned": "Ärendet '{title}' är öppet utan ansvarig",
     "stale": "Ärendet '{title}' skapades {raised}; aktuell revision är {current}",
     "urgent_no_due": "Det brådskande ärendet '{title}' saknar förfallodatum"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Det här leadet har redan konverterats.",
+    "portal_document_no_access": "Du har inte åtkomst till det här dokumentet.",
+    "portal_document_file_missing": "Filen finns inte längre.",
+    "portal_document_file_gone": "Filen lagras inte längre på servern.",
+    "crm_stage_not_found": "Pipelinesteget hittades inte",
+    "crm_deal_created_closed": "En affär skapas öppen. Använd Vunnen eller Förlorad för att stänga den.",
+    "crm_closing_stage": "En öppen affär kan inte ligga i ett vunnet eller förlorat steg. Använd Vunnen eller Förlorad.",
+    "portal_user_suspended": "Den här portalanvändaren är avstängd. Återaktivera användaren först.",
+    "portal_document_not_found": "Dokumentet hittades inte",
+    "portal_handover_item_not_found": "Överlämningsposten hittades inte",
+    "po_number_locked": "Beställning {number} har status {status}; numret kan bara ändras medan den är ett utkast.",
+    "po_number_taken": "Beställningsnummer '{number}' finns redan i det här projektet.",
+    "po_invoice_already_created": "Faktura {number} har redan skapats från inköpsorder {po_number}. Öppna den i Ekonomi i stället för att skapa den igen.",
+    "position_not_found": "Posten hittades inte",
+    "trade_template_unknown": "Okänd branschmall",
+    "layout_not_found": "Layouten hittades inte",
+    "document_kind_unknown": "Okänd dokumenttyp",
+    "chat_session_not_found": "Chattsessionen hittades inte",
+    "chat_message_not_found": "Chattmeddelandet hittades inte",
+    "award_package_no_boq": "Paketet har ingen kopplad mängdförteckning att skriva tillbaka priserna till",
+    "award_package_status": "Ett paket med status {status} kan inte tilldelas",
+    "award_bid_status": "Ett anbud med status {status} kan inte tilldelas",
+    "upload_lost": "Uppladdningen gick förlorad. Skicka filen igen.",
+    "rfi_answer_via_respond": "Använd åtgärden Svara för att besvara en förfrågan (RFI).",
+    "rfi_close_needs_response": "En förfrågan (RFI) kan inte stängas utan ett officiellt svar.",
+    "rfi_close_bad_status": "En förfrågan (RFI) med status '{status}' kan inte stängas.",
+    "ncr_close_via_action": "Stäng en avvikelserapport (NCR) med åtgärden Stäng, inte genom att ändra status.",
+    "submittal_submit_via_action": "Skicka in en inlämning med åtgärden Skicka in, inte genom att ändra status.",
+    "diary_already_exists": "Dagboken för projekt {project_id} den {diary_date} finns redan.",
+    "punch_reopen_reason_required": "Ange varför det här objektet öppnas igen.",
+    "bid_status_fixed_after_award": "Detta upphandlingspaket har status {status}, så den vinnande offertens status kan inte längre ändras.",
+    "bid_has_no_price": "Den här offerten innehåller inget pris och kan inte tilldelas.",
+    "change_order_link_other_project": "En länkad inköpsorder eller RFI tillhör ett annat projekt.",
+    "locale_unsupported": "Språket '{locale_code}' är inte tillgängligt. Välj ett av språken i Inställningar.",
+    "timezone_unknown": "Tidszonen '{zone}' är okänd. Använd ett IANA-namn som Europe/Berlin.",
+    "duplicate_record": "Posten finns redan. Ändra värdet som måste vara unikt, eller redigera den befintliga posten.",
+    "validation_rules_not_loaded": "Valideringsreglerna '{rule_set}' är inte laddade i den här installationen.",
+    "propdev_payment_on_cancelled_schedule": "Betalningsplanen är annullerad, så inga betalningar kan registreras på dess delbetalningar.",
+    "timesheet_changed_concurrently": "Den här tidrapporten ändrades nyss av någon annan. Ladda om den för att se aktuell status.",
+    "document_revision_archived": "Det här dokumentet är arkiverat. Arkiverade dokument kan inte få en ny revision.",
+    "attachment_too_large": "Bilagan är för stor (högst {max_mb} MB).",
+    "transmittal_item_outside_project": "En rad i följesedeln hänvisar till ett dokument eller en revision som inte finns i detta projekt.",
+    "permit_window_ended": "Arbetsperioden för detta tillstånd har löpt ut. Utfärda ett nytt tillstånd för arbetet.",
+    "permit_self_approval": "Ett tillstånd kan inte godkännas av den som har ansökt om det.",
+    "permit_jsa_other_project": "Den länkade säkerhetsanalysen hör till ett annat projekt.",
+    "gaeb_file_type_unsupported": "Filtypen stöds inte. Ladda upp en GAEB XML-fil (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Den uppladdade filen är tom.",
+    "ai_agents_project_halted": "Alla agenter är stoppade i det här projektet. Ingen körning kan starta.",
+    "ai_agents_run_already_applied": "Dessa förslag har redan tillämpats på den här mängdförteckningen. Att tillämpa dem igen skulle duplicera varje rad.",
+    "photo_too_large": "Fotot är för stort (max {max_mb} MB). Förminska bilden eller ladda upp den i lägre upplösning.",
+    "user_not_found": "Användaren hittades inte",
+    "form_template_archived": "En arkiverad mall kan inte fyllas i.",
+    "calibration_tenant_write_required": "Att ändra en kalibrering för hela organisationen kräver qms.calibration.tenant_write (MANAGER+)."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "Specifikationskoden '{code}' finns redan",
+      "procured_no_delete": "En beställd specifikation kan inte tas bort",
+      "positions_not_in_project": "Vissa poster hör inte till det här projektet",
+      "already_candidate": "Den här artikeln är redan en kandidat",
+      "reject_approved_candidate": "Godkänn en annan kandidat innan du avvisar den här",
+      "attachment_not_of_item": "Bilagan hör inte till den här artikeln",
+      "procure_needs_approval": "Endast en godkänd specifikation kan markeras som beställd"
+    }
   }
 }

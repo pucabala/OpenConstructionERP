@@ -173,18 +173,18 @@ class BidLineItem(BaseModel):
     """A single line item within a bid.
 
     v3 §10 - ``unit_rate`` is money; Decimal-as-string in JSON.
-    ``total`` stays float (not in the deferred audit list - kept as the
-    UI-side preview value the FE rolls up).
+    ``quantity`` and ``total`` are Decimal too, so a stored line keeps the
+    exact product of rate and quantity.
     """
 
     position_id: str | None = None
     description: str = ""
     unit: str = ""
-    quantity: float = Field(default=0.0, allow_inf_nan=False)
+    quantity: FiniteDecimal = Decimal("0")
     unit_rate: Decimal = Field(default=Decimal("0"), allow_inf_nan=False, max_digits=24)
-    total: float = Field(default=0.0, allow_inf_nan=False)
+    total: FiniteDecimal = Decimal("0")
 
-    @field_serializer("unit_rate", when_used="json")
+    @field_serializer("quantity", "unit_rate", "total", when_used="json")
     def _ser_unit_rate(self, v: Decimal) -> str | None:
         return _serialise_money(v)
 
@@ -197,7 +197,8 @@ class BidCreate(BaseModel):
     company_name: str = Field(..., min_length=1, max_length=255)
     contact_email: str = Field(default="", max_length=255)
     total_amount: str = Field(default="0", max_length=50)
-    currency: str = Field(default="EUR", max_length=10)
+    # Blank takes the project's currency.
+    currency: str = Field(default="", max_length=10)
     submitted_at: str | None = Field(default=None, max_length=20)
     status: str = Field(default="pending", pattern=r"^(pending|submitted|accepted|rejected)$")
     notes: str = Field(default="", max_length=10000)
@@ -354,6 +355,8 @@ class BidComparisonRow(BaseModel):
     ordinal: str = ""
     description: str = ""
     unit: str = ""
+    # The unit as a reader writes it ("sq ft" for ft2, "cu yd" for cy).
+    unit_label: str = ""
     budget_quantity: float = 0.0
     budget_rate: FiniteDecimal = Decimal("0")
     budget_total: FiniteDecimal = Decimal("0")
@@ -364,6 +367,11 @@ class BidComparisonRow(BaseModel):
     # GAEB ``Provis`` flag of the bill line (``WithoutTotal`` / ``WithTotal``),
     # empty for a normal item. A ``WithoutTotal`` line is not in any total.
     provis: str = ""
+    # Top-level bill section of the line, so the comparison can filter and
+    # subtotal by section. Empty for a line above any heading.
+    section_id: str = ""
+    section_ordinal: str = ""
+    section_title: str = ""
 
     @field_serializer("budget_rate", "budget_total", when_used="json")
     def _ser_money(self, v: Decimal) -> str | None:
@@ -445,6 +453,35 @@ class BidAnalysisResponse(BaseModel):
 # ── Create-from-BOQ schema ────────────────────────────────────────────────────
 
 
+class PackageExcerpt(BaseModel):
+    """A drawing, or one page of it, sent with a package for the lines it explains."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    document_id: UUID
+    page: int | None = Field(default=None, ge=1, le=100000)
+    label: str = Field(default="", max_length=200)
+    position_ids: list[UUID] = Field(default_factory=list, max_length=5000)
+
+
+class PackageExcerptsSet(BaseModel):
+    """Body of ``PUT /packages/{id}/excerpts/``: the whole list, replacing the old one."""
+
+    items: list[PackageExcerpt] = Field(default_factory=list, max_length=200)
+
+
+class SplitBoqData(BaseModel):
+    """Request body for raising one draft package per trade of a bill.
+
+    Only top-level rows no live package covers get one; ``section_ids``
+    narrows the split to the rows it names.
+    """
+
+    project_id: UUID
+    boq_id: UUID
+    section_ids: list[UUID] = Field(default_factory=list)
+
+
 class CreatePackageFromBOQData(BaseModel):
     """Request body for creating a tender package seeded from BOQ sections.
 
@@ -466,6 +503,12 @@ class CreatePackageFromBOQData(BaseModel):
     project_id: UUID
     boq_id: UUID
     section_ids: list[UUID] = Field(default_factory=list)
+    # Individual positions to send out, with or without whole sections. A section
+    # among them takes its whole subtree. When only positions are given the
+    # package holds just those lines.
+    position_ids: list[UUID] = Field(default_factory=list, max_length=50000)
+    # Drawing excerpts sent with the package; each one attaches its document.
+    excerpts: list[PackageExcerpt] = Field(default_factory=list, max_length=200)
     package_name: str = Field(..., min_length=1, max_length=255)
     package_description: str = ""
     deadline: str | None = Field(default=None, max_length=100)
@@ -1019,6 +1062,9 @@ class BidLevelingSummary(BaseModel):
         return _serialise_money(v)
 
 
+IMPUTATION_RULE = "median_of_other_bids_else_reference_rate"
+
+
 class LevelingMatrixCell(BaseModel):
     """One (reference line × bid) cell of the leveling matrix."""
 
@@ -1029,6 +1075,10 @@ class LevelingMatrixCell(BaseModel):
     status: str = ""  # "" | "matched" | "scaled" | "imputed"
     # v3 §10 - the bidder's unit price is money (Decimal-as-string in JSON).
     unit_rate: FiniteDecimal = Decimal("0")
+    # For an imputed cell: where its rate came from (``median_of_bids``,
+    # ``reference_rate`` or ``none``) and how many other bids priced the line.
+    imputed_rule: str = ""
+    imputed_from: int = 0
 
     @field_serializer("unit_rate", when_used="json")
     def _ser_money(self, v: Decimal) -> str | None:
@@ -1042,6 +1092,7 @@ class LevelingMatrixRow(BaseModel):
     line_code: str = ""
     description: str = ""
     unit: str = ""
+    unit_label: str = ""
     reference_quantity: float = 0.0
     reference_rate: float = 0.0
     reference_total: float = 0.0
@@ -1058,6 +1109,9 @@ class LevelingMatrixResponse(BaseModel):
     currency: str = ""
     # Count of bids excluded because they were quoted in a different currency.
     excluded_off_currency: int = 0
+    # How a line a bidder left unpriced is filled in: the median rate of the
+    # other bids that priced it, else the package's reference rate.
+    imputation_rule: str = IMPUTATION_RULE
     bid_summaries: list[BidLevelingSummary] = Field(default_factory=list)
     rows: list[LevelingMatrixRow] = Field(default_factory=list)
 
@@ -1165,6 +1219,7 @@ class BidPortalLine(BaseModel):
     short_text: str = ""
     long_text: str = ""
     unit: str = ""
+    unit_label: str = ""
     # Decimal as a string; empty for a section heading.
     quantity: str = ""
     depth: int = 0
@@ -1205,6 +1260,15 @@ class BidPortalDocument(BaseModel):
     revision_code: str | None = None
 
 
+class BidPortalExcerpt(BaseModel):
+    """Which sent-out drawing (and page) explains which lines; ``document_id`` is a ``documents[].id``."""
+
+    document_id: UUID
+    page: int | None = None
+    label: str = ""
+    ordinals: list[str] = Field(default_factory=list)
+
+
 class BidPortalView(BaseModel):
     """Everything the public bid page needs, and nothing else."""
 
@@ -1235,6 +1299,7 @@ class BidPortalView(BaseModel):
     decline_reason: str | None = None
     files: list[BidPortalFile] = Field(default_factory=list)
     documents: list[BidPortalDocument] = Field(default_factory=list)
+    excerpts: list[BidPortalExcerpt] = Field(default_factory=list)
 
 
 class BidPortalDeclineRequest(BaseModel):
@@ -1358,6 +1423,40 @@ class X84ImportPreview(BaseModel):
     blocking: bool = False
     # GAEB phase rules run on the file itself (gaeb.phase_x84_structure_valid ...).
     rule_results: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class XlsxRowCheck(BaseModel):
+    """One row of a returned bidder workbook, matched against the package by its hidden id."""
+
+    row: int
+    ordinal: str = ""
+    position_id: str | None = None
+    description: str = ""
+    unit_rate: str | None = None
+    # Stable codes: missing_id, unknown_position, quantity_changed, duplicate_position, invalid_price, unpriced.
+    issues: list[str] = Field(default_factory=list)
+
+
+class XlsxImportPreview(BaseModel):
+    """What importing a priced bidder workbook would put into the bid comparison."""
+
+    filename: str = ""
+    sha256: str = ""
+    bidder: str = ""
+    currency: str = ""
+    # File level codes: not_a_workbook, no_bill, nothing_priced.
+    file_issues: list[str] = Field(default_factory=list)
+    rows: list[XlsxRowCheck] = Field(default_factory=list)
+    matched: int = 0
+    priced: int = 0
+    # Rows whose id names no line of the package, or that carry a price and no id.
+    unmatched: list[XlsxRowCheck] = Field(default_factory=list)
+    missing_ordinals: list[str] = Field(default_factory=list)
+    total_amount: str = "0.00"
+    blocking: bool = False
+    # The bid of the same bidder this import replaces, if they already have one.
+    replaces_bid_id: str | None = None
+    replaces_submitted_at: str | None = None
 
 
 class ClarificationListResponse(BaseModel):

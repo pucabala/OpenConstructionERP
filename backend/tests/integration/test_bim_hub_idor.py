@@ -321,3 +321,63 @@ async def test_cleanup_orphans_allows_admin(http_client, two_bim_tenants):
     assert resp.status_code == 200, f"admin A should be able to run cleanup-orphans: {resp.text}"
     body = resp.json()
     assert "removed_models" in body and "scanned" in body
+
+
+# ── coverage summary must be project-scoped ──────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_coverage_summary_rejects_foreign_project(http_client, two_bim_tenants):
+    """B must not read the BIM coverage counts of A's project."""
+    b = two_bim_tenants["b"]
+
+    resp = await http_client.get(
+        "/api/v1/bim-hub/coverage-summary/",
+        params={"project_id": two_bim_tenants["a_project_id"]},
+        headers=b["headers"],
+    )
+    assert resp.status_code in (403, 404), f"LEAK: coverage of A's project served to B: {resp.text!r}"
+
+
+@pytest.mark.asyncio
+async def test_coverage_summary_allows_owner(http_client, two_bim_tenants):
+    a = two_bim_tenants["a"]
+
+    resp = await http_client.get(
+        "/api/v1/bim-hub/coverage-summary/",
+        params={"project_id": two_bim_tenants["a_project_id"]},
+        headers=a["headers"],
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["elements_total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_completeness_report_is_project_scoped(http_client, two_bim_tenants):
+    """The owner reads the report; B, holding ``bim.read`` but no access to the project, does not."""
+    url = f"/api/v1/bim-hub/projects/{two_bim_tenants['a_project_id']}/completeness/"
+
+    owner = await http_client.get(url, headers=two_bim_tenants["a"]["headers"])
+    assert owner.status_code == 200, owner.text
+    body = owner.json()
+    assert body["project_id"] == two_bim_tenants["a_project_id"]
+    assert body["elements"] == {"total": 0, "unlinked": 0, "coverage_pct": 100.0, "models": []}
+    assert body["positions"] == {"total": 0, "unlinked": 0, "coverage_pct": 100.0, "items": []}
+
+    stranger = await http_client.get(url, headers=two_bim_tenants["b"]["headers"])
+    assert stranger.status_code == 404, f"LEAK: completeness of A's project served to B: {stranger.text!r}"
+
+
+# ── unscoped vector reindex spans every tenant: admin only ───────────────────
+
+
+@pytest.mark.asyncio
+async def test_unscoped_vector_reindex_rejects_non_admin_manager(http_client, two_bim_tenants):
+    b = two_bim_tenants["b"]
+
+    resp = await http_client.post(
+        "/api/v1/bim-hub/vector/reindex/",
+        params={"purge_first": "true"},
+        headers=b["headers"],
+    )
+    assert resp.status_code == 403, f"manager B reindexed every tenant: {resp.status_code} {resp.text!r}"

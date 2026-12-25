@@ -2790,6 +2790,7 @@ PACK_DEMO_PROJECT: dict[str, str] = {
     "greece-gr": "residential-athens",
     "ukraine-ua": "residential-lviv",
     "egypt-eg": "residential-cairo",
+    "senegal-sn": "residential-dakar",
     # Not a country pack: it carries the eleven module catalogues and its own
     # placement data. It installs two owner projects of common types, a residential
     # quarter in Bavaria and a primary school in Baden-Wuerttemberg.
@@ -2851,6 +2852,7 @@ _COUNTRY_ISO2: dict[str, str] = {
     "Greece": "GR",
     "Ukraine": "UA",
     "Egypt": "EG",
+    "Senegal": "SN",
 }
 
 # Who really receives a notice of commencement, per country. Named because a
@@ -2934,11 +2936,13 @@ _NOTICE_CLAUSE_BY_COUNTRY: dict[str, str] = {
 
 # Friendly project archetype label per pack demo project.
 _PACK_DEMO_TYPE: dict[str, str] = {
+    "landscape-denver": "Residential",
     "mixed-use-sydney": "Mixed-use",
     "commercial-auckland": "Commercial",
     "office-montreal": "Commercial",
     "office-frankfurt": "Commercial",
     "office-shanghai": "Commercial",
+    "office-houston": "Commercial",
     "residential-saopaulo": "Residential",
     "residential-riyadh-offplan": "Residential",
     "rc-structure-formwork": "Structural",
@@ -2970,6 +2974,8 @@ _PACK_DEMO_TYPE: dict[str, str] = {
     "data-center-melbourne": "Industrial",
     "residential-regensburg": "Residential",
     "school-ludwigsburg": "Education",
+    "kanalsanierung-suedwest": "Infrastructure",
+    "bruecke-instandsetzung-suedwest": "Infrastructure",
     "school-christchurch": "Education",
     "office-rio": "Commercial",
     "it-park-bangalore": "Commercial",
@@ -3026,6 +3032,7 @@ _PACK_DEMO_TYPE: dict[str, str] = {
     "commercial-lagos": "Commercial",
     "residential-abuja": "Residential",
     "residential-cairo": "Residential",
+    "residential-dakar": "Residential",
     "office-stockholm": "Commercial",
     "residential-gothenburg": "Residential",
     "office-oslo": "Commercial",
@@ -3143,6 +3150,9 @@ _DEMO_COST_LEVEL: dict[str, tuple[float, float]] = {
     "NGN": (1700.00, 250.00),
     # Egypt: about 58 pounds to the euro in 2026; labour is roughly a tenth of a German wage.
     "EGP": (50.00, 6.00),
+    # Senegal: the CFA franc is pegged at 655.957 per euro. Materials are imported at
+    # world prices; a Dakar tradesman earns roughly a third of a German wage.
+    "XOF": (700.00, 200.00),
     # Nordic currencies. All three are high-cost construction markets.
     # Material tracks the conversion, labour sits close because Nordic
     # construction wages are at or above the German level, like Japan.
@@ -13179,7 +13189,22 @@ async def install_demo_project(
         existing_demo = [p for p in existing_demo if str(p.owner_id) == str(owner_id)]
 
     if existing_demo and not force_reinstall:
-        proj = existing_demo[0]
+        live = [p for p in existing_demo if p.status != "archived"]
+        proj = (live or existing_demo)[0]
+        if proj.status == "archived":
+            # A person asking again for a sample they archived gets that one back,
+            # with whatever they changed in it: no duplicate, no id collision.
+            from app.config import get_settings
+            from app.modules.projects.service import ProjectService
+
+            restored = await ProjectService(session, get_settings()).restore_project(proj.id)
+            logger.info("Demo '%s' was archived as project %s - restored it", demo_id, restored.id)
+            return {
+                "project_id": str(restored.id),
+                "project_name": restored.name,
+                "already_installed": True,
+                "restored": True,
+            }
         # Re-tag the existing demo for the pack so re-activation scopes it too.
         if partner_pack:
             md = dict(proj.metadata_ or {})
@@ -13203,6 +13228,11 @@ async def install_demo_project(
 
     # If force_reinstall, remove old demo projects for this demo_id first
     if existing_demo and force_reinstall:
+        # A running approval holds its route with RESTRICT and would stop the project's cascade.
+        from app.modules.approval_routes.models import Instance, Route
+
+        routes = select(Route.id).where(Route.project_id.in_([p.id for p in existing_demo]))
+        await session.execute(delete(Instance).where(Instance.route_id.in_(routes)))
         for old_proj in existing_demo:
             logger.info(
                 "Force reinstall: deleting old demo project %s (%s)",

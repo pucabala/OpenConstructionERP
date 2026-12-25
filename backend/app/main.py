@@ -78,7 +78,8 @@ from app.core.demo_read_only import (
     read_only_refusal,
 )
 from app.core.deployment_posture import build_data_security_posture
-from app.core.fk_conflict import foreign_key_conflict
+from app.core.fk_conflict import foreign_key_conflict, unique_conflict
+from app.core.log_redaction import redact_url
 from app.core.module_loader import module_loader
 
 # How many CHECK and FOREIGN KEY constraints in this schema have never been
@@ -614,7 +615,8 @@ async def warm_route_table(app: FastAPI) -> float:
 
     FastAPI does not build a route's dependant tree, its response field or its
     operation id when the route is registered. It builds them the first time a
-    request reaches route matching, for every route at once, under a lock -
+    request reaches route matching, for every route at once, under a lock
+    (0.168.5 and later build only the matched route, and this is then cheap) -
     ``_EffectiveRouteContext.from_api_route`` on each candidate, which compiles
     a regex per operation id and runs ``get_dependant`` over every signature.
     With ~190 module routers mounted that is a large one-off cost, and until
@@ -2610,6 +2612,11 @@ def create_app() -> FastAPI:
 
     app.add_middleware(DemoUploadBlockMiddleware, enabled=settings.demo_block_uploads)
 
+    # Uploads signal heavy background loads to wait, see app.core.heavy_work.
+    from app.middleware.interactive_activity import InteractiveActivityMiddleware
+
+    app.add_middleware(InteractiveActivityMiddleware)
+
     # Outermost: while startup runs behind the open port, API calls get a 503
     # naming the phase and the SPA shows its setup screen (app.core.boot_state).
     from app.core.boot_state import BootGateMiddleware, boot_state
@@ -2650,7 +2657,7 @@ def create_app() -> FastAPI:
         logger.info(
             "demo read-only: %s %s refused at the database (%s on %s)",
             request.method,
-            request.url.path,
+            redact_url(request.url.path),
             exc.kind,
             exc.table or "an unnamed target",
         )
@@ -2660,14 +2667,18 @@ def create_app() -> FastAPI:
     async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         fk_conflict = foreign_key_conflict(exc)
         if fk_conflict is not None:
-            logger.info("FK conflict on %s %s: %s", request.method, request.url.path, fk_conflict)
+            logger.info("FK conflict on %s %s: %s", request.method, redact_url(request.url.path), fk_conflict)
             return JSONResponse(status_code=409, content=fk_conflict)
+        duplicate = unique_conflict(exc)
+        if duplicate is not None:
+            logger.info("Unique conflict on %s %s", request.method, redact_url(request.url.path), exc_info=exc)
+            return JSONResponse(status_code=409, content=duplicate)
         demo_refusal = _demo_read_only_in_chain(exc)
         if demo_refusal is not None:
             logger.info(
                 "demo read-only: %s %s refused at the database (%s on %s)",
                 request.method,
-                request.url.path,
+                redact_url(request.url.path),
                 demo_refusal.kind,
                 demo_refusal.table or "an unnamed target",
             )
@@ -2683,7 +2694,7 @@ def create_app() -> FastAPI:
         logger.exception(
             "Unhandled exception on %s %s (request_id=%s)",
             request.method,
-            request.url.path,
+            redact_url(request.url.path),
             request_id or "-",
         )
         body: dict[str, str] = {"detail": "Internal server error"}
@@ -2790,6 +2801,10 @@ def create_app() -> FastAPI:
 
     app.include_router(company_profile_router, prefix="/api/v1")
 
+    from app.core.upload_limits_router import router as upload_limits_router
+
+    app.include_router(upload_limits_router, prefix="/api/v1")
+
     # The third-party licence texts that ship inside every artefact. Public for
     # the same reason branding's GET is: they are published documents that say
     # nothing about this workspace. They travelled with the product for its
@@ -2823,6 +2838,11 @@ def create_app() -> FastAPI:
     from app.core.global_search_router import router as search_router
 
     app.include_router(search_router)
+
+    # RFC 9116 vulnerability-reporting contact; the EU CRA asks for one public point of contact
+    from app.core.security_txt import router as security_txt_router
+
+    app.include_router(security_txt_router)
 
     # Activity feed API (cross-module)
     from app.core.activity_feed_router import router as activity_router
@@ -2866,6 +2886,11 @@ def create_app() -> FastAPI:
 
     # Store startup time for uptime calculation
     _startup_time: float = time.time()
+
+    @app.get("/api/version", tags=["System"])
+    async def api_version() -> dict[str, str]:
+        """The running build, answered even while startup is still in progress."""
+        return {"version": settings.app_version}
 
     @app.get("/api/health", tags=["System"], response_model=None)
     async def health_check() -> dict[str, Any] | JSONResponse:
@@ -3606,6 +3631,17 @@ def create_app() -> FastAPI:
         width = max(len(left), len(right))
         return left + (0,) * (width - len(left)) == right + (0,) * (width - len(right))
 
+    @app.get("/api/system/version-info", tags=["System"])
+    async def version_info(_user_id: str = Depends(get_current_user_id)) -> dict:
+        """The version this process runs against the one installed on disk.
+
+        Local only, no network: About shows it so an upgrade that did not take
+        effect (old process still serving) is visible without reading logs.
+        """
+        from app.core.self_upgrade import version_state
+
+        return version_state(settings.app_version)
+
     @app.get("/api/system/version-check", tags=["System"])
     async def check_version(
         _user_id: str = Depends(get_current_user_id),
@@ -4335,7 +4371,7 @@ def create_app() -> FastAPI:
         subject = _strip_xss(str(payload.get("subject", ""))).strip()[:200]
         description = _strip_xss(str(payload.get("description", ""))).strip()[:2000]
         email = str(payload.get("email") or "")[:100] or None
-        page_path = _strip_xss(str(payload.get("page_path", "")))[:200]
+        page_path = redact_url(_strip_xss(str(payload.get("page_path", ""))))[:200]
 
         # Reject empty submissions - prior behaviour wrote blank rows to the
         # feedback table, which made it useful for nothing except spamming.
@@ -4949,6 +4985,13 @@ def create_app() -> FastAPI:
                     app_version=settings.app_version,
                 )
                 publish_data_repair_verdict(app, _repair_report)
+                if app.state.schema_matches_models is False:
+                    # A repair may have just tightened the very columns the check above counted.
+                    from app.core.postgres_migrator import not_null_divergences
+
+                    _divergent = await not_null_divergences(engine, Base)
+                    app.state.schema_divergent_columns = _divergent
+                    app.state.schema_matches_models = not _divergent
                 if not _repair_report.ledger_written:
                     logger.error(
                         "Data repair ledger write FAILED on this boot. The repairs themselves are "
@@ -5157,6 +5200,13 @@ def create_app() -> FastAPI:
         except Exception:
             logger.exception("Built module code refresh failed; installed modules keep their code")
         await module_loader.load_all(app)
+        try:
+            from app.core.permission_overrides import install_refresh
+            from app.core.permissions import permission_registry
+
+            install_refresh(permission_registry)
+        except Exception:
+            logger.exception("Stored permission matrix overrides could not be applied")
 
         # Mount OpenCDE API at the spec-compliant prefix /api/v1/opencde
         # (module loader auto-mounts at /api/v1/opencde_api)
@@ -5232,8 +5282,23 @@ def create_app() -> FastAPI:
 
             app.include_router(schedules_v2_router, prefix="/api/v2")
             app.include_router(eac_schedule_links_router, prefix="/api/v2")
+            from app.modules.schedule.logic_check_router import logic_check_router
+
+            app.include_router(logic_check_router, prefix="/api/v2")
+            from app.modules.schedule.autolink import autolink_router
+
+            app.include_router(autolink_router, prefix="/api/v2")
+            from app.modules.schedule.design_carry import design_carry_router
+
+            app.include_router(design_carry_router, prefix="/api/v2")
         except Exception:
             logger.debug("4D /api/v2 routers not available (non-fatal)")
+        try:
+            from app.modules.schedule.plan_actual import plan_actual_router
+
+            app.include_router(plan_actual_router, prefix="/api/v2")
+        except Exception:
+            logger.debug("4D plan-actual router not available (non-fatal)")
 
         # Register cross-module event handlers (dataflow wiring)
         from app.core.event_handlers import register_event_handlers
@@ -5595,21 +5660,27 @@ def create_app() -> FastAPI:
 
     @app.on_event("shutdown")
     async def shutdown() -> None:
+        from app.core.desktop_shutdown import ShutdownTimer
+
         logger.info("Shutting down %s", settings.app_name)
+        timer = ShutdownTimer()
         _boot_task = getattr(app.state, "boot_task", None)
         if _boot_task is not None and not _boot_task.done():
             # Stopped mid-startup: end the sequence before the engine goes away.
             _boot_task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await _boot_task
+                async with timer.step("boot task cancel"):
+                    await asyncio.wait_for(_boot_task, 5)
         from app.database import engine
 
         # Stop every registry process (schedulers, models, the embedding pool)
-        # before the event bus drains and the engine goes away.
+        # before the event bus drains and the engine goes away. Bounded: a
+        # process that ignores its stop must not hold the exit hostage.
         try:
             from app.core.processes import process_registry
 
-            await process_registry.stop_all()
+            async with timer.step("process registry"):
+                await asyncio.wait_for(process_registry.stop_all(), 8)
         except Exception:
             logger.debug("process registry stop failed", exc_info=True)
 
@@ -5619,7 +5690,8 @@ def create_app() -> FastAPI:
         try:
             from app.core.events import event_bus
 
-            await event_bus.drain()
+            async with timer.step("event bus drain"):
+                await event_bus.drain()
         except Exception:
             logger.debug("event bus drain failed", exc_info=True)
 
@@ -5628,10 +5700,11 @@ def create_app() -> FastAPI:
         try:
             from app.core.embedding_pool import shutdown_pool
 
-            warmup_task = getattr(app.state, "embedding_warmup_task", None)
-            if warmup_task is not None:
-                warmup_task.cancel()
-            shutdown_pool()
+            async with timer.step("embedding pool"):
+                warmup_task = getattr(app.state, "embedding_warmup_task", None)
+                if warmup_task is not None:
+                    warmup_task.cancel()
+                shutdown_pool()
         except Exception:
             logger.debug("embedding pool shutdown failed", exc_info=True)
 
@@ -5640,20 +5713,28 @@ def create_app() -> FastAPI:
         try:
             from app.modules.geo_hub.router import close_tile_client
 
-            await close_tile_client()
+            async with timer.step("geo tile client"):
+                await asyncio.wait_for(close_tile_client(), 3)
         except Exception:
             logger.debug("geo tile client shutdown failed", exc_info=True)
 
-        await engine.dispose()
+        try:
+            async with timer.step("engine dispose"):
+                await asyncio.wait_for(engine.dispose(), 8)
+        except Exception:
+            logger.warning("database engine dispose did not finish", exc_info=True)
 
         # Stop the embedded PostgreSQL cluster last (after the engine pool is
         # closed), if this process booted one. No-op otherwise.
         try:
             from app.core import embedded_pg
 
-            embedded_pg.shutdown()
+            async with timer.step("embedded postgres stop"):
+                await asyncio.to_thread(embedded_pg.shutdown)
         except Exception:  # noqa: BLE001
             logger.debug("embedded PostgreSQL shutdown skipped", exc_info=True)
+
+        timer.finish()
 
     # ── Frontend Static Files (CLI / single-image mode) ─────────────────────
     # Registered HERE, before the app is returned from create_app(), so the

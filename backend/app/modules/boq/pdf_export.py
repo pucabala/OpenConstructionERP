@@ -43,6 +43,7 @@ from reportlab.platypus import (
     BaseDocTemplate,
     Flowable,
     Frame,
+    Image,
     NextPageTemplate,
     PageBreak,
     PageTemplate,
@@ -755,8 +756,12 @@ def _make_header_footer(
     margin_left: float = 0,
     margin_right: float = 0,
     labels: dict[str, str] | None = None,
+    footer_note: str = "",
 ) -> tuple[Any, Any]:
-    """Return (header_func, footer_func) for table pages."""
+    """Return (header_func, footer_func) for table pages.
+
+    ``footer_note`` is the project's own line (bank details, registration) above the page footer.
+    """
     pw = page_width or PAGE_WIDTH
     ph = page_height or PAGE_HEIGHT
     ml = margin_left or MARGIN_LEFT
@@ -812,6 +817,11 @@ def _make_header_footer(
         _pw, _ph = p.wrapOn(canvas, pw - ml - mr, 20)
         p.drawOn(canvas, ml, 10 * mm - _ph + 7 * 0.22)
         draw_furniture_line(canvas, page_text, x=pw - mr, y=10 * mm, size=7, color="#999999", align="right")
+        if footer_note:
+            note, _face, note_size = pdf_fit_line(footer_note, pw - ml - mr, base=BODY_FONT)
+            note_p = Paragraph(pdf_markup(note, ftr_style), pdf_fitted_style(ftr_style, note, note_size))
+            _nw, _nh = note_p.wrapOn(canvas, pw - ml - mr, 20)
+            note_p.drawOn(canvas, ml, 14 * mm - _nh + 7 * 0.22)
         canvas.restoreState()
 
     return _header, _footer
@@ -920,6 +930,7 @@ def _build_cover_page(
             for label, value in (
                 (lb["client"], details.client_name),
                 (lb["client_address"], details.client_address.replace("\n", ", ")),
+                (lb["client_tax_id"], details.client_tax_id),
                 (lb["project_number"], details.project_number),
                 (lb["offer_site"], details.site_address.replace("\n", ", ")),
             )
@@ -1036,7 +1047,7 @@ def _build_cover_page(
     prepared_label, approved_label = lb["prepared_by"], lb["approved_by"]
     signers = signers_for(
         "boq",
-        branded_appearance("boq"),
+        branded_appearance(None),  # no "boq" entry in DOCUMENT_TYPES: workspace look
         names={prepared_label: prepared_by or ""},
         defaults=(prepared_label, approved_label),
     )
@@ -1060,6 +1071,30 @@ def _build_cover_page(
 _TOTAL_ROW_KINDS = frozenset({"subtotal", "total_line", "markup", "grand_total", "vat"})
 
 
+THUMB_MAX = 14 * mm
+
+
+def position_thumbnail(blobs: Mapping[Any, Any] | None, pos: Any, fallback: Mapping[Any, Any] | None = None) -> Any:
+    """A reportlab Image of the position's picture (or its group's, via ``fallback``) in a 14 mm box, or ``None``."""
+    doc_id = getattr(pos, "image_document_id", None) or (fallback or {}).get(getattr(pos, "id", None))
+    blob = blobs.get(doc_id) if blobs and doc_id else None
+    if blob is None:
+        return None
+    try:
+        from PIL import Image as PilImage
+
+        with PilImage.open(io.BytesIO(blob.data)) as im:
+            w, h = im.size
+        if w <= 0 or h <= 0:
+            return None
+        scale = THUMB_MAX / max(w, h)
+        img = Image(io.BytesIO(blob.data), width=w * scale, height=h * scale)
+        img.hAlign = "LEFT"
+        return img
+    except Exception:  # noqa: BLE001 - an unreadable picture must not fail the export
+        return None
+
+
 def _build_boq_table(
     boq_data: Any,
     currency: str,
@@ -1074,6 +1109,8 @@ def _build_boq_table(
     include_resources: bool = False,
     page_marks: dict[str, int] | None = None,
     hidden_columns: list[str] | None = None,
+    image_blobs: Mapping[Any, Any] | None = None,
+    image_fallback: Mapping[Any, Any] | None = None,
 ) -> list[Any]:
     """Build the BOQ table flowables (sections, positions, totals).
 
@@ -1160,6 +1197,10 @@ def _build_boq_table(
             # Source drawing and revision the quantity was taken from.
             parts = desc_cell if isinstance(desc_cell, list) else [desc_cell]
             desc_cell = [*parts, _safe_para(f"{lb.get('drawing', 'Drawing')}: {drawing_text}", styles["resource_cell"])]
+        thumb = position_thumbnail(image_blobs, pos, image_fallback)
+        if thumb is not None:
+            parts = desc_cell if isinstance(desc_cell, list) else [desc_cell]
+            desc_cell = [*parts, Spacer(1, 1 * mm), thumb]
         rows: list[list[Any]] = [
             [
                 _safe_para(pos.ordinal, styles["cell"]),
@@ -1201,12 +1242,18 @@ def _build_boq_table(
     row_idx = 1  # 0 = header
 
     # Sections with positions
+    depths = section_depths(boq_data.sections)
     for section_index, section in enumerate(boq_data.sections):
-        # Section header row
+        # Section header row; a sub-chapter's header sits under its chapter's.
+        header_style = styles["section_header"]
+        if depths.get(id(section), 0):
+            header_style = ParagraphStyle(
+                f"section_header_d{section_index}", parent=header_style, leftIndent=depths[id(section)] * 4 * mm
+            )
         table_data.append(
             [
-                _safe_para(section.ordinal, styles["section_header"]),
-                _safe_para(section.description, styles["section_header"]),
+                _safe_para(section.ordinal, header_style),
+                _safe_para(section.description, header_style),
                 _mark(_toc_section_key(section_index)),
                 "",
                 "",
@@ -1529,6 +1576,16 @@ def _table_of_contents(
     ]
 
 
+def section_depths(sections: Any) -> dict[int, int]:
+    """``id(section)`` -> how many chapters above it, read from the dotted ordinals ("01.02" under "01")."""
+    ordinals = {str(sec.ordinal or "").strip() for sec in sections}
+    depths: dict[int, int] = {}
+    for sec in sections:
+        parts = [part for part in str(sec.ordinal or "").strip().split(".") if part]
+        depths[id(sec)] = sum(1 for cut in range(1, len(parts)) if ".".join(parts[:cut]) in ordinals)
+    return depths
+
+
 def _section_summary_table(
     boq_data: Any,
     currency: str,
@@ -1539,12 +1596,18 @@ def _section_summary_table(
     country_code: str = "",
     base_currency: str = "",
     fx_rates: Mapping[str, str] | None = None,
+    image_blobs: Mapping[Any, Any] | None = None,
+    image_fallback: Mapping[Any, Any] | None = None,
 ) -> Any:
     """Each section with its number of positions and its subtotal, one row each.
 
+    A section with a picture prints it under its description (``image_fallback``
+    maps the section id to its image id, ``image_blobs`` holds the thumbnails).
+
     The positions outside any section get a row of their own, summed line by
     line in the base currency the section subtotals are already in (see
-    :func:`_line_money`), so the rows add up to the direct cost.
+    :func:`_line_money`). A chapter's subtotal holds its sub-chapters, which are
+    indented under it, so only the top-level rows add up to the direct cost.
     """
     # ``subtotal`` carries the colon the section rows print it with.
     subtotal_heading = lb["subtotal"].rstrip(" :")
@@ -1561,11 +1624,22 @@ def _section_summary_table(
 
     table_data: list[list[Any]] = [header_row]
 
+    depths = section_depths(boq_data.sections)
     for section in boq_data.sections:
+        # A chapter's subtotal already holds its sub-chapters, which are listed
+        # under it: the indent says so, so the column is not read as a flat sum.
+        indent = depths.get(id(section), 0) * 4 * mm
+        cell_style = styles["cell"]
+        if indent:
+            cell_style = ParagraphStyle(f"cell_d{id(section)}", parent=cell_style, leftIndent=indent)
+        desc_cell: Any = _safe_para(section.description, cell_style)
+        thumb = position_thumbnail(image_blobs, section, image_fallback)
+        if thumb is not None:
+            desc_cell = [desc_cell, Spacer(1, 1 * mm), thumb]
         table_data.append(
             [
-                _safe_para(section.ordinal, styles["cell"]),
-                _safe_para(section.description, styles["cell"]),
+                _safe_para(section.ordinal, cell_style),
+                desc_cell,
                 Paragraph(str(len(section.positions)), styles["cell_right"]),
                 Paragraph(_fc(section.subtotal), styles["cell_right"]),
             ]
@@ -1705,8 +1779,14 @@ def generate_boq_pdf(
     fx_rates: Mapping[str, str] | None = None,
     include_resources: bool = False,
     details: PdfDetails | None = None,
+    image_blobs: Mapping[Any, Any] | None = None,
+    image_fallback: Mapping[Any, Any] | None = None,
 ) -> bytes:
     """Generate a professional PDF cost estimate report.
+
+    ``image_blobs`` maps a position's ``image_document_id`` to its thumbnail
+    (``position_images.ImageBlob``); lines whose image is absent print without one.
+    ``image_fallback`` maps a line without its own image to its group's image id.
 
     Args:
         boq_data: BOQWithSections schema instance with sections, positions,
@@ -1769,6 +1849,7 @@ def generate_boq_pdf(
         margin_left=ml,
         margin_right=mr,
         labels=labels,
+        footer_note=details.footer_note if details else "",
     )
 
     # -- Page templates --
@@ -1861,6 +1942,8 @@ def generate_boq_pdf(
                 include_resources=include_resources,
                 page_marks=page_marks,
                 hidden_columns=details.hidden_columns if details else None,
+                image_blobs=image_blobs,
+                image_fallback=image_fallback,
             )
         )
         # The cost summary page: each section's subtotal on one page, then the
@@ -2019,8 +2102,13 @@ def generate_boq_pdf_simple(
     base_currency: str = "",
     fx_rates: Mapping[str, str] | None = None,
     details: PdfDetails | None = None,
+    image_blobs: Mapping[Any, Any] | None = None,
+    image_fallback: Mapping[Any, Any] | None = None,
 ) -> bytes:
     """Generate a simplified PDF for large BOQs (> 500 positions).
+
+    ``image_blobs`` / ``image_fallback`` carry the section pictures (section id ->
+    image id -> thumbnail); the summary has no position rows to print them on.
 
     ``base_currency`` and ``fx_rates`` are the project's, as for
     :func:`generate_boq_pdf`: the ungrouped positions are summed in the base
@@ -2069,6 +2157,7 @@ def generate_boq_pdf_simple(
         margin_left=MARGIN_LEFT,
         margin_right=MARGIN_RIGHT,
         labels=lb,
+        footer_note=details.footer_note if details else "",
     )
 
     cover_frame = Frame(
@@ -2152,6 +2241,8 @@ def generate_boq_pdf_simple(
             country_code=country_code,
             base_currency=base_currency,
             fx_rates=fx_rates,
+            image_blobs=image_blobs,
+            image_fallback=image_fallback,
         )
     )
     flowables.append(Spacer(1, 6 * mm))

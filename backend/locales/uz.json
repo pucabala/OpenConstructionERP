@@ -18,11 +18,14 @@
       "row": {
         "envelope": "Byudjet chegarasi",
         "demand": "Talab",
+        "restricted_demand": "shundan siz ocha olmaydigan loyihalarda",
         "gap": "Tafovut"
       }
     }
   },
   "costs.catalog_name_unavailable": "Bu nomdan yangi katalog uchun foydalanib boʻlmaydi. Boshqa nom tanlang.",
+  "costs.region_outside_catalog": "Katalogdagi bandning hududi katalogning o'z hududi bo'lishi kerak.",
+  "takeoff.proposal_not_accepted": "Taklif qilingan o'lchovni qaydnomaga kiritishdan oldin qabul qiling.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Ochiq kodli qurilish smetasi"
@@ -203,7 +206,25 @@
         "empty": "Ikkala smeta bir xil.",
         "total": "Jami"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Taklif darajalari: xarajatlarni daraja bo'yicha taqsimlash",
+      "title_positions": "Taklif darajalari pozitsiyalar bo'yicha",
+      "tier_low": "Past daraja",
+      "tier_mid": "O'rta daraja",
+      "tier_high": "Yuqori daraja",
+      "cat_material_main": "Asosiy materiallar",
+      "cat_material_auxiliary": "Yordamchi materiallar",
+      "cat_labour": "Ishchi kuchi",
+      "cat_equipment": "Uskunalar",
+      "cat_subcontract": "Subpudrat",
+      "cat_site_costs": "Obyekt xarajatlari",
+      "cat_markups": "Ustama va soliqlar",
+      "cat_other": "Boshqa va taqsimlanmagan",
+      "col_category": "Xarajat turi",
+      "empty": "Bu smetalarda narxlangan pozitsiyalar yo'q."
+    },
+    "markup_negative_percentage": "Manfiy foizga faqat taklifni tuzatish qatorida ruxsat beriladi (narxlar ro'yxatidan past taklif)."
   },
   "costs": {
     "title": "Narxlar bazasi",
@@ -424,7 +445,11 @@
     "committed": "Shartnoma boʻyicha",
     "actual": "Haqiqiy",
     "forecast": "Prognoz",
-    "variance": "Ogʻish"
+    "variance": "Ogʻish",
+    "errors": {
+      "payment_settles_nothing": "Bu toʻlov hech narsani yopmaydi: hisobda toʻlanadigan hech narsa qolmagan yoki summa va ushlab qolish ikkalasi ham nolga teng.",
+      "claim_not_found": "Oraliq dalolatnoma topilmadi"
+    }
   },
   "procurement": {
     "title": "Xaridlar",
@@ -526,7 +551,18 @@
       "type_subcontractor": "Subpudratchi",
       "type_kickoff": "Boshlang'ich",
       "type_closeout": "Yakunlash",
-      "type_commercial": "Tijorat"
+      "type_commercial": "Tijorat",
+      "meeting_status": "Holati:",
+      "col_name": "Ism",
+      "col_company": "Kompaniya",
+      "attendee_present": "Qatnashdi",
+      "attendee_absent": "Qatnashmadi",
+      "attendee_excused": "Uzrli",
+      "meeting_status_draft": "Qoralama",
+      "meeting_status_scheduled": "Rejalashtirilgan",
+      "meeting_status_in_progress": "Davom etmoqda",
+      "meeting_status_completed": "Yakunlandi",
+      "meeting_status_cancelled": "Bekor qilindi"
     }
   },
   "inspections": {
@@ -1172,7 +1208,9 @@
         "item_notes": "Izohlar",
         "sig_issued": "Bergan",
         "sig_received": "Qabul qilgan",
-        "register_filename": "yuboruv-xatlari-reyestri"
+        "register_filename": "yuboruv-xatlari-reyestri",
+        "item_document": "Hujjat",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1443,7 +1481,9 @@
         "offer_licence": "Litsenziya raqami",
         "offer_subtotal": "Oraliq jami {name}",
         "offer_net_total": "Netto jami",
+        "offer_rounding": "Yaxlitlash",
         "offer_tax_on": "{base} dan {label} {rate}%",
+        "offer_inclusions": "Kiradi",
         "offer_exclusions": "Istisnolar",
         "offer_assumptions": "Taxminlar",
         "offer_preliminaries": "Tayyorgarlik ishlari",
@@ -1454,6 +1494,10 @@
         "offer_signing": "Imzolanganda",
         "offer_completion": "Tugaganda",
         "offer_days_after": "{event} dan keyin {days} kun",
+        "offer_on_acceptance": "Ishlar qabul qilinganda",
+        "offer_days_after_acceptance": "Ishlar qabul qilingandan {days} kun o‘tgach",
+        "offer_on_activity": "Bog‘langan ishdan keyin",
+        "offer_days_after_activity": "Bog‘langan ishdan {days} kun o‘tgach",
         "ai_generated": "AI tomonidan yaratilgan",
         "drawing": "Chizma",
         "cost_estimate": "XARAJATLAR SMETASI",
@@ -1496,6 +1540,7 @@
         "tax_included_in_prices": "{tax} narxlarga kiritilgan",
         "client": "Buyurtmachi",
         "client_address": "Buyurtmachi manzili",
+        "client_tax_id": "Buyurtmachining soliq raqami",
         "project_number": "Loyiha raqami",
         "payment_terms": "Toʻlov shartlari"
       }
@@ -1528,7 +1573,10 @@
         "footer": "Ushbu PDF tarkibida EN 16931 elektron hisob-fakturasi (Factur-X / ZUGFeRD) mavjud. Ichki XML hujjatning asosiy shaklidir.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "KREDIT-NOTA",
+        "vat_group": "QQS {category} {rate}% ({basis} dan)",
+        "vat_exemption": "QQSdan ozod qilish asosi: {value}"
       }
     },
     "report": {
@@ -1979,6 +2027,224 @@
           "none": "Yo'q"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "To'lov arizasi va to'lov guvohnomasi",
+        "doc_title": "To'lov arizasi (G702/G703 qatorlar tartibi)",
+        "notice": "G702/G703 qatorlar tartibida raqamlangan. Bu e'lon qilingan AIA shakli emas.",
+        "contractor_statement": "Pudratchi ushbu ariza yuqoridagi davr oxirigacha bajarilgan ishlar va saqlanayotgan materiallarni shartnoma narxlarida ko'rsatishini, subpudratchilar va yetkazib beruvchilar avvalgi to'lovlardagi ulushini olganini tasdiqlaydi va 8-qator bo'yicha to'lovni so'raydi.",
+        "certifier_statement": "Tasdiqlovchi arizani obyektdagi ish borishi va taqdim etilgan yozuvlar bilan solishtirib tekshirdi va tasdiqlangan summani to'lashni tavsiya qiladi. Imzo shartnoma bo'yicha hech qanday huquq yoki majburiyatni o'zgartirmaydi.",
+        "signature": "Imzo",
+        "name_and_title": "Ism va lavozim",
+        "date": "Sana",
+        "notary_state": "Shtat / okrug",
+        "notary_sworn": "Mening huzurimda qasam ichgan sana",
+        "notary_public": "Notarius",
+        "notary_commission": "Vakolat muddati tugaydi",
+        "change_previous": "Oldingi davrlarda tasdiqlangan",
+        "change_this_period": "Shu davrda tasdiqlangan",
+        "change_later": "Davr tugagach tasdiqlangan",
+        "change_undated": "Tasdiqlash sanasi qayd etilmagan",
+        "project": "Loyiha",
+        "project_address": "Loyiha manzili",
+        "owner": "Buyurtmachi",
+        "contractor": "Pudratchi",
+        "architect": "Arxitektor / muhandis",
+        "contract": "Shartnoma",
+        "application_no": "Ariza raqami",
+        "application_date": "Ariza sanasi",
+        "period_from": "Davr boshi",
+        "period_to": "Davr oxiri",
+        "contract_date": "Shartnoma sanasi",
+        "currency": "Valyuta",
+        "line_1": "1. Shartnomaning dastlabki summasi",
+        "line_2": "2. O'zgartirish buyruqlari bo'yicha sof o'zgarish",
+        "line_3": "3. Bugungi kungacha shartnoma summasi (1 + 2)",
+        "line_4": "4. Bugungi kungacha jami bajarilgan va saqlangan",
+        "line_5": "5. Ushlab qolingan summa",
+        "line_5a": "a. bajarilgan ishdan",
+        "line_5b": "b. saqlangan materialdan",
+        "line_6": "6. Ushlab qolingandan keyingi jami daromad (4 - 5)",
+        "line_7": "7. Oldingi to'lov guvohnomalarini ayirish",
+        "line_8": "8. Joriy to'lanadigan summa",
+        "line_9": "9. Ushlab qolingan bilan yakunlash qoldig'i",
+        "change_orders": "O'zgartirish buyruqlari",
+        "additions": "Qo'shimchalar",
+        "deductions": "Ayirmalar",
+        "totals": "Jami",
+        "net_change_line2": "Sof o'zgarish (2-qator)",
+        "net_change": "Sof o'zgarish",
+        "schedule_note": "Ishlar qaydnomasi jami {total}, bu 3-qatordan {difference} farq qiladi.",
+        "certification": "Tasdiqlash",
+        "notary": "Notarius",
+        "certified_by": "Tasdiqlagan",
+        "certified_on": "Tasdiqlangan sana",
+        "architect_certified": "Arxitektor tasdiqladi",
+        "owner_certified": "Buyurtmachi tasdiqladi",
+        "amount_certified": "Tasdiqlangan summa",
+        "continuation_sheet": "Davom varag'i",
+        "col_item": "Pozitsiya",
+        "col_description": "Ish tavsifi",
+        "col_scheduled": "Rejalashtirilgan qiymat",
+        "col_previous": "Oldingidan",
+        "col_this_period": "Shu davr",
+        "col_stored": "Saqlangan",
+        "col_total_completed": "Jami bajarilgan",
+        "col_balance": "Yakunlash qoldig'i",
+        "col_retainage": "Ushlab qolingan summa",
+        "col_retainage_work": "I, bajarilgan ishdan",
+        "col_retainage_stored": "I, saqlangan materialdan",
+        "grand_total": "Umumiy jami",
+        "schedule_less_line3": "Ishlar qaydnomasi minus 3-qator"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Topshirish paketi",
+        "default_title": "Raqamli topshirish va topshirish paketi",
+        "default_project": "Loyiha",
+        "project_type": "Loyiha turi",
+        "built": "Yaratildi",
+        "banner_ready": "TAYYOR - {pct}% bajarildi - barcha majburiy bandlar tekshirildi",
+        "banner_open": "{pct}% bajarildi - ochiq majburiy bandlar: {missing}",
+        "required_items": "Majburiy bandlar",
+        "delivered": "Topshirildi",
+        "checklist": "Nazorat ro'yxati",
+        "col_item": "Band",
+        "col_status": "Holat",
+        "col_evidence": "Dalil",
+        "col_verified": "Tekshirildi",
+        "outstanding": "Ochiq majburiy bandlar",
+        "name_punch": "Kamchiliklarni bartaraf etish",
+        "title_punch": "Kamchiliklar bartaraf etilganini tasdiqlovchi dalil",
+        "name_inspection": "Yakuniy tekshiruv sertifikatlari",
+        "title_inspection": "Yakuniy tekshiruv sertifikatlari",
+        "name_commissioning": "Ishga tushirish sertifikatlari",
+        "title_commissioning": "Sinov va ishga tushirish sertifikatlari"
+      },
+      "labels": {
+        "status": {
+          "empty": "Bo'sh",
+          "bound": "Bog'langan",
+          "verified": "Tekshirildi"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Variantlarni baholash",
+        "sheet_trade": "Ish turlari bo'yicha",
+        "title_appraisal": "Loyiha variantlarini baholash - {name}",
+        "file_prefix": "Loyiha variantlarini baholash",
+        "file_fallback": "baholash",
+        "meta_matrix": "Taqqoslash valyutasi: {ccy}    Asos: {baseline}    Variantlar: {count}    Yaratildi: {generated}",
+        "section_options": "Variantlar",
+        "h_no": "№",
+        "h_option": "Variant",
+        "h_direct": "To'g'ridan-to'g'ri xarajat",
+        "h_markups": "Ustamalar",
+        "h_total": "Umumiy summa",
+        "h_delta": "Asosdan farq",
+        "h_delta_pct": "Farq %",
+        "h_cost_m2": "m2 uchun narx",
+        "h_gfa": "Umumiy maydon (m2)",
+        "h_duration": "Davomiyligi (kun)",
+        "h_finish": "Tugashi",
+        "h_delta_days": "Asosdan kunlardagi farq",
+        "h_carbon": "Singdirilgan uglerod A1-A5 (kgCO2e)",
+        "h_carbon_m2": "m2 uchun uglerod (kgCO2e/m2)",
+        "h_elements": "Elementlar",
+        "h_positions": "Pozitsiyalar",
+        "h_validation": "Tekshiruv",
+        "h_note": "Izoh",
+        "role_baseline": "Asos",
+        "role_recommended": "Tavsiya etilgan",
+        "role_linked": "Bog'langan smeta",
+        "no_options": "Bu to'plamda hali variant yo'q.",
+        "section_recommendation": "Tavsiya",
+        "recommended_option": "Tavsiya etilgan variant",
+        "none": "Yo'q",
+        "confidence": "Ishonchlilik (0-1)",
+        "basis": "Asoslash",
+        "fairness_heading": "Adolatlilik tekshiruvi: {status}",
+        "h_severity": "Jiddiylik",
+        "h_check": "Tekshiruv",
+        "fairness_ok": "OK",
+        "fairness_none": "Adolatlilik bo'yicha e'tirozlar bildirilmadi.",
+        "title_trade": "Ish turlari bo'yicha xarajat - {name}",
+        "meta_trade": "Taqqoslash valyutasi: {ccy}    Ish turlari: {count}    Yaratildi: {generated}",
+        "section_trade": "Ish turlari bo'yicha xarajat (har bir variantga bitta ustun)",
+        "h_trade": "Ish turi",
+        "h_classification": "Tasnif",
+        "h_base_qty": "Asosiy miqdor",
+        "h_base_unit": "Asosiy birlik",
+        "total": "JAMI",
+        "no_trade_rows": "Hech bir variantda hali bahosi qo'yilgan pozitsiya yo'q.",
+        "unclassified": "Tasniflanmagan",
+        "reason.lowestCostPerM2": "Baholangan variantlar orasida m2 uchun eng past narx.",
+        "reason.lowestTotal": "Baholangan variantlar orasida eng past umumiy summa.",
+        "reason.onlyOption": "To'plamdagi yagona baholangan variant.",
+        "reason.none": "Hech bir variantni baholab bo'lmadi, shuning uchun hozircha tavsiya yo'q.",
+        "fairness.singleOption": "To'plamda faqat bitta variant bor, taqqoslash uchun hech narsa yo'q.",
+        "fairness.noBaseline": "Asos variant tanlanmadi, shuning uchun farqlar ko'rsatilmaydi.",
+        "fairness.unpricedOptions": "Baholanmagan variantlar: {count}; ular nol deb hisoblanadi.",
+        "fairness.mixedCurrencyOption": "O'z smetasida valyutalarni aralashtiradigan variantlar: {count}; har bir summa qo'shishdan oldin taqqoslash valyutasiga o'tkazildi, hech qachon aralashtirilmadi.",
+        "fairness.comparisonCurrencyUnavailable": "So'ralgan taqqoslash valyutasi {requested} qo'llanmadi; summalar {used} da ko'rsatilgan.",
+        "fairness.missingGfa": "Kamida bitta baholangan variantda umumiy maydon yo'q, shuning uchun uning m2 uchun narxi ma'noga ega emas.",
+        "fairness.mixedGfa": "Variantlar turli umumiy maydonlardan foydalanadi, shuning uchun m2 uchun narxni ehtiyotkorlik bilan o'qing.",
+        "fairness.validationPending": "Hali birorta variant tekshirilmagan.",
+        "fairness.partialProgramme": "{total} ta variantdan {answered} tasida jadval bog'langan, shuning uchun davomiylik ustuni butun to'plamni tartiblamaydi.",
+        "fairness.partialCarbon": "{total} ta variantdan {answered} tasida uglerod inventarizatsiyasi bog'langan, shuning uchun uglerod ustuni butun to'plamni tartiblamaydi."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Ogohlantirishlar",
+          "error": "E'tibor talab qiladi",
+          "pending": "Kutilmoqda"
+        },
+        "severity": {
+          "error": "Xato",
+          "warning": "Ogohlantirish",
+          "info": "Ma'lumot"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Ish turi",
+          "none": "Tasniflanmagan"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Yuborma {number}",
+        "heading": "YUBORMANING TITUL VARAG'I",
+        "number": "Raqam",
+        "subject": "Mavzu",
+        "reason": "Sabab",
+        "sent_at": "Yuborilgan vaqt",
+        "status": "Holat",
+        "notes": "Izohlar",
+        "items": "Bandlar",
+        "recipients": "Qabul qiluvchilar",
+        "no_items": "Bandlar yo'q.",
+        "no_recipients": "Qabul qiluvchilar yo'q.",
+        "col_kind": "Turi",
+        "col_name": "Nomi",
+        "col_version": "Versiya",
+        "col_email": "E-pochta",
+        "col_role": "Rol",
+        "generated_by": "OpenConstructionERP tomonidan yaratilgan - Fayl yubormalari."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Yaratildi {timestamp}",
+        "no_data": "(ma'lumot yo'q)",
+        "no_rows": "(qatorlar yo'q)"
+      }
     }
   },
   "pdf_footer": {
@@ -2014,7 +2280,8 @@
       "link_help": "Quyidagi tugma hajmlar roʻyxatini ochadi. Birlik narxlarini onlayn kiriting, qoralamani istalgan vaqtda saqlang va taklifni muddatdan oldin topshiring. Hisob yaratish shart emas.",
       "link_personal": "Bu havola faqat sizning kompaniyangiz uchun. Iltimos, uni boshqalarga yubormang.",
       "cta": "Roʻyxatni ochish va narxlarni kiritish",
-      "no_link": "Iltimos, paket maʼlumotlarini koʻrib chiqing va yuqorida koʻrsatilgan muddatdan oldin oʻz taklifingizni yuboring."
+      "no_link": "Iltimos, paket maʼlumotlarini koʻrib chiqing va yuqorida koʻrsatilgan muddatdan oldin oʻz taklifingizni yuboring.",
+      "reminder": "Eslatma: taklif topshirish muddati yaqinlashmoqda, ammo hali sizning taklifingiz qabul qilinmadi."
     },
     "notification_email": {
       "greeting": "Hurmatli {name},",
@@ -2581,6 +2848,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "AI API kaliti yaroqsiz yoki muddati tugagan. Sozlamalar > AI bo'limini ochib, kalitni yangilang.",
       "model_outdated": "AI model nomi eskirgan yoki mavjud emas. Sozlamalar > AI ni oching va provayderingiz uchun joriy amaldagi model nomini kiriting.",
       "not_configured": "AI sozlanmagan. Iltimos, Sozlamalarda AI provayderini belgilang."
     }
@@ -2940,5 +3208,71 @@
     "unassigned": "'{title}' muammosi ochiq, hech kimga biriktirilmagan",
     "stale": "'{title}' muammosi {raised} sanasida ko'tarilgan; joriy tahrir {current}",
     "urgent_no_due": "'{title}' shoshilinch muammosining muddati yo'q"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Bu lid allaqachon aylantirilgan.",
+    "portal_document_no_access": "Bu hujjatga kirish huquqingiz yo'q.",
+    "portal_document_file_missing": "Bu fayl endi mavjud emas.",
+    "portal_document_file_gone": "Bu fayl endi serverda saqlanmaydi.",
+    "crm_stage_not_found": "Voronka bosqichi topilmadi",
+    "crm_deal_created_closed": "Bitim ochiq holda yaratiladi. Uni yopish uchun Yutildi yoki Yutqazildi amalidan foydalaning.",
+    "crm_closing_stage": "Ochiq bitim yutilgan yoki yutqazilgan bosqichda turolmaydi. Yutildi yoki Yutqazildi amalidan foydalaning.",
+    "portal_user_suspended": "Ushbu portal foydalanuvchisi to'xtatilgan. Avval uni qayta faollashtiring.",
+    "portal_document_not_found": "Hujjat topilmadi",
+    "portal_handover_item_not_found": "Topshirish elementi topilmadi",
+    "po_number_locked": "{number} buyurtma {status} holatida; uning raqamini faqat qoralama paytida o'zgartirish mumkin.",
+    "po_number_taken": "'{number}' buyurtma raqami bu loyihada allaqachon mavjud.",
+    "po_invoice_already_created": "{number} hisob-fakturasi {po_number} xarid buyurtmasidan allaqachon yaratilgan. Uni qayta yaratmasdan, Moliya bo'limida oching.",
+    "position_not_found": "Pozitsiya topilmadi",
+    "trade_template_unknown": "Noma'lum ish turi shabloni",
+    "layout_not_found": "Maket topilmadi",
+    "document_kind_unknown": "Noma'lum hujjat turi",
+    "chat_session_not_found": "Chat sessiyasi topilmadi",
+    "chat_message_not_found": "Chat xabari topilmadi",
+    "award_package_no_boq": "Paketga narxlarni qaytarib yozish uchun bog'langan BOQ yo'q",
+    "award_package_status": "{status} holatidagi paketni berib bo'lmaydi",
+    "award_bid_status": "{status} holatidagi taklifni berib bo'lmaydi",
+    "upload_lost": "Yuklangan fayl yo'qolgan. Iltimos, faylni qayta yuboring.",
+    "rfi_answer_via_respond": "Axborot so'rovi (RFI)ga javob berish uchun «Javob berish» amalidan foydalaning.",
+    "rfi_close_needs_response": "Rasmiy javobsiz axborot so'rovi (RFI)ni yopib bo'lmaydi.",
+    "rfi_close_bad_status": "Holati '{status}' bo'lgan axborot so'rovi (RFI)ni yopib bo'lmaydi.",
+    "ncr_close_via_action": "Nomuvofiqlik dalolatnomasi (NCR)ni holatni tahrirlash bilan emas, «Yopish» amali bilan yoping.",
+    "submittal_submit_via_action": "Hujjatni holatni tahrirlash bilan emas, «Yuborish» amali bilan yuboring.",
+    "diary_already_exists": "{project_id} loyihasining {diary_date} sanasidagi kundaligi allaqachon mavjud.",
+    "punch_reopen_reason_required": "Bu band nima uchun qayta ochilayotganini yozing.",
+    "bid_status_fixed_after_award": "Bu tender paketining holati {status}, shuning uchun g'olib taklifning holatini endi o'zgartirib bo'lmaydi.",
+    "bid_has_no_price": "Bu taklifda narx yo'q va uni g'olib deb belgilab bo'lmaydi.",
+    "change_order_link_other_project": "Bog'langan xarid buyurtmasi yoki RFI boshqa loyihaga tegishli.",
+    "locale_unsupported": "'{locale_code}' tili mavjud emas. Sozlamalarda taklif qilingan tillardan birini tanlang.",
+    "timezone_unknown": "'{zone}' vaqt mintaqasi noma'lum. Europe/Berlin kabi IANA nomidan foydalaning.",
+    "duplicate_record": "Bu yozuv allaqachon mavjud. Noyob bo'lishi kerak bo'lgan qiymatni o'zgartiring yoki mavjud yozuvni tahrirlang.",
+    "validation_rules_not_loaded": "'{rule_set}' tekshiruv qoidalari ushbu o'rnatishda yuklanmagan.",
+    "propdev_payment_on_cancelled_schedule": "To'lov jadvali bekor qilingan, shuning uchun uning bo'laklari bo'yicha to'lovni qayd etib bo'lmaydi.",
+    "timesheet_changed_concurrently": "Bu tabelni hozirgina boshqa foydalanuvchi oʻzgartirdi. Joriy holatini koʻrish uchun uni qayta yuklang.",
+    "document_revision_archived": "Bu hujjat arxivlangan. Arxivlangan hujjatlarga yangi reviziya qo‘shib bo‘lmaydi.",
+    "attachment_too_large": "Ilova juda katta (ko‘pi bilan {max_mb} MB).",
+    "transmittal_item_outside_project": "Kuzatuv xatining bir bandi ushbu loyihada bo‘lmagan hujjat yoki reviziyaga ishora qiladi.",
+    "permit_window_ended": "Ushbu ruxsatnomaning ish muddati tugagan. Ishlar uchun yangi ruxsatnoma rasmiylashtiring.",
+    "permit_self_approval": "Ruxsatnomani uni so'ragan shaxs tasdiqlay olmaydi.",
+    "permit_jsa_other_project": "Bog'langan ish xavfsizligi tahlili boshqa loyihaga tegishli.",
+    "gaeb_file_type_unsupported": "Fayl turi qo‘llab-quvvatlanmaydi. GAEB XML faylini yuklang (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "Yuklangan fayl bo‘sh.",
+    "ai_agents_project_halted": "Ushbu loyihada barcha agentlar to‘xtatilgan. Hech qanday ishga tushirish boshlanmaydi.",
+    "ai_agents_run_already_applied": "Bu takliflar ushbu smetaga allaqachon qo‘llangan. Qayta qo‘llash har bir qatorni takrorlaydi.",
+    "photo_too_large": "Rasm juda katta (ko'pi bilan {max_mb} MB). Rasmni kichiklashtiring yoki pastroq aniqlikda yuklang.",
+    "user_not_found": "Foydalanuvchi topilmadi",
+    "form_template_archived": "Arxivlangan shablonni to‘ldirib bo‘lmaydi.",
+    "calibration_tenant_write_required": "Butun tashkilot uchun kalibrlashni o‘zgartirish qms.calibration.tenant_write (MANAGER+) huquqini talab qiladi."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "'{code}' spetsifikatsiya kodi allaqachon mavjud",
+      "procured_no_delete": "Buyurtma qilingan spetsifikatsiyani oʻchirib boʻlmaydi",
+      "positions_not_in_project": "Ayrim pozitsiyalar ushbu loyihaga tegishli emas",
+      "already_candidate": "Bu mahsulot allaqachon nomzod",
+      "reject_approved_candidate": "Buni rad etishdan oldin boshqa nomzodni tasdiqlang",
+      "attachment_not_of_item": "Ilova ushbu mahsulotga tegishli emas",
+      "procure_needs_approval": "Faqat tasdiqlangan spetsifikatsiyani buyurtma qilingan deb belgilash mumkin"
+    }
   }
 }

@@ -4,8 +4,8 @@
 
 A hybrid e-invoice is a human-readable PDF that carries the machine-readable
 EN 16931 CII XML embedded inside it as an associated file, with the Factur-X
-XMP metadata that lets a receiver find and trust the XML. ZUGFeRD 2.1 (Germany)
-and Factur-X 1.0 (France) are the same thing under two names, and the hybrid
+XMP metadata that lets a receiver find and trust the XML. ZUGFeRD 2.4 (Germany)
+and Factur-X 1.08 (France) are the same thing under two names, and the hybrid
 concept is used internationally.
 
 This module renders the readable page with reportlab (already a dependency)
@@ -14,11 +14,12 @@ and embeds the CII with pypdf (already a dependency), setting the associated
 invoice needs. The embedded CII is the legally operative content and is fully
 EN 16931 valid (see ``cii.py``).
 
-Note on strict PDF/A-3b: full PDF/A-3b conformance (OutputIntent + ICC colour
-profile) is not asserted here. The file is a correct Factur-X hybrid carrying
-the XML with the right relationship and metadata; if a receiver demands strict
-PDF/A-3b, run the output through a PDF/A post-processor. The XML path (used by
-every automated receiver) is unaffected.
+PDF/A-3b: the page uses embedded font subsets, the catalog carries an sRGB
+OutputIntent, the trailer has file identifiers and the XMP declares the
+Factur-X extension schema, so the file passes the veraPDF PDF/A-3b profile
+(checked with the Mustang validator, see docs/compliance). Text in a CJK face
+comes from a non-embeddable CID font and keeps the file a valid hybrid invoice
+but not PDF/A-3b for that document.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from pypdf.generic import (
     DecodedStreamObject,
     DictionaryObject,
     NameObject,
+    NumberObject,
     StreamObject,
     create_string_object,
 )
@@ -43,22 +45,32 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph
 
+from app.core import pdf_fonts as _pdf_fonts
 from app.core.pdf_fonts import pdf_font_for_text, pdf_markup, pdf_shaping_for_text, pdf_style_for_text
 from app.core.validation.address import format_address_lines
 from app.modules.einvoice.bank import is_bic, is_iban
-from app.modules.einvoice.cii import EInvoice, Party, build_cii_xml
+from app.modules.einvoice.cii import EInvoice, Party, SupportingDocument, build_cii_xml
 from app.modules.einvoice.pdf_translations import (
     DEFAULT_PDF_LOCALE,
     fmt_date,
     fmt_money,
     fmt_number,
+    fmt_price,
     normalize_pdf_locale,
     tr,
 )
 from app.modules.einvoice.profiles import get_profile
+from app.modules.einvoice.ubl import is_credit_note
 
 # Factur-X / ZUGFeRD attachment filename (2.1 uses factur-x.xml for both).
 _ATTACHMENT_NAME = "factur-x.xml"
+# ZUGFeRD 2.3 names the attachment of its XRECHNUNG profile differently.
+_XRECHNUNG_ATTACHMENT_NAME = "xrechnung.xml"
+
+
+def _attachment_name(profile_name: str) -> str:
+    return _XRECHNUNG_ATTACHMENT_NAME if profile_name == "xrechnung" else _ATTACHMENT_NAME
+
 
 # Conformance level written into the XMP per profile.
 _CONFORMANCE = {
@@ -113,8 +125,18 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
     thousands grouping. The embedded CII is standard-prescribed and never
     changes with the reader's language.
     """
+    # PDF/A-3 forbids unembedded fonts, so the page is set in the bundled
+    # faces (embedded as subsets), never in the base-14 Helvetica.
+    _pdf_fonts.register_pdf_fonts()
+    # Face selection keeps its Helvetica-based ladder (which decides when a
+    # string needs another script's face); the canvas then draws the embedded
+    # equivalent of whichever base-14 face was chosen.
+    _F_REG, _F_BOLD = "Helvetica", "Helvetica-Bold"
+    embedded = {_F_REG: _pdf_fonts.BODY_FONT, _F_BOLD: _pdf_fonts.BOLD_FONT}
     buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=A4)
+    c = canvas.Canvas(buf, pagesize=A4, initialFontName=embedded[_F_REG])
+    _set_font = c.setFont
+    c.setFont = lambda name, size, *a, **k: _set_font(embedded.get(name, name), size, *a, **k)  # type: ignore[method-assign]
     width, height = A4
     left = 20 * mm
     top = height - 25 * mm
@@ -141,12 +163,13 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
         """
         face = pdf_font_for_text(text, base=base)
         if face == base and not pdf_shaping_for_text(text, base=base):
+            c.setFont(base, size)
             draw = c.drawRightString if align_right else c.drawString
             draw(x, y, text)
             return
         # Paragraph path: needed when the base face cannot draw the text or
         # when the text needs complex-script shaping (Thai, Devanagari).
-        style = ParagraphStyle("_put", fontName=base, fontSize=size, leading=size)
+        style = ParagraphStyle("_put", fontName=base, fontSize=size, leading=size)  # Paragraph faces map below
         styled = pdf_style_for_text(style, text)
         p = Paragraph(pdf_markup(text, style), styled)
         pw, ph = p.wrapOn(c, 9999, size * 2)
@@ -187,27 +210,30 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
         """
         clipped = text[:cap] if cap is not None else text
         face = pdf_font_for_text(clipped, base=base)
-        if pdfmetrics.stringWidth(clipped, face, size) <= budget:
+        if pdfmetrics.stringWidth(clipped, embedded.get(face, face), size) <= budget:
             return clipped
         # Narrow from the right; the face can change as characters leave, so
         # it is re-asked rather than assumed to stay what it started as.
         while clipped:
             clipped = clipped[:-1]
-            if pdfmetrics.stringWidth(clipped, pdf_font_for_text(clipped, base=base), size) <= budget:
+            face = pdf_font_for_text(clipped, base=base)
+            if pdfmetrics.stringWidth(clipped, embedded.get(face, face), size) <= budget:
                 break
         return clipped
 
     def line(y: float, text: str, *, size: int = 9, bold: bool = False) -> None:
-        base = "Helvetica-Bold" if bold else "Helvetica"
+        base = _F_BOLD if bold else _F_REG
         c.setFont(base, size)
         put(left, y, text, base=base, size=size)
 
     def right(y: float, text: str, *, size: int = 9, bold: bool = False) -> None:
-        base = "Helvetica-Bold" if bold else "Helvetica"
+        base = _F_BOLD if bold else _F_REG
         c.setFont(base, size)
         put(width - 20 * mm, y, text, base=base, size=size, align_right=True)
 
-    line(top, tr(locale, "doc_title"), size=16, bold=True)
+    # BT-3 decides the heading: a credit note printed as INVOICE reads as a demand for payment.
+    title_key = "doc_title_credit_note" if is_credit_note(inv.type_code) else "doc_title"
+    line(top, tr(locale, title_key), size=16, bold=True)
     right(top, f"{inv.invoice_number}", size=12, bold=True)
     y = top - 8 * mm
     right(y, tr(locale, "date", value=fmt_date(inv.issue_date, locale)))
@@ -223,24 +249,24 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
     # make arbitrarily long, so each is clipped at the offset that follows it.
     seller_budget = 90 * mm
     sy = y - 5 * mm
-    line(sy, fit(inv.seller.name, base="Helvetica", size=9, budget=seller_budget))
+    line(sy, fit(inv.seller.name, base=_F_REG, size=9, budget=seller_budget))
     for text in party_address_lines(inv.seller):
         sy -= 5 * mm
-        line(sy, fit(text, base="Helvetica", size=9, budget=seller_budget))
+        line(sy, fit(text, base=_F_REG, size=9, budget=seller_budget))
     if inv.seller.vat_id:
         sy -= 5 * mm
         line(sy, tr(locale, "vat_id", value=inv.seller.vat_id))
 
-    c.setFont("Helvetica-Bold", 9)
-    put(left + 90 * mm, y, tr(locale, "bill_to"), base="Helvetica-Bold", size=9)
-    c.setFont("Helvetica", 9)
+    c.setFont(_F_BOLD, 9)
+    put(left + 90 * mm, y, tr(locale, "bill_to"), base=_F_BOLD, size=9)
+    c.setFont(_F_REG, 9)
     buyer_budget = (width - 20 * mm) - (left + 90 * mm)
     by = y - 5 * mm
     put(
         left + 90 * mm,
         by,
-        fit(inv.buyer.name, base="Helvetica", size=9, budget=buyer_budget),
-        base="Helvetica",
+        fit(inv.buyer.name, base=_F_REG, size=9, budget=buyer_budget),
+        base=_F_REG,
         size=9,
     )
     for text in party_address_lines(inv.buyer):
@@ -248,13 +274,13 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
         put(
             left + 90 * mm,
             by,
-            fit(text, base="Helvetica", size=9, budget=buyer_budget),
-            base="Helvetica",
+            fit(text, base=_F_REG, size=9, budget=buyer_budget),
+            base=_F_REG,
             size=9,
         )
     if inv.buyer_reference:
         by -= 5 * mm
-        put(left + 90 * mm, by, tr(locale, "ref", value=inv.buyer_reference), base="Helvetica", size=9)
+        put(left + 90 * mm, by, tr(locale, "ref", value=inv.buyer_reference), base=_F_REG, size=9)
 
     # Line table header. The party blocks used to be three lines each and the
     # header sat at a fixed offset below them; an address is as many lines as
@@ -262,39 +288,56 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
     # or one line under the deeper of the two blocks. A party that answers what
     # it answered before puts the header back exactly where it was.
     ty = min(y - 30 * mm, min(sy, by) - 5 * mm)
-    c.setFont("Helvetica-Bold", 8)
-    put(left, ty, tr(locale, "th_description"), base="Helvetica-Bold", size=8)
-    put(left + 95 * mm, ty, tr(locale, "th_qty"), base="Helvetica-Bold", size=8, align_right=True)
-    put(left + 100 * mm, ty, tr(locale, "th_unit"), base="Helvetica-Bold", size=8)
-    put(left + 140 * mm, ty, tr(locale, "th_unit_price"), base="Helvetica-Bold", size=8, align_right=True)
-    put(
-        width - 20 * mm,
-        ty,
-        tr(locale, "th_net", currency=inv.currency),
-        base="Helvetica-Bold",
-        size=8,
-        align_right=True,
-    )
-    c.setLineWidth(0.4)
-    c.line(left, ty - 2 * mm, width - 20 * mm, ty - 2 * mm)
+    footer_y = 20 * mm
 
-    c.setFont("Helvetica", 8)
+    def new_page() -> None:
+        """Close the page under the footer and start the next one at the top."""
+        c.setFont(_F_REG, 7)
+        c.setFillColor(colors.grey)
+        put(left, footer_y, tr(locale, "footer"), base=_F_REG, size=7)
+        c.showPage()
+
+    def table_header(ty: float) -> None:
+        c.setFont(_F_BOLD, 8)
+        put(left, ty, tr(locale, "th_description"), base=_F_BOLD, size=8)
+        put(left + 95 * mm, ty, tr(locale, "th_qty"), base=_F_BOLD, size=8, align_right=True)
+        put(left + 100 * mm, ty, tr(locale, "th_unit"), base=_F_BOLD, size=8)
+        put(left + 140 * mm, ty, tr(locale, "th_unit_price"), base=_F_BOLD, size=8, align_right=True)
+        put(
+            width - 20 * mm,
+            ty,
+            tr(locale, "th_net", currency=inv.currency),
+            base=_F_BOLD,
+            size=8,
+            align_right=True,
+        )
+        c.setLineWidth(0.4)
+        c.line(left, ty - 2 * mm, width - 20 * mm, ty - 2 * mm)
+        c.setFont(_F_REG, 8)
+
+    table_header(ty)
     ry = ty - 7 * mm
     for ln in inv.lines:
+        # Every line the XML carries is printed: a page that stopped early
+        # stated a net total its own rows did not add up to.
+        if ry < 30 * mm:
+            new_page()
+            table_header(top)
+            ry = top - 7 * mm
         put(
             left,
             ry,
-            fit(ln.name or "-", base="Helvetica", size=8, budget=95 * mm, cap=60),
-            base="Helvetica",
+            fit(ln.name or "-", base=_F_REG, size=8, budget=95 * mm, cap=60),
+            base=_F_REG,
             size=8,
         )
-        put(left + 95 * mm, ry, fmt_number(ln.quantity, locale), base="Helvetica", size=8, align_right=True)
-        put(left + 100 * mm, ry, (ln.unit or "")[:8], base="Helvetica", size=8)
+        put(left + 95 * mm, ry, fmt_number(ln.quantity, locale), base=_F_REG, size=8, align_right=True)
+        put(left + 100 * mm, ry, (ln.unit or "")[:8], base=_F_REG, size=8)
         put(
             left + 140 * mm,
             ry,
-            fmt_money(ln.net_unit_price, inv.currency, locale),
-            base="Helvetica",
+            fmt_price(ln.net_unit_price, inv.currency, locale),
+            base=_F_REG,
             size=8,
             align_right=True,
         )
@@ -302,22 +345,34 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
             width - 20 * mm,
             ry,
             fmt_money(ln.line_net_amount, inv.currency, locale),
-            base="Helvetica",
+            base=_F_REG,
             size=8,
             align_right=True,
         )
         ry -= 5 * mm
-        if ry < 40 * mm:  # keep it one page for the v1 layout
-            break
 
-    # Totals
+    # Totals, kept whole on one page and clear of the footer.
+    # BG-23 is spelled out when the VAT total alone hides it: several groups,
+    # or a group that charges no VAT and must say why (BT-120).
+    reasons = list(dict.fromkeys(g.exemption_reason for g in inv.tax_subtotals if g.exemption_reason))
+    groups = inv.tax_subtotals if len(inv.tax_subtotals) > 1 or reasons else []
+    total_rows = (5 if inv.prepaid_amount else 4) + len(groups)
+    needed = (
+        7 * mm
+        + total_rows * 5 * mm
+        + (len(reasons) * 5 * mm + 4 * mm if reasons else 0)
+        + (19 * mm if inv.payee_iban else 0)
+    )
+    if ry - needed < footer_y + 5 * mm:
+        new_page()
+        ry = top
     c.setLineWidth(0.4)
     c.line(left + 100 * mm, ry - 1 * mm, width - 20 * mm, ry - 1 * mm)
     ry -= 6 * mm
 
     def total_row(label: str, amount: Decimal, *, bold: bool = False) -> None:
         nonlocal ry
-        base = "Helvetica-Bold" if bold else "Helvetica"
+        base = _F_BOLD if bold else _F_REG
         c.setFont(base, 9)
         put(left + 140 * mm, ry, label, base=base, size=9, align_right=True)
         amount_text = f"{fmt_money(amount, inv.currency, locale)} {inv.currency}"
@@ -325,29 +380,46 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
         ry -= 5 * mm
 
     total_row(tr(locale, "net_total"), inv.tax_basis_total)
+    for grp in groups:
+        label = tr(
+            locale,
+            "vat_group",
+            category=grp.category,
+            rate=fmt_number(grp.rate, locale),
+            basis=f"{fmt_money(grp.basis, inv.currency, locale)} {inv.currency}",
+        )
+        total_row(label, grp.tax_amount)
     total_row(tr(locale, "vat_total"), inv.tax_total)
     total_row(tr(locale, "grand_total"), inv.grand_total, bold=True)
     if inv.prepaid_amount:
         total_row(tr(locale, "retention_prepaid"), inv.prepaid_amount)
     total_row(tr(locale, "amount_due"), inv.due_payable, bold=True)
 
+    if reasons:
+        ry -= 4 * mm
+        c.setFont(_F_REG, 8)
+        for reason in reasons:
+            text = tr(locale, "vat_exemption", value=reason)
+            put(left, ry, fit(text, base=_F_REG, size=8, budget=(width - 20 * mm) - left), base=_F_REG, size=8)
+            ry -= 5 * mm
+
     # Where to pay. The embedded XML carries BT-84 for the buyer's software;
     # a person reading the page needs to see the same account.
     if inv.payee_iban:
         ry -= 4 * mm
-        c.setFont("Helvetica-Bold", 8)
-        put(left, ry, tr(locale, "payment"), base="Helvetica-Bold", size=8)
-        c.setFont("Helvetica", 8)
+        c.setFont(_F_BOLD, 8)
+        put(left, ry, tr(locale, "payment"), base=_F_BOLD, size=8)
+        c.setFont(_F_REG, 8)
         ry -= 5 * mm
         # Label what the value actually is. A seller outside the IBAN area
         # stores a domestic account identifier in the same business term, and
         # calling it an IBAN on the page tells the person paying to look for a
         # field their bank will not offer them.
         account_key = "iban" if is_iban(inv.payee_iban) else "account_number"
-        put(left, ry, tr(locale, account_key, value=inv.payee_iban), base="Helvetica", size=8)
+        put(left, ry, tr(locale, account_key, value=inv.payee_iban), base=_F_REG, size=8)
         if inv.payee_bic:
             provider_key = "bic" if is_bic(inv.payee_bic) else "bank_code"
-            put(left + 70 * mm, ry, tr(locale, provider_key, value=inv.payee_bic), base="Helvetica", size=8)
+            put(left + 70 * mm, ry, tr(locale, provider_key, value=inv.payee_bic), base=_F_REG, size=8)
         if inv.payee_account_name:
             ry -= 5 * mm
             # The fourth party-controlled string, and the widest budget on the
@@ -360,27 +432,43 @@ def _readable_pdf(inv: EInvoice, locale: str = DEFAULT_PDF_LOCALE) -> bytes:
                 ry,
                 fit(
                     tr(locale, "account_holder", value=inv.payee_account_name),
-                    base="Helvetica",
+                    base=_F_REG,
                     size=8,
                     budget=holder_budget,
                 ),
-                base="Helvetica",
+                base=_F_REG,
                 size=8,
             )
 
-    c.setFont("Helvetica-Oblique", 7)
-    c.setFillColor(colors.grey)
-    put(left, 20 * mm, tr(locale, "footer"), base="Helvetica-Oblique", size=7)
-    c.showPage()
+    new_page()
     c.save()
     return buf.getvalue()
 
 
 def _xmp(profile_name: str) -> bytes:
-    """Factur-X XMP metadata packet (identifies the embedded CII)."""
+    """Factur-X XMP metadata packet (identifies the embedded CII).
+
+    PDF/A-3 only admits XMP properties from a declared schema, so the Factur-X
+    namespace comes with its pdfaExtension definition.
+    """
     conformance = _CONFORMANCE.get(profile_name, "EN 16931")
+    props = "".join(
+        f"""
+        <rdf:li rdf:parseType="Resource">
+         <pdfaProperty:name>{name}</pdfaProperty:name>
+         <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+         <pdfaProperty:category>external</pdfaProperty:category>
+         <pdfaProperty:description>{desc}</pdfaProperty:description>
+        </rdf:li>"""
+        for name, desc in (
+            ("DocumentFileName", "Name of the embedded XML invoice file"),
+            ("DocumentType", "INVOICE"),
+            ("Version", "The actual version of the Factur-X XML schema"),
+            ("ConformanceLevel", "The conformance level of the embedded Factur-X data"),
+        )
+    )
     return (
-        """<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+        f"""<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
   <rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
@@ -388,61 +476,111 @@ def _xmp(profile_name: str) -> bytes:
    <pdfaid:conformance>B</pdfaid:conformance>
   </rdf:Description>
   <rdf:Description rdf:about=""
+      xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/"
+      xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
+      xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+   <pdfaExtension:schemas>
+    <rdf:Bag>
+     <rdf:li rdf:parseType="Resource">
+      <pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema>
+      <pdfaSchema:namespaceURI>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</pdfaSchema:namespaceURI>
+      <pdfaSchema:prefix>fx</pdfaSchema:prefix>
+      <pdfaSchema:property>
+       <rdf:Seq>{props}
+       </rdf:Seq>
+      </pdfaSchema:property>
+     </rdf:li>
+    </rdf:Bag>
+   </pdfaExtension:schemas>
+  </rdf:Description>
+  <rdf:Description rdf:about=""
       xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
    <fx:DocumentType>INVOICE</fx:DocumentType>
-   <fx:DocumentFileName>"""
-        + _ATTACHMENT_NAME
-        + """</fx:DocumentFileName>
+   <fx:DocumentFileName>{_attachment_name(profile_name)}</fx:DocumentFileName>
    <fx:Version>1.0</fx:Version>
-   <fx:ConformanceLevel>"""
-        + conformance
-        + """</fx:ConformanceLevel>
+   <fx:ConformanceLevel>{conformance}</fx:ConformanceLevel>
   </rdf:Description>
  </rdf:RDF>
 </x:xmpmeta>
 <?xpacket end="w"?>"""
-    ).encode("utf-8")
+    ).encode()
 
 
-def _embed_cii(pdf_bytes: bytes, xml_bytes: bytes, profile_name: str) -> bytes:
-    """Embed the CII XML as a Factur-X associated file and add the XMP."""
-    reader = PdfReader(io.BytesIO(pdf_bytes))
-    writer = PdfWriter()
-    writer.append(reader)
+def _srgb_profile() -> bytes:
+    """An sRGB ICC profile generated by the colour engine, so no profile file is bundled."""
+    from PIL import ImageCms
 
-    # Embedded file stream.
+    return ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+
+
+def _add_file(writer: PdfWriter, name: str, data: bytes, subtype: str, relationship: str, desc: str):
+    """Add one embedded file + filespec; returns the filespec reference."""
     ef = DecodedStreamObject()
-    ef.set_data(xml_bytes)
+    ef.set_data(data)
     ef[NameObject("/Type")] = NameObject("/EmbeddedFile")
-    ef[NameObject("/Subtype")] = NameObject("/text#2Fxml")
+    ef[NameObject("/Subtype")] = NameObject(subtype)
     ef_ref = writer._add_object(ef)
 
     filespec = DictionaryObject()
     filespec[NameObject("/Type")] = NameObject("/Filespec")
-    filespec[NameObject("/F")] = create_string_object(_ATTACHMENT_NAME)
-    filespec[NameObject("/UF")] = create_string_object(_ATTACHMENT_NAME)
-    # /Alternative, not /Data: Factur-X 1.0 and ZUGFeRD 2.1 both require it,
-    # because the XML is another rendering of the same invoice rather than a
-    # supplement to it. A receiver that selects associated files by
-    # relationship finds nothing under /Data, and the failure is silent: the
-    # attachment is still present, still named correctly, and still parses.
-    filespec[NameObject("/AFRelationship")] = NameObject("/Alternative")
-    filespec[NameObject("/Desc")] = create_string_object("Factur-X/ZUGFeRD invoice")
+    filespec[NameObject("/F")] = create_string_object(name)
+    filespec[NameObject("/UF")] = create_string_object(name)
+    filespec[NameObject("/AFRelationship")] = NameObject(relationship)
+    filespec[NameObject("/Desc")] = create_string_object(desc)
     ef_dict = DictionaryObject()
     ef_dict[NameObject("/F")] = ef_ref
     ef_dict[NameObject("/UF")] = ef_ref
     filespec[NameObject("/EF")] = ef_dict
-    filespec_ref = writer._add_object(filespec)
+    return writer._add_object(filespec)
 
-    # Catalog: /Names /EmbeddedFiles and /AF (associated files).
+
+def _pdf_mime_name(mime: str | None) -> str:
+    """A MIME type as a PDF name object (pypdf escapes the slash on write)."""
+    return "/" + (mime or "application/octet-stream")
+
+
+def _embed_cii(
+    pdf_bytes: bytes, xml_bytes: bytes, profile_name: str, supplements: list[SupportingDocument] | None = None
+) -> bytes:
+    """Embed the CII XML as a Factur-X associated file and add the XMP.
+
+    ``supplements`` (BG-24 documents with content, e.g. a GAEB X31) are
+    embedded beside it with /AFRelationship /Supplement, the relationship
+    Factur-X reserves for additional files that support the invoice.
+    """
+    name = _attachment_name(profile_name)
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    writer = PdfWriter()
+    writer.append(reader)
+
+    # /Alternative, not /Data: Factur-X 1.08 and ZUGFeRD 2.4 both require it,
+    # because the XML is another rendering of the same invoice rather than a
+    # supplement to it. A receiver that selects associated files by
+    # relationship finds nothing under /Data, and the failure is silent: the
+    # attachment is still present, still named correctly, and still parses.
+    files = [(name, _add_file(writer, name, xml_bytes, "/text/xml", "/Alternative", "Factur-X/ZUGFeRD invoice"))]
+    for doc in supplements or []:
+        if not doc.content:
+            continue
+        fname = doc.filename or doc.id
+        if fname == name:
+            continue
+        ref = _add_file(
+            writer, fname, doc.content, _pdf_mime_name(doc.mime_code), "/Supplement", doc.description or fname
+        )
+        files.append((fname, ref))
+
+    # Catalog: /Names /EmbeddedFiles (keys sorted, as a name tree requires) and /AF.
     root = writer._root_object
-    names_arr = ArrayObject([create_string_object(_ATTACHMENT_NAME), filespec_ref])
+    names_arr = ArrayObject()
+    for fname, ref in sorted(files, key=lambda item: item[0].encode("utf-8")):
+        names_arr.extend([create_string_object(fname), ref])
     ef_tree = DictionaryObject()
     ef_tree[NameObject("/Names")] = names_arr
     names_dict = DictionaryObject()
     names_dict[NameObject("/EmbeddedFiles")] = ef_tree
     root[NameObject("/Names")] = names_dict
-    root[NameObject("/AF")] = ArrayObject([filespec_ref])
+    root[NameObject("/AF")] = ArrayObject([ref for _, ref in files])
 
     # XMP metadata stream on the catalog.
     meta = StreamObject()
@@ -450,6 +588,21 @@ def _embed_cii(pdf_bytes: bytes, xml_bytes: bytes, profile_name: str) -> bytes:
     meta[NameObject("/Type")] = NameObject("/Metadata")
     meta[NameObject("/Subtype")] = NameObject("/XML")
     root[NameObject("/Metadata")] = writer._add_object(meta)
+
+    # PDF/A: device colours need an OutputIntent that names the output profile.
+    icc = StreamObject()
+    icc.set_data(_srgb_profile())
+    icc[NameObject("/N")] = NumberObject(3)
+    intent = DictionaryObject()
+    intent[NameObject("/Type")] = NameObject("/OutputIntent")
+    intent[NameObject("/S")] = NameObject("/GTS_PDFA1")
+    intent[NameObject("/OutputConditionIdentifier")] = create_string_object("sRGB IEC61966-2.1")
+    intent[NameObject("/Info")] = create_string_object("sRGB IEC61966-2.1")
+    intent[NameObject("/DestOutputProfile")] = writer._add_object(icc)
+    root[NameObject("/OutputIntents")] = ArrayObject([writer._add_object(intent)])
+
+    # PDF/A: the trailer must carry file identifiers.
+    writer.generate_file_identifiers()
 
     out = io.BytesIO()
     writer.write(out)
@@ -472,4 +625,4 @@ def build_facturx_pdf(inv: EInvoice, *, strict: bool = True, locale: str = DEFAU
         raise EInvoiceError(f"hybrid PDF needs a CII profile (zugferd/facturx/xrechnung/en16931), got {inv.profile!r}")
     xml_bytes = build_cii_xml(inv, strict=strict)
     pdf_bytes = _readable_pdf(inv, normalize_pdf_locale(locale))
-    return _embed_cii(pdf_bytes, xml_bytes, inv.profile)
+    return _embed_cii(pdf_bytes, xml_bytes, inv.profile, inv.supporting_documents)

@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "表格 {table} 有表头行。",
   "document_tables.rules.header_fail": "表格 {table} 没有表头行；各列已编号。",
   "costs.catalog_name_unavailable": "该名称不能用于新目录，请换一个名称。",
+  "costs.region_outside_catalog": "目录中条目的区域必须是该目录自身的区域。",
+  "takeoff.proposal_not_accepted": "请先接受此建议的测量结果，再将其放入清单。",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "开源建筑工程造价"
@@ -187,7 +189,25 @@
         "empty": "两个估算完全相同。",
         "total": "合计"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "报价档位：按档位费用构成",
+      "title_positions": "按清单项报价档位",
+      "tier_low": "低档",
+      "tier_mid": "中档",
+      "tier_high": "高档",
+      "cat_material_main": "主材",
+      "cat_material_auxiliary": "辅材",
+      "cat_labour": "人工",
+      "cat_equipment": "机械",
+      "cat_subcontract": "分包",
+      "cat_site_costs": "措施费",
+      "cat_markups": "费用与税金",
+      "cat_other": "其他及未分配",
+      "col_category": "费用类别",
+      "empty": "这些估算中没有已计价的清单项。"
+    },
+    "markup_negative_percentage": "仅投标调整行允许使用负百分比（低于单价表的报价）。"
   },
   "costs": {
     "title": "价格数据库",
@@ -408,7 +428,11 @@
     "committed": "已签约",
     "actual": "实际",
     "forecast": "预测",
-    "variance": "偏差"
+    "variance": "偏差",
+    "errors": {
+      "payment_settles_nothing": "此付款不会结清任何款项：该发票已无未结余额，或金额与预扣款均为零。",
+      "claim_not_found": "未找到进度款申请"
+    }
   },
   "procurement": {
     "title": "采购",
@@ -510,7 +534,18 @@
       "type_subcontractor": "分包商",
       "type_kickoff": "启动",
       "type_closeout": "竣工",
-      "type_commercial": "商务"
+      "type_commercial": "商务",
+      "meeting_status": "状态:",
+      "col_name": "姓名",
+      "col_company": "公司",
+      "attendee_present": "出席",
+      "attendee_absent": "缺席",
+      "attendee_excused": "请假",
+      "meeting_status_draft": "草稿",
+      "meeting_status_scheduled": "已安排",
+      "meeting_status_in_progress": "进行中",
+      "meeting_status_completed": "已完成",
+      "meeting_status_cancelled": "已取消"
     }
   },
   "inspections": {
@@ -997,7 +1032,9 @@
         "action_required": "需采取的行动",
         "no_cover_note": "无说明。",
         "register_filename": "wenjian-chuansong-taizhang",
-        "sig_received": "接收人"
+        "sig_received": "接收人",
+        "item_document": "文档",
+        "item_revision": "版次"
       }
     },
     "furniture": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "许可证编号",
         "offer_subtotal": "小计 {name}",
         "offer_net_total": "不含税合计",
+        "offer_rounding": "四舍五入",
         "offer_tax_on": "{label} {rate}%，计税基数 {base}",
+        "offer_inclusions": "包含内容",
         "offer_exclusions": "除外事项",
         "offer_assumptions": "假设条件",
         "offer_preliminaries": "准备工作",
@@ -1438,33 +1477,55 @@
         "offer_signing": "签约时",
         "offer_completion": "竣工时",
         "offer_days_after": "{event}后 {days} 天",
+        "offer_on_acceptance": "验收时",
+        "offer_days_after_acceptance": "验收后{days}天",
+        "offer_on_activity": "关联工作完成后",
+        "offer_days_after_activity": "关联工作完成后{days}天",
         "ai_generated": "AI 生成",
         "drawing": "图纸",
-        "cost_estimate": "COST ESTIMATE",
-        "summary": "SUMMARY",
-        "project": "Project:",
-        "boq": "BOQ:",
-        "date": "Date:",
-        "status": "Status:",
-        "prepared_by": "Prepared by:",
-        "pos": "Pos.",
-        "description": "Description",
-        "unit": "Unit",
-        "qty": "Qty",
-        "rate": "Rate",
-        "total": "Total",
-        "subtotal": "Subtotal:",
-        "other_positions": "Other",
-        "direct_cost": "Direct Cost:",
-        "net_total": "Net Total:",
-        "gross_total": "Gross Total",
-        "page": "Page",
-        "of": "of",
-        "generated": "Generated:",
+        "cost_estimate": "工程造价预算",
+        "summary": "汇总",
+        "project": "项目：",
+        "boq": "工程量清单：",
+        "date": "日期：",
+        "status": "状态：",
+        "prepared_by": "编制人：",
+        "pos": "序号",
+        "description": "项目名称",
+        "unit": "单位",
+        "qty": "工程量",
+        "rate": "综合单价",
+        "total": "合价",
+        "subtotal": "小计：",
+        "other_positions": "其他项目",
+        "direct_cost": "直接费：",
+        "net_total": "不含税合计：",
+        "gross_total": "含税合计",
+        "page": "页码",
+        "of": "/",
+        "generated": "生成时间：",
         "client": "客户",
         "client_address": "客户地址",
+        "client_tax_id": "客户税号",
         "project_number": "项目编号",
-        "payment_terms": "付款条款"
+        "payment_terms": "付款条款",
+        "approved_by": "批准人：",
+        "signature_hint": "姓名 / 签字 / 日期",
+        "contents": "分部 / 清单项：",
+        "markups": "费用加成（不含税）：",
+        "summary_report": "汇总报告",
+        "positions_omitted": "{count} 个清单项（为保证性能，未列出完整明细）",
+        "section": "分部",
+        "items": "项目",
+        "cost_summary": "造价汇总",
+        "table_of_contents": "目录",
+        "resources_omitted": "未打印人材机组成：该清单的资源行过多，无法放入同一份 PDF。",
+        "status_draft": "草稿",
+        "status_final": "终稿",
+        "status_archived": "已归档",
+        "subject": "工程量清单",
+        "tax_included_in_prices": "价格已含{tax}",
+        "tax_vat": "增值税"
       }
     },
     "einvoice_pdf": {
@@ -1495,7 +1556,10 @@
         "footer": "本 PDF 内嵌符合 EN 16931 标准的电子发票（Factur-X / ZUGFeRD）。以内嵌 XML 为准。",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ".",
-        "group_separator": ","
+        "group_separator": ",",
+        "doc_title_credit_note": "贷项通知单",
+        "vat_group": "增值税 {category} {rate}%，计税基础 {basis}",
+        "vat_exemption": "增值税免税原因：{value}"
       }
     },
     "report": {
@@ -1760,7 +1824,7 @@
     "site_sensors_evidence": {
       "strings": {
         "register_title": "传感器证据",
-        "register_filename": "sensor-evidence",
+        "register_filename": "传感器证据",
         "empty_register": "此期间无读数。",
         "device": "设备",
         "sensor_kind": "类型",
@@ -1946,6 +2010,224 @@
           "none": "无"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "付款申请及付款证书",
+        "doc_title": "付款申请(G702/G703 行序)",
+        "notice": "按 G702/G703 的行序编号。这不是已公布的 AIA 表格。",
+        "contractor_statement": "承包商确认,本申请按合同价格列示截至上述期间末已完成的工程和已存放的材料,分包商和供应商已收到其在此前付款中的份额,并申请支付第 8 行金额。",
+        "certifier_statement": "证明人已将本申请与现场进度及所提供的记录核对,建议支付已证明的金额。签署不改变合同项下的任何权利或义务。",
+        "signature": "签字",
+        "name_and_title": "姓名和职务",
+        "date": "日期",
+        "notary_state": "州 / 县",
+        "notary_sworn": "在我面前宣誓之日",
+        "notary_public": "公证人",
+        "notary_commission": "任期届满",
+        "change_previous": "前期已批准",
+        "change_this_period": "本期已批准",
+        "change_later": "期末之后批准",
+        "change_undated": "无批准日期记录",
+        "project": "项目",
+        "project_address": "项目地址",
+        "owner": "业主",
+        "contractor": "承包商",
+        "architect": "建筑师 / 工程师",
+        "contract": "合同",
+        "application_no": "申请编号",
+        "application_date": "申请日期",
+        "period_from": "期间自",
+        "period_to": "期间至",
+        "contract_date": "合同日期",
+        "currency": "币种",
+        "line_1": "1. 原合同金额",
+        "line_2": "2. 变更令净变动",
+        "line_3": "3. 截至目前合同金额(1 + 2)",
+        "line_4": "4. 截至目前完成及存放合计",
+        "line_5": "5. 保留金",
+        "line_5a": "a. 已完成工程部分",
+        "line_5b": "b. 已存放材料部分",
+        "line_6": "6. 扣除保留金后应得合计(4 - 5)",
+        "line_7": "7. 减:以前的付款证书",
+        "line_8": "8. 本期应付金额",
+        "line_9": "9. 含保留金的待完成余额",
+        "change_orders": "变更令",
+        "additions": "增加",
+        "deductions": "扣减",
+        "totals": "合计",
+        "net_change_line2": "净变动(第 2 行)",
+        "net_change": "净变动",
+        "schedule_note": "工程量清单合计 {total},与第 3 行相差 {difference}。",
+        "certification": "证明",
+        "notary": "公证人",
+        "certified_by": "证明人",
+        "certified_on": "证明日期",
+        "architect_certified": "建筑师证明",
+        "owner_certified": "业主证明",
+        "amount_certified": "证明金额",
+        "continuation_sheet": "续表",
+        "col_item": "项目",
+        "col_description": "工程内容",
+        "col_scheduled": "计划价值",
+        "col_previous": "以前",
+        "col_this_period": "本期",
+        "col_stored": "已存放",
+        "col_total_completed": "完成合计",
+        "col_balance": "待完成余额",
+        "col_retainage": "保留金",
+        "col_retainage_work": "I,已完成工程部分",
+        "col_retainage_stored": "I,已存放材料部分",
+        "grand_total": "总计",
+        "schedule_less_line3": "工程量清单减第 3 行"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "移交包",
+        "default_title": "数字化移交和移交包",
+        "default_project": "项目",
+        "project_type": "项目类型",
+        "built": "生成时间",
+        "banner_ready": "就绪 - 已完成 {pct}% - 所有必需项均已核验",
+        "banner_open": "已完成 {pct}% - 尚有 {missing} 项必需项未完成",
+        "required_items": "必需项",
+        "delivered": "已交付",
+        "checklist": "检查清单",
+        "col_item": "项目",
+        "col_status": "状态",
+        "col_evidence": "证据",
+        "col_verified": "已核验",
+        "outstanding": "未完成的必需项",
+        "name_punch": "缺陷整改",
+        "title_punch": "缺陷整改证据",
+        "name_inspection": "最终检验证书",
+        "title_inspection": "最终检验证书",
+        "name_commissioning": "调试证书",
+        "title_commissioning": "试验和调试证书"
+      },
+      "labels": {
+        "status": {
+          "empty": "空",
+          "bound": "已关联",
+          "verified": "已核验"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "方案评估",
+        "sheet_trade": "按专业",
+        "title_appraisal": "设计方案评估 - {name}",
+        "file_prefix": "设计方案评估",
+        "file_fallback": "pinggu",
+        "meta_matrix": "比较币种：{ccy}    基准：{baseline}    方案数：{count}    生成时间：{generated}",
+        "section_options": "方案",
+        "h_no": "序号",
+        "h_option": "方案",
+        "h_direct": "直接费用",
+        "h_markups": "附加费",
+        "h_total": "总计",
+        "h_delta": "与基准的差异",
+        "h_delta_pct": "差异 %",
+        "h_cost_m2": "每平方米费用",
+        "h_gfa": "建筑面积 (m2)",
+        "h_duration": "工期 (天)",
+        "h_finish": "完成",
+        "h_delta_days": "与基准的天数差",
+        "h_carbon": "内含碳 A1-A5 (kgCO2e)",
+        "h_carbon_m2": "每平方米碳排放 (kgCO2e/m2)",
+        "h_elements": "构件",
+        "h_positions": "清单项",
+        "h_validation": "校验",
+        "h_note": "备注",
+        "role_baseline": "基准",
+        "role_recommended": "推荐",
+        "role_linked": "已关联估算",
+        "no_options": "此集合中尚无方案。",
+        "section_recommendation": "推荐意见",
+        "recommended_option": "推荐方案",
+        "none": "无",
+        "confidence": "可信度 (0-1)",
+        "basis": "依据",
+        "fairness_heading": "公平性检查：{status}",
+        "h_severity": "严重程度",
+        "h_check": "检查项",
+        "fairness_ok": "OK",
+        "fairness_none": "未发现公平性问题。",
+        "title_trade": "按专业的费用 - {name}",
+        "meta_trade": "比较币种：{ccy}    专业数：{count}    生成时间：{generated}",
+        "section_trade": "按专业的费用（每个方案一列）",
+        "h_trade": "专业",
+        "h_classification": "分类",
+        "h_base_qty": "基准数量",
+        "h_base_unit": "基准单位",
+        "total": "合计",
+        "no_trade_rows": "任何方案中都还没有已计价的清单项。",
+        "unclassified": "未分类",
+        "reason.lowestCostPerM2": "已计价方案中每平方米费用最低。",
+        "reason.lowestTotal": "已计价方案中总计最低。",
+        "reason.onlyOption": "集合中唯一已计价的方案。",
+        "reason.none": "没有方案能够计价，因此暂无推荐。",
+        "fairness.singleOption": "集合中只有一个方案，没有可比较的对象。",
+        "fairness.noBaseline": "未选择基准方案，因此不显示差异。",
+        "fairness.unpricedOptions": "{count} 个方案尚未计价，按零处理。",
+        "fairness.mixedCurrencyOption": "{count} 个方案在自己的清单中混用了币种；每个合计在相加前都已换算为比较币种，从未混合。",
+        "fairness.comparisonCurrencyUnavailable": "无法应用请求的比较币种 {requested}；金额以 {used} 显示。",
+        "fairness.missingGfa": "至少有一个已计价方案没有建筑面积，因此其每平方米费用没有意义。",
+        "fairness.mixedGfa": "各方案使用不同的建筑面积，请谨慎阅读每平方米费用。",
+        "fairness.validationPending": "尚无方案通过校验。",
+        "fairness.partialProgramme": "{total} 个方案中只有 {answered} 个关联了进度计划，因此工期列无法对整个集合排序。",
+        "fairness.partialCarbon": "{total} 个方案中只有 {answered} 个关联了碳清单，因此碳列无法对整个集合排序。"
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "警告",
+          "error": "需要关注",
+          "pending": "待处理"
+        },
+        "severity": {
+          "error": "错误",
+          "warning": "警告",
+          "info": "信息"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "专业",
+          "none": "未分类"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "传送单 {number}",
+        "heading": "传送单封面",
+        "number": "编号",
+        "subject": "主题",
+        "reason": "原因",
+        "sent_at": "发送时间",
+        "status": "状态",
+        "notes": "备注",
+        "items": "项目",
+        "recipients": "收件人",
+        "no_items": "无项目。",
+        "no_recipients": "无收件人。",
+        "col_kind": "类型",
+        "col_name": "名称",
+        "col_version": "版本",
+        "col_email": "电子邮件",
+        "col_role": "角色",
+        "generated_by": "由 OpenConstructionERP 生成 - 文件传送。"
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "生成时间 {timestamp}",
+        "no_data": "（无数据）",
+        "no_rows": "（无行）"
+      }
     }
   },
   "pdf_footer": {
@@ -1981,7 +2263,8 @@
       "link_help": "点击下方按钮即可打开工程量清单。您可以在线填写各项单价，随时保存草稿，并在截止时间前提交报价。无需注册账户。",
       "link_personal": "此链接仅限贵单位使用，请勿转发。",
       "cta": "打开清单并填写报价",
-      "no_link": "请查阅标段详情，并在上述截止时间前回复贵单位的报价。"
+      "no_link": "请查阅标段详情，并在上述截止时间前回复贵单位的报价。",
+      "reminder": "提醒：投标截止日期临近，我们尚未收到贵方的投标文件。"
     },
     "notification_email": {
       "greeting": "{name}，您好：",
@@ -2234,8 +2517,8 @@
       "notifications.portal.user_invited.body": "已邀请 {portal_user_email}，角色：{portal_role}。",
       "notifications.portal.message_received.title": "门户有新消息",
       "notifications.portal.message_received.body": "{buyer_name} 发来一条消息。",
-      "dispatch.notify.plan_title": "Your daily plan is ready",
-      "dispatch.notify.plan_body": "Plan for {day}: {lines} lines.",
+      "dispatch.notify.plan_title": "您的每日计划已生成",
+      "dispatch.notify.plan_body": "{day} 的计划：共 {lines} 行。",
       "notifications.monitoring.alert.title": "监测预警",
       "notifications.monitoring.action.title": "监测行动级别",
       "notifications.monitoring.alarm.title": "监测报警",
@@ -2543,6 +2826,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "AI API 密钥无效或已过期。请打开“设置 > AI”并更新 API 密钥。",
       "model_outdated": "AI 模型名称已过期或不可用。请打开 设置 > AI，为您的服务商填写当前有效的模型名称。",
       "not_configured": "尚未配置 AI。请在设置中配置 AI 服务商。"
     }
@@ -2884,6 +3168,7 @@
       "row": {
         "envelope": "预算额度",
         "demand": "需求",
+        "restricted_demand": "其中属于您无法打开的项目",
         "gap": "缺口"
       }
     }
@@ -2918,5 +3203,71 @@
     "unassigned": "问题“{title}”未关闭，且未指派负责人",
     "stale": "问题“{title}”于 {raised} 提出；当前版本为 {current}",
     "urgent_no_due": "紧急问题“{title}”未设置截止日期"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "该线索已被转换。",
+    "portal_document_no_access": "您无权访问此文档。",
+    "portal_document_file_missing": "此文件已不存在。",
+    "portal_document_file_gone": "此文件已不再存储在服务器上。",
+    "crm_stage_not_found": "未找到销售管道阶段",
+    "crm_deal_created_closed": "商机创建时为进行中状态。请使用赢单或输单来关闭。",
+    "crm_closing_stage": "进行中的商机不能处于赢单或输单阶段。请使用赢单或输单。",
+    "portal_user_suspended": "该门户用户已被停用。请先重新激活。",
+    "portal_document_not_found": "未找到文档",
+    "portal_handover_item_not_found": "未找到移交项",
+    "po_number_locked": "采购订单 {number} 当前状态为 {status}；仅在草稿状态下才能更改其编号。",
+    "po_number_taken": "采购订单编号“{number}”在此项目中已存在。",
+    "po_invoice_already_created": "发票 {number} 已根据采购订单 {po_number} 创建。请在财务中打开它，而不是重新创建。",
+    "position_not_found": "未找到清单项",
+    "trade_template_unknown": "未知的工种模板",
+    "layout_not_found": "未找到布局",
+    "document_kind_unknown": "未知的文档类型",
+    "chat_session_not_found": "未找到聊天会话",
+    "chat_message_not_found": "未找到聊天消息",
+    "award_package_no_boq": "该标段未关联工程量清单（BOQ），无法回写价格",
+    "award_package_status": "状态为 {status} 的标段无法授标",
+    "award_bid_status": "状态为 {status} 的投标无法授标",
+    "upload_lost": "上传的文件已丢失，请重新发送文件。",
+    "rfi_answer_via_respond": "请使用“答复”操作来答复信息请求(RFI)。",
+    "rfi_close_needs_response": "没有正式答复,不能关闭信息请求(RFI)。",
+    "rfi_close_bad_status": "状态为“{status}”的信息请求(RFI)不能关闭。",
+    "ncr_close_via_action": "请使用“关闭”操作关闭不合格报告(NCR),不要通过修改状态来关闭。",
+    "submittal_submit_via_action": "请使用“提交”操作提交送审文件,不要通过修改状态来提交。",
+    "diary_already_exists": "项目 {project_id} 在 {diary_date} 的施工日志已存在。",
+    "punch_reopen_reason_required": "请说明重新打开此项的原因。",
+    "bid_status_fixed_after_award": "此招标包的状态为 {status}，因此中标报价的状态不能再更改。",
+    "bid_has_no_price": "此报价没有价格，无法授标。",
+    "change_order_link_other_project": "关联的采购订单或 RFI 属于其他项目。",
+    "locale_unsupported": "语言“{locale_code}”不可用。请从设置中提供的语言中选择一种。",
+    "timezone_unknown": "时区“{zone}”未知。请使用 IANA 名称，例如 Europe/Berlin。",
+    "duplicate_record": "该记录已存在。请修改必须唯一的值，或编辑现有记录。",
+    "validation_rules_not_loaded": "此部署未加载“{rule_set}”验证规则。",
+    "propdev_payment_on_cancelled_schedule": "付款计划已取消，因此无法为其分期款项登记付款。",
+    "timesheet_changed_concurrently": "此工时表刚被其他人更改。请重新加载以查看其当前状态。",
+    "document_revision_archived": "此文档已归档。已归档的文档不能添加新修订版。",
+    "attachment_too_large": "附件过大(最大 {max_mb} MB)。",
+    "transmittal_item_outside_project": "传送单中的某一项指向不属于本项目的文档或修订版。",
+    "permit_window_ended": "该作业许可的作业时段已结束。请为该作业重新开具许可。",
+    "permit_self_approval": "作业许可不能由申请人本人批准。",
+    "permit_jsa_other_project": "关联的作业安全分析属于其他项目。",
+    "gaeb_file_type_unsupported": "不支持的文件类型。请上传 GAEB XML 文件 (.x81, .x83, .x84, .x86, .xml)。",
+    "upload_empty": "上传的文件为空。",
+    "ai_agents_project_halted": "此项目中的所有智能体均已停止，无法开始运行。",
+    "ai_agents_run_already_applied": "这些建议已应用到此工程量清单。再次应用会使每一行重复。",
+    "photo_too_large": "照片过大（最大 {max_mb} MB）。请缩小图片或以较低分辨率上传。",
+    "user_not_found": "未找到用户",
+    "form_template_archived": "已归档的模板无法填写。",
+    "calibration_tenant_write_required": "修改全组织范围的校准需要 qms.calibration.tenant_write（MANAGER 及以上）权限。"
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "规格代码 '{code}' 已存在",
+      "procured_no_delete": "已订购的规格无法删除",
+      "positions_not_in_project": "部分清单项不属于此项目",
+      "already_candidate": "该物品已是候选项",
+      "reject_approved_candidate": "请先批准另一个候选项，再拒绝此候选项",
+      "attachment_not_of_item": "附件不属于该物品",
+      "procure_needs_approval": "只有已批准的规格才能标记为已订购"
+    }
   }
 }

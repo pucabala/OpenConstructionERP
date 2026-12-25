@@ -7,6 +7,8 @@
   "document_tables.rules.header_ok": "A(z) {table} táblázatnak van fejlécsora.",
   "document_tables.rules.header_fail": "A(z) {table} táblázatnak nincs fejlécsora; az oszlopai számozottak.",
   "costs.catalog_name_unavailable": "Ez a név nem használható az új katalógushoz. Válasszon másik nevet.",
+  "costs.region_outside_catalog": "A katalógus tételének régiója meg kell egyezzen a katalógus saját régiójával.",
+  "takeoff.proposal_not_accepted": "Fogadja el ezt a javasolt felmérést, mielőtt költségvetésbe veszi.",
   "app": {
     "name": "OpenConstructionERP",
     "tagline": "Nyílt forráskódú építési költségbecslés"
@@ -187,7 +189,25 @@
         "empty": "A két költségvetés azonos.",
         "total": "Összesen"
       }
-    }
+    },
+    "quote_tiers": {
+      "title_summary": "Ajánlati szintek: költségmegosztás szintenként",
+      "title_positions": "Ajánlati szintek tételenként",
+      "tier_low": "Alacsony szint",
+      "tier_mid": "Közepes szint",
+      "tier_high": "Magas szint",
+      "cat_material_main": "Fő anyagok",
+      "cat_material_auxiliary": "Segédanyagok",
+      "cat_labour": "Munkadíj",
+      "cat_equipment": "Gépek",
+      "cat_subcontract": "Alvállalkozás",
+      "cat_site_costs": "Építési helyszíni költségek",
+      "cat_markups": "Felárak és adók",
+      "cat_other": "Egyéb és nem felosztott",
+      "col_category": "Költségkategória",
+      "empty": "Ezekben a költségbecslésekben nincs árazott tétel."
+    },
+    "markup_negative_percentage": "Negatív százalék csak ajánlati kiigazítás soron megengedett (az egységárjegyzék alatti ajánlat)."
   },
   "costs": {
     "title": "Költségadatbázis",
@@ -408,7 +428,11 @@
     "committed": "Lekötött",
     "actual": "Tényleges",
     "forecast": "Előrejelzés",
-    "variance": "Eltérés"
+    "variance": "Eltérés",
+    "errors": {
+      "payment_settles_nothing": "Ez a kifizetés semmit sem rendezne: a számlán nincs több nyitott összeg, vagy az összeg és a visszatartás is nulla.",
+      "claim_not_found": "A részszámla nem található"
+    }
   },
   "procurement": {
     "title": "Beszerzés",
@@ -510,7 +534,18 @@
       "type_subcontractor": "Alvállalkozó",
       "type_kickoff": "Nyitó",
       "type_closeout": "Lezárás",
-      "type_commercial": "Kereskedelmi"
+      "type_commercial": "Kereskedelmi",
+      "meeting_status": "Állapot:",
+      "col_name": "Név",
+      "col_company": "Cég",
+      "attendee_present": "Jelen",
+      "attendee_absent": "Távol",
+      "attendee_excused": "Kimentve",
+      "meeting_status_draft": "Piszkozat",
+      "meeting_status_scheduled": "Ütemezett",
+      "meeting_status_in_progress": "Folyamatban",
+      "meeting_status_completed": "Befejezett",
+      "meeting_status_cancelled": "Lemondva"
     }
   },
   "inspections": {
@@ -1156,7 +1191,9 @@
         "item_notes": "Megjegyzések",
         "sig_issued": "Kiállította",
         "sig_received": "Átvette",
-        "register_filename": "dokumentumatadasok-nyilvantartasa"
+        "register_filename": "dokumentumatadasok-nyilvantartasa",
+        "item_document": "Dokumentum",
+        "item_revision": "Rev."
       },
       "labels": {
         "status": {
@@ -1427,7 +1464,9 @@
         "offer_licence": "Engedély sz.",
         "offer_subtotal": "Részösszeg {name}",
         "offer_net_total": "Nettó összesen",
+        "offer_rounding": "Kerekítés",
         "offer_tax_on": "{label} {rate}% erre: {base}",
+        "offer_inclusions": "Tartalmazza",
         "offer_exclusions": "Kizárások",
         "offer_assumptions": "Feltételezések",
         "offer_preliminaries": "Előkészítő munkák",
@@ -1438,6 +1477,10 @@
         "offer_signing": "Aláíráskor",
         "offer_completion": "Átadáskor",
         "offer_days_after": "{days} nappal {event} után",
+        "offer_on_acceptance": "A munkák átvételekor",
+        "offer_days_after_acceptance": "{days} nappal a munkák átvétele után",
+        "offer_on_activity": "A kapcsolt tevékenység után",
+        "offer_days_after_activity": "{days} nappal a kapcsolt tevékenység után",
         "ai_generated": "MI által generált",
         "drawing": "Rajz",
         "cost_estimate": "KÖLTSÉGBECSLÉS",
@@ -1480,6 +1523,7 @@
         "tax_included_in_prices": "{tax} az árakban foglaltatik",
         "client": "Megrendelő",
         "client_address": "A megrendelő címe",
+        "client_tax_id": "Megrendelő adószáma",
         "project_number": "Projektszám",
         "payment_terms": "Fizetési feltételek"
       }
@@ -1512,7 +1556,10 @@
         "footer": "Ez a PDF beágyazott EN 16931 szerinti e-számlát tartalmaz (Factur-X / ZUGFeRD). A beágyazott XML a mérvadó dokumentum.",
         "date_format": "%Y-%m-%d",
         "decimal_separator": ",",
-        "group_separator": " "
+        "group_separator": " ",
+        "doc_title_credit_note": "JÓVÁÍRÓ SZÁMLA",
+        "vat_group": "ÁFA {category} {rate}%, alap: {basis}",
+        "vat_exemption": "ÁFA-mentesség oka: {value}"
       }
     },
     "report": {
@@ -1963,6 +2010,224 @@
           "none": "Nincs"
         }
       }
+    },
+    "payment_application": {
+      "strings": {
+        "title": "Fizetési kérelem és igazolás",
+        "doc_title": "Fizetési kérelem (G702/G703 sorrend)",
+        "notice": "A G702/G703 sorrendje szerint számozva. Ez nem az AIA közzétett nyomtatványa.",
+        "contractor_statement": "A vállalkozó igazolja, hogy ez a kérelem a fenti időszak végéig elvégzett munkát és raktározott anyagot mutatja szerződéses áron, hogy az alvállalkozók és beszállítók megkapták részüket a korábbi kifizetésekből, és kéri a 8. sor kifizetését.",
+        "certifier_statement": "Az igazoló összevetette a kérelmet a helyszíni előrehaladással és a benyújtott nyilvántartásokkal, és javasolja az igazolt összeg kifizetését. Az aláírás a szerződés szerinti jogokat és kötelezettségeket nem változtatja meg.",
+        "signature": "Aláírás",
+        "name_and_title": "Név és beosztás",
+        "date": "Dátum",
+        "notary_state": "Állam / megye",
+        "notary_sworn": "Előttem esküt tett",
+        "notary_public": "Közjegyző",
+        "notary_commission": "A megbízás lejár",
+        "change_previous": "Korábbi időszakokban jóváhagyva",
+        "change_this_period": "Ebben az időszakban jóváhagyva",
+        "change_later": "Az időszak vége után jóváhagyva",
+        "change_undated": "Nincs rögzített jóváhagyási dátum",
+        "project": "Projekt",
+        "project_address": "A projekt címe",
+        "owner": "Megrendelő",
+        "contractor": "Vállalkozó",
+        "architect": "Építész / mérnök",
+        "contract": "Szerződés",
+        "application_no": "Kérelem sz.",
+        "application_date": "A kérelem dátuma",
+        "period_from": "Időszak kezdete",
+        "period_to": "Időszak vége",
+        "contract_date": "A szerződés dátuma",
+        "currency": "Pénznem",
+        "line_1": "1. Eredeti szerződéses összeg",
+        "line_2": "2. Módosítások nettó hatása",
+        "line_3": "3. Szerződéses összeg mostanáig (1 + 2)",
+        "line_4": "4. Összesen elvégzett és raktározott mostanáig",
+        "line_5": "5. Visszatartás",
+        "line_5a": "a. az elvégzett munkából",
+        "line_5b": "b. a raktározott anyagból",
+        "line_6": "6. Összes megszerzett összeg visszatartás nélkül (4 - 5)",
+        "line_7": "7. Levonva a korábbi fizetési igazolások",
+        "line_8": "8. Jelenleg esedékes kifizetés",
+        "line_9": "9. Befejezésig hátralévő összeg a visszatartással",
+        "change_orders": "Módosítások",
+        "additions": "Növelések",
+        "deductions": "Levonások",
+        "totals": "Összesen",
+        "net_change_line2": "Nettó változás (2. sor)",
+        "net_change": "Nettó változás",
+        "schedule_note": "A költségvetés összege {total}, ami {difference} eltérés a 3. sortól.",
+        "certification": "Igazolás",
+        "notary": "Közjegyző",
+        "certified_by": "Igazolta",
+        "certified_on": "Igazolás napja",
+        "architect_certified": "Az építész igazolta",
+        "owner_certified": "A megrendelő igazolta",
+        "amount_certified": "Igazolt összeg",
+        "continuation_sheet": "Folytatólap",
+        "col_item": "Tétel",
+        "col_description": "A munka leírása",
+        "col_scheduled": "Tervezett érték",
+        "col_previous": "Korábbi",
+        "col_this_period": "Ez az időszak",
+        "col_stored": "Raktározott",
+        "col_total_completed": "Összesen elvégzett",
+        "col_balance": "Hátralévő",
+        "col_retainage": "Visszatartás",
+        "col_retainage_work": "I, az elvégzett munkából",
+        "col_retainage_stored": "I, a raktározott anyagból",
+        "grand_total": "Végösszeg",
+        "schedule_less_line3": "Költségvetés mínusz 3. sor"
+      }
+    },
+    "closeout": {
+      "strings": {
+        "doc_title": "Átadási csomag",
+        "default_title": "Digitális átadás és átadási csomag",
+        "default_project": "Projekt",
+        "project_type": "Projekt típusa",
+        "built": "Létrehozva",
+        "banner_ready": "KÉSZ - {pct}% kész - minden kötelező tétel ellenőrizve",
+        "banner_open": "{pct}% kész - {missing} kötelező tétel nyitott",
+        "required_items": "Kötelező tételek",
+        "delivered": "Átadva",
+        "checklist": "Ellenőrzőlista",
+        "col_item": "Tétel",
+        "col_status": "Állapot",
+        "col_evidence": "Bizonyíték",
+        "col_verified": "Ellenőrizve",
+        "outstanding": "Nyitott kötelező tételek",
+        "name_punch": "Hibajavítás",
+        "title_punch": "Hibajavítás igazolása",
+        "name_inspection": "Végellenőrzési igazolások",
+        "title_inspection": "Végellenőrzési igazolások",
+        "name_commissioning": "Üzembe helyezési igazolások",
+        "title_commissioning": "Próba- és üzembe helyezési igazolások"
+      },
+      "labels": {
+        "status": {
+          "empty": "Üres",
+          "bound": "Kapcsolt",
+          "verified": "Ellenőrizve"
+        }
+      }
+    },
+    "design_options": {
+      "strings": {
+        "sheet_appraisal": "Változatok értékelése",
+        "sheet_trade": "Szakmák szerint",
+        "title_appraisal": "Tervváltozatok értékelése - {name}",
+        "file_prefix": "Tervváltozatok értékelése",
+        "file_fallback": "ertekeles",
+        "meta_matrix": "Összehasonlító pénznem: {ccy}    Alap: {baseline}    Változatok: {count}    Létrehozva: {generated}",
+        "section_options": "Változatok",
+        "h_no": "Sz.",
+        "h_option": "Változat",
+        "h_direct": "Közvetlen költség",
+        "h_markups": "Felárak",
+        "h_total": "Végösszeg",
+        "h_delta": "Eltérés az alaptól",
+        "h_delta_pct": "Eltérés %",
+        "h_cost_m2": "Költség m2-enként",
+        "h_gfa": "Bruttó alapterület (m2)",
+        "h_duration": "Időtartam (nap)",
+        "h_finish": "Befejezés",
+        "h_delta_days": "Eltérés napokban az alaptól",
+        "h_carbon": "Beépített szén A1-A5 (kgCO2e)",
+        "h_carbon_m2": "Szén m2-enként (kgCO2e/m2)",
+        "h_elements": "Elemek",
+        "h_positions": "Tételek",
+        "h_validation": "Ellenőrzés",
+        "h_note": "Megjegyzés",
+        "role_baseline": "Alap",
+        "role_recommended": "Ajánlott",
+        "role_linked": "Kapcsolt költségvetés",
+        "no_options": "Ebben a halmazban még nincs változat.",
+        "section_recommendation": "Ajánlás",
+        "recommended_option": "Ajánlott változat",
+        "none": "Nincs",
+        "confidence": "Megbízhatóság (0-1)",
+        "basis": "Indoklás",
+        "fairness_heading": "Méltányossági ellenőrzés: {status}",
+        "h_severity": "Súlyosság",
+        "h_check": "Ellenőrzés",
+        "fairness_ok": "OK",
+        "fairness_none": "Méltányossági kifogás nem merült fel.",
+        "title_trade": "Költség szakmák szerint - {name}",
+        "meta_trade": "Összehasonlító pénznem: {ccy}    Szakmák: {count}    Létrehozva: {generated}",
+        "section_trade": "Költség szakmák szerint (változatonként egy oszlop)",
+        "h_trade": "Szakma",
+        "h_classification": "Osztályozás",
+        "h_base_qty": "Alapmennyiség",
+        "h_base_unit": "Alapegység",
+        "total": "ÖSSZESEN",
+        "no_trade_rows": "Egyik változatban sincs még árazott tétel.",
+        "unclassified": "Besorolatlan",
+        "reason.lowestCostPerM2": "Legalacsonyabb költség m2-enként az árazott változatok között.",
+        "reason.lowestTotal": "Legalacsonyabb végösszeg az árazott változatok között.",
+        "reason.onlyOption": "A halmaz egyetlen árazott változata.",
+        "reason.none": "Egy változatot sem sikerült beárazni, ezért még nincs ajánlás.",
+        "fairness.singleOption": "A halmazban csak egy változat van, nincs mivel összehasonlítani.",
+        "fairness.noBaseline": "Nincs alapváltozat kiválasztva, ezért az eltérések nem láthatók.",
+        "fairness.unpricedOptions": "{count} változat még nincs beárazva, nullának számít.",
+        "fairness.mixedCurrencyOption": "{count} változat a saját költségvetésében keveri a pénznemeket; minden összeget az összeadás előtt az összehasonlító pénznemre váltottunk, soha nem kevertük.",
+        "fairness.comparisonCurrencyUnavailable": "A kért {requested} összehasonlító pénznem nem alkalmazható; az összegek {used} pénznemben láthatók.",
+        "fairness.missingGfa": "Legalább egy árazott változatnak nincs bruttó alapterülete, ezért az m2-enkénti költsége nem értelmezhető.",
+        "fairness.mixedGfa": "A változatok eltérő bruttó alapterületet használnak, ezért az m2-enkénti költséget óvatosan olvassa.",
+        "fairness.validationPending": "Még egyik változat sincs validálva.",
+        "fairness.partialProgramme": "A(z) {total} változatból {answered} kapcsol ütemtervet, ezért az időtartam oszlop nem rangsorolja a teljes halmazt.",
+        "fairness.partialCarbon": "A(z) {total} változatból {answered} kapcsol szénleltárat, ezért a szén oszlop nem rangsorolja a teljes halmazt."
+      },
+      "labels": {
+        "status": {
+          "ok": "OK",
+          "warnings": "Figyelmeztetések",
+          "error": "Figyelmet igényel",
+          "pending": "Függőben"
+        },
+        "severity": {
+          "error": "Hiba",
+          "warning": "Figyelmeztetés",
+          "info": "Info"
+        },
+        "classification": {
+          "din276": "DIN 276",
+          "masterformat": "MasterFormat",
+          "trade": "Szakma",
+          "none": "Besorolatlan"
+        }
+      }
+    },
+    "file_transmittal_cover": {
+      "strings": {
+        "title": "Küldemény {number}",
+        "heading": "KÜLDEMÉNY FEDŐLAPJA",
+        "number": "Szám",
+        "subject": "Tárgy",
+        "reason": "Ok",
+        "sent_at": "Elküldve",
+        "status": "Állapot",
+        "notes": "Megjegyzések",
+        "items": "Tételek",
+        "recipients": "Címzettek",
+        "no_items": "Nincs tétel.",
+        "no_recipients": "Nincs címzett.",
+        "col_kind": "Fajta",
+        "col_name": "Név",
+        "col_version": "Verzió",
+        "col_email": "E-mail",
+        "col_role": "Szerep",
+        "generated_by": "Készítette: OpenConstructionERP - Fájlküldemények."
+      }
+    },
+    "bi_report": {
+      "strings": {
+        "generated": "Létrehozva {timestamp}",
+        "no_data": "(nincs adat)",
+        "no_rows": "(nincs sor)"
+      }
     }
   },
   "pdf_footer": {
@@ -1998,7 +2263,8 @@
       "link_help": "Az alábbi gomb megnyitja az árazandó költségvetést. Az egységárakat online adhatja meg, a piszkozatot bármikor elmentheti, az ajánlatot pedig a határidő előtt nyújthatja be. Fiók nem szükséges.",
       "link_personal": "Ez a hivatkozás az Ön cégére szól. Kérjük, ne továbbítsa.",
       "cta": "Költségvetés megnyitása és árazás",
-      "no_link": "Kérjük, tekintse át a csomag adatait, és a fenti határidőig juttassa el ajánlatát."
+      "no_link": "Kérjük, tekintse át a csomag adatait, és a fenti határidőig juttassa el ajánlatát.",
+      "reminder": "Emlékeztető: az ajánlattételi határidő közeledik, és ajánlatát még nem kaptuk meg."
     },
     "notification_email": {
       "greeting": "Tisztelt {name}!",
@@ -2565,6 +2831,7 @@
   },
   "ai": {
     "advisor": {
+      "key_invalid": "Az AI API-kulcs érvénytelen vagy lejárt. Nyissa meg a Beállítások > AI részt, és frissítse a kulcsot.",
       "model_outdated": "Az MI-modell neve elavult vagy nem elérhető. Nyissa meg a Beállítások > AI menüpontot, és adjon meg a szolgáltatójához érvényes modellnevet.",
       "not_configured": "Az MI nincs beállítva. Kérjük, állítson be MI-szolgáltatót a Beállításokban."
     }
@@ -2906,6 +3173,7 @@
       "row": {
         "envelope": "Éves keret",
         "demand": "Igény",
+        "restricted_demand": "ebből olyan projektekben, amelyeket nem nyithat meg",
         "gap": "Hiány"
       }
     }
@@ -2940,5 +3208,71 @@
     "unassigned": "A(z) '{title}' probléma nyitott, és senkihez nincs rendelve",
     "stale": "A(z) '{title}' problémát {raised} napon jelezték; az aktuális revízió: {current}",
     "urgent_no_due": "A(z) '{title}' sürgős problémának nincs határideje"
+  },
+  "api_errors": {
+    "crm_lead_already_converted": "Ezt az érdeklődőt már átalakították.",
+    "portal_document_no_access": "Nincs hozzáférése ehhez a dokumentumhoz.",
+    "portal_document_file_missing": "Ez a fájl már nem létezik.",
+    "portal_document_file_gone": "Ez a fájl már nincs a kiszolgálón tárolva.",
+    "crm_stage_not_found": "A folyamatszakasz nem található",
+    "crm_deal_created_closed": "Az üzlet nyitottként jön létre. Lezárásához használja a Megnyert vagy Elvesztett lehetőséget.",
+    "crm_closing_stage": "Nyitott üzlet nem lehet megnyert vagy elvesztett szakaszban. Használja a Megnyert vagy Elvesztett lehetőséget.",
+    "portal_user_suspended": "Ez a portálfelhasználó fel van függesztve. Előbb aktiválja újra.",
+    "portal_document_not_found": "A dokumentum nem található",
+    "portal_handover_item_not_found": "Az átadási tétel nem található",
+    "po_number_locked": "A(z) {number} megrendelés állapota {status}; a száma csak vázlat állapotban módosítható.",
+    "po_number_taken": "A(z) '{number}' megrendelésszám már létezik ebben a projektben.",
+    "po_invoice_already_created": "A(z) {number} számla már létrejött a(z) {po_number} beszerzési rendelésből. Nyissa meg a Pénzügyek alatt ahelyett, hogy újra létrehozná.",
+    "position_not_found": "A tétel nem található",
+    "trade_template_unknown": "Ismeretlen szakágsablon",
+    "layout_not_found": "Az elrendezés nem található",
+    "document_kind_unknown": "Ismeretlen dokumentumtípus",
+    "chat_session_not_found": "A csevegési munkamenet nem található",
+    "chat_message_not_found": "A csevegési üzenet nem található",
+    "award_package_no_boq": "A csomaghoz nincs kapcsolt költségvetés (BOQ), amelybe az árakat vissza lehetne írni",
+    "award_package_status": "A {status} állapotú csomag nem ítélhető oda",
+    "award_bid_status": "A {status} állapotú ajánlat nem ítélhető oda",
+    "upload_lost": "A feltöltés elveszett. Kérjük, küldje el újra a fájlt.",
+    "rfi_answer_via_respond": "Az információkérésre (RFI) a Válasz művelettel válaszoljon.",
+    "rfi_close_needs_response": "Az információkérés (RFI) hivatalos válasz nélkül nem zárható le.",
+    "rfi_close_bad_status": "A(z) '{status}' állapotú információkérés (RFI) nem zárható le.",
+    "ncr_close_via_action": "Az eltérési jelentést (NCR) a Lezárás művelettel zárja le, ne az állapot szerkesztésével.",
+    "submittal_submit_via_action": "A beadványt a Beküldés művelettel küldje be, ne az állapot szerkesztésével.",
+    "diary_already_exists": "A(z) {project_id} projekt naplója a(z) {diary_date} napra már létezik.",
+    "punch_reopen_reason_required": "Adja meg, miért nyitja újra ezt a tételt.",
+    "bid_status_fixed_after_award": "Ez a pályázati csomag {status} állapotú, ezért a nyertes ajánlat állapota már nem módosítható.",
+    "bid_has_no_price": "Ez az ajánlat nem tartalmaz árat, ezért nem ítélhető oda.",
+    "change_order_link_other_project": "Egy kapcsolt megrendelés vagy RFI egy másik projekthez tartozik.",
+    "locale_unsupported": "A(z) '{locale_code}' nyelv nem érhető el. Válasszon a Beállításokban kínált nyelvek közül.",
+    "timezone_unknown": "A(z) '{zone}' időzóna ismeretlen. Használjon IANA-nevet, például Europe/Berlin.",
+    "duplicate_record": "Ez a rekord már létezik. Módosítsa az egyedinek szánt értéket, vagy szerkessze a meglévő rekordot.",
+    "validation_rules_not_loaded": "A(z) '{rule_set}' ellenőrzési szabályok nincsenek betöltve ezen a telepítésen.",
+    "propdev_payment_on_cancelled_schedule": "A fizetési ütemterv törölve lett, ezért a részleteire nem rögzíthető befizetés.",
+    "timesheet_changed_concurrently": "Ezt a munkaidő-kimutatást valaki más éppen módosította. Töltse be újra az aktuális állapot megtekintéséhez.",
+    "document_revision_archived": "Ez a dokumentum archivált. Archivált dokumentumhoz nem adható új revízió.",
+    "attachment_too_large": "A melléklet túl nagy (legfeljebb {max_mb} MB).",
+    "transmittal_item_outside_project": "A kísérőlap egyik tétele olyan dokumentumra vagy revízióra hivatkozik, amely nem ebben a projektben van.",
+    "permit_window_ended": "Az engedély munkavégzési időszaka lejárt. Állítson ki új engedélyt a munkára.",
+    "permit_self_approval": "Az engedélyt nem hagyhatja jóvá az, aki kérelmezte.",
+    "permit_jsa_other_project": "A kapcsolt munkabiztonsági elemzés egy másik projekthez tartozik.",
+    "gaeb_file_type_unsupported": "Nem támogatott fájltípus. Töltsön fel egy GAEB XML-fájlt (.x81, .x83, .x84, .x86, .xml).",
+    "upload_empty": "A feltöltött fájl üres.",
+    "ai_agents_project_halted": "Ebben a projektben minden ügynök le van állítva. Nem indítható futás.",
+    "ai_agents_run_already_applied": "Ezeket a javaslatokat már alkalmazták erre a költségvetésre. Újbóli alkalmazásuk minden tételt megkettőzne.",
+    "photo_too_large": "A fénykép túl nagy (max. {max_mb} MB). Kicsinyítse le a képet, vagy töltse fel kisebb felbontásban.",
+    "user_not_found": "A felhasználó nem található",
+    "form_template_archived": "Archivált sablont nem lehet kitölteni.",
+    "calibration_tenant_write_required": "A szervezet egészére érvényes kalibrálás módosításához qms.calibration.tenant_write (MANAGER+) szükséges."
+  },
+  "product_specs": {
+    "errors": {
+      "code_exists": "A(z) '{code}' specifikációkód már létezik",
+      "procured_no_delete": "Megrendelt specifikáció nem törölhető",
+      "positions_not_in_project": "Néhány tétel nem tartozik ehhez a projekthez",
+      "already_candidate": "Ez a termék már jelölt",
+      "reject_approved_candidate": "Hagyjon jóvá egy másik jelöltet, mielőtt ezt elutasítja",
+      "attachment_not_of_item": "A melléklet nem ehhez a termékhez tartozik",
+      "procure_needs_approval": "Csak jóváhagyott specifikáció jelölhető megrendeltnek"
+    }
   }
 }

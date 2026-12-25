@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.decimal_types import Decimal18_4
 
@@ -327,6 +327,10 @@ class AssignmentCreate(BaseModel):
         default="proposed",
         pattern=r"^(proposed|confirmed|in_progress|completed|cancelled)$",
     )
+    planned_effort_h: Decimal18_4 | None = Field(default=None, ge=0)
+    remaining_effort_h: Decimal18_4 | None = Field(default=None, ge=0)
+    actual_override_h: Decimal18_4 | None = Field(default=None, ge=0)
+    priority: int = Field(default=3, ge=1, le=5)
     cost_rate: Decimal18_4 = Field(default=Decimal("0"), ge=0)
     currency: str = Field(default="", max_length=3)
     notes: str = Field(default="", max_length=5000)
@@ -349,6 +353,10 @@ class AssignmentUpdate(BaseModel):
         default=None,
         pattern=r"^(proposed|confirmed|in_progress|completed|cancelled)$",
     )
+    planned_effort_h: Decimal18_4 | None = Field(default=None, ge=0)
+    remaining_effort_h: Decimal18_4 | None = Field(default=None, ge=0)
+    actual_override_h: Decimal18_4 | None = Field(default=None, ge=0)
+    priority: int | None = Field(default=None, ge=1, le=5)
     cost_rate: Decimal18_4 | None = Field(default=None, ge=0)
     currency: str | None = Field(default=None, max_length=3)
     notes: str | None = Field(default=None, max_length=5000)
@@ -376,6 +384,10 @@ class AssignmentResponse(BaseModel):
     end_at: datetime
     allocation_percent: int = 100
     status: str = "proposed"
+    planned_effort_h: Decimal | None = None
+    remaining_effort_h: Decimal | None = None
+    actual_override_h: Decimal | None = None
+    priority: int = 3
     cost_rate: Decimal = Decimal("0")
     currency: str = ""
     notes: str = ""
@@ -383,6 +395,20 @@ class AssignmentResponse(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_")
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("priority", mode="before")
+    @classmethod
+    def _priority_default(cls, v: Any) -> Any:
+        return 3 if v is None else v
+
+
+class AssignmentListResponse(BaseModel):
+    """A page of one project's assignments, and how many there are in all."""
+
+    items: list[AssignmentResponse]
+    total: int
+    offset: int = 0
+    limit: int = 500
 
 
 class AssignmentProposeRequest(BaseModel):
@@ -432,7 +458,12 @@ class PortfolioCellProject(BaseModel):
     """Per-project share of a resource's allocation inside one bucket."""
 
     project_id: UUID | None = None
-    project_name: str
+    # None when ``masked`` or ``inactive``.
+    project_name: str | None = None
+    # The caller cannot open this project.
+    masked: bool = False
+    # The project is not ``active``.
+    inactive: bool = False
     allocation_percent: int
 
 
@@ -440,9 +471,15 @@ class PortfolioCell(BaseModel):
     """One resource × one bucket: total allocation + per-project breakdown."""
 
     bucket_index: int
+    # Peak daily demand in the bucket (concurrent bookings only).
     allocation_percent: int
+    capacity_percent: int | None = None
     over_allocated: bool = False
     cross_project: bool = False
+    # Days of the bucket where demand exceeds that day's capacity.
+    overload_days: int = 0
+    # Worked days the resource is actually present (no holiday, leave or closed window).
+    available_days: int = 0
     projects: list[PortfolioCellProject] = Field(default_factory=list)
 
 
@@ -456,6 +493,8 @@ class PortfolioResourceRow(BaseModel):
     is_floating: bool
     peak_allocation_percent: int
     has_conflict: bool
+    # No booking in the window.
+    is_free: bool = False
     cells: list[PortfolioCell] = Field(default_factory=list)
 
 
@@ -470,6 +509,7 @@ class PortfolioCapacityResponse(BaseModel):
     total_resources: int
     floating_resources: int
     conflict_resources: int
+    free_resources: int = 0
 
 
 # ── Portfolio resource leveling ─────────────────────────────────────────
@@ -484,7 +524,9 @@ class LevelingBooking(BaseModel):
 
     assignment_id: UUID
     project_id: UUID | None = None
-    project_name: str
+    project_name: str | None = None
+    masked: bool = False
+    inactive: bool = False
     allocation_percent: int
     status: str
     start_at: datetime
@@ -520,6 +562,8 @@ class LevelingCell(BaseModel):
     # True when the resource has no declared capacity for this bucket.
     capacity_unknown: bool = False
     cross_project: bool = False
+    overload_days: int = 0
+    available_days: int = 0
     bookings: list[LevelingBooking] = Field(default_factory=list)
 
 
@@ -758,3 +802,14 @@ class AssignmentValidationReport(BaseModel):
     error_count: int = 0
     warning_count: int = 0
     findings: list[AssignmentValidationFinding] = Field(default_factory=list)
+
+
+class AssignmentActualHours(BaseModel):
+    """Actual hours of one assignment and where the number comes from."""
+
+    assignment_id: UUID
+    field_time_h: Decimal18_4 = Decimal("0")
+    override_h: Decimal18_4 | None = None
+    actual_h: Decimal18_4 = Decimal("0")
+    # "manual" (override set), "field_time" (approved timesheet lines found), "none".
+    source: str = "none"

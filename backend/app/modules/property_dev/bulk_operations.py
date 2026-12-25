@@ -62,6 +62,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit_log import log_activity
 from app.core.events import event_bus
+from app.core.upload_limits import read_upload_limited
 from app.modules.property_dev.models import (
     Buyer,
     ContractParty,
@@ -774,7 +775,7 @@ async def bulk_import_leads_csv(
         raise HTTPException(status_code=401, detail="Auth required for bulk operations.")
 
     # ── Read + magic-byte sniff ─────────────────────────────────────
-    raw = await file.read()
+    raw = await read_upload_limited(file, "list", what="File")
     _validate_csv_magic_bytes(raw, filename=file.filename or "")
 
     # Decode with the usual encoding fallbacks (mirrors contacts module).

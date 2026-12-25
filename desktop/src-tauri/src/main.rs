@@ -1048,7 +1048,7 @@ fn tail_lines(text: &str, max_lines: usize) -> String {
 
 /// Copy the tail of the backend's crash log into the launcher log.
 fn log_backend_crash_tail() {
-    let Some(path) = workspace_data_dir().map(|d| d.join("logs").join("backend-crash.log")) else {
+    let Some(path) = workspace_data_dir().map(|d| d.join("logs").join("backend-starts.log")) else {
         return;
     };
     match std::fs::read(&path) {
@@ -2223,6 +2223,20 @@ fn startup_give_up(
 
 /// Wait for the backend to become fit to open.
 ///
+/// The splash call that shows the backend's startup step, from a starting
+/// `/api/health` body. `None` when the body carries no step.
+fn boot_progress_js(body: &str) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(body).ok()?;
+    let boot = json.get("boot")?;
+    let step = boot.get("step")?.as_u64()?;
+    let steps = boot.get("steps")?.as_u64()?;
+    let elapsed = boot.get("elapsed_seconds")?.as_u64()?;
+    if step == 0 || steps == 0 {
+        return None;
+    }
+    Some(format!("setBootProgress({step},{steps},{elapsed})"))
+}
+
 /// Polls `/api/health` every ~500ms until it is ready, reports a standing fault,
 /// runs out of patience with a backend that has gone quiet, or reaches the
 /// absolute ceiling. While waiting, updates the splash screen so the user sees
@@ -2262,6 +2276,17 @@ async fn wait_for_backend(
                 // serving; do not hold the user out over a lost read.
                 Err(_) => HealthProbe::Ready,
             },
+            // 503 while the API is still opening: its body names the step.
+            Ok(resp) => {
+                if let Ok(body) = resp.text().await {
+                    if let Some(js) = boot_progress_js(&body) {
+                        if let Some(window) = handle.get_webview_window("main") {
+                            let _ = window.eval(&js);
+                        }
+                    }
+                }
+                HealthProbe::Unreachable
+            }
             _ => HealthProbe::Unreachable,
         };
 
@@ -4963,20 +4988,17 @@ const BACKEND_STOP_WAIT: Duration = Duration::from_secs(5);
 /// and returns the moment the process is gone, so a small cluster costs a
 /// fraction of a second and the full budget is only ever reached in the one case
 /// where the alternative is minutes of replay on the next start.
-const GRACEFUL_STOP_WAIT: Duration = Duration::from_secs(70);
+const GRACEFUL_STOP_WAIT: Duration = Duration::from_secs(40);
 
-/// The clean-stop budget the backend's cluster gets before it is terminated.
+/// The longest the backend's own bounded shutdown can take before it ends itself.
 ///
-/// `pg_ctl -w stop` with no `-t` is how `pixeltable-pgserver` stops the
-/// postmaster it started, and with `PGCTLTIMEOUT` set nowhere in the backend
-/// that waits pg_ctl's default of sixty seconds. Named here so the invariant
-/// that matters - the launcher must not give up before the backend has finished
-/// trying - is something a test can assert rather than something a reader has
-/// to notice. The `("fast", 20)` leg in the same Python module is a different
-/// path: it clears a mute postmaster found at START and says nothing about the
-/// one stopped on the way out.
+/// The backend stops the cluster with `pg_ctl -m fast` (20 s) then `-m immediate`
+/// (4 s), bounds every other step, and exits through a 6 s backstop (see
+/// `desktop_shutdown.py`, `embedded_pg._stop_for_desktop`). Named so the
+/// invariant - the launcher must not give up before the backend has finished
+/// trying - is something a test asserts.
 #[cfg(test)]
-const BACKEND_CLEAN_STOP_BUDGET: Duration = Duration::from_secs(60);
+const BACKEND_CLEAN_STOP_BUDGET: Duration = Duration::from_secs(35);
 
 /// How long the shutdown request itself may take to be answered.
 ///
@@ -5254,6 +5276,14 @@ fn show_startup_failure_dialog(_message: &str) {}
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn boot_progress_reads_step_and_elapsed() {
+        let body = r#"{"status":"starting","boot":{"step":3,"steps":9,"elapsed_seconds":12}}"#;
+        assert_eq!(super::boot_progress_js(body).as_deref(), Some("setBootProgress(3,9,12)"));
+        assert!(super::boot_progress_js(r#"{"boot":{"step":0,"steps":9,"elapsed_seconds":1}}"#).is_none());
+        assert!(super::boot_progress_js("not json").is_none());
+    }
+
     #[test]
     fn auto_restart_allows_two_in_the_window_then_stops() {
         let (ok1, l1) = super::auto_restart_decision(&[], 1_000);
