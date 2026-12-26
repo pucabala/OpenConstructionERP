@@ -1067,6 +1067,19 @@ class ImportResult(BaseModel):
         default=None,
         description="Preview of linking the new activities to the project's newest BIM model; null without a model",
     )
+    wbs_nodes_imported: int = 0
+    summary_activities_imported: int = 0
+    parallel_relationships_merged: int = 0
+    code_dictionaries_imported: int = 0
+    code_values_imported: int = 0
+    code_assignments_imported: int = 0
+    udfs_imported: int = 0
+    udf_values_imported: int = 0
+    resource_assignments_imported: int = 0
+    filtered_items_count: int = 0
+    data_date: str | None = None
+    secondary_schedule_ids: list[UUID] = Field(default_factory=list)
+    diagnostics: dict[str, Any] = Field(default_factory=dict)
 
 
 class MspdiIssueOut(BaseModel):

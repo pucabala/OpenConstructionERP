@@ -64,6 +64,7 @@ def coded_http_error(status_code: int, code: str, message: str, **params: object
 
 CPM_CRITICAL_COLOR = "#ef4444"
 CPM_NON_CRITICAL_COLOR = "#0071e3"
+_FULL_SCHEDULE_ACTIVITY_LIMIT = 100_000
 
 
 def _normalize_deps(deps: list | None) -> list[dict]:
@@ -2227,7 +2228,7 @@ class ScheduleService:
         # (predecessor -> {successors}) from each activity's stored deps.
         existing_activities, _total = await self.activity_repo.list_for_schedule(
             schedule_id,
-            limit=10_000,
+            limit=_FULL_SCHEDULE_ACTIVITY_LIMIT,
         )
         adjacency: dict[uuid.UUID, set[uuid.UUID]] = {}
         for act in existing_activities:
@@ -2432,7 +2433,7 @@ class ScheduleService:
         Returns:
             Counts ``{"edges_created": int, "activities_resynced": int}``.
         """
-        activities, _ = await self.activity_repo.list_for_schedule(schedule_id, limit=10_000)
+        activities, _ = await self.activity_repo.list_for_schedule(schedule_id, limit=_FULL_SCHEDULE_ACTIVITY_LIMIT)
         active_ids = {a.id for a in activities}
 
         existing_rels = await self.relationship_repo.list_for_schedule(schedule_id)
@@ -2498,7 +2499,7 @@ class ScheduleService:
         await self.derive_edit_dates(activity, edit)
         schedule_id = activity.schedule_id
         plan = {str(r["id"]): r for r in await self.plan_reschedule(schedule_id, {activity.id: edit})}
-        stored, _ = await self.list_activities_for_schedule(schedule_id, limit=10_000)
+        stored, _ = await self.list_activities_for_schedule(schedule_id, limit=_FULL_SCHEDULE_ACTIVITY_LIMIT)
         # Against the stored rows, so a schedule nobody has rescheduled lists every
         # bar a reschedule after this save would move, not only the ones the edit reaches.
         moved = []
@@ -3985,7 +3986,7 @@ class ScheduleService:
         from app.core.cpm import calculate_cpm, offset_to_iso
 
         schedule = await self.get_schedule(schedule_id)
-        activities, _ = await self.list_activities_for_schedule(schedule_id, limit=10_000)
+        activities, _ = await self.list_activities_for_schedule(schedule_id, limit=_FULL_SCHEDULE_ACTIVITY_LIMIT)
         if not activities:
             return []
         if overrides:
@@ -4118,7 +4119,7 @@ class ScheduleService:
 
         logger.info("Rescheduled schedule %s: %d activities updated", schedule_id, len(updates))
 
-        refreshed, _ = await self.list_activities_for_schedule(schedule_id, limit=10_000)
+        refreshed, _ = await self.list_activities_for_schedule(schedule_id, limit=_FULL_SCHEDULE_ACTIVITY_LIMIT)
         return refreshed
 
     # ── Generate from BOQ ─────────────────────────────────────────────────
