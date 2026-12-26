@@ -42,7 +42,7 @@ services:
 
   backend:
     # Built by .github/workflows/build-backend.yml (Dockerfile.unified, target api).
-    image: ghcr.io/pucabala/openconstruction-backend:latest
+    image: ghcr.io/pucabala/openconstruction-backend:${IMAGE_TAG:-latest}
     pull_policy: always
     restart: unless-stopped
     # This host is shared with other projects: when the encoder needs more RAM
@@ -106,7 +106,7 @@ services:
       start_period: 120s
 
   frontend:
-    image: ghcr.io/pucabala/openconstruction-frontend:latest
+    image: ghcr.io/pucabala/openconstruction-frontend:${IMAGE_TAG:-latest}
     pull_policy: always
     restart: unless-stopped
     depends_on:
