@@ -43,6 +43,7 @@ import {
   type ScheduleImportResult,
   type InterchangeDocument,
   type VendorImportResult,
+  type XerImportOptions,
   type MspdiPreview,
 } from './api';
 import { canImportChecked, fileKey, isMspXmlFile, splitIssues } from './scheduleInterop';
@@ -135,6 +136,11 @@ export function ScheduleInterchangePanel({
   const vendorInputRef = useRef<HTMLInputElement>(null);
   const [vendorFile, setVendorFile] = useState<File | null>(null);
   const [vendorResult, setVendorResult] = useState<VendorImportResult | null>(null);
+  const [xerMultiProjectMode, setXerMultiProjectMode] = useState<'primary_only' | 'unified' | 'split'>('primary_only');
+  const [xerIncludeWbsSummaries, setXerIncludeWbsSummaries] = useState(true);
+  const [xerReplaceExisting, setXerReplaceExisting] = useState(false);
+  const [xerExcludeUdfPrefixes, setXerExcludeUdfPrefixes] = useState('');
+  const isXerFile = Boolean(vendorFile?.name.toLowerCase().endsWith('.xer'));
   // MS Project XML is checked before it is applied; the check belongs to one file.
   const [vendorPreview, setVendorPreview] = useState<MspdiPreview | null>(null);
   const [checkedKey, setCheckedKey] = useState<string | null>(null);
@@ -298,16 +304,31 @@ export function ScheduleInterchangePanel({
     mutationFn: () => {
       if (!vendorFile) return Promise.reject(new Error('No file selected'));
       const isXer = vendorFile.name.toLowerCase().endsWith('.xer');
-      return isXer
-        ? scheduleApi.importXer(scheduleId, vendorFile)
-        : scheduleApi.importMspXml(scheduleId, vendorFile);
+      if (!isXer) {
+        return scheduleApi.importMspXml(scheduleId, vendorFile);
+      }
+      const opts: XerImportOptions = {};
+      if (xerMultiProjectMode !== 'primary_only') opts.multi_project_mode = xerMultiProjectMode;
+      if (!xerIncludeWbsSummaries) opts.include_wbs_summaries = false;
+      if (xerReplaceExisting) opts.replace_existing = true;
+      const trimmedPrefixes = xerExcludeUdfPrefixes.trim();
+      if (trimmedPrefixes) opts.exclude_udf_prefixes = trimmedPrefixes;
+      return Object.keys(opts).length > 0
+        ? scheduleApi.importXer(scheduleId, vendorFile, opts)
+        : scheduleApi.importXer(scheduleId, vendorFile);
     },
     onSuccess: (data) => {
       setVendorResult(data);
-      // The file imports into THIS schedule, so refresh its activities/gantt.
+      // The file imports into THIS schedule, so refresh its activities/gantt and metadata caches.
       queryClient.invalidateQueries({ queryKey: ['gantt', scheduleId] });
       queryClient.invalidateQueries({ queryKey: ['schedule-activities', scheduleId] });
+      queryClient.invalidateQueries({ queryKey: ['schedule', scheduleId, 'activities'] });
+      queryClient.invalidateQueries({ queryKey: ['schedule-relationships', scheduleId] });
       queryClient.invalidateQueries({ queryKey: ['cpm', scheduleId] });
+      queryClient.invalidateQueries({ queryKey: ['schedule', 'codes'] });
+      queryClient.invalidateQueries({ queryKey: ['schedule-calendars', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['project', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['schedules'] });
       addToast({
         type: 'success',
         title: t('schedule.interchange.vendor_import_done', {
@@ -663,6 +684,103 @@ export function ScheduleInterchangePanel({
             )}
           </div>
 
+          {isXerFile && (
+            <div
+              data-testid="xer-import-options"
+              className="space-y-2.5 rounded-lg border border-border-light bg-surface-secondary/50 p-3"
+            >
+              <div className="text-2xs font-medium uppercase tracking-wide text-content-secondary">
+                {t('schedule.interchange.xer_options_title', {
+                  defaultValue: 'XER import options',
+                })}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs text-content-secondary">
+                  <span className="mb-1 block">
+                    {t('schedule.interchange.xer_multi_project', {
+                      defaultValue: 'Multi-project handling',
+                    })}
+                  </span>
+                  <select
+                    data-testid="xer-multi-project-mode"
+                    value={xerMultiProjectMode}
+                    onChange={(e) =>
+                      setXerMultiProjectMode(
+                        e.target.value as 'primary_only' | 'unified' | 'split',
+                      )
+                    }
+                    className="w-full rounded-lg border border-border-light bg-surface-primary px-2.5 py-1.5 text-xs text-content-primary"
+                  >
+                    <option value="primary_only">
+                      {t('schedule.interchange.xer_mode_primary', {
+                        defaultValue: 'Primary project only',
+                      })}
+                    </option>
+                    <option value="unified">
+                      {t('schedule.interchange.xer_mode_unified', {
+                        defaultValue: 'Unified schedule (keep cross-project links)',
+                      })}
+                    </option>
+                    <option value="split">
+                      {t('schedule.interchange.xer_mode_split', {
+                        defaultValue: 'Split into separate schedules',
+                      })}
+                    </option>
+                  </select>
+                </label>
+                <div>
+                  <label
+                    htmlFor="xer-exclude-udf-prefixes"
+                    className="mb-1 block text-xs text-content-secondary"
+                  >
+                    {t('schedule.interchange.xer_exclude_udf_prefixes', {
+                      defaultValue: 'Exclude UDF prefixes (comma-separated)',
+                    })}
+                  </label>
+                  <Input
+                    id="xer-exclude-udf-prefixes"
+                    data-testid="xer-exclude-udf-prefixes"
+                    value={xerExcludeUdfPrefixes}
+                    onChange={(e) => setXerExcludeUdfPrefixes(e.target.value)}
+                    placeholder={t('schedule.interchange.xer_exclude_udf_prefixes_ph', {
+                      defaultValue: 'e.g. LEGACY_, TMP_',
+                    })}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-content-primary">
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    data-testid="xer-include-wbs-summaries"
+                    checked={xerIncludeWbsSummaries}
+                    onChange={(e) => setXerIncludeWbsSummaries(e.target.checked)}
+                    className="rounded border-border-light"
+                  />
+                  <span>
+                    {t('schedule.interchange.xer_include_wbs', {
+                      defaultValue: 'Include WBS summary tree',
+                    })}
+                  </span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    data-testid="xer-replace-existing"
+                    checked={xerReplaceExisting}
+                    onChange={(e) => setXerReplaceExisting(e.target.checked)}
+                    className="rounded border-border-light"
+                  />
+                  <span>
+                    {t('schedule.interchange.xer_replace_existing', {
+                      defaultValue: 'Replace existing schedule contents',
+                    })}
+                  </span>
+                </label>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
           {vendorIsXml && (
             <Button
@@ -725,6 +843,46 @@ export function ScheduleInterchangePanel({
                   count: vendorResult.relationships_imported,
                 })}
               </Badge>
+              {(vendorResult.wbs_nodes_imported ?? 0) > 0 && (
+                <Badge variant="neutral">
+                  {t('schedule.interchange.xer_badge_wbs', {
+                    defaultValue: '{{count}} WBS',
+                    count: vendorResult.wbs_nodes_imported,
+                  })}
+                </Badge>
+              )}
+              {vendorResult.calendars_imported > 0 && (
+                <Badge variant="neutral">
+                  {t('schedule.interchange.xer_badge_calendars', {
+                    defaultValue: '{{count}} calendars',
+                    count: vendorResult.calendars_imported,
+                  })}
+                </Badge>
+              )}
+              {(vendorResult.code_assignments_imported ?? 0) > 0 && (
+                <Badge variant="neutral">
+                  {t('schedule.interchange.xer_badge_codes', {
+                    defaultValue: '{{count}} codes',
+                    count: vendorResult.code_assignments_imported,
+                  })}
+                </Badge>
+              )}
+              {(vendorResult.udf_values_imported ?? 0) > 0 && (
+                <Badge variant="neutral">
+                  {t('schedule.interchange.xer_badge_udfs', {
+                    defaultValue: '{{count}} UDFs',
+                    count: vendorResult.udf_values_imported,
+                  })}
+                </Badge>
+              )}
+              {vendorResult.data_date && (
+                <Badge variant="blue">
+                  {t('schedule.interchange.xer_badge_data_date', {
+                    defaultValue: 'Data date: {{date}}',
+                    date: vendorResult.data_date,
+                  })}
+                </Badge>
+              )}
             </div>
             {vendorResult.baseline_id && (
               <p className="text-xs text-content-secondary">

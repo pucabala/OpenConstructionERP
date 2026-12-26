@@ -1124,12 +1124,42 @@ const SCHEDULE_FILE_BASE = `${API_BASE}/v1/schedule/schedule`;
 /** Result of importing a vendor file into a schedule. */
 export interface VendorImportResult {
   activities_imported: number;
+  wbs_nodes_imported?: number;
+  summary_activities_imported?: number;
   relationships_imported: number;
+  parallel_relationships_merged?: number;
   calendars_imported: number;
+  resources_imported?: number;
+  assignments_imported?: number;
+  code_dictionaries_imported?: number;
+  code_values_imported?: number;
+  code_assignments_imported?: number;
+  udfs_imported?: number;
+  udf_values_imported?: number;
+  resource_assignments_imported?: number;
+  filtered_items_count?: number;
+  data_date?: string | null;
+  secondary_schedule_ids?: string[];
+  diagnostics?: Record<string, unknown>;
   warnings: string[];
+  /** Stored original file document id returned by ImportSourceService. */
+  source_document_id?: string | null;
   /** Unapproved baseline created from the file's baseline dates (MS Project XML). */
   baseline_id?: string | null;
   autolink_offer?: AutolinkOffer | null;
+}
+
+/** Optional controls for full P6 XER schedule imports. */
+export interface XerImportOptions {
+  multi_project_mode?: 'unified' | 'primary_only' | 'split';
+  include_wbs_summaries?: boolean;
+  sync_project_wbs?: boolean;
+  import_codes?: boolean;
+  import_udfs?: boolean;
+  anchor_external_subprojects?: boolean;
+  exclude_code_prefixes?: string;
+  exclude_udf_prefixes?: string;
+  replace_existing?: boolean;
 }
 
 /** One finding of the MS Project XML import checks. */
@@ -1201,11 +1231,42 @@ async function uploadScheduleFile(
   kind: 'msp-xml' | 'xer',
   scheduleId: string,
   file: File,
+  options?: XerImportOptions,
 ): Promise<VendorImportResult> {
   const form = new FormData();
   form.append('file', file);
+  const params = new URLSearchParams({ schedule_id: scheduleId });
+  if (kind === 'xer' && options) {
+    if (options.multi_project_mode !== undefined) {
+      params.set('multi_project_mode', options.multi_project_mode);
+    }
+    if (options.include_wbs_summaries !== undefined) {
+      params.set('include_wbs_summaries', String(options.include_wbs_summaries));
+    }
+    if (options.sync_project_wbs !== undefined) {
+      params.set('sync_project_wbs', String(options.sync_project_wbs));
+    }
+    if (options.import_codes !== undefined) {
+      params.set('import_codes', String(options.import_codes));
+    }
+    if (options.import_udfs !== undefined) {
+      params.set('import_udfs', String(options.import_udfs));
+    }
+    if (options.anchor_external_subprojects !== undefined) {
+      params.set('anchor_external_subprojects', String(options.anchor_external_subprojects));
+    }
+    if (options.exclude_code_prefixes) {
+      params.set('exclude_code_prefixes', options.exclude_code_prefixes);
+    }
+    if (options.exclude_udf_prefixes) {
+      params.set('exclude_udf_prefixes', options.exclude_udf_prefixes);
+    }
+    if (options.replace_existing !== undefined) {
+      params.set('replace_existing', String(options.replace_existing));
+    }
+  }
   const res = await fetch(
-    `${SCHEDULE_FILE_BASE}/import/${kind}/?schedule_id=${encodeURIComponent(scheduleId)}`,
+    `${SCHEDULE_FILE_BASE}/import/${kind}/?${params.toString()}`,
     { method: 'POST', headers: scheduleFileHeaders(true), body: form },
   );
   if (!res.ok) {
@@ -1505,8 +1566,8 @@ export const scheduleApi = {
   /** Read a Microsoft Project XML file and report what it would import. Changes nothing. */
   previewMspXml: (scheduleId: string, file: File) => previewScheduleFile(scheduleId, file),
   /** Import an XER schedule file into an existing schedule. */
-  importXer: (scheduleId: string, file: File) =>
-    uploadScheduleFile('xer', scheduleId, file),
+  importXer: (scheduleId: string, file: File, options?: XerImportOptions) =>
+    uploadScheduleFile('xer', scheduleId, file, options),
   /** Download a schedule as a Microsoft Project XML (MSPDI) file. */
   exportMspXml: (scheduleId: string, filename: string) =>
     downloadScheduleExport('msp-xml', scheduleId, filename),

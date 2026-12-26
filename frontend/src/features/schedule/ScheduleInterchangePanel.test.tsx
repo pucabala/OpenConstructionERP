@@ -215,4 +215,48 @@ describe('ScheduleInterchangePanel', () => {
       expect(toast.message).toBe('The selected file is not valid interchange JSON.');
     }
   });
+
+  it('passes custom XER options and renders enriched badges', async () => {
+    (scheduleApi.importXer as any).mockResolvedValue({
+      activities_imported: 10,
+      wbs_nodes_imported: 4,
+      relationships_imported: 8,
+      calendars_imported: 2,
+      code_assignments_imported: 12,
+      udf_values_imported: 6,
+      data_date: '2026-12-21',
+      warnings: [],
+    });
+    renderPanel();
+
+    const input = screen.getByTestId('schedule-vendor-file-input');
+    const file = new File(['ERMHDR'], 'project.xer', { type: 'text/plain' });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(screen.getByTestId('xer-import-options')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('xer-multi-project-mode'), {
+      target: { value: 'unified' },
+    });
+    fireEvent.click(screen.getByTestId('xer-include-wbs-summaries'));
+    fireEvent.click(screen.getByTestId('xer-replace-existing'));
+    fireEvent.change(screen.getByTestId('xer-exclude-udf-prefixes'), {
+      target: { value: 'OLD_, TMP_' },
+    });
+    fireEvent.click(screen.getByTestId('schedule-vendor-import'));
+
+    await waitFor(() =>
+      expect(scheduleApi.importXer).toHaveBeenCalledWith('s1', file, {
+        multi_project_mode: 'unified',
+        include_wbs_summaries: false,
+        replace_existing: true,
+        exclude_udf_prefixes: 'OLD_, TMP_',
+      }),
+    );
+
+    expect(await screen.findByText(/4 WBS/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 calendars/i)).toBeInTheDocument();
+    expect(screen.getByText(/12 codes/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 UDFs/i)).toBeInTheDocument();
+    expect(screen.getByText(/2026-12-21/)).toBeInTheDocument();
+  });
 });
