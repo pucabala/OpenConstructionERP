@@ -11,7 +11,6 @@ Endpoints:
 """
 
 import logging
-import os
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -24,7 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
 from app.core.content_disposition import attachment_disposition
+from app.core.i18n import get_locale
 from app.core.upload_streaming import read_upload_bounded
+from app.core.validation.messages import translate
 from app.dependencies import (
     CurrentUserId,
     CurrentUserPayload,
@@ -3393,7 +3394,7 @@ async def post_email_link(
     if found_row is None or not target_project_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="File not found",
+            detail=translate("errors.resource_not_found", locale=get_locale()),
         )
 
     # Project access gate: owner OR any project team member may share a
@@ -3423,6 +3424,16 @@ async def post_email_link(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to the project this file belongs to",
         )
+    if found_kind == "document":
+        from app.modules.documents.folder_permissions_service import may_open_document
+
+        if not await may_open_document(
+            session, project_id=found_row.project_id, category=found_row.category, user_id=user_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=translate("errors.resource_not_found", locale=get_locale()),
+            )
 
     # Build token: base64url(payload).hmac
     expiry = int(time.time()) + ttl_hours * 3600
@@ -3453,12 +3464,13 @@ async def post_email_link(
         getattr(found_row, "file_size", None) or getattr(found_row, "size_bytes", None) or 0,
     )
     if not size_bytes:
-        try:
-            size_bytes = os.path.getsize(
-                getattr(found_row, "file_path", None) or getattr(found_row, "canonical_file_path", None) or "",
-            )
-        except OSError:
-            size_bytes = 0
+        from app.core.storage import project_stored_file
+
+        stored = project_stored_file(
+            getattr(found_row, "file_path", None) or getattr(found_row, "canonical_file_path", None),
+            found_row.project_id,
+        )
+        size_bytes = stored.stat().st_size if stored is not None else 0
 
     return EmailLinkResponse(
         url=f"/api/v1/projects/files/share/{token}",
@@ -3550,11 +3562,14 @@ async def get_share_file(
     if row is None:
         raise HTTPException(status_code=404, detail="File no longer exists")
 
-    path = getattr(row, path_attr, None)
-    if not path or not os.path.exists(path):
+    # Public route: serve only a file of the row's own project, never the stored path as it stands.
+    from app.core.storage import project_stored_file
+
+    path = project_stored_file(getattr(row, path_attr, None), row.project_id)
+    if path is None:
         raise HTTPException(status_code=410, detail="File is no longer on disk")
 
-    fname = getattr(row, name_attr, None) or os.path.basename(path)
+    fname = getattr(row, name_attr, None) or path.name
 
     # Serve straight from disk with FileResponse so the browser can stream and
     # seek via HTTP Range requests (206 Partial Content + Accept-Ranges). The
