@@ -12,18 +12,27 @@ Stateless service layer. Handles:
 import logging
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from types import SimpleNamespace
 from typing import Any
 
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.currency_registry import money_quantum
 from app.core.events import event_bus, publish_after_commit
 from app.core.i18n import with_response_language
 from app.core.json_merge import merge_metadata
+from app.modules.changeorders.external_approval import (
+    EXTERNAL_APPROVAL_KEY,
+    closed_periods,
+    is_own_order,
+    project_documents,
+    today_for_user,
+    without_external_approval,
+)
 from app.modules.changeorders.intl import REASON_CATEGORIES
 from app.modules.changeorders.models import (
     ChangeOrder,
@@ -36,6 +45,7 @@ from app.modules.changeorders.schemas import (
     ChangeOrderItemCreate,
     ChangeOrderItemUpdate,
     ChangeOrderUpdate,
+    ExternalApprovalRequest,
     SimulateImpactResponse,
 )
 
@@ -138,12 +148,13 @@ async def _safe_audit(
     *,
     actor_id: str | uuid.UUID | None,
     order_id: uuid.UUID,
-    from_status: str,
+    from_status: str | None,
     to_status: str,
+    action: str = "status_changed",
     reason: str | None = None,
     metadata: dict | None = None,
 ) -> None:
-    """Write an ActivityLog row for a CO status transition.
+    """Write an ActivityLog row for the creation or a status transition of a CO.
 
     Wrapped in try/except so an audit-log failure (e.g. a partially
     migrated DB without ``oe_activity_log``) never rolls back the
@@ -159,7 +170,7 @@ async def _safe_audit(
             actor_id=actor_id,
             entity_type="change_order",
             entity_id=str(order_id),
-            action="status_changed",
+            action=action,
             from_status=from_status,
             to_status=to_status,
             reason=reason,
@@ -195,6 +206,10 @@ REPLACEABLE_CO_STATUSES: frozenset[str] = frozenset({"rejected", "cancelled", "w
 #: Variation orders in these states do not count as "active" scope for the
 #: standalone-overlap check.
 INACTIVE_VO_STATUSES: tuple[str, ...] = ("rejected", "cancelled", "voided")
+
+#: Approval posts a change order to the budget and the bill, so in these states
+#: the current figures already contain it.
+APPLIED_CO_STATUSES: frozenset[str] = frozenset({"approved", "executed"})
 
 
 # ── What-If impact simulator (TOP-30 #11) ────────────────────────────────────
@@ -237,6 +252,7 @@ def _compute_impact_projection(
     item_count: int,
     target_boq_name: str | None,
     target_boq_ambiguous: bool = False,
+    already_applied: bool = False,
 ) -> dict:
     """Deterministically project the cost / schedule / EVM / BOQ effect of a CO.
 
@@ -245,6 +261,10 @@ def _compute_impact_projection(
     CO's native cost before passing ``co_cost_base``. The EVM formulas mirror
     ``finance.create_evm_snapshot`` exactly so a simulated forecast lines up
     with the snapshot the project would actually record once the CO lands.
+
+    ``already_applied`` says the baseline contains the CO. The caller then
+    passes only what would come on top of it (zero, or the difference a what-if
+    makes to the approved figures), and no new BOQ section is announced.
     """
     zero = Decimal("0")
     spi = (ev / pv) if pv != 0 else zero
@@ -296,8 +316,8 @@ def _compute_impact_projection(
         },
         "boq": {
             "item_count": item_count,
-            "sections_added": 1 if item_count > 0 else 0,
-            "positions_added": item_count,
+            "sections_added": 1 if item_count > 0 and not already_applied else 0,
+            "positions_added": 0 if already_applied else item_count,
             "target_boq_name": target_boq_name,
             # True when the project holds more than one unlocked bill, so the
             # answer to "which bill" is a question rather than a name. Saying
@@ -712,6 +732,7 @@ class ChangeOrderService:
         *,
         target_status: str | None = None,
         cost_impact: Any = None,
+        external_approval: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         """Gate a stored order (and its stored items) at a status change."""
         items = [self._item_rule_row(i) for i in await self.repo.list_items_for_order(order.id)]
@@ -728,12 +749,17 @@ class ChangeOrderService:
             "linked_po_ids": getattr(order, "linked_po_ids", None),
             "commitment_allocations": getattr(order, "commitment_allocations", None),
         }
+        if external_approval is not None:
+            header[EXTERNAL_APPROVAL_KEY] = external_approval
         return await self._enforce_rules(order.id, header, items, operation)
 
     # ── Create ────────────────────────────────────────────────────────────
 
-    async def create_order(self, data: ChangeOrderCreate) -> ChangeOrder:
+    async def create_order(self, data: ChangeOrderCreate, user_id: str | None = None) -> ChangeOrder:
         """Create a new change order with auto-generated code.
+
+        ``user_id`` is logged as its author; without it the signed-in user of the
+        request is.
 
         BUG-354 race condition: ``count + 1`` is not atomic - two concurrent
         creates could both read ``count=4`` and both emit ``CO-005``. We
@@ -805,7 +831,7 @@ class ChangeOrderService:
                 schedule_impact_days=data.schedule_impact_days,
                 currency=currency,
                 cost_impact=initial_cost_impact,
-                metadata_=data.metadata,
+                metadata_=without_external_approval(data.metadata),
             )
             try:
                 async with self.session.begin_nested():
@@ -816,6 +842,14 @@ class ChangeOrderService:
                 last_exc = exc
                 continue
             await self._warn_standalone_overlap(order)
+            await _safe_audit(
+                self.session,
+                actor_id=user_id,
+                order_id=order.id,
+                from_status=None,
+                to_status="draft",
+                action="created",
+            )
             # Write the warning now, inside the async context. Left pending, it
             # was flushed by the first lazy attribute access after create,
             # which runs synchronously and fails outside the greenlet.
@@ -1074,6 +1108,42 @@ class ChangeOrderService:
             return getattr(boq, "name", None), False
         return None, refusal == "ambiguous_boq"
 
+    async def _applied_boq_section(self, order: ChangeOrder) -> tuple[str | None, int]:
+        """The bill an applied CO was written into and how many positions it holds there.
+
+        Read from the ``writeback`` stamp; an order approved before the stamp
+        existed is found by the ``change_order_id`` on its section. Revisions
+        copy that section, so the oldest one is the one the approval wrote.
+        ``(None, 0)`` when the scope is in no bill.
+        """
+        from sqlalchemy import func, select
+
+        try:
+            from app.modules.boq.models import BOQ, Position
+        except ImportError:
+            return None, 0
+
+        md = order.metadata_ if isinstance(order.metadata_, dict) else {}
+        stamp = md.get("writeback")
+        section_id = stamp.get("boq_section_id") if isinstance(stamp, dict) else None
+        stmt = (
+            select(Position.id, BOQ.name).join(BOQ, BOQ.id == Position.boq_id).where(BOQ.project_id == order.project_id)
+        )
+        if section_id:
+            stmt = stmt.where(Position.id == uuid.UUID(str(section_id)))
+        else:
+            stmt = stmt.where(
+                Position.parent_id.is_(None),
+                Position.metadata_["change_order_id"].as_string() == str(order.id),
+            )
+        row = (await self.session.execute(stmt.order_by(Position.created_at, Position.id).limit(1))).first()
+        if row is None:
+            return None, 0
+        count = await self.session.execute(
+            select(func.count()).select_from(Position).where(Position.parent_id == row.id)
+        )
+        return row.name, int(count.scalar_one())
+
     async def simulate_impact(
         self,
         order_id: uuid.UUID,
@@ -1089,6 +1159,10 @@ class ChangeOrderService:
         before being layered on top. The result lets a reviewer see the budget,
         finish-date, EVM and BOQ consequences of approving the CO *before*
         deciding.
+
+        Once the CO is approved the baseline already contains it. The result
+        then reports its recorded impact with nothing left to add, and an
+        override is projected as its difference from the approved figures.
 
         A project currency with no configured FX rate is counted in its own
         units rather than dropped, so the figure degrades visibly instead of
@@ -1138,14 +1212,22 @@ class ChangeOrderService:
         pv = bac
         ev = committed if committed > 0 else ac
 
+        already_applied = order.status in APPLIED_CO_STATUSES
+        approved_native = _dec(order.cost_impact)
+        approved_days = int(order.schedule_impact_days or 0)
+        approved_cost_base = approved_native
+
         if co_currency and base_ccy and co_currency != base_ccy:
-            converted, missing = _convert_to_base(
-                {co_currency: co_cost_native},
-                base_currency=base_ccy,
-                fx_rates_map=fx_map,
-            )
-            co_cost_base = Decimal(str(converted))
-            fx_converted = co_currency not in missing
+
+            def _co_base(amount: Decimal) -> tuple[Decimal, list[str]]:
+                converted, missing = _convert_to_base(
+                    {co_currency: amount}, base_currency=base_ccy, fx_rates_map=fx_map
+                )
+                return Decimal(str(converted)), missing
+
+            co_cost_base, co_missing = _co_base(co_cost_native)
+            approved_cost_base, _ = _co_base(approved_native)
+            fx_converted = co_currency not in co_missing
             if not fx_converted:
                 notes.append(
                     f"No FX rate is configured for {co_currency}, so its cost is shown unconverted "
@@ -1168,7 +1250,16 @@ class ChangeOrderService:
         # empty one, which is what this endpoint has always done, and the note
         # below says so in words rather than leaving a blank BOQ block unexplained.
         item_count = await self._count_items(order.id) or 0
-        target_boq_name, target_boq_ambiguous = await self._writeback_boq_preview(order.project_id)
+        positions_applied = 0
+        if already_applied:
+            target_boq_ambiguous = False
+            target_boq_name, positions_applied = await self._applied_boq_section(order)
+        else:
+            target_boq_name, target_boq_ambiguous = await self._writeback_boq_preview(order.project_id)
+
+        # What would still come on top of the current figures.
+        cost_to_add = co_cost_base - approved_cost_base if already_applied else co_cost_base
+        days_to_add = schedule_days - approved_days if already_applied else schedule_days
 
         if not _parse_iso_date(planned_end):
             notes.append("The project has no planned end date, so only the number of days added is shown.")
@@ -1182,13 +1273,15 @@ class ChangeOrderService:
             ev=ev,
             ac=ac,
             pv=pv,
-            co_cost_base=co_cost_base,
-            schedule_days=schedule_days,
+            co_cost_base=cost_to_add,
+            schedule_days=days_to_add,
             planned_end=planned_end,
             item_count=item_count,
             target_boq_name=target_boq_name,
             target_boq_ambiguous=target_boq_ambiguous,
+            already_applied=already_applied,
         )
+        projection["boq"]["positions_applied"] = positions_applied
 
         await _safe_publish(
             "changeorder.impact_simulated",
@@ -1196,8 +1289,8 @@ class ChangeOrderService:
                 "change_order_id": str(order.id),
                 "project_id": str(order.project_id),
                 "code": order.code,
-                "cost_delta_base": str(_round2(co_cost_base)),
-                "schedule_days": schedule_days,
+                "cost_delta_base": str(_round2(cost_to_add)),
+                "schedule_days": days_to_add,
             },
             source_module="changeorders",
         )
@@ -1211,6 +1304,9 @@ class ChangeOrderService:
             "co_currency": co_currency or base_ccy,
             "co_cost_base": str(_round2(co_cost_base)),
             "fx_converted": fx_converted,
+            "already_applied": already_applied,
+            "approved_cost_base": str(_round2(approved_cost_base)) if already_applied else None,
+            "approved_days": approved_days if already_applied else None,
             "baseline_fx_missing": baseline_fx_missing,
             "notes": notes,
             **projection,
@@ -1359,7 +1455,7 @@ class ChangeOrderService:
         if "metadata" in fields:
             _incoming = fields.pop("metadata")
             fields["metadata_"] = (
-                merge_metadata(getattr(order, "metadata_", None), _incoming)
+                merge_metadata(getattr(order, "metadata_", None), without_external_approval(_incoming))
                 if isinstance(_incoming, dict)
                 else _incoming
             )
@@ -1623,6 +1719,7 @@ class ChangeOrderService:
         *,
         boq_id: uuid.UUID | None = None,
         _from_chain: bool = False,
+        _external: dict[str, Any] | None = None,
     ) -> ChangeOrder:
         """Approve a submitted change order.
 
@@ -1643,6 +1740,10 @@ class ChangeOrderService:
         the approval - the project budget, the budget delta row, the bill
         section, the event the contracts subscriber reads - is built from that
         one figure, so the whole approval speaks with one number.
+
+        ``_external`` is set by :meth:`record_external_approval` only, which has
+        checked it: the approval was given outside, so nobody here is its
+        approver and it is dated on its original day. Every effect is the same.
         """
         from decimal import Decimal, InvalidOperation
 
@@ -1677,11 +1778,12 @@ class ChangeOrderService:
         # acting user is a designated approver - keep the chain path
         # free of the self-approval check so a submitter can legally be
         # an approver later in the chain.
-        if not _from_chain:
-            await self._assert_not_self_approval(order, user_id, "approve")
-        self._validate_transition(order.status, "approved")
-        warnings = await self._gate_order(order, "approved", target_status="approved")
-        order.validation_warnings = warnings  # type: ignore[attr-defined]
+        if _external is None:
+            if not _from_chain:
+                await self._assert_not_self_approval(order, user_id, "approve")
+            self._validate_transition(order.status, "approved")
+            warnings = await self._gate_order(order, "approved", target_status="approved")
+            order.validation_warnings = warnings  # type: ignore[attr-defined]
         # Ask the bill question before anything moves. Everything below this
         # line writes - status, audit row, budget, delta row, event - and the
         # BOQ section is written last, so a target that cannot be resolved has
@@ -1751,12 +1853,17 @@ class ChangeOrderService:
             "approved_by": user_id,
             "approved_at": now,
         }
+        if _external is not None:
+            _md = {**_md, EXTERNAL_APPROVAL_KEY: _external}
+            written.update(approved_by=None, approved_at=_external["approved_on"], metadata_=_md)
         audit_metadata: dict[str, Any] = {
             "code": code_s,
             "cost_impact": str(cost_impact_s),
             "currency": currency_s,
             "via_chain": _from_chain,
         }
+        if _external is not None:
+            audit_metadata[EXTERNAL_APPROVAL_KEY] = _external
         if mirror_resynced is not None:
             written["cost_impact"] = cost_impact_s
             audit_metadata["mirror_amount_resynced"] = mirror_resynced
@@ -1774,6 +1881,11 @@ class ChangeOrderService:
             order_id=order_id,
             from_status=from_status_snapshot,
             to_status="approved",
+            reason=(
+                None
+                if _external is None
+                else f"Approved outside the platform on {_external['approved_on']}, recorded on {now[:10]}"
+            ),
             metadata=audit_metadata,
         )
 
@@ -1882,7 +1994,12 @@ class ChangeOrderService:
                 # money can see that the figure it is being handed is not the
                 # one the record was created with.
                 "mirror_amount_resynced": mirror_resynced,
-                "approved_by": user_id,
+                "approved_by": None if _external else user_id,
+                # The day the change counts from. A subscriber that dates it
+                # reads this, not the clock: an outside approval is older.
+                "approved_on": str(written["approved_at"])[:10],
+                "approved_outside": _external is not None,
+                "recorded_by": user_id,
                 "project_budget_updated": project_updated,
                 "boq_applied": boq_result.get("applied", False),
                 "boq_section_id": boq_result.get("section_id"),
@@ -1915,6 +2032,90 @@ class ChangeOrderService:
             boq_result,
         )
         return fresh or order
+
+    async def record_external_approval(
+        self,
+        order_id: uuid.UUID,
+        data: ExternalApprovalRequest,
+        user_id: str,
+    ) -> ChangeOrder:
+        """Record a draft change order that was already approved outside the platform.
+
+        Only a draft qualifies: once submitted, an order is in the approval
+        workflow and stays under its separation of duties. Without a project
+        document the author or submitter of the order cannot record it alone. The
+        effects are those of :meth:`approve_order`, applied once.
+
+        Raises:
+            HTTPException: 422 when the date, party or evidence breaks a rule or
+                the order is not a draft; 409 ``period_already_certified`` when
+                the original date falls in a certified or closed period and the
+                caller has not confirmed having seen that.
+        """
+        # Locked, so two people recording the same order post its money once.
+        order = (
+            await self.session.execute(
+                select(ChangeOrder)
+                .where(ChangeOrder.id == order_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if order is None:
+            order = await self.get_order(order_id)
+        metadata = order.metadata_ if isinstance(order.metadata_, dict) else {}
+        documents = await project_documents(self.session, order.project_id, data.evidence_document_ids)
+        periods = (
+            await closed_periods(self.session, order.project_id, metadata.get("contract_id"), data.approved_on)
+            if data.approved_on
+            else []
+        )
+        today: date = await today_for_user(self.session, user_id)
+        warnings = await self._gate_order(
+            order,
+            "record_external_approval",
+            target_status="approved",
+            external_approval={
+                "approved_on": data.approved_on,
+                "effective_on": data.effective_on,
+                "party": data.party,
+                "no_evidence_reason": data.no_evidence_reason,
+                "document_count": len(documents),
+                "unknown_document_count": len(set(data.evidence_document_ids)) - len(documents),
+                "own_order": not documents and await is_own_order(self.session, order, user_id),
+                "closed_periods": periods,
+                "today": today,
+            },
+        )
+        if periods and not data.confirm_closed_period:
+            found = next((w for w in warnings if w["rule_id"] == "changeorders.external_period_open"), {})
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error": "period_already_certified",
+                    "message": found.get("message") or "",
+                    "suggestion": found.get("suggestion") or "",
+                    "periods": periods,
+                },
+            )
+        approved = await self.approve_order(
+            order_id,
+            user_id,
+            boq_id=data.boq_id,
+            _external={
+                "approved_on": data.approved_on.isoformat(),  # type: ignore[union-attr]
+                "effective_on": data.effective_on.isoformat() if data.effective_on else None,
+                "reference": data.reference,
+                "party": data.party,
+                "documents": documents,
+                "no_evidence_reason": "" if documents else data.no_evidence_reason,
+                "recorded_by": str(user_id),
+                "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "confirmed_closed_periods": periods,
+            },
+        )
+        approved.validation_warnings = warnings  # type: ignore[attr-defined]
+        return approved
 
     async def _stamp_writeback(
         self,

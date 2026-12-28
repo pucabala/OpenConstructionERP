@@ -118,6 +118,7 @@ from app.modules.boq import cost_risk_engine as cre
 from app.modules.boq.abc_report import AbcReport, build_abc_report
 from app.modules.boq.ai_provenance import AI_MARK_TOKEN, ai_mark_text, ai_origin
 from app.modules.boq.branch_router import branch_router
+from app.modules.boq.budget_basis import is_priced_leaf, is_section_row
 from app.modules.boq.change_review_router import change_review_router
 from app.modules.boq.copilot_schemas import (
     CopilotApplyRequest,
@@ -2037,6 +2038,7 @@ async def create_budget_from_boq(
     try:
         from sqlalchemy import select as sa_select
 
+        from app.modules.boq.revisions import RevisionService
         from app.modules.finance.models import ProjectBudget
         from app.modules.finance.service import FinanceService
 
@@ -2045,7 +2047,10 @@ async def create_budget_from_boq(
         # written by this button before 18.1 (``boq_id`` in the metadata).
         # The writer below leaves them as they are; this set is what the
         # response reports as skipped rather than created.
-        marker = f"from_boq:{boq_id}"
+        # A formal revision shares the budget of its lineage, so a share of any
+        # revision counts.
+        lineage_ids = {str(boq_id), *(str(i) for i in await RevisionService(session).lineage_bill_ids(boq_id))}
+        markers = {f"from_boq:{i}" for i in lineage_ids}
         existing_rows = (
             (await session.execute(sa_select(ProjectBudget).where(ProjectBudget.project_id == boq.project_id)))
             .scalars()
@@ -2055,7 +2060,7 @@ async def create_budget_from_boq(
             row.wbs_id or "ungrouped"
             for row in existing_rows
             if isinstance(row.metadata_, dict)
-            and (marker in row.metadata_ or row.metadata_.get("boq_id") == str(boq_id))
+            and (markers & row.metadata_.keys() or row.metadata_.get("boq_id") in lineage_ids)
         }
         budgets = await FinanceService(session).seed_budget_from_boq(boq.project_id, boq_id)
         # Committed before the cost model runs: when it creates lines it
@@ -2087,6 +2092,9 @@ async def create_budget_from_boq(
 
         budget_lines = await CostModelService(session).generate_budget_from_boq(boq.project_id, boq_id)
         budget_lines_created = len(budget_lines)
+    except HTTPException:
+        # A refusal with its own explanation, e.g. a revision that cannot be matched.
+        raise
     except Exception as exc:
         _log.exception("Failed to create costmodel budget lines from BOQ %s: %s", boq_id, exc)
         raise HTTPException(
@@ -10990,7 +10998,7 @@ async def get_abc_report(
         [
             {"id": p.id, "ordinal": p.ordinal, "description": p.description, "unit": p.unit, "total": p.total}
             for p in boq_data.positions or []
-            if (p.unit or "").strip().lower() != "section"
+            if is_priced_leaf(p)
         ]
     )
 
@@ -11358,8 +11366,7 @@ async def enrich_resources(
     total_positions = 0
 
     for pos in boq_data.positions:
-        # Skip sections (positions with children / no unit)
-        if not pos.unit:
+        if is_section_row(pos):
             continue
         total_positions += 1
 
@@ -11529,8 +11536,8 @@ async def enrich_co2(
     total = 0
 
     for pos in boq_data.positions:
-        if not pos.unit:
-            continue  # Skip section headers
+        if is_section_row(pos):
+            continue
         total += 1
 
         # Same Pydantic-vs-ORM duality as enrich-resources above.
@@ -11661,8 +11668,8 @@ async def get_sustainability(
     total_positions = 0
 
     for pos in boq_data.positions:
-        if not pos.unit:
-            continue  # Skip section headers
+        if is_section_row(pos):
+            continue
         total_positions += 1
         qty = float(pos.quantity) if pos.quantity else 0.0
 
@@ -12228,8 +12235,8 @@ async def get_sensitivity(
     await _verify_boq_owner(session, boq_id, _user_id, payload)
     boq_data = await service.get_boq_with_positions(boq_id)
 
-    # Filter to non-section positions (positions that have a unit)
-    items = [p for p in boq_data.positions if p.unit and p.unit.strip() != ""]
+    # Priced leaves only: a section header may carry the subtotal of its children.
+    items = [p for p in boq_data.positions if is_priced_leaf(p)]
 
     # BUG-B-011: PositionResponse.total is now an exact Decimal. This
     # sensitivity model multiplies by a float factor, so work in float
@@ -12399,8 +12406,8 @@ async def get_cost_risk(
     await _verify_boq_owner(session, boq_id, _user_id, payload)
     boq_data = await service.get_boq_with_positions(boq_id)
 
-    # Filter to non-section positions (positions that have a unit)
-    items = [p for p in boq_data.positions if p.unit and p.unit.strip() != ""]
+    # Priced leaves only: a section header may carry the subtotal of its children.
+    items = [p for p in boq_data.positions if is_priced_leaf(p)]
     # BUG-B-011: PositionResponse.total is now an exact Decimal; this
     # Monte-Carlo model runs in float (the exact value is preserved in
     # storage / JSON response - a stochastic risk band does not need

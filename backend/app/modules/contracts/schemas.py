@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
@@ -863,6 +863,10 @@ class ProgressClaimResponse(BaseModel):
     # on a claim the retention engine has not worked out.
     completed_stored_to_date: Decimal | None = None
     retention_held_to_date: Decimal | None = None
+    # What was applied for, when certification reduced the claim; null otherwise.
+    submitted_gross_amount: Decimal | None = None
+    submitted_retention_amount: Decimal | None = None
+    submitted_net_due: Decimal | None = None
     metadata: dict[str, Any] = Field(default_factory=dict, validation_alias="metadata_")
     created_at: datetime
     updated_at: datetime
@@ -917,6 +921,20 @@ class ProgressClaimLineQuantities(BaseModel):
     certified_qty: Decimal18_4 | None = Field(default=None, ge=0, lt=_MONEY_LIMIT)
 
 
+class ProgressClaimCertify(BaseModel):
+    """What the certificate rests on.
+
+    ``lines`` needs a certified quantity recorded on every measured line;
+    ``submitted_quantities`` records the submitted quantity on each line nobody
+    valued; ``amount`` certifies the amount without quantities. Where the
+    lines make the gross, a certified quantity below the submitted one certifies
+    less, and that needs ``reduction_reason``.
+    """
+
+    valuation_basis: Literal["lines", "submitted_quantities", "amount"] = "lines"
+    reduction_reason: str | None = Field(default=None, max_length=2000)
+
+
 class ProgressClaimLineResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -938,6 +956,13 @@ class ProgressClaimLineResponse(BaseModel):
     retention_rate: Decimal | None = None
     assessed_qty: Decimal
     certified_qty: Decimal
+    # False while the quantity is only the column default: nobody valued the line.
+    assessed_recorded: bool = False
+    certified_recorded: bool = False
+    # The submitted figures of a line certified lower; null when it was not reduced.
+    submitted_qty: Decimal | None = None
+    submitted_value: Decimal | None = None
+    submitted_pct: Decimal | None = None
     created_at: datetime
     updated_at: datetime
     # ``valuation.*`` findings for this line (assessed above submitted, and so on).
@@ -1282,6 +1307,9 @@ class AIACertification(BaseModel):
     owner_certified_at: str | None = None
     owner_certified_by: str | None = None
     certified_amount: FiniteDecimal | None = None
+    # Set only when the claim was certified for less than was applied for.
+    submitted_amount: FiniteDecimal | None = None
+    reduction_reason: str | None = None
 
 
 class PaymentApplicationResponse(BaseModel):

@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "A vállalati számla nem található",
+    "company_account_code_exists": "A(z) „{code}” vállalati számlakód már létezik.",
+    "company_account_inactive": "Ez a vállalati számla már nincs használatban",
+    "invoice_tax_amount_required": "Adja meg az adó összegét, ha eltávolítja a számla adóit: a tárolt összeg ezek összege.",
+    "not_in_project_chart": "Nincs benne a projekt számlatükrében: {codes}",
+    "offer_superseded": "Ezt az ajánlatot egy újabb revízió váltotta fel. Használja a legújabb revíziót.",
+    "offer_not_a_draft_revision": "Csak egy korábbi ajánlat revíziójának piszkozata vethető el.",
+    "default_payment_schedule_unknown": "Az alapértelmezett fizetési ütemterv nem szerepel a sablonok között",
+    "rfq_email_not_out": "E-mailben csak kiküldött ajánlatkérés küldhető",
+    "rfq_contact_not_available": "Az egyik kiválasztott kapcsolat nem érhető el Ön számára. Válasszon újra a kapcsolatok listájából.",
+    "rfq_email_rate_limited": "Túl sok kísérlet ennek az ajánlatkérésnek a küldésére. Várjon néhány percet, majd próbálja újra.",
+    "cost_line_not_in_project": "A költségsor nem ehhez a projekthez tartozik",
+    "package_resources_or_positions": "Egy csomaghoz vagy erőforrásokat, vagy tételeket válasszon",
     "resource_not_found": "Az erőforrás nem található",
     "project_not_found": "A projekt nem található",
     "vendor_not_found": "A szállító nem található",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Nem sikerült létrehozni a költségvetési sorokat. A pénzügyi modul lehet, hogy nem érhető el.",
     "boq_bulk_items_required": "Az 'items' lista kötelező, és nem lehet üres",
     "boq_classification_unavailable": "Az osztályozási szolgáltatás nem érhető el",
+    "budget_sync_revision_unmatched": "A(z) „{revision}” már rendelkezik költségvetéssel, és ugyanahhoz a kalkulációhoz tartozik. Egyértelmű megfelelő nélküli tételek itt: {count}. Semmi sem kerül hozzáadásra, hogy egy munka se számítson kétszer.",
     "boq_budget_no_positions": "A költségvetési kiírásnak nincs tétele: nincs mit költségvetésbe venni.",
     "boq_fix_unit_rate_required": "Nem negatív 'unit_rate' paraméter szükséges",
     "levy_code_taken": "Ezzel a kóddal már van díj a katalógusban.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "A cég {distance} km-re van az építkezéstől, a {radius} km-es keresési körön kívül",
       "suggestion": "Tartsa meg a céget, ha ezen a területen dolgozik, vagy növelje a sugarat."
+    },
+    "bill_changed_since_import": {
+      "fail": "A költségvetés eltér az importált {file} fájltól, eltérések: {count}: {lines}; a megrendelési fájlt (X86) elutasítjuk",
+      "suggestion": "Vonja vissza a tételszámok, egységek, mennyiségek vagy szövegek módosításait, vagy egyeztessen új költségvetést a kiadóval, és importálja újra"
+    },
+    "decline_has_reason": {
+      "fail": "{company} indoklás nélkül visszalépett",
+      "fail_unnamed": "Egy cég indoklás nélkül visszalépett",
+      "suggestion": "Kérdezze meg a céget a visszalépés okáról, hogy a következő csomag ajánlatot adó cégekhez kerüljön"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "A(z) {code} módosítás ennyi kötelezettséget érint: {count}, és nincs felosztva",
       "suggestion": "Ossza fel ezt a módosítást: adja meg az összeget rendelésenként vagy alvállalkozásonként"
+    }
+  },
+  "co_external": {
+    "suggestion": "Javítsa a külső jóváhagyás adatait, és rögzítse újra.",
+    "date_missing": {
+      "fail": "Adja meg a változás jóváhagyásának dátumát."
+    },
+    "date_future": {
+      "fail": "Az eredeti jóváhagyás dátuma ({date}) a jövőben van."
+    },
+    "effective_earlier": {
+      "fail": "A hatálybalépés dátuma ({effective}) korábbi, mint a jóváhagyás dátuma ({approved})."
+    },
+    "party_missing": {
+      "fail": "Nevezze meg a változást jóváhagyó személyt vagy hatóságot."
+    },
+    "evidence_missing": {
+      "fail": "Csatoljon legalább egy igazoló dokumentumot, vagy írja le, miért nincs."
+    },
+    "own_order": {
+      "fail": "Igazoló dokumentum nélkül ezt más személynek kell rögzítenie, mint aki a változtatást létrehozta vagy benyújtotta. Ha a létrehozó ismeretlen, a dokumentum kötelező.",
+      "suggestion": "Csatolja a dokumentumot, vagy kérjen meg egy kollégát a rögzítésre."
+    },
+    "document_unknown": {
+      "fail": "Egy igazoló dokumentum nem ehhez a projekthez tartozik."
+    },
+    "period_closed": {
+      "fail": "A jóváhagyás dátuma ({date}) már igazolt vagy lezárt időszakokba esik: {periods}.",
+      "suggestion": "Ezeknek az időszakoknak a jelentései mostantól tartalmazzák ezt a változást. Megerősítés előtt egyeztessen az igazolóval vagy a könyveléssel."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Ez a hitelkeret már létezik"
+  },
+  "offer": {
+    "customer_missing": "Az ajánlathoz nincs ügyfél. Válasszon egy kapcsolattartót.",
+    "billing_address_missing": "Az ügyfélnek nincs számlázási címe.",
+    "site_address_missing": "A projektnek nincs munkaterületi címe.",
+    "number_taken": "A(z) {number} ajánlatszám már foglalt.",
+    "validity_missing": "Az ajánlatnak nincs érvényességi dátuma.",
+    "validity_before_issue": "Az érvényesség végének a kiállítás dátuma utánra kell esnie.",
+    "payment_terms_missing": "Az ajánlatban nincsenek fizetési feltételek.",
+    "unknown_placeholder": "A(z) „{block}” szöveg ismeretlen helyőrzőt használ: {{{placeholder}}}.",
+    "cost_data_prints": "Költség- vagy feláradatok kerülnének nyomtatásra. Ossza szét a felárakat, vagy nevezze meg őket.",
+    "totals_mismatch": "A nettó, az adó és a bruttó összeg nem következik a nyomtatott sorokból.",
+    "rounding_gap": "A szétosztott egységárak {amount} összeggel térítik el a nettót a költségvetéstől.",
+    "no_quantity": "A(z) {ordinal} tételnek nincs mennyisége. Adjon meg mennyiséget, vagy vegye ki az ajánlatból.",
+    "no_price": "A(z) {ordinal} tételnek van mennyisége, de nincs ára. Árazza be, vagy jelölje opcionálisnak vagy „mások végzik” tételnek.",
+    "alternative_target_missing": "A(z) {ordinal} alternatíva a(z) {target} tételre hivatkozik, amely nincs benne az ajánlatban.",
+    "mixed_currencies": "Az ajánlat több pénznemet kever.",
+    "no_tax_rate": "Az országcsomagban nincs adókulcs erre: {country}, {date}.",
+    "tax_unnamed": "Az ajánlat minden adójának saját név kell.",
+    "tax_amounts_mismatch": "Az adóösszegek nem egyeznek az ajánlat adóival.",
+    "project_tax_changed": "A projekt most ezt számítja fel: {taxes}. Frissítse az ajánlatot, vagy tartsa meg a saját adóját.",
+    "boq_changed": "A költségvetési kiírás a vázlat beárazása óta megváltozott. Frissítse az ajánlatot a változások átvételéhez.",
+    "reverse_charge_vat_id": "A fordított adózáshoz az ügyfél adószáma szükséges.",
+    "consumer_gross": "Fogyasztó ügyfél: tüntesse fel a bruttó végösszeget (az országcsomag szabálya).",
+    "boq_changed_after_send": "A költségvetési kiírás a(z) {revision} revízió elküldése óta megváltozott. Adjon ki új revíziót.",
+    "schedule_total_mismatch": "A részletek összege {sum}, az ajánlat nettó összege {net}.",
+    "instalment_negative": "A(z) {code} részlet negatív.",
+    "instalment_out_of_order": "A(z) {code} részlet a fölötte lévő előtt esedékes.",
+    "final_not_last": "A végszámlának kell az utolsó részletnek lennie.",
+    "before_acceptance_cap": "Az átvétel előtti részletek meghaladják a(z) {cap}% mértéket (BGB §650m).",
+    "insurance_missing": "Az ajánlat (devis) nem nevezi meg a kötelező biztosítást.",
+    "attestation_missing": "A kedvezményes áfakulcshoz az ügyfél nyilatkozata szükséges.",
+    "cancellation_notice_missing": "Üzlethelyiségen kívüli fogyasztói ajánlat elállási tájékoztató nélkül.",
+    "licence_missing": "Hiányzik az engedélyszám (BPC §7030.5).",
+    "address_window": "A cím nem fér el a boríték ablakában.",
+    "deposit_over_cap": "Az előleg meghaladja a törvényes felső határt: {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "A zárt ajánlatok határidejénél hiányzik az időpont vagy az időzóna",
+      "suggestion": "Adja meg a határidőt dátummal, időponttal és időzónával"
+    },
+    "bid_has_receipt": {
+      "fail": "Egy zárt csomaghoz tartozó ajánlatnak nincs beadási visszaigazolása",
+      "suggestion": "Törölje az ajánlatot, és kérje meg a céget, hogy az ajánlattevői linkjén adja be"
+    },
+    "bid_on_time": {
+      "fail": "A zárt ajánlat a határidő lejártakor vagy azután érkezett",
+      "suggestion": "Zárja ki az ajánlatot az értékelésből"
+    },
+    "bid_intact": {
+      "fail": "Az ajánlat tárolt tartalma eltér attól, amit az ajánlattevő beadott",
+      "suggestion": "Vizsgálja meg a módosítást az auditnaplóban, mielőtt értékeli ezt az ajánlatot"
+    },
+    "dual_opening_distinct": {
+      "fail": "A kétszemélyes bontást nem két különböző felhasználó végezte el",
+      "suggestion": "Ellenőrizze a bontást az auditnaplóban"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "A(z) {revision} módosítás nincs visszaigazolva, hiányzó cégek: {count}",
+      "suggestion": "Szerezze be a visszaigazolást, vagy tekintse az ajánlatot nem megfelelőnek"
+    },
+    "bid_on_current_revision": {
+      "fail": "Az ajánlat a költségvetés {priced} revíziójára készült, a hatályos a(z) {current}",
+      "suggestion": "Kérje az ajánlattevőt, hogy a módosított tételeket a hatályos revízió szerint árazza újra"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "A(z) {number} kérdés megválaszolva, napok a zárásig: {left}, szükséges: {required}",
+      "fail_unanswered": "A(z) {number} kérdés megválaszolatlan, napok a zárásig: {left}, szükséges: {required}",
+      "suggestion": "Válaszoljon és tegye közzé most, vagy hosszabbítsa meg a határidőt módosítással"
+    },
+    "addendum_not_too_late": {
+      "fail": "A(z) {revision} módosítás kiadva, napok a zárásig: {days}, ajánlott: {required}",
+      "suggestion": "Hosszabbítsa meg a határidőt ugyanabban vagy egy további módosításban"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "A(z) {reference} ajánlati biztosíték lejárata {expiry}, az ajánlati kötöttség vége {until}",
+      "fail_no_expiry": "A(z) {reference} ajánlati biztosítéknak nincs lejárati dátuma, az ajánlati kötöttség vége {until}",
+      "suggestion": "Kérje az ajánlattevőt az ajánlati biztosíték meghosszabbítására"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} nincs kapcsolattartóhoz rendelve",
+      "fail_unnamed": "Egy ajánlattevő nincs kapcsolattartóhoz rendelve",
+      "suggestion": "Rendelje az ajánlattevőt egy kapcsolathoz, vagy erősítse meg a javasoltat"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "A csomagban nincs beárazandó tétel",
+      "suggestion": "Kapcsolja a csomagot költségvetéshez, vagy válassza ki a benne szereplő fejezeteket"
+    },
+    "override_near_computed": {
+      "fail": "A megadott keret több mint 25 %-kal eltér a tételek összegétől",
+      "suggestion": "Ellenőrizze a megadott keretet, vagy törölje a számított összeg használatához"
+    },
+    "scope_leaves_cost": {
+      "fail": "A(z) {line} tételnek nem maradt összetevője a csomagban",
+      "suggestion": "Vegye fel a tétel legalább egy összetevőjét, vagy vegye ki a tételt a csomagból"
+    },
+    "scope_can_split": {
+      "fail": "A(z) {line} tételnek nincsenek költségösszetevői, ezért teljes egészében szerepel a keretben",
+      "suggestion": "Vegye fel a tétel erőforrásait a költségvetésben, vagy adja meg kézzel a csomag keretét"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Ez a cég le van tiltva, nem hívható meg és nem nyerhet"
+    },
+    "evidence_expired": {
+      "fail": "Egy kötelező igazolás lejárt: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Hiányzik egy kötelező igazolás, a kifizetést visszatartják: {document}"
+    },
+    "gate": {
+      "suggestion": "Nyissa meg a céget az alvállalkozói névjegyzékben, és oldja fel a tiltást vagy csatolja az igazolást"
+    },
+    "contract_sum_mismatch": {
+      "fail": "A szerződéses összeg {actual} eltér a végső ajánlat engedménnyel csökkentett értékétől {expected}",
+      "suggestion": "Javítsa a szerződés értékét vagy az odaítélés feltételeit, hogy ugyanazt az összeget mutassák"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "A szerződés tételeinek összege {lines}, nem a megállapodott átalánydíj {total}",
+      "suggestion": "Ossza fel újra az átalánydíjat a tételekre"
+    },
+    "no_final_revision": {
+      "fail": "Az ajánlat egyik revíziója sincs véglegesnek jelölve; a legutolsót használjuk",
+      "suggestion": "Rögzítse a megállapodott ajánlatot tárgyalási fordulóként, és jelölje véglegesnek"
+    },
+    "final_offer_required": {
+      "fail": "Az ajánlatnak vannak tárgyalási fordulói, de egyik sincs végső ajánlatnak jelölve",
+      "suggestion": "Jelölje véglegesnek azt a fordulót, amelyet a cég elfogadott"
+    },
+    "final_offer_not_approved": {
+      "fail": "A végső ajánlat még nincs jóváhagyva",
+      "suggestion": "Hagyja jóvá a végső ajánlatot; a jóváhagyás a kötelezettségvállalási mátrix szerint történik"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "A(z) {ordinal} {description} fejezet egyik ajánlatkérési csomagban sem szerepel",
+      "suggestion": "Ossza csomagokra a költségvetést, vagy adja a fejezetet egy meglévőhöz"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Több ajánlatkérési csomagban szereplő tételek: {count}",
+      "suggestion": "Vegye ki a tételt az egyik csomagból, vagy korlátozza az egyiket egy költségösszetevőre"
+    },
+    "award_within_budget": {
+      "fail": "A(z) {name} odaítélése {pct} %-kal meghaladja a tételei keretét",
+      "suggestion": "Vesse össze az elfogadott árakat a költségvetéssel, vagy hagyja jóvá a túllépést"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: beárazatlan tételek: {count}",
+      "suggestion": "Kérje be a hiányzó árakat az ajánlattevőtől az ajánlatok rangsorolása előtt"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: kiugróan magas árak: {high}, alacsony árak: {low}",
+      "suggestion": "Ellenőrizze az ajánlattevővel, nem olvasta-e félre a tételt, az egységet vagy a mennyiséget"
+    }
   }
 }

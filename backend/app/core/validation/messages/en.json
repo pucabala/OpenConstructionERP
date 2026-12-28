@@ -1127,6 +1127,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Company account not found",
+    "company_account_code_exists": "Company account code '{code}' already exists.",
+    "company_account_inactive": "This company account is no longer in use",
+    "invoice_tax_amount_required": "Enter the tax amount when you remove the taxes of an invoice: the stored amount is their sum.",
+    "not_in_project_chart": "Not in the chart of accounts of this project: {codes}",
+    "offer_superseded": "A newer revision has replaced this offer. Use the latest revision instead.",
+    "offer_not_a_draft_revision": "Only a draft revision of an earlier offer can be discarded.",
+    "default_payment_schedule_unknown": "The default payment schedule is not one of the templates",
+    "rfq_email_not_out": "Only an RFQ that is out can be e-mailed",
+    "rfq_contact_not_available": "A chosen contact is not available to you. Pick it again from the contact list.",
+    "rfq_email_rate_limited": "Too many attempts to send this RFQ. Wait a few minutes and try again.",
+    "cost_line_not_in_project": "The cost line does not belong to this project",
+    "package_resources_or_positions": "Pick either resources or positions for one package",
     "resource_not_found": "Resource not found",
     "project_not_found": "Project not found",
     "vendor_not_found": "Vendor not found",
@@ -1148,6 +1161,7 @@
     "boq_budget_failed": "Failed to create budget lines. Finance module may not be available.",
     "boq_bulk_items_required": "'items' list is required and must not be empty",
     "boq_classification_unavailable": "Classification service unavailable",
+    "budget_sync_revision_unmatched": "\"{revision}\" already has a budget and belongs to the same estimate. Positions here without a clear match: {count}. Nothing is added, so that no work is counted twice.",
     "boq_budget_no_positions": "BOQ has no positions - nothing to budget.",
     "boq_fix_unit_rate_required": "A non-negative 'unit_rate' param is required",
     "session_not_found": "Session not found",
@@ -3012,6 +3026,15 @@
     "recipient_outside_radius": {
       "fail": "Firm is {distance} km from site, outside the search radius of {radius} km",
       "suggestion": "Keep the firm if it serves this area, or widen the radius."
+    },
+    "bill_changed_since_import": {
+      "fail": "The bill differs from the imported file {file} in {count} place(s): {lines}; the award file (X86) is refused",
+      "suggestion": "Undo the changes to item numbers, units, quantities or texts, or agree a new bill with the issuer and import it again"
+    },
+    "decline_has_reason": {
+      "fail": "{company} declined without a reason",
+      "fail_unnamed": "A firm declined without a reason",
+      "suggestion": "Ask the firm why it declined, so the next package goes to firms that will bid"
     }
   },
   "de": {
@@ -3201,6 +3224,35 @@
       "suggestion": "Allocate this change order: enter the amount for each order or subcontract"
     }
   },
+  "co_external": {
+    "suggestion": "Correct the details of the outside approval and record it again.",
+    "date_missing": {
+      "fail": "Enter the date on which the change was approved."
+    },
+    "date_future": {
+      "fail": "The original approval date {date} is in the future."
+    },
+    "effective_earlier": {
+      "fail": "The effective date {effective} is before the approval date {approved}."
+    },
+    "party_missing": {
+      "fail": "Name the person or authority that approved the change."
+    },
+    "evidence_missing": {
+      "fail": "Attach at least one evidence document or write why there is none."
+    },
+    "own_order": {
+      "fail": "Without an evidence document, this must be recorded by someone other than the person who created or submitted the change order. If the creator is unknown, a document is required.",
+      "suggestion": "Attach the document or ask a colleague to record it."
+    },
+    "document_unknown": {
+      "fail": "An evidence document does not belong to this project."
+    },
+    "period_closed": {
+      "fail": "The approval date {date} falls in periods that are already certified or closed: {periods}.",
+      "suggestion": "Reports for these periods will include this change from now on. Check this with the certifier or the accountant before you confirm."
+    }
+  },
   "boq_quantity_link": {
     "inherit_missing_variables": {
       "fail": "Position {ordinal}: {left_out} of {total} elements of the section above lack {variables}, so they are left out of its quantity",
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "This credit line already exists"
+  },
+  "offer": {
+    "customer_missing": "The offer has no customer. Pick a contact.",
+    "billing_address_missing": "The customer has no billing address.",
+    "site_address_missing": "The project has no site address.",
+    "number_taken": "Offer number {number} is already used.",
+    "validity_missing": "The offer has no validity date.",
+    "validity_before_issue": "Valid until must be after the issue date.",
+    "payment_terms_missing": "The offer has no payment terms.",
+    "unknown_placeholder": "Text \"{block}\" uses unknown placeholder {{{placeholder}}}.",
+    "cost_data_prints": "Cost or markup data would print. Spread or label the markups.",
+    "totals_mismatch": "Net, tax and gross do not add up from the printed lines.",
+    "rounding_gap": "Spread rates move the net by {amount} from the estimate.",
+    "no_quantity": "Item {ordinal} has no quantity. Enter a quantity, or remove it from the offer.",
+    "no_price": "Item {ordinal} has a quantity and no price. Price it, or mark it optional or \"by others\".",
+    "alternative_target_missing": "Alternative {ordinal} points to item {target}, which is not in the offer.",
+    "mixed_currencies": "The offer mixes currencies.",
+    "no_tax_rate": "No tax rate for {country} on {date} in the pack.",
+    "tax_unnamed": "Every tax on the offer needs its own name.",
+    "tax_amounts_mismatch": "The tax amounts do not match the taxes of the offer.",
+    "project_tax_changed": "The project now charges {taxes}. Update the offer or keep its own tax.",
+    "boq_changed": "The BOQ changed after this draft was priced. Update the offer to take the changes over.",
+    "reverse_charge_vat_id": "Reverse charge needs the customer's VAT id.",
+    "consumer_gross": "Consumer customer: show the gross total (pack rule).",
+    "boq_changed_after_send": "The BOQ changed after revision {revision} was sent. Issue a new revision.",
+    "schedule_total_mismatch": "Instalments total {sum}, the offer net is {net}.",
+    "instalment_negative": "Instalment {code} is negative.",
+    "instalment_out_of_order": "Instalment {code} falls due before the one above it.",
+    "final_not_last": "The final instalment must be the last one.",
+    "before_acceptance_cap": "Instalments before acceptance exceed {cap}% (BGB §650m).",
+    "insurance_missing": "The devis does not name the mandatory insurance.",
+    "attestation_missing": "A reduced VAT rate needs the customer's attestation.",
+    "cancellation_notice_missing": "Off-premises consumer offer without a cancellation notice.",
+    "licence_missing": "The licence number is missing (BPC §7030.5).",
+    "address_window": "Address does not fit the envelope window.",
+    "deposit_over_cap": "The deposit exceeds the statutory cap of {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "The sealed deadline has no clock time or no time zone",
+      "suggestion": "Set the deadline as a date and time with its time zone"
+    },
+    "bid_has_receipt": {
+      "fail": "Bid on a sealed package has no submission receipt",
+      "suggestion": "Remove the bid and ask the firm to submit through its bidder link"
+    },
+    "bid_on_time": {
+      "fail": "Sealed bid was received at or after the deadline",
+      "suggestion": "Exclude the bid from evaluation"
+    },
+    "bid_intact": {
+      "fail": "Stored bid content differs from what the bidder submitted",
+      "suggestion": "Investigate the change in the audit log before evaluating this bid"
+    },
+    "dual_opening_distinct": {
+      "fail": "The two-person opening was not completed by two different users",
+      "suggestion": "Review the opening in the audit log"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Addendum {revision} not acknowledged by {count} firm(s)",
+      "suggestion": "Obtain the acknowledgement or treat the bid as non-compliant"
+    },
+    "bid_on_current_revision": {
+      "fail": "Bid priced BOQ revision {priced}, current is {current}",
+      "suggestion": "Ask the bidder to reprice the changed lines on the current revision"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Question {number} answered {left} day(s) before closing, {required} required",
+      "fail_unanswered": "Question {number} unanswered {left} day(s) before closing, {required} required",
+      "suggestion": "Answer and publish now, or extend the deadline by addendum"
+    },
+    "addendum_not_too_late": {
+      "fail": "Addendum {revision} issued {days} day(s) before closing, {required} recommended",
+      "suggestion": "Extend the deadline in the same or a further addendum"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "Bid bond {reference} expires {expiry}, bid validity runs to {until}",
+      "fail_no_expiry": "Bid bond {reference} expires never set, bid validity runs to {until}",
+      "suggestion": "Ask the bidder for an extension of the bid bond"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} is not linked to a party",
+      "fail_unnamed": "A bidder is not linked to a party",
+      "suggestion": "Link the bidder to a contact, or confirm the suggested one"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "The package has no lines to price",
+      "suggestion": "Link the package to a BOQ, or choose the sections it covers"
+    },
+    "override_near_computed": {
+      "fail": "The entered budget differs from the sum of the lines by more than 25%",
+      "suggestion": "Check the entered budget, or clear it to use the computed sum"
+    },
+    "scope_leaves_cost": {
+      "fail": "Line {line} has no component left in the package",
+      "suggestion": "Include at least one component of the line, or take the line out of the package"
+    },
+    "scope_can_split": {
+      "fail": "Line {line} has no cost components and is budgeted in full",
+      "suggestion": "Add the line's resources in the BOQ, or enter the package budget by hand"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "This firm is blocked and cannot be invited or awarded"
+    },
+    "evidence_expired": {
+      "fail": "A required certificate has expired: {document}"
+    },
+    "evidence_missing": {
+      "fail": "A required certificate is not on file, payment will be held: {document}"
+    },
+    "gate": {
+      "suggestion": "Open the firm in the subcontractor directory and clear the block or file the certificate"
+    },
+    "contract_sum_mismatch": {
+      "fail": "Contract sum {actual} differs from final offer minus discount {expected}",
+      "suggestion": "Correct the contract value or the award terms so both name the same figure"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Contract lines add up to {lines}, not to the agreed lump sum {total}",
+      "suggestion": "Spread the lump sum over the lines again"
+    },
+    "no_final_revision": {
+      "fail": "No bid revision is marked final; the latest one is used",
+      "suggestion": "Record the agreed offer as a negotiation round and mark it final"
+    },
+    "final_offer_required": {
+      "fail": "The bid has negotiation rounds but none is marked as the final offer",
+      "suggestion": "Mark the round the firm agreed to as final"
+    },
+    "final_offer_not_approved": {
+      "fail": "The final offer is not approved yet",
+      "suggestion": "Approve the final offer; the approval asks the commitment release matrix"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "Section {ordinal} {description} is in no tender package",
+      "suggestion": "Split the bill into packages, or add the section to an existing one"
+    },
+    "no_line_in_two_packages": {
+      "fail": "{count} line(s) are in more than one tender package",
+      "suggestion": "Remove the line from one package, or limit one of them to a cost component"
+    },
+    "award_within_budget": {
+      "fail": "The award of {name} is {pct}% above the budget of its lines",
+      "suggestion": "Check the awarded prices against the bill, or approve the overrun"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company} left {count} line(s) unpriced",
+      "suggestion": "Ask the bidder for the missing prices before ranking the bids"
+    },
+    "no_outlier_prices": {
+      "fail": "{company} has {high} high and {low} low outlier price(s)",
+      "suggestion": "Check those lines with the bidder for a misread item, unit or quantity"
+    }
   }
 }

@@ -1174,6 +1174,9 @@
       "notifications.deadline.variations.escalated.body": "{project}-এর ভ্যারিয়েশন {reference} \"{title}\" এখনও খোলা। নির্ধারিত তারিখ ছিল {due_date_display}, বিলম্বের দিন: {days_overdue}, এবং এটি আপনার কাছে উন্নীত করা হয়েছে।",
       "notifications.deadline.variations.approaching.title": "শেষ তারিখ ঘনিয়ে এসেছে: ভ্যারিয়েশন {reference}",
       "notifications.deadline.variations.approaching.body": "{project}-এর ভ্যারিয়েশন {reference} \"{title}\"-এর নির্ধারিত তারিখ {due_date_display}। সিদ্ধান্ত প্রয়োজন।",
+      "notifications.tendering.bid_received.title": "দরপ্রস্তাব পাওয়া গেছে: {package}",
+      "notifications.tendering.bid_received.body": "{company} {project} প্রকল্পে {package}-এর জন্য দরপ্রস্তাব জমা দিয়েছে।",
+      "notifications.tendering.bid_received_sealed.body": "{project} প্রকল্পে {package}-এর জন্য একটি সিলবদ্ধ দরপ্রস্তাব পাওয়া গেছে।",
       "notifications.variation.submitted.title": "ভ্যারিয়েশন সিদ্ধান্তের অপেক্ষায়: {code}",
       "notifications.variation.submitted.body": "{project}-এর ভ্যারিয়েশন {code} \"{title}\" দাখিল করা হয়েছে এবং সিদ্ধান্তের অপেক্ষায় আছে।",
       "notifications.variation.approved.title": "ভ্যারিয়েশন অনুমোদিত: {code}",
@@ -1216,7 +1219,9 @@
       "notifications.issues.assigned.title": "একটি ইস্যু আপনাকে বরাদ্দ করা হয়েছে",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "একটি ইস্যুতে বাইরের উত্তর",
-      "notifications.issues.guest_response.body": "{guest} ({company}) “{title}”-এ উত্তর দিয়েছেন।"
+      "notifications.issues.guest_response.body": "{guest} ({company}) “{title}”-এ উত্তর দিয়েছেন।",
+      "notifications.schedule.change_awaiting_planning.title": "অনুমোদিত পরিবর্তন পরিকল্পনার অপেক্ষায়: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "চেঞ্জ অর্ডার {code} \"{title}\" অনুমোদিত। সময়ের ওপর প্রভাব, দিনে: {days}। সময়সূচিতে প্রভাবিত কাজগুলো সংশোধন করুন; কোনো তারিখ সরানো হয়নি।"
     },
     "schedule_headers": {
       "headers": {
@@ -1984,6 +1989,8 @@
         "architect_certified": "স্থপতির সনদ",
         "owner_certified": "মালিকের সনদ",
         "amount_certified": "সনদপ্রাপ্ত অঙ্ক",
+        "amount_submitted": "জমা দেওয়া অঙ্ক",
+        "reduction_reason": "কমানোর কারণ",
         "continuation_sheet": "ধারাবাহিক পাতা",
         "col_item": "আইটেম",
         "col_description": "কাজের বিবরণ",
@@ -2145,6 +2152,13 @@
         "generated": "তৈরি হয়েছে {timestamp}",
         "no_data": "(কোনো ডেটা নেই)",
         "no_rows": "(কোনো সারি নেই)"
+      }
+    },
+    "changeorders": {
+      "labels": {
+        "status": {
+          "approved_outside": "বাইরে অনুমোদিত"
+        }
       }
     }
   },

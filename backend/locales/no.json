@@ -1055,7 +1055,8 @@
           "submitted": "Innsendt",
           "approved": "Godkjent",
           "rejected": "Avvist",
-          "executed": "Gjennomført"
+          "executed": "Gjennomført",
+          "approved_outside": "Godkjent utenfor systemet"
         },
         "reason": {
           "client_request": "Byggherrens ønske",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Attestert av arkitekten",
         "owner_certified": "Attestert av byggherren",
         "amount_certified": "Attestert beløp",
+        "amount_submitted": "Innsendt beløp",
+        "reduction_reason": "Årsak til reduksjonen",
         "continuation_sheet": "Fortsettelsesark",
         "col_item": "Post",
         "col_description": "Beskrivelse av arbeidet",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Endringsmelding {reference} «{title}» i {project} er fortsatt åpen og har passert fristen {due_date_display}. Antall dager: {days_overdue}. Saken er eskalert til deg.",
       "notifications.deadline.variations.approaching.title": "Forfaller snart: endringsmelding {reference}",
       "notifications.deadline.variations.approaching.body": "Endringsmelding {reference} «{title}» i {project} forfaller {due_date_display}. Beslutning kreves.",
+      "notifications.tendering.bid_received.title": "Tilbud mottatt: {package}",
+      "notifications.tendering.bid_received.body": "{company} har levert tilbud på {package} i prosjektet {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Det er mottatt et forseglet tilbud på {package} i prosjektet {project}.",
       "notifications.variation.submitted.title": "Endringsmelding venter på beslutning: {code}",
       "notifications.variation.submitted.body": "Endringsmelding {code} «{title}» i {project} er sendt inn og venter på beslutning.",
       "notifications.variation.approved.title": "Endringsmelding godkjent: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Du har fått tildelt en sak",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Ekstern svar på en sak",
-      "notifications.issues.guest_response.body": "{guest} ({company}) svarte på «{title}»."
+      "notifications.issues.guest_response.body": "{guest} ({company}) svarte på «{title}».",
+      "notifications.schedule.change_awaiting_planning.title": "Godkjent endring venter på planlegging: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Endringsordre {code} «{title}» er godkjent. Tidspåvirkning i dager: {days}. Revider de berørte aktivitetene i fremdriftsplanen; ingen datoer er flyttet."
     },
     "schedule_headers": {
       "headers": {

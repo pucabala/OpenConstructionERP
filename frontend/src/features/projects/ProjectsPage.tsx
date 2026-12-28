@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { formatDistanceToNowStrict, isValid as isValidDate, parseISO } from 'date-fns';
 import { projectUnitSystem } from './ProjectUnitSystemCard';
+import { projectWeatherUnits } from './projectWeatherUnits';
 import { Button, Card, Badge, EmptyState, Skeleton, SkeletonGrid, Breadcrumb, ProjectMap, ProjectWeather, FileTypeChips, ConfirmDialog, ModuleGuideButton, RecoveryCard, type LatLng } from '@/shared/ui';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DismissibleInfo, IntroRichText } from '@/shared/ui/DismissibleInfo';
@@ -274,6 +275,7 @@ export function ProjectsPage() {
     onSuccess: (data) => {
       setShowPurgeDemo(false);
       invalidateProjectLists(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['crm'] });
       addToast({
         type: 'success',
         title: t('settings.demo_data_removed_title', { defaultValue: 'Sample data removed' }),
@@ -1742,7 +1744,7 @@ export function ProjectCard({
           <div className="mb-2" onClick={(e) => e.stopPropagation()}>
             <ProjectWeather
               variant="summary"
-              unitSystem={projectUnitSystem(project)}
+              unitSystem={projectWeatherUnits(project) ?? projectUnitSystem(project)}
               lat={cardCoords.lat}
               lng={cardCoords.lng}
             />

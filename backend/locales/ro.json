@@ -1055,7 +1055,8 @@
           "submitted": "Depus",
           "approved": "Aprobat",
           "rejected": "Respins",
-          "executed": "Executat"
+          "executed": "Executat",
+          "approved_outside": "Aprobată în afara sistemului"
         },
         "reason": {
           "client_request": "Solicitarea beneficiarului",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Certificat de arhitect",
         "owner_certified": "Certificat de beneficiar",
         "amount_certified": "Suma certificată",
+        "amount_submitted": "Suma depusă",
+        "reduction_reason": "Motivul reducerii",
         "continuation_sheet": "Foaie de continuare",
         "col_item": "Poz.",
         "col_description": "Descrierea lucrării",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Modificarea {reference} \"{title}\" din proiectul {project} este încă deschisă, termenul a fost {due_date_display}, zile de întârziere: {days_overdue}. A fost escaladată către dumneavoastră.",
       "notifications.deadline.variations.approaching.title": "Termen apropiat: modificare {reference}",
       "notifications.deadline.variations.approaching.body": "Termenul pentru modificarea {reference} \"{title}\" din proiectul {project} este {due_date_display}. Este necesară o decizie.",
+      "notifications.tendering.bid_received.title": "Ofertă primită: {package}",
+      "notifications.tendering.bid_received.body": "{company} a depus o ofertă pentru {package} în proiectul {project}.",
+      "notifications.tendering.bid_received_sealed.body": "A fost primită o ofertă sigilată pentru {package} în proiectul {project}.",
       "notifications.variation.submitted.title": "Modificare în așteptarea deciziei: {code}",
       "notifications.variation.submitted.body": "Modificarea {code} \"{title}\" din proiectul {project} a fost depusă și așteaptă o decizie.",
       "notifications.variation.approved.title": "Modificare aprobată: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Vi s-a atribuit o problemă",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Răspuns extern la o problemă",
-      "notifications.issues.guest_response.body": "{guest} ({company}) a răspuns la „{title}”."
+      "notifications.issues.guest_response.body": "{guest} ({company}) a răspuns la „{title}”.",
+      "notifications.schedule.change_awaiting_planning.title": "Modificare aprobată de planificat: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Dispoziția de modificare {code} \"{title}\" este aprobată. Impact asupra termenului în zile: {days}. Revizuiți activitățile afectate din grafic; nicio dată nu a fost mutată."
     },
     "schedule_headers": {
       "headers": {

@@ -19,9 +19,16 @@ vi.mock('./awardExchange', async (importOriginal) => {
   };
 });
 
+const http = vi.hoisted(() => ({ apiPatch: vi.fn() }));
+vi.mock('@/shared/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/api')>()),
+  apiPatch: http.apiPatch,
+}));
+
 import { AwardExportError, downloadAwardX86, fetchBillSource, listBidFiles, listPackageDocuments } from './awardExchange';
 import type { BillSourceState } from './awardExchange';
 import { ExchangePanel } from './ExchangePanel';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 const PKG = { id: 'pkg1', name: 'Earthworks', project_id: 'prj1', status: 'evaluating', boq_id: 'boq1' };
 
@@ -57,6 +64,7 @@ function renderPanel() {
 }
 
 beforeEach(() => {
+  useAuthStore.setState({ userRole: 'editor' });
   vi.mocked(listPackageDocuments).mockResolvedValue([]);
   vi.mocked(listBidFiles).mockResolvedValue([]);
   vi.mocked(downloadAwardX86).mockReset();
@@ -96,5 +104,28 @@ describe('ExchangePanel', () => {
     await screen.findByTestId('exchange-unchanged');
     fireEvent.click(screen.getByTestId('exchange-x86'));
     await waitFor(() => expect(screen.getByTestId('exchange-refusal').textContent).toContain('Award a bid first'));
+  });
+
+  it('switches the insurance requirement of the package', async () => {
+    vi.mocked(fetchBillSource).mockResolvedValue(source());
+    http.apiPatch.mockResolvedValue({});
+    renderPanel();
+    const box = await screen.findByTestId('exchange-insurance-required');
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() =>
+      expect(http.apiPatch).toHaveBeenCalledWith('/v1/bid-management/tenders/main-contract/packages/pkg1', {
+        insurance_required: true,
+      }),
+    );
+  });
+
+  it('shows a viewer the insurance requirement, disabled with the reason', async () => {
+    useAuthStore.setState({ userRole: 'viewer' });
+    vi.mocked(fetchBillSource).mockResolvedValue(source());
+    renderPanel();
+    const box = await screen.findByTestId('exchange-insurance-required');
+    expect(box).toBeDisabled();
+    expect(box.closest('label')).toHaveAttribute('title', 'Only an editor, manager or administrator can do this.');
   });
 });

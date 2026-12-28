@@ -1087,7 +1087,8 @@
           "executed": "ดำเนินการแล้ว",
           "rejected": "ไม่อนุมัติ",
           "submitted": "ส่งแล้ว",
-          "approved": "อนุมัติ"
+          "approved": "อนุมัติ",
+          "approved_outside": "อนุมัติจากภายนอก"
         }
       },
       "strings": {
@@ -2066,6 +2067,8 @@
         "architect_certified": "สถาปนิกรับรอง",
         "owner_certified": "เจ้าของโครงการรับรอง",
         "amount_certified": "จำนวนเงินที่รับรอง",
+        "amount_submitted": "จำนวนเงินที่ยื่น",
+        "reduction_reason": "เหตุผลในการปรับลด",
         "continuation_sheet": "ใบต่อเนื่อง",
         "col_item": "รายการ",
         "col_description": "รายละเอียดงาน",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "ใบสั่งเปลี่ยนแปลงงาน {reference} \"{title}\" ของโครงการ {project} ยังไม่ปิด เลยกำหนด {due_date_display} มาแล้ว {days_overdue} วัน และถูกส่งต่อให้คุณ",
       "notifications.deadline.variations.approaching.title": "ใกล้ครบกำหนด: ใบสั่งเปลี่ยนแปลงงาน {reference}",
       "notifications.deadline.variations.approaching.body": "ใบสั่งเปลี่ยนแปลงงาน {reference} \"{title}\" ของโครงการ {project} ครบกำหนดวันที่ {due_date_display} ต้องตัดสินใจ",
+      "notifications.tendering.bid_received.title": "ได้รับข้อเสนอ: {package}",
+      "notifications.tendering.bid_received.body": "{company} ยื่นข้อเสนอสำหรับ {package} ในโครงการ {project}",
+      "notifications.tendering.bid_received_sealed.body": "ได้รับข้อเสนอแบบปิดผนึกสำหรับ {package} ในโครงการ {project}",
       "notifications.variation.submitted.title": "ใบสั่งเปลี่ยนแปลงงานรอการตัดสินใจ: {code}",
       "notifications.variation.submitted.body": "ใบสั่งเปลี่ยนแปลงงาน {code} \"{title}\" ของโครงการ {project} ถูกส่งเข้ามาและรอการตัดสินใจ",
       "notifications.variation.approved.title": "อนุมัติใบสั่งเปลี่ยนแปลงงานแล้ว: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "มีปัญหาถูกมอบหมายให้คุณ",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "มีการตอบกลับจากภายนอกในปัญหา",
-      "notifications.issues.guest_response.body": "{guest} ({company}) ตอบกลับใน “{title}”"
+      "notifications.issues.guest_response.body": "{guest} ({company}) ตอบกลับใน “{title}”",
+      "notifications.schedule.change_awaiting_planning.title": "การเปลี่ยนแปลงที่อนุมัติแล้วรอการวางแผน: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "คำสั่งเปลี่ยนแปลง {code} \"{title}\" ได้รับการอนุมัติแล้ว ผลต่อเวลาเป็นวัน: {days} โปรดปรับกิจกรรมที่เกี่ยวข้องในกำหนดการ ไม่มีการเลื่อนวันที่ใด ๆ"
     },
     "schedule_headers": {
       "headers": {

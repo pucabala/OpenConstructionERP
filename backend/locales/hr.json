@@ -1055,7 +1055,8 @@
           "submitted": "Predano",
           "approved": "Odobreno",
           "rejected": "Odbijeno",
-          "executed": "Izvršeno"
+          "executed": "Izvršeno",
+          "approved_outside": "Odobreno izvan sustava"
         },
         "reason": {
           "client_request": "Zahtjev naručitelja",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Ovjerio arhitekt",
         "owner_certified": "Ovjerio investitor",
         "amount_certified": "Ovjereni iznos",
+        "amount_submitted": "Podneseni iznos",
+        "reduction_reason": "Razlog umanjenja",
         "continuation_sheet": "List nastavka",
         "col_item": "Stavka",
         "col_description": "Opis radova",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Izmjena {reference} \"{title}\" na projektu {project} i dalje je otvorena, rok je bio {due_date_display}, dana kašnjenja: {days_overdue}. Eskalirana je na vas.",
       "notifications.deadline.variations.approaching.title": "Rok uskoro istječe: izmjena {reference}",
       "notifications.deadline.variations.approaching.body": "Rok za izmjenu {reference} \"{title}\" na projektu {project} je {due_date_display}. Potrebna je odluka.",
+      "notifications.tendering.bid_received.title": "Zaprimljena ponuda: {package}",
+      "notifications.tendering.bid_received.body": "{company} je predao ponudu za {package} na projektu {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Zaprimljena je zapečaćena ponuda za {package} na projektu {project}.",
       "notifications.variation.submitted.title": "Izmjena čeka odluku: {code}",
       "notifications.variation.submitted.body": "Izmjena {code} \"{title}\" na projektu {project} je predana i čeka odluku.",
       "notifications.variation.approved.title": "Izmjena je odobrena: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Dodijeljen vam je problem",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Vanjski odgovor na problem",
-      "notifications.issues.guest_response.body": "{guest} ({company}) odgovorio/la je na „{title}“."
+      "notifications.issues.guest_response.body": "{guest} ({company}) odgovorio/la je na „{title}“.",
+      "notifications.schedule.change_awaiting_planning.title": "Odobrena izmjena čeka planiranje: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Nalog za izmjenu {code} \"{title}\" je odobren. Utjecaj na rok u danima: {days}. Prilagodite zahvaćene aktivnosti u vremenskom planu; nijedan datum nije pomaknut."
     },
     "schedule_headers": {
       "headers": {

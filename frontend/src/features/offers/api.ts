@@ -4,7 +4,8 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/shared/lib/api';
-import type { ScheduleRow } from './schedule';
+import type { SalesTax } from '@/shared/lib/salesTaxes';
+import type { CompanySchedule, ScheduleRow } from './schedule';
 
 export type OfferStatus = 'draft' | 'sent' | 'accepted' | 'declined' | 'expired' | 'superseded';
 export type OfferSection = 'customer' | 'details' | 'items' | 'schedule' | 'texts' | 'layout';
@@ -67,7 +68,7 @@ export interface OfferTotals {
   tax_total: string;
   gross: string;
   rounding_gap: string;
-  tax_groups: { rate: string; base: string; tax: string }[];
+  tax_groups: { rate: string; base: string; tax: string; label?: string; code?: string }[];
   not_included: { ordinal: string; description: string; role: string; total: string }[];
 }
 
@@ -89,6 +90,8 @@ export interface Offer {
   tax_mode: string;
   tax_rate: string;
   tax_label: string;
+  /** Two or more named taxes; empty when the offer charges the single `tax_rate`. */
+  tax_components: SalesTax[];
   issue_date: string;
   validity_days: number | null;
   valid_until: string | null;
@@ -106,6 +109,14 @@ export interface Offer {
   contract_id: string | null;
   stale: boolean;
   editable: boolean;
+  /** A draft revision of an earlier offer, which can be discarded again. */
+  discardable?: boolean;
+  /** Draft only: the estimate or the project's tax moved after the draft took it over. */
+  boq_changed: boolean;
+  tax_changed: boolean;
+  project_taxes: SalesTax[];
+  /** The market's taxes, when the draft charges something else. */
+  market_taxes: SalesTax[];
   updated_at: string;
 }
 
@@ -130,7 +141,7 @@ export type OfferPatch = Partial<
     Offer,
     'number' | 'issue_date' | 'valid_until' | 'validity_days' | 'payment_days' | 'reference' | 'locale' | 'title'
     | 'customer_kind' | 'markup_presentation' | 'site_same_as_billing' | 'retention_percent' | 'advance_security'
-  > & { contact_id: string | null; texts: Record<string, Pick<TextEntry, 'source' | 'body' | 'block_id'>>; instalments: ScheduleRow[] }
+  > & { contact_id: string | null; texts: Record<string, Pick<TextEntry, 'source' | 'body' | 'block_id'>>; instalments: ScheduleRow[]; tax_components: SalesTax[] }
 >;
 
 export function useOfferContext(projectId: string | undefined, boqId: string | undefined) {
@@ -142,7 +153,13 @@ export function useOfferContext(projectId: string | undefined, boqId: string | u
 }
 
 export function useOffer(id: string | undefined) {
-  return useQuery({ queryKey: ['offers', 'offer', id], queryFn: () => apiGet<Offer>(`/v1/offers/${id}`), enabled: !!id });
+  return useQuery({
+    queryKey: ['offers', 'offer', id],
+    queryFn: () => apiGet<Offer>(`/v1/offers/${id}`),
+    enabled: !!id,
+    // Coming back from the estimate or the project settings, a draft has to know what changed there.
+    refetchOnMount: 'always',
+  });
 }
 
 /** One item line with markups folded into its unit price against the same line before markups. */
@@ -216,6 +233,11 @@ export function useOfferAction(id: string, action: 'send' | 'revise' | 'decline'
   });
 }
 
+/** Deletes a draft revision; the answer is the revision that is current again. */
+export function discardRevision(id: string) {
+  return apiDelete<Offer>(`/v1/offers/${id}`);
+}
+
 export function fetchPreview(id: string, includeImages = true) {
   const query = includeImages ? '' : '?include_images=false';
   return apiGet<{ pdf_base64: string; page_count: number; filename: string }>(`/v1/offers/${id}/preview${query}`);
@@ -252,6 +274,30 @@ export function useResetOfferText(id: string) {
   return useMutation({
     mutationFn: (kind: string) => apiPost<Offer>(`/v1/offers/${id}/texts/${kind}/reset`, {}),
     onSuccess: (offer) => qc.setQueryData(['offers', 'offer', id], offer),
+  });
+}
+
+/** Take the current estimate or the project's current taxes over into a draft, or keep its own tax. */
+export function useRefreshOffer(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { boq?: boolean; taxes?: 'apply' | 'keep' }) => apiPost<Offer>(`/v1/offers/${id}/refresh`, body),
+    onSuccess: (offer) => {
+      qc.setQueryData(['offers', 'offer', id], offer);
+      void qc.invalidateQueries({ queryKey: ['offers', 'validation', id] });
+    },
+  });
+}
+
+/** Put the default title and texts of the document language back on a draft. */
+export function useReloadOfferTexts(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiPost<Offer>(`/v1/offers/${id}/texts/reload`, {}),
+    onSuccess: (offer) => {
+      qc.setQueryData(['offers', 'offer', id], offer);
+      void qc.invalidateQueries({ queryKey: ['offers', 'validation', id] });
+    },
   });
 }
 
@@ -317,7 +363,7 @@ export interface OfferSettings {
   validity_days: number | null;
   payment_days: number | null;
   markup_presentation: 'spread' | 'lines' | 'section';
-  schedule_templates: { name: string; rows: ScheduleRow[] }[];
+  schedule_templates: CompanySchedule[];
   default_schedule: string;
   next_number: string;
 }

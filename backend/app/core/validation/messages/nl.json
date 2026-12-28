@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Bedrijfsrekening niet gevonden",
+    "company_account_code_exists": "De code '{code}' van de bedrijfsrekening bestaat al.",
+    "company_account_inactive": "Deze bedrijfsrekening wordt niet meer gebruikt",
+    "invoice_tax_amount_required": "Vul het belastingbedrag in als u de belastingen van een factuur verwijdert: het opgeslagen bedrag is de som ervan.",
+    "not_in_project_chart": "Niet in het rekeningschema van dit project: {codes}",
+    "offer_superseded": "Een nieuwere revisie heeft deze offerte vervangen. Gebruik de laatste revisie.",
+    "offer_not_a_draft_revision": "Alleen een conceptrevisie van een eerdere offerte kan worden verwijderd.",
+    "default_payment_schedule_unknown": "Het standaard betalingsschema is geen van de sjablonen",
+    "rfq_email_not_out": "Alleen een uitgezette offerteaanvraag kan worden gemaild",
+    "rfq_contact_not_available": "Een gekozen contact is niet beschikbaar voor u. Kies opnieuw uit de contactenlijst.",
+    "rfq_email_rate_limited": "Te veel pogingen om deze offerteaanvraag te versturen. Wacht een paar minuten en probeer het opnieuw.",
+    "cost_line_not_in_project": "De kostenregel hoort niet bij dit project",
+    "package_resources_or_positions": "Kies voor één pakket óf middelen óf posten",
     "resource_not_found": "Middel niet gevonden",
     "project_not_found": "Project niet gevonden",
     "vendor_not_found": "Leverancier niet gevonden",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Kon de budgetregels niet aanmaken. De financiënmodule is mogelijk niet beschikbaar.",
     "boq_bulk_items_required": "De lijst 'items' is vereist en mag niet leeg zijn",
     "boq_classification_unavailable": "Classificatieservice niet beschikbaar",
+    "budget_sync_revision_unmatched": "\"{revision}\" heeft al een budget en hoort bij dezelfde raming. Posten hier zonder duidelijke overeenkomst: {count}. Er wordt niets toegevoegd, zodat geen werk dubbel telt.",
     "boq_budget_no_positions": "De bestekstaat heeft geen posten: niets om te begroten.",
     "boq_fix_unit_rate_required": "Een niet-negatieve parameter 'unit_rate' is vereist",
     "levy_code_taken": "Er staat al een heffing met deze code in de catalogus.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "Het bedrijf ligt {distance} km van de bouwplaats, buiten de zoekstraal van {radius} km",
       "suggestion": "Houd het bedrijf als het in deze regio werkt, of vergroot de straal."
+    },
+    "bill_changed_since_import": {
+      "fail": "De begroting wijkt af van het geïmporteerde bestand {file}, verschillen: {count}: {lines}; het gunningsbestand (X86) wordt geweigerd",
+      "suggestion": "Maak de wijzigingen in postnummers, eenheden, hoeveelheden of teksten ongedaan, of spreek een nieuwe begroting af met de afgever en importeer die opnieuw"
+    },
+    "decline_has_reason": {
+      "fail": "{company} heeft zonder reden afgezegd",
+      "fail_unnamed": "Een bedrijf heeft zonder reden afgezegd",
+      "suggestion": "Vraag het bedrijf waarom het afzegde, zodat het volgende pakket naar bedrijven gaat die wel inschrijven"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "Wijzigingsopdracht {code} raakt {count} verplichtingen en is niet verdeeld",
       "suggestion": "Verdeel deze wijzigingsopdracht: geef het bedrag per bestelling of onderaanneming op"
+    }
+  },
+  "co_external": {
+    "suggestion": "Corrigeer de gegevens van de externe goedkeuring en leg deze opnieuw vast.",
+    "date_missing": {
+      "fail": "Voer de datum in waarop de wijziging is goedgekeurd."
+    },
+    "date_future": {
+      "fail": "De oorspronkelijke goedkeuringsdatum {date} ligt in de toekomst."
+    },
+    "effective_earlier": {
+      "fail": "De ingangsdatum {effective} ligt voor de goedkeuringsdatum {approved}."
+    },
+    "party_missing": {
+      "fail": "Noem de persoon of instantie die de wijziging heeft goedgekeurd."
+    },
+    "evidence_missing": {
+      "fail": "Voeg minstens één bewijsdocument toe of schrijf waarom er geen is."
+    },
+    "own_order": {
+      "fail": "Zonder bewijsdocument moet iemand anders dit vastleggen dan degene die de wijzigingsopdracht heeft aangemaakt of ingediend. Is de maker onbekend, dan is een document verplicht.",
+      "suggestion": "Voeg het document toe of vraag een collega om dit vast te leggen."
+    },
+    "document_unknown": {
+      "fail": "Een bewijsdocument hoort niet bij dit project."
+    },
+    "period_closed": {
+      "fail": "De goedkeuringsdatum {date} valt in perioden die al gecertificeerd of afgesloten zijn: {periods}.",
+      "suggestion": "Rapporten over deze perioden bevatten deze wijziging vanaf nu. Stem dit af met de certificeerder of de boekhouder voordat u bevestigt."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Deze kredietlijn bestaat al"
+  },
+  "offer": {
+    "customer_missing": "De offerte heeft geen klant. Kies een contactpersoon.",
+    "billing_address_missing": "De klant heeft geen factuuradres.",
+    "site_address_missing": "Het project heeft geen bouwplaatsadres.",
+    "number_taken": "Offertenummer {number} is al in gebruik.",
+    "validity_missing": "De offerte heeft geen geldigheidsdatum.",
+    "validity_before_issue": "De geldigheidsdatum moet na de offertedatum liggen.",
+    "payment_terms_missing": "De offerte heeft geen betalingsvoorwaarden.",
+    "unknown_placeholder": "Tekst „{block}” gebruikt een onbekende plaatshouder {{{placeholder}}}.",
+    "cost_data_prints": "Kosten- of opslaggegevens zouden worden afgedrukt. Verdeel de opslagen of geef ze een naam.",
+    "totals_mismatch": "Netto, belasting en bruto volgen niet uit de afgedrukte regels.",
+    "rounding_gap": "Door de verdeelde eenheidsprijzen wijkt het nettobedrag {amount} af van de begroting.",
+    "no_quantity": "Post {ordinal} heeft geen hoeveelheid. Vul een hoeveelheid in of verwijder de post uit de offerte.",
+    "no_price": "Post {ordinal} heeft een hoeveelheid maar geen prijs. Vul een prijs in of markeer de post als optioneel of „door derden”.",
+    "alternative_target_missing": "Alternatief {ordinal} verwijst naar post {target}, die niet in de offerte staat.",
+    "mixed_currencies": "De offerte gebruikt meerdere valuta door elkaar.",
+    "no_tax_rate": "Het landenpakket heeft geen belastingtarief voor {country} op {date}.",
+    "tax_unnamed": "Elke belasting op de offerte heeft een eigen naam nodig.",
+    "tax_amounts_mismatch": "De belastingbedragen komen niet overeen met de belastingen van de offerte.",
+    "project_tax_changed": "Het project rekent nu {taxes}. Werk de offerte bij of behoud de eigen belasting ervan.",
+    "boq_changed": "De hoeveelhedenstaat is gewijzigd nadat dit concept was geprijsd. Werk de offerte bij om de wijzigingen over te nemen.",
+    "reverse_charge_vat_id": "Voor verlegging van btw is het btw-nummer van de klant nodig.",
+    "consumer_gross": "Klant is consument: toon het totaal inclusief btw (regel van het landenpakket).",
+    "boq_changed_after_send": "De hoeveelhedenstaat is gewijzigd nadat revisie {revision} is verzonden. Maak een nieuwe revisie.",
+    "schedule_total_mismatch": "De termijnen tellen op tot {sum}, het nettobedrag van de offerte is {net}.",
+    "instalment_negative": "Termijn {code} is negatief.",
+    "instalment_out_of_order": "Termijn {code} vervalt vóór de termijn erboven.",
+    "final_not_last": "De slottermijn moet de laatste termijn zijn.",
+    "before_acceptance_cap": "De termijnen vóór oplevering zijn hoger dan {cap}% (BGB §650m).",
+    "insurance_missing": "De offerte (devis) vermeldt de verplichte verzekering niet.",
+    "attestation_missing": "Voor het verlaagde btw-tarief is een verklaring van de klant nodig.",
+    "cancellation_notice_missing": "Buiten de verkoopruimte gedane consumentenofferte zonder informatie over het herroepingsrecht.",
+    "licence_missing": "Het licentienummer ontbreekt (BPC §7030.5).",
+    "address_window": "Het adres past niet in het venster van de envelop.",
+    "deposit_over_cap": "De aanbetaling overschrijdt het wettelijke maximum van {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "De gesloten inschrijftermijn heeft geen kloktijd of geen tijdzone",
+      "suggestion": "Stel de termijn in als datum en tijd met tijdzone"
+    },
+    "bid_has_receipt": {
+      "fail": "Een inschrijving op een gesloten pakket heeft geen ontvangstbewijs",
+      "suggestion": "Verwijder de inschrijving en vraag het bedrijf in te dienen via de inschrijverslink"
+    },
+    "bid_on_time": {
+      "fail": "De gesloten inschrijving is op of na de sluitingstermijn ontvangen",
+      "suggestion": "Sluit de inschrijving uit van de beoordeling"
+    },
+    "bid_intact": {
+      "fail": "De opgeslagen inhoud van de inschrijving wijkt af van wat de inschrijver heeft ingediend",
+      "suggestion": "Onderzoek de wijziging in het auditlogboek voordat u deze inschrijving beoordeelt"
+    },
+    "dual_opening_distinct": {
+      "fail": "De opening door twee personen is niet door twee verschillende gebruikers voltooid",
+      "suggestion": "Controleer de opening in het auditlogboek"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Nota van inlichtingen {revision} niet bevestigd, bedrijven nog open: {count}",
+      "suggestion": "Verkrijg de ontvangstbevestiging of behandel de inschrijving als niet conform"
+    },
+    "bid_on_current_revision": {
+      "fail": "Inschrijving geprijsd op revisie {priced} van de begroting, actueel is {current}",
+      "suggestion": "Vraag de inschrijver de gewijzigde posten op de actuele revisie opnieuw te prijzen"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Vraag {number} beantwoord, dagen tot sluiting: {left}, vereist: {required}",
+      "fail_unanswered": "Vraag {number} onbeantwoord, dagen tot sluiting: {left}, vereist: {required}",
+      "suggestion": "Beantwoord en publiceer nu, of verleng de termijn met een nota van inlichtingen"
+    },
+    "addendum_not_too_late": {
+      "fail": "Nota van inlichtingen {revision} uitgegeven, dagen tot sluiting: {days}, aanbevolen: {required}",
+      "suggestion": "Verleng de termijn in dezelfde of een volgende nota van inlichtingen"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "Inschrijvingsgarantie {reference} verloopt op {expiry}, de gestanddoeningstermijn loopt tot {until}",
+      "fail_no_expiry": "Inschrijvingsgarantie {reference} heeft geen vervaldatum, de gestanddoeningstermijn loopt tot {until}",
+      "suggestion": "Vraag de inschrijver om verlenging van de inschrijvingsgarantie"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} is niet aan een contact gekoppeld",
+      "fail_unnamed": "Een inschrijver is niet aan een contact gekoppeld",
+      "suggestion": "Koppel de inschrijver aan een contact, of bevestig de voorgestelde"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "Het pakket heeft geen posten om te prijzen",
+      "suggestion": "Koppel het pakket aan een begroting, of kies de hoofdstukken die het omvat"
+    },
+    "override_near_computed": {
+      "fail": "Het ingevoerde budget wijkt meer dan 25 % af van de som van de posten",
+      "suggestion": "Controleer het ingevoerde budget, of wis het om de berekende som te gebruiken"
+    },
+    "scope_leaves_cost": {
+      "fail": "Post {line} heeft geen onderdeel meer in het pakket",
+      "suggestion": "Neem minstens één onderdeel van de post op, of haal de post uit het pakket"
+    },
+    "scope_can_split": {
+      "fail": "Post {line} heeft geen kostenonderdelen en wordt volledig begroot",
+      "suggestion": "Voeg de middelen van de post toe in de begroting, of voer het pakketbudget handmatig in"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Dit bedrijf is geblokkeerd en kan niet worden uitgenodigd of gegund"
+    },
+    "evidence_expired": {
+      "fail": "Een verplicht certificaat is verlopen: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Een verplicht certificaat ontbreekt, de betaling wordt aangehouden: {document}"
+    },
+    "gate": {
+      "suggestion": "Open het bedrijf in het onderaannemersregister en hef de blokkade op of archiveer het certificaat"
+    },
+    "contract_sum_mismatch": {
+      "fail": "De contractsom {actual} wijkt af van de definitieve aanbieding minus korting {expected}",
+      "suggestion": "Corrigeer de contractwaarde of de gunningsvoorwaarden zodat beide hetzelfde bedrag noemen"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "De contractposten tellen op tot {lines}, niet tot de afgesproken aanneemsom {total}",
+      "suggestion": "Verdeel de aanneemsom opnieuw over de posten"
+    },
+    "no_final_revision": {
+      "fail": "Geen revisie van de inschrijving is als definitief gemarkeerd; de laatste wordt gebruikt",
+      "suggestion": "Leg de overeengekomen aanbieding vast als onderhandelingsronde en markeer die als definitief"
+    },
+    "final_offer_required": {
+      "fail": "De inschrijving heeft onderhandelingsronden, maar geen is als definitieve aanbieding gemarkeerd",
+      "suggestion": "Markeer de ronde waarmee het bedrijf akkoord ging als definitief"
+    },
+    "final_offer_not_approved": {
+      "fail": "De definitieve aanbieding is nog niet goedgekeurd",
+      "suggestion": "Keur de definitieve aanbieding goed; de goedkeuring volgt de autorisatiematrix voor verplichtingen"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "Hoofdstuk {ordinal} {description} zit in geen aanbestedingspakket",
+      "suggestion": "Verdeel de begroting in pakketten, of voeg het hoofdstuk toe aan een bestaand pakket"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Posten in meer dan één aanbestedingspakket: {count}",
+      "suggestion": "Haal de post uit een pakket, of beperk een ervan tot een kostenonderdeel"
+    },
+    "award_within_budget": {
+      "fail": "De gunning van {name} ligt {pct} % boven het budget van de bijbehorende posten",
+      "suggestion": "Controleer de gegunde prijzen tegen de begroting, of keur de overschrijding goed"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: posten zonder prijs: {count}",
+      "suggestion": "Vraag de inschrijver de ontbrekende prijzen voordat u de inschrijvingen rangschikt"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: uitschieters omhoog: {high}, omlaag: {low}",
+      "suggestion": "Controleer met de inschrijver of de post, eenheid of hoeveelheid verkeerd is gelezen"
+    }
   }
 }

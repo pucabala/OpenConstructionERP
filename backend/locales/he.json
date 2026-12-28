@@ -1062,7 +1062,8 @@
           "submitted": "הוגש",
           "approved": "אושר",
           "rejected": "נדחה",
-          "executed": "בוצע"
+          "executed": "בוצע",
+          "approved_outside": "אושר מחוץ למערכת"
         },
         "reason": {
           "client_request": "בקשת לקוח",
@@ -1926,6 +1927,8 @@
         "architect_certified": "אושר על ידי האדריכל",
         "owner_certified": "אושר על ידי המזמין",
         "amount_certified": "סכום מאושר",
+        "amount_submitted": "סכום שהוגש",
+        "reduction_reason": "סיבת ההפחתה",
         "continuation_sheet": "דף המשך",
         "col_item": "סעיף",
         "col_description": "תיאור העבודה",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "בקשת שינוי {reference} \"{title}\" בפרויקט {project} עדיין פתוחה, {days_overdue} ימים אחרי מועד היעד {due_date_display}, והועברה אליכם להסלמה.",
       "notifications.deadline.variations.approaching.title": "מועד היעד מתקרב: בקשת שינוי {reference}",
       "notifications.deadline.variations.approaching.body": "מועד היעד של בקשת שינוי {reference} \"{title}\" בפרויקט {project} הוא {due_date_display}. נדרשת החלטה.",
+      "notifications.tendering.bid_received.title": "התקבלה הצעה: {package}",
+      "notifications.tendering.bid_received.body": "{company} הגישה הצעה עבור {package} בפרויקט {project}.",
+      "notifications.tendering.bid_received_sealed.body": "התקבלה הצעה חתומה עבור {package} בפרויקט {project}.",
       "notifications.variation.submitted.title": "בקשת שינוי ממתינה להחלטה: {code}",
       "notifications.variation.submitted.body": "בקשת שינוי {code} \"{title}\" בפרויקט {project} הוגשה וממתינה להחלטה.",
       "notifications.variation.approved.title": "בקשת שינוי אושרה: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "הוקצתה לך בעיה",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "תגובה חיצונית לבעיה",
-      "notifications.issues.guest_response.body": "{guest} ({company}) הגיב/ה ב-„{title}“."
+      "notifications.issues.guest_response.body": "{guest} ({company}) הגיב/ה ב-„{title}“.",
+      "notifications.schedule.change_awaiting_planning.title": "שינוי מאושר ממתין לתכנון: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "הוראת שינוי {code} \"{title}\" אושרה. השפעה על הזמן בימים: {days}. עדכנו את הפעילויות המושפעות בלוח הזמנים; שום תאריך לא הוזז."
     },
     "schedule_headers": {
       "headers": {

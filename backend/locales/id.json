@@ -1055,7 +1055,8 @@
           "submitted": "Diajukan",
           "approved": "Disetujui",
           "rejected": "Ditolak",
-          "executed": "Dilaksanakan"
+          "executed": "Dilaksanakan",
+          "approved_outside": "Disetujui di luar sistem"
         },
         "reason": {
           "client_request": "Permintaan pemilik",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Disertifikasi arsitek",
         "owner_certified": "Disertifikasi pemilik",
         "amount_certified": "Jumlah yang disertifikasi",
+        "amount_submitted": "Jumlah yang diajukan",
+        "reduction_reason": "Alasan pengurangan",
         "continuation_sheet": "Lembar lanjutan",
         "col_item": "Butir",
         "col_description": "Uraian pekerjaan",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Variasi {reference} \"{title}\" pada {project} masih terbuka. Batas waktunya {due_date_display}, jumlah hari terlambat: {days_overdue}, dan telah dieskalasi kepada Anda.",
       "notifications.deadline.variations.approaching.title": "Segera jatuh tempo: variasi {reference}",
       "notifications.deadline.variations.approaching.body": "Variasi {reference} \"{title}\" pada {project} jatuh tempo pada {due_date_display}. Keputusan diperlukan.",
+      "notifications.tendering.bid_received.title": "Penawaran diterima: {package}",
+      "notifications.tendering.bid_received.body": "{company} mengajukan penawaran untuk {package} pada proyek {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Penawaran tersegel diterima untuk {package} pada proyek {project}.",
       "notifications.variation.submitted.title": "Variasi menunggu keputusan: {code}",
       "notifications.variation.submitted.body": "Variasi {code} \"{title}\" pada {project} telah diajukan dan menunggu keputusan.",
       "notifications.variation.approved.title": "Variasi disetujui: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Sebuah isu ditugaskan kepada Anda",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Balasan eksternal pada isu",
-      "notifications.issues.guest_response.body": "{guest} ({company}) membalas di “{title}”."
+      "notifications.issues.guest_response.body": "{guest} ({company}) membalas di “{title}”.",
+      "notifications.schedule.change_awaiting_planning.title": "Perubahan disetujui menunggu perencanaan: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Perintah perubahan {code} \"{title}\" telah disetujui. Dampak waktu dalam hari: {days}. Revisi aktivitas yang terdampak di jadwal; tidak ada tanggal yang digeser."
     },
     "schedule_headers": {
       "headers": {

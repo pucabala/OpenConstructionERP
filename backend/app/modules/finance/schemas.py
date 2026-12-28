@@ -9,6 +9,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
+from app.core.cost_types import COST_TYPES, normalize_cost_type
+from app.core.tax_components import TaxComponentIn, check_components
 from app.modules.einvoice.rules import VAT_CATEGORY_CODES
 from app.modules.finance.einvoice_tr_schemas import validate_tr_block
 from app.modules.finance.variance import expected_outturn
@@ -41,6 +43,16 @@ def _validate_non_negative_decimal(v: str, field_name: str = "value") -> str:
     if d < 0:
         raise ValueError(f"{field_name} must be non-negative, got {v!r}")
     return v
+
+
+def parse_cost_type(value: str | None) -> str | None:
+    """The neutral cost type a spelling names; an unknown one is refused, blank stays ``None``."""
+    if not (value or "").strip():
+        return None
+    known = normalize_cost_type(value)
+    if known is None:
+        raise ValueError(f"Unknown cost type {value!r}; use one of: {', '.join(COST_TYPES)}")
+    return known
 
 
 def _validate_decimal(v: str, field_name: str = "value") -> str:
@@ -116,6 +128,10 @@ class InvoiceLineItemCreate(BaseModel):
     contract_line_id: UUID | None = Field(default=None)
     # The purchase order line this line bills; must belong to the invoice's order.
     po_line_id: UUID | None = Field(default=None)
+    # The account of the chart of accounts this line is booked to (the income statement reads those).
+    ledger_account_code: str | None = Field(default=None, max_length=100)
+    # labor | material | equipment | subcontractor | other; common spellings are accepted.
+    cost_type: str | None = Field(default=None, max_length=40)
     sort_order: int = Field(default=0, ge=0)
     # EN 16931 per-line VAT. Left unset the exporter falls back to the
     # invoice-level rate, which is only right when every line shares one rate.
@@ -132,6 +148,16 @@ class InvoiceLineItemCreate(BaseModel):
     def _check_vat_rate(cls, v: str | None) -> str | None:
         return None if v is None else _validate_non_negative_decimal(v)
 
+    @field_validator("ledger_account_code", "cost_type")
+    @classmethod
+    def _blank_is_none(cls, v: str | None) -> str | None:
+        return v or None
+
+    @field_validator("cost_type")
+    @classmethod
+    def _check_cost_type(cls, v: str | None) -> str | None:
+        return parse_cost_type(v)
+
     @field_validator("vat_category")
     @classmethod
     def _check_vat_category(cls, v: str | None) -> str | None:
@@ -142,6 +168,15 @@ class InvoiceLineItemCreate(BaseModel):
         if code not in VAT_CATEGORY_CODES:
             raise ValueError(f"vat_category must be one of {', '.join(sorted(VAT_CATEGORY_CODES))}, got {v!r}")
         return code
+
+
+class SignedInvoiceLineItemCreate(InvoiceLineItemCreate):
+    """A line of a received invoice, where a discount or a refund on a card bill is a negative line."""
+
+    @field_validator("quantity", "unit_rate", "amount")
+    @classmethod
+    def _check_non_negative_decimal(cls, v: str) -> str:
+        return _validate_decimal(v)
 
 
 # What an invoice bills for. Neutral across markets; a pack may label them.
@@ -180,6 +215,9 @@ class InvoiceCreate(BaseModel):
     currency_code: str = Field(default="", max_length=10, examples=["USD", "EUR", "GBP", "BRL"])
     amount_subtotal: str = Field(default="0", max_length=50, examples=["50000.00"])
     tax_amount: str = Field(default="0", max_length=50, examples=["9500.00"])
+    tax_components: list[TaxComponentIn] = Field(
+        default_factory=list, description="Several named sales taxes on an outgoing invoice, each on the subtotal."
+    )
     retention_amount: str = Field(default="0", max_length=50, examples=["2500.00"])
     amount_total: str = Field(default="0", max_length=50, examples=["57000.00"])
     tax_config_id: str | None = Field(default=None, max_length=36)
@@ -211,12 +249,32 @@ class InvoiceCreate(BaseModel):
     def _check_non_negative_decimal(cls, v: str) -> str:
         return _validate_non_negative_decimal(v)
 
+    @field_validator("tax_components")
+    @classmethod
+    def _several_named_taxes(cls, v: list[TaxComponentIn] | None) -> list[TaxComponentIn] | None:
+        if v is not None and len(v) == 1:
+            raise ValueError("a single tax is the VAT rate of the lines; list taxes only when there are several")
+        check_components(v or [])
+        return v
+
     @field_validator("metadata")
     @classmethod
     def _check_tr_einvoice_block(cls, v: dict[str, Any]) -> dict[str, Any]:
         """Refuse a malformed ``einvoice.tr`` block; every other key stays free-form."""
         validate_tr_block(v)
         return v
+
+
+class InvoiceApproveInput(BaseModel):
+    """Optional body of the approve call."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    override_reason: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Why an invoice above its order or subcontract is accepted; kept on the invoice.",
+    )
 
 
 class InvoiceUpdate(BaseModel):
@@ -241,6 +299,7 @@ class InvoiceUpdate(BaseModel):
     currency_code: str | None = Field(default=None, max_length=10)
     amount_subtotal: str | None = Field(default=None, max_length=50)
     tax_amount: str | None = Field(default=None, max_length=50)
+    tax_components: list[TaxComponentIn] | None = None
     retention_amount: str | None = Field(default=None, max_length=50)
     amount_total: str | None = Field(default=None, max_length=50)
     tax_config_id: str | None = Field(default=None, max_length=36)
@@ -268,6 +327,14 @@ class InvoiceUpdate(BaseModel):
         if v is None:
             return v
         return _validate_non_negative_decimal(v)
+
+    @field_validator("tax_components")
+    @classmethod
+    def _several_named_taxes(cls, v: list[TaxComponentIn] | None) -> list[TaxComponentIn] | None:
+        if v is not None and len(v) == 1:
+            raise ValueError("a single tax is the VAT rate of the lines; list taxes only when there are several")
+        check_components(v or [])
+        return v
 
     @field_validator("metadata")
     @classmethod
@@ -297,6 +364,8 @@ class InvoiceLineItemResponse(BaseModel):
     cost_line_id: UUID | None = None
     contract_line_id: UUID | None = None
     po_line_id: UUID | None = None
+    ledger_account_code: str | None = None
+    cost_type: str | None = None
     sort_order: int = 0
     vat_rate: str | None = None
     vat_category: str | None = None
@@ -350,6 +419,7 @@ class InvoiceResponse(BaseModel):
     currency_code: str = ""
     amount_subtotal: str = "0"
     tax_amount: str = "0"
+    tax_components: list[dict[str, Any]] = Field(default_factory=list)
     retention_amount: str = "0"
     amount_total: str = "0"
     tax_config_id: str | None = None
@@ -383,6 +453,12 @@ class InvoiceResponse(BaseModel):
 
             self.subcontract_agreement_id = invoice_agreement_link(None, self.metadata)
         return self
+
+
+class SalesTaxesResponse(BaseModel):
+    """Named sales taxes of a project's market, empty where a single VAT rate applies."""
+
+    taxes: list[TaxComponentIn] = Field(default_factory=list)
 
 
 class InvoicePostingLine(BaseModel):
@@ -465,6 +541,8 @@ class InvoicePostingCheckResponse(BaseModel):
     summary: dict[str, str] | None = None
     # The order's schedule of values with this invoice laid over it (purchase orders only).
     po_lines: list[dict[str, str | None]] = Field(default_factory=list)
+    #: Every refusal is one an approver may accept with a stated reason.
+    override_allowed: bool = False
     blocking: bool
     report: dict[str, Any]
 

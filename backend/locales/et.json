@@ -1055,7 +1055,8 @@
           "submitted": "Esitatud",
           "approved": "Kinnitatud",
           "rejected": "Tagasi lükatud",
-          "executed": "Täidetud"
+          "executed": "Täidetud",
+          "approved_outside": "Väljaspool heaks kiidetud"
         },
         "reason": {
           "client_request": "Tellija soov",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Arhitekti kinnitus",
         "owner_certified": "Tellija kinnitus",
         "amount_certified": "Kinnitatud summa",
+        "amount_submitted": "Esitatud summa",
+        "reduction_reason": "Vähendamise põhjus",
         "continuation_sheet": "Jätkuleht",
         "col_item": "Nr",
         "col_description": "Töö kirjeldus",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Muudatustöö {reference} „{title}“ (projekt: {project}) on endiselt avatud ja tähtaeg {due_date_display} on möödunud. Päevi hilinenud: {days_overdue}. Küsimus on eskaleeritud sulle.",
       "notifications.deadline.variations.approaching.title": "Tähtaeg läheneb: muudatustöö {reference}",
       "notifications.deadline.variations.approaching.body": "Muudatustöö {reference} „{title}“ (projekt: {project}) tähtaeg: {due_date_display}. Otsus on nõutav.",
+      "notifications.tendering.bid_received.title": "Pakkumus saabus: {package}",
+      "notifications.tendering.bid_received.body": "{company} esitas pakkumuse paketile {package} projektis {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Paketile {package} projektis {project} saabus suletud pakkumus.",
       "notifications.variation.submitted.title": "Muudatustöö ootab otsust: {code}",
       "notifications.variation.submitted.body": "Muudatustöö {code} „{title}“ (projekt: {project}) on esitatud ja ootab otsust.",
       "notifications.variation.approved.title": "Muudatustöö kinnitatud: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Teile on määratud probleem",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Väline vastus probleemile",
-      "notifications.issues.guest_response.body": "{guest} ({company}) vastas teemale „{title}“."
+      "notifications.issues.guest_response.body": "{guest} ({company}) vastas teemale „{title}“.",
+      "notifications.schedule.change_awaiting_planning.title": "Kinnitatud muudatus ootab planeerimist: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Muudatuskorraldus {code} „{title}“ on kinnitatud. Ajaline mõju päevades: {days}. Vaadake graafikus mõjutatud tegevused üle; kuupäevi ei nihutatud."
     },
     "schedule_headers": {
       "headers": {

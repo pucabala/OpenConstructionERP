@@ -125,6 +125,12 @@ export interface BudgetSyncStatus {
   positions: number;
   wired: number;
   unwired: number;
+  /** Copies of positions already budgeted in another revision; never added again. */
+  carried?: number;
+  carried_changed?: number;
+  /** Positions that may repeat budgeted work; the sync is refused while there are any. */
+  unmatched?: number;
+  budgeted_revision?: string;
 }
 
 export interface Snapshot {
@@ -212,6 +218,8 @@ export interface ControlAccount {
   id: string;
   project_id: string;
   parent_id: string | null;
+  /** Set when the account was taken from the company's list. */
+  company_account_id?: string | null;
   code: string;
   name: string;
   /** Readable title; `name` stays the legacy label and often repeats the code. */

@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -18,6 +19,9 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import tax_components as taxes_mod
+from app.core.i18n import get_locale
+from app.core.validation.messages import translate
 from app.modules.offers import pack as pack_mod
 from app.modules.offers import pricing, validators
 from app.modules.offers.client_view import client_basis_texts, client_line
@@ -30,6 +34,7 @@ from app.modules.offers.schemas import (
     OfferResponse,
     OfferSummary,
     OfferUpdate,
+    RefreshRequest,
     SettingsUpdate,
     TextBlockIn,
     ValidationOut,
@@ -50,6 +55,9 @@ _SECTION_OF_RULE = {
     "offer.valid_until_present": "details",
     "offer.valid_until_after_issue": "details",
     "offer.tax_rate_known": "details",
+    "offer.tax_components_valid": "details",
+    "offer.draft_tax_current": "details",
+    "offer.draft_boq_current": "items",
     "us_ca.offer.licence_number": "details",
     "fr.offer.reduced_vat_attestation": "details",
     "offer.unpriced_line": "items",
@@ -65,6 +73,10 @@ _SECTION_OF_RULE = {
     "offer.consumer_gross": "layout",
     "uk.offer.cancellation_notice": "layout",
 }
+
+
+#: Draft metadata: ids of the revisions that creating this draft replaced.
+SUPERSEDED_KEY = "superseded_revisions"
 
 
 def _conflict(code: str, message: str) -> HTTPException:
@@ -161,6 +173,14 @@ class OfferService:
         from app.modules.contacts.models import Contact
 
         return await self.session.get(Contact, contact_id)
+
+    async def _client_contact(self, project: Any) -> Any | None:
+        """The directory entry of the project's client. ``client_id`` may hold a typed name: then there is none."""
+        try:
+            contact_id = uuid.UUID(str(project.client_id or ""))
+        except ValueError:
+            return None
+        return await self._contact(contact_id)
 
     async def _gather_boq(self, boq_id: uuid.UUID, *, embed: bool = False) -> dict[str, Any]:
         """Items in print order, active non-tax markups, currencies seen and the fingerprint.
@@ -284,6 +304,13 @@ class OfferService:
         if "schedule_templates" in patch and data.schedule_templates is not None:
             row.schedule_templates = [t.model_dump(mode="json") for t in data.schedule_templates]
             patch.pop("schedule_templates")
+        names = {t.get("name") for t in row.schedule_templates or []}
+        if patch.get("default_schedule") and patch["default_schedule"] not in names:
+            raise HTTPException(
+                status_code=422, detail=translate("errors.default_payment_schedule_unknown", locale=get_locale())
+            )
+        if "default_schedule" not in patch and row.default_schedule and row.default_schedule not in names:
+            patch["default_schedule"] = ""
         for key, value in patch.items():
             setattr(row, key, value)
         await self.session.flush()
@@ -291,7 +318,7 @@ class OfferService:
 
     async def ensure_pack_texts(self, pack: dict[str, Any]) -> None:
         """First open seeds the company library from the project's pack, once per pack."""
-        key = pack.get("key") or "_default"
+        key = pack.get("texts_key") or "_default"
         cfg = await self.settings()
         if key in (cfg.texts_seeded_for or []):
             return
@@ -307,7 +334,7 @@ class OfferService:
                         language=lang,
                         body=body,
                         is_default=True,
-                        pack_key=pack.get("key"),
+                        pack_key=pack.get("texts_key"),
                     )
                 )
         cfg.texts_seeded_for = [*(cfg.texts_seeded_for or []), key]
@@ -347,16 +374,21 @@ class OfferService:
                 out[kind] = template[kind]
                 continue
             chosen, source = None, "company"
+            regional = pack_mod.regional_text(pack, kind, locale)
             pools = ((project_blocks, "project"), ([b for b in company if b.is_default], "company"))
             for wanted, (pool, src) in [(w, p) for w in dict.fromkeys((lang, "en")) for p in pools]:
                 same = [b for b in pool if b.kind == kind and b.language == wanted]
                 if same:
                     chosen, source = same[0], src
                     break
+                if wanted == lang and src == "company" and regional:
+                    # The market's own wording in this language comes before anybody's English text.
+                    break
             if chosen is not None:
                 out[kind] = {"source": source, "body": chosen.body, "block_id": str(chosen.id)}
             else:
-                out[kind] = {"source": "company", "body": pack_mod.default_text(pack, kind, locale), "block_id": None}
+                body = regional or pack_mod.default_text(pack, kind, locale)
+                out[kind] = {"source": "company", "body": body, "block_id": None}
         return out
 
     async def list_text_blocks(self, project_id: uuid.UUID | None, pack: dict[str, Any] | None) -> list[OfferTextBlock]:
@@ -397,7 +429,9 @@ class OfferService:
     async def restore_pack_texts(self, pack: dict[str, Any]) -> int:
         """Re-add the pack's default texts that the company deleted; edited ones stay."""
         have = {
-            (b.kind, b.language) for b in await self.repo.text_blocks(scope="company") if b.pack_key == pack.get("key")
+            (b.kind, b.language)
+            for b in await self.repo.text_blocks(scope="company")
+            if b.pack_key == pack.get("texts_key")
         }
         added = 0
         for kind in pack_mod.TEXT_KINDS:
@@ -406,7 +440,7 @@ class OfferService:
                     await self.repo.add_text_block(
                         OfferTextBlock(
                             scope="company", kind=kind, name=kind.replace("_", " ").title(), language=lang,
-                            body=body, is_default=True, pack_key=pack.get("key"),
+                            body=body, is_default=True, pack_key=pack.get("texts_key"),
                         )
                     )  # fmt: skip
                     added += 1
@@ -423,17 +457,18 @@ class OfferService:
         from app.modules.boq.pdf_export import _PDF_LABELS
 
         offers = await self.repo.list_for_boq(boq_id)
+        client = await self._client_contact(project)
         return {
             "project_id": project.id,
             "boq_id": boq_id,
             "pack": pack_mod.summary(pack, locale),
             "locale": locale,
             "currency": project.currency or pack.get("currency") or "",
-            "client_contact_id": uuid.UUID(project.client_id) if project.client_id else None,
+            "client_contact_id": client.id if client is not None else None,
             "default_validity_days": cfg.validity_days or int(pack.get("validity_days") or 30),
             "default_payment_days": cfg.payment_days,
             "next_number": await self.next_number(),
-            "document_languages": sorted(_PDF_LABELS),
+            "document_languages": pack_mod.document_languages(pack, _PDF_LABELS),
             "offers": [await self._summary(o) for o in offers],
         }
 
@@ -456,8 +491,31 @@ class OfferService:
             "phone": contact.primary_phone or "",
             "party_kind": contact.party_kind or "",
         }
-        kind = "private" if contact.party_kind == "person" and pack_mod.has_consumer_rule(pack) else "business"
-        return snapshot, kind
+        return snapshot, self._kind_of(contact.party_kind, pack)
+
+    @staticmethod
+    def _kind_of(party_kind: str | None, pack: dict[str, Any]) -> str:
+        return "private" if party_kind == "person" and pack_mod.has_consumer_rule(pack) else "business"
+
+    async def _follow_contact(self, offer: Offer) -> None:
+        """Bring a draft's customer up to its directory entry. An issued offer keeps what it was sent with."""
+        if offer.status != "draft":
+            return
+        contact = await self._contact(offer.contact_id)
+        if contact is None:
+            return
+        project = await self._project(offer.project_id)
+        pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
+        snapshot, kind = await self._customer_snapshot(contact, pack)
+        before = offer.customer or {}
+        if snapshot == before:
+            return
+        # A customer kind somebody chose by hand stays; the derived one follows the contact.
+        if offer.customer_kind == self._kind_of(before.get("party_kind"), pack):
+            offer.customer_kind = kind
+        offer.customer = snapshot
+        offer.texts = self._resolve_texts(offer, project, pack)
+        await self.session.flush()
 
     async def _user_person(self, user_id: str | None) -> dict[str, str]:
         if not user_id:
@@ -490,17 +548,18 @@ class OfferService:
         pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
         await self.ensure_pack_texts(pack)
         cfg = await self.settings()
-        contact_id = data.contact_id or (uuid.UUID(project.client_id) if project.client_id else None)
-        customer, kind = await self._customer_snapshot(await self._contact(contact_id), pack)
-        locale = data.locale or project.locale or "en"
+        if data.contact_id:
+            contact_id, contact = data.contact_id, await self._contact(data.contact_id)
+        else:
+            contact = await self._client_contact(project)
+            contact_id = contact.id if contact is not None else None
+        customer, kind = await self._customer_snapshot(contact, pack)
+        locale = data.locale or pack_mod.document_locale(pack, project.locale)
         today = date.today()
         days = cfg.validity_days or int(pack.get("validity_days") or 30)
-        rate = pricing.dec(project.default_vat_rate, Decimal("NaN")) if project.default_vat_rate else Decimal("NaN")
-        if rate.is_nan():
-            rate = pack_mod.standard_rate(pack, today) or Decimal(0)
+        project_taxes = await self._project_taxes(project, pack, today, locale)
         payment_days = cfg.payment_days
         if payment_days is None and customer:
-            contact = await self._contact(contact_id)
             payment_days = (
                 int(contact.payment_terms_days) if contact and (contact.payment_terms_days or "").isdigit() else None
             )
@@ -520,8 +579,7 @@ class OfferService:
             title=pack_mod.title_for(pack, locale),
             currency=(project.currency or pack.get("currency") or "").upper(),
             tax_mode="standard",
-            tax_rate=pricing.plain(rate),
-            tax_label=pack_mod.tax_label(pack, rate),
+            **self._tax_columns(pack, project_taxes),
             issue_date=today,
             validity_days=days,
             valid_until=pricing.valid_until(today, days),
@@ -530,19 +588,108 @@ class OfferService:
             markup_presentation=cfg.markup_presentation or "spread",
             options=self._default_options(pack, kind),
             texts=await self._pick_texts(project.id, pack, locale),
-            instalments=self._template_rows(cfg, cfg.default_schedule),
+            instalments=self._template_rows(cfg, cfg.default_schedule, locale),
             created_by=user_id,
+            metadata_={"project_taxes": project_taxes},
         )
         await self.repo.add(offer)
         await self._reprice(offer)
         return offer
 
-    def _template_rows(self, cfg: OfferSettings, name: str) -> list[dict[str, Any]]:
+    async def _project_taxes(
+        self, project: Any, pack: dict[str, Any], on: date, locale: str | None
+    ) -> list[dict[str, str]]:
+        """The taxes an offer for this project starts with: at least one entry, 0% when nothing is known."""
+        from app.modules.i18n_foundation.project_taxes import project_tax_components
+
+        found = await project_tax_components(self.session, project, on=on, locale=locale)
+        if not found:
+            found = [{"code": "", "label": "", "rate": pricing.plain(pack_mod.standard_rate(pack, on) or Decimal(0))}]
+        return found
+
+    @staticmethod
+    def _tax_columns(pack: dict[str, Any], components: list[dict[str, Any]]) -> dict[str, Any]:
+        """The offer's tax columns for a list of taxes; one tax stays an ordinary single rate."""
+        rows = taxes_mod.normalise(components)
+        if taxes_mod.is_multi(rows):
+            return {
+                "tax_components": rows,
+                "tax_rate": taxes_mod.rate_text(taxes_mod.combined_rate(rows)),
+                "tax_label": taxes_mod.combined_label(rows)[:40],
+            }
+        only = rows[0] if rows else {"label": "", "rate": "0"}
+        rate = pricing.dec(only["rate"])
+        return {
+            "tax_components": [],
+            "tax_rate": pricing.plain(rate),
+            "tax_label": only["label"] or pack_mod.tax_label(pack, rate),
+        }
+
+    @staticmethod
+    def _taxes_of(offer: Offer) -> list[dict[str, str]]:
+        """The offer's own taxes in the shape project taxes have, for comparing the two."""
+        if taxes_mod.is_multi(offer.tax_components):
+            return taxes_mod.normalise(offer.tax_components)
+        return [{"code": "", "label": offer.tax_label or "", "rate": taxes_mod.rate_text(offer.tax_rate)}]
+
+    async def _project_changes(self, offer: Offer) -> dict[str, Any]:
+        """What moved in the project since this draft took it over. Issued offers have no such state."""
+        if offer.status != "draft":
+            return {}
+        from app.modules.i18n_foundation.project_taxes import market_tax_components
+
+        project = await self._project(offer.project_id)
+        pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
+        now = await self._project_taxes(project, pack, offer.issue_date, offer.locale)
+        market = await market_tax_components(
+            self.session, project.country_code, project.subdivision_code, on=offer.issue_date, locale=offer.locale
+        )
+        own = [t["rate"] for t in self._taxes_of(offer)]
+        # A draft made before the project's taxes were recorded is compared with its own taxes.
+        taken = (offer.metadata_ or {}).get("project_taxes")
+        before = [t["rate"] for t in taxes_mod.normalise(taken)] if taken else own
+        current = [t["rate"] for t in now]
+        market_rates = [t["rate"] for t in market]
+        boq_changed = False
+        if offer.boq_id:
+            boq_changed = (await self._gather_boq(offer.boq_id))["fingerprint"] != offer.boq_fingerprint
+        return {
+            "boq_changed": boq_changed,
+            "tax_changed": offer.tax_mode == "standard" and before != current and own != current,
+            "project_taxes": now,
+            "market_taxes": market if market_rates not in (own, current) else [],
+        }
+
+    async def refresh(self, offer_id: uuid.UUID, data: RefreshRequest) -> Offer:
+        """Take the current estimate and, when asked, the project's current taxes over into a draft."""
+        offer = await self.get(offer_id)
+        self._assert_editable(offer)
+        if data.taxes:
+            project = await self._project(offer.project_id)
+            pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
+            now = await self._project_taxes(project, pack, offer.issue_date, offer.locale)
+            if data.taxes == "apply":
+                for key, value in self._tax_columns(pack, now).items():
+                    setattr(offer, key, value)
+            offer.metadata_ = {**(offer.metadata_ or {}), "project_taxes": now}
+        if data.boq or data.taxes == "apply":
+            await self._reprice(offer)
+        await self.session.flush()
+        return offer
+
+    @staticmethod
+    def _localised_name(row: dict[str, Any], locale: str | None) -> str:
+        """An instalment's description in the document language, from its template's translations."""
+        names = row.get("names") or {}
+        lang = (locale or "en").split("-")[0].lower()
+        return names.get(str(locale)) or names.get(lang) or names.get("en") or row.get("name") or ""
+
+    def _template_rows(self, cfg: OfferSettings, name: str, locale: str | None = None) -> list[dict[str, Any]]:
         if not name:
             return []
         for tpl in cfg.schedule_templates or []:
             if tpl.get("name") == name:
-                return list(tpl.get("rows") or [])
+                return [{**r, "name": self._localised_name(r, locale)} for r in tpl.get("rows") or []]
         return []
 
     async def get(self, offer_id: uuid.UUID) -> Offer:
@@ -552,6 +699,7 @@ class OfferService:
         if offer.status == "sent" and offer.valid_until and offer.valid_until < date.today():
             offer.status = "expired"
             await self.session.flush()
+        await self._follow_contact(offer)
         return offer
 
     def _assert_editable(self, offer: Offer) -> None:
@@ -566,6 +714,7 @@ class OfferService:
         self._assert_editable(offer)
         patch = data.model_dump(exclude_unset=True, mode="python")
         previous_locale = offer.locale
+        named_taxes = patch.pop("tax_components", None)
         if "contact_id" in patch:
             project = await self._project(offer.project_id)
             pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
@@ -603,10 +752,12 @@ class OfferService:
         for key, value in patch.items():
             if value is not None or key in ("valid_until",):
                 setattr(offer, key, value)
-        if "tax_rate" in patch:
+        if named_taxes is not None or patch.get("tax_rate") is not None:
             project = await self._project(offer.project_id)
             pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
-            offer.tax_label = pack_mod.tax_label(pack, pricing.dec(offer.tax_rate))
+            rows = named_taxes if named_taxes is not None else [{"label": "", "rate": patch["tax_rate"]}]
+            for key, value in self._tax_columns(pack, rows).items():
+                setattr(offer, key, value)
         if offer.locale != previous_locale:
             await self._follow_language(offer, previous_locale, keep_title="title" in patch)
         await self._reprice(offer)
@@ -616,8 +767,21 @@ class OfferService:
         """Bring the default wording of the new document language. Text somebody wrote stays."""
         project = await self._project(offer.project_id)
         pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
-        if not keep_title and offer.title == pack_mod.title_for(pack, previous_locale):
+        if not keep_title and pack_mod.is_default_title(pack, offer.title, previous_locale):
             offer.title = pack_mod.title_for(pack, offer.locale)
+        country = project.country_code or ""
+        if taxes_mod.is_multi(offer.tax_components):
+            offer.tax_components = taxes_mod.relabel(offer.tax_components, country, offer.locale)
+            offer.tax_label = taxes_mod.combined_label(offer.tax_components)[:40]
+        elif offer.tax_label:
+            offer.tax_label = taxes_mod.relabel(self._taxes_of(offer), country, offer.locale)[0]["label"]
+        # A description that still reads as the template wrote it follows the language; an edited one stays.
+        offer.instalments = [
+            {**r, "name": self._localised_name(r, offer.locale)}
+            if r.get("names") and r.get("name") == self._localised_name(r, previous_locale)
+            else r
+            for r in offer.instalments or []
+        ]
         picked = await self._pick_texts(offer.project_id, pack, offer.locale)
         texts = dict(offer.texts or {})
         lang = (offer.locale or "en").split("-")[0].lower()
@@ -631,6 +795,20 @@ class OfferService:
             if source == "company" or (source == "project" and kind in project_kinds):
                 texts[kind] = fresh
         offer.texts = texts
+
+    async def reload_texts(self, offer_id: uuid.UUID) -> Offer:
+        """Put the defaults of the document language back on every text and the title, edited ones included.
+
+        A text saved for all offers of this project in this language is itself a default and is what comes back.
+        """
+        offer = await self.get(offer_id)
+        self._assert_editable(offer)
+        project = await self._project(offer.project_id)
+        pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
+        offer.title = pack_mod.title_for(pack, offer.locale)
+        offer.texts = await self._pick_texts(offer.project_id, pack, offer.locale)
+        await self._reprice(offer)
+        return offer
 
     async def reset_text(self, offer_id: uuid.UUID, kind: str) -> Offer:
         """Drop the project override for ``kind`` and put the company text back on this offer."""
@@ -687,8 +865,12 @@ class OfferService:
             rounding_label=self._pdf_label(offer.locale, "offer_rounding", "Rounding"),
             tax_mode=offer.tax_mode,
             tax_rate=pricing.dec(offer.tax_rate),
+            tax_components=offer.tax_components or [],
             instalments=offer.instalments or [],
         )
+        # The market data an offer is issued with is the one it was last priced under.
+        offer.pack_key = pack.get("key")
+        offer.instalments = pricing.follow_net(offer.instalments or [], composed["schedule"])
         offer.lines, offer.totals, offer.schedule = composed["lines"], composed["totals"], composed["schedule"]
         offer.estimate_net = composed["estimate_net"]
         offer.boq_fingerprint = boq["fingerprint"]
@@ -751,6 +933,7 @@ class OfferService:
         cols = (
             "id", "status", "number", "revision", "contact_id", "customer_kind", "customer", "site_address",
             "site_same_as_billing", "issue_date", "valid_until", "currency", "tax_mode", "tax_rate",
+            "tax_components",
             "markup_presentation", "options", "lines", "totals", "texts", "schedule", "instalments",
             "licence_number", "retention_percent", "advance_security", "payment_days", "contract_id",
         )  # fmt: skip
@@ -761,7 +944,8 @@ class OfferService:
 
         project = await self._project(offer.project_id)
         pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
-        boq_changed = False
+        changes = await self._project_changes(offer)
+        boq_changed = bool(changes.get("boq_changed"))
         if offer.status in ("sent", "accepted") and offer.boq_id:
             boq_changed = (await self._gather_boq(offer.boq_id))["fingerprint"] != offer.boq_fingerprint
         currencies = set((offer.metadata_ or {}).get("currencies") or []) | (
@@ -778,6 +962,8 @@ class OfferService:
             "facts": {
                 "number_taken": taken,
                 "boq_changed": boq_changed,
+                "tax_changed": bool(changes.get("tax_changed")),
+                "project_taxes": changes.get("project_taxes") or [],
                 "currencies": sorted(currencies),
                 "country": project.country_code or "",
                 "address_fit": fit,
@@ -833,11 +1019,22 @@ class OfferService:
             )
         offer.status = "sent"
         offer.sent_at = datetime.now(UTC)
-        for rev in await self.repo.revisions(offer.group_id):
-            if rev.id != offer.id and rev.status in ("sent", "expired"):
-                rev.status = "superseded"
+        self._supersede(rev for rev in await self.repo.revisions(offer.group_id) if rev.id != offer.id)
         await self.session.flush()
         return offer
+
+    @staticmethod
+    def _supersede(revisions: Iterable[Offer]) -> list[str]:
+        """Take undecided revisions out of play and return their ids; a decided one keeps its decision."""
+        replaced = [rev for rev in revisions if rev.status in ("sent", "expired")]
+        for rev in replaced:
+            rev.status = "superseded"
+        return [str(rev.id) for rev in replaced]
+
+    @staticmethod
+    def refuse_superseded(offer: Offer) -> None:
+        if offer.status == "superseded":
+            raise _conflict("offer_superseded", translate("errors.offer_superseded", locale=get_locale()))
 
     async def revise(self, offer_id: uuid.UUID, user_id: str | None) -> Offer:
         src = await self.get(offer_id)
@@ -853,20 +1050,47 @@ class OfferService:
             status="draft", contact_id=src.contact_id, customer_kind=src.customer_kind, customer=dict(src.customer or {}),
             site_address=dict(src.site_address or {}), site_same_as_billing=src.site_same_as_billing, pack_key=src.pack_key,
             locale=src.locale, title=src.title, currency=src.currency, tax_mode=src.tax_mode, tax_rate=src.tax_rate,
-            tax_label=src.tax_label, issue_date=today, validity_days=src.validity_days,
+            tax_label=src.tax_label, tax_components=list(src.tax_components or []), issue_date=today, validity_days=src.validity_days,
             valid_until=pricing.valid_until(today, src.validity_days) if src.validity_days else None,
             payment_days=src.payment_days, reference=src.reference, contact_person=dict(src.contact_person or {}),
             licence_number=src.licence_number, markup_presentation=src.markup_presentation, options=dict(src.options or {}),
             texts={k: {kk: vv for kk, vv in v.items() if kk != "resolved"} for k, v in (src.texts or {}).items()},
             instalments=list(src.instalments or []), retention_percent=src.retention_percent,
             advance_security=src.advance_security, created_by=user_id,
+            metadata_={k: v for k, v in (src.metadata_ or {}).items() if k == "project_taxes"},
         )  # fmt: skip
         await self.repo.add(new)
+        new.metadata_ = {**new.metadata_, SUPERSEDED_KEY: self._supersede(revisions)}
+        await self._follow_contact(new)
         await self._reprice(new)
         return new
 
+    async def discard(self, offer_id: uuid.UUID) -> Offer:
+        """Delete a draft revision and put back the offer its creation replaced; returns the revision now current.
+
+        Only a revision this draft recorded as replaced comes back, so one replaced earlier or decided stays as is.
+        """
+        draft = await self.get(offer_id)
+        # Sending and discarding at the same moment must not both win.
+        await self.session.refresh(draft, with_for_update=True)
+        earlier = [r for r in await self.repo.revisions(draft.group_id) if r.id != draft.id]
+        if draft.status != "draft" or not earlier:
+            raise _conflict(
+                "offer_not_a_draft_revision", translate("errors.offer_not_a_draft_revision", locale=get_locale())
+            )
+        earlier.sort(key=lambda r: pricing.revision_index(r.revision), reverse=True)
+        recorded = set((draft.metadata_ or {}).get(SUPERSEDED_KEY) or [])
+        back = next((r for r in earlier if str(r.id) in recorded and r.status == "superseded"), None)
+        if back is not None:
+            lapsed = back.valid_until is not None and back.valid_until < date.today()
+            back.status = "expired" if lapsed else "sent"
+        await self.session.delete(draft)
+        await self.session.flush()
+        return back or earlier[0]
+
     async def decline(self, offer_id: uuid.UUID) -> Offer:
         offer = await self.get(offer_id)
+        self.refuse_superseded(offer)
         if offer.status not in ("sent", "expired"):
             raise _conflict("offer_not_sent", "Only a sent offer can be declined.")
         offer.status, offer.decided_at = "declined", datetime.now(UTC)
@@ -878,6 +1102,7 @@ class OfferService:
     ) -> tuple[Offer, uuid.UUID | None, int]:
         """Mark an offer accepted and, by default, award it to a client contract with its milestones."""
         offer = await self.get(offer_id)
+        self.refuse_superseded(offer)
         if offer.status not in ("sent", "expired"):
             raise _conflict("offer_not_sent", "Only a sent offer can be accepted.")
         if data.create_contract and any(
@@ -889,7 +1114,7 @@ class OfferService:
             )
         ticked = set(data.optional_ordinals)
         figures = pricing.accepted_figures(offer.lines or [], offer.instalments or [], ticked, currency=offer.currency,
-                                           tax_mode=offer.tax_mode)  # fmt: skip
+                                           tax_mode=offer.tax_mode, tax_components=offer.tax_components or [])  # fmt: skip
         offer.accepted_options = sorted(ticked)
         offer.status = "accepted"
         offer.decided_at = (
@@ -1123,7 +1348,10 @@ class OfferService:
             stale = (await self._gather_boq(offer.boq_id))["fingerprint"] != offer.boq_fingerprint
         out = OfferResponse.model_validate(offer)
         out.stale = stale
+        for key, value in (await self._project_changes(offer)).items():
+            setattr(out, key, value)
         out.editable = offer.status == "draft"
+        out.discardable = out.editable and pricing.revision_index(offer.revision) > 0
         return out
 
     async def render(self, offer: Offer, *, user_id: object, include_images: bool = True) -> tuple[bytes, int]:
@@ -1135,7 +1363,12 @@ class OfferService:
         from app.modules.offers import pdf as offer_pdf
 
         project = await self._project(offer.project_id)
-        pack = pack_mod.pack_for(project.country_code, project.subdivision_code)
+        # An issued offer keeps the market wording it was sent with, whatever the packs say today.
+        pack = (
+            pack_mod.pack_for(project.country_code, project.subdivision_code)
+            if offer.status == "draft"
+            else pack_mod.pack_by_key(offer.pack_key)
+        )
         data = self._dict(offer)
         data["lines"] = [client_line(ln) for ln in data["lines"] or []]
         data["section_scopes"] = (offer.metadata_ or {}).get("section_scopes") or {}

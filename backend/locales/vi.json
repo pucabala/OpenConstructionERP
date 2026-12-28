@@ -1087,7 +1087,8 @@
           "executed": "Đã thực hiện",
           "rejected": "Từ chối",
           "submitted": "Đã trình",
-          "approved": "Đã duyệt"
+          "approved": "Đã duyệt",
+          "approved_outside": "Đã duyệt bên ngoài"
         }
       },
       "strings": {
@@ -2066,6 +2067,8 @@
         "architect_certified": "Kiến trúc sư chứng nhận",
         "owner_certified": "Chủ đầu tư chứng nhận",
         "amount_certified": "Số tiền được chứng nhận",
+        "amount_submitted": "Số tiền đã trình",
+        "reduction_reason": "Lý do giảm",
         "continuation_sheet": "Trang tiếp theo",
         "col_item": "Mục",
         "col_description": "Mô tả công việc",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Phát sinh {reference} \"{title}\" của dự án {project} vẫn chưa đóng. Hạn là {due_date_display}, số ngày quá hạn: {days_overdue}, và đã được chuyển lên bạn.",
       "notifications.deadline.variations.approaching.title": "Sắp đến hạn: phát sinh {reference}",
       "notifications.deadline.variations.approaching.body": "Phát sinh {reference} \"{title}\" của dự án {project} đến hạn vào {due_date_display}. Cần quyết định.",
+      "notifications.tendering.bid_received.title": "Đã nhận hồ sơ chào giá: {package}",
+      "notifications.tendering.bid_received.body": "{company} đã nộp hồ sơ chào giá cho {package} trong dự án {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Đã nhận một hồ sơ chào giá niêm phong cho {package} trong dự án {project}.",
       "notifications.variation.submitted.title": "Phát sinh đang chờ quyết định: {code}",
       "notifications.variation.submitted.body": "Phát sinh {code} \"{title}\" của dự án {project} đã được trình và đang chờ quyết định.",
       "notifications.variation.approved.title": "Phát sinh đã được duyệt: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Bạn được giao một vấn đề",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Phản hồi bên ngoài về một vấn đề",
-      "notifications.issues.guest_response.body": "{guest} ({company}) đã trả lời về “{title}”."
+      "notifications.issues.guest_response.body": "{guest} ({company}) đã trả lời về “{title}”.",
+      "notifications.schedule.change_awaiting_planning.title": "Thay đổi đã duyệt chờ lập kế hoạch: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Lệnh thay đổi {code} \"{title}\" đã được phê duyệt. Ảnh hưởng thời gian tính theo ngày: {days}. Hãy điều chỉnh các công việc bị ảnh hưởng trong tiến độ; không có ngày nào bị dời."
     },
     "schedule_headers": {
       "headers": {

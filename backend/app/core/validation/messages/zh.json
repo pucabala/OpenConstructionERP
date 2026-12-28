@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "未找到公司科目",
+    "company_account_code_exists": "公司科目代码“{code}”已存在。",
+    "company_account_inactive": "该公司科目已停用",
+    "invoice_tax_amount_required": "移除发票税项时请填写税额：已保存的金额是这些税项的合计。",
+    "not_in_project_chart": "不在本项目的会计科目表中：{codes}",
+    "offer_superseded": "此报价已被更新的修订版取代。请使用最新修订版。",
+    "offer_not_a_draft_revision": "只能放弃早先报价的修订草稿。",
+    "default_payment_schedule_unknown": "默认付款计划不在模板之中",
+    "rfq_email_not_out": "只有已发出的询价单才能通过电子邮件发送",
+    "rfq_contact_not_available": "所选联系人中有您无法使用的联系人。请从联系人列表中重新选择。",
+    "rfq_email_rate_limited": "发送此询价单的次数过多。请等待几分钟后重试。",
+    "cost_line_not_in_project": "该成本科目不属于本项目",
+    "package_resources_or_positions": "一个标包只能选择资源或清单项目中的一种",
     "resource_not_found": "未找到资源。",
     "project_not_found": "未找到项目。",
     "vendor_not_found": "未找到供应商。",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "创建预算行失败。财务模块可能不可用。",
     "boq_bulk_items_required": "“items”列表为必填项，且不能为空",
     "boq_classification_unavailable": "分类服务不可用",
+    "budget_sync_revision_unmatched": "“{revision}”已有预算，且属于同一估算。此处无法明确匹配的项目：{count}。为避免重复计算，不会添加任何内容。",
     "boq_budget_no_positions": "工程量清单没有项目：没有可编制预算的内容。",
     "boq_fix_unit_rate_required": "需要非负的“unit_rate”参数",
     "levy_code_taken": "目录中已有使用此代码的分摊费。",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "该公司距工地 {distance} 公里，超出 {radius} 公里搜索半径",
       "suggestion": "如该公司服务此地区可保留，或扩大半径。"
+    },
+    "bill_changed_since_import": {
+      "fail": "工程量清单与导入文件 {file} 不一致，差异处数: {count}: {lines}；授标文件 (X86) 将被拒绝",
+      "suggestion": "请撤销对项目编号、单位、工程量或项目描述的改动，或与清单发布方商定新清单后重新导入"
+    },
+    "decline_has_reason": {
+      "fail": "{company} 未说明原因即谢绝投标",
+      "fail_unnamed": "有公司未说明原因即谢绝投标",
+      "suggestion": "请询问该公司谢绝的原因，以便下一个标包发给愿意投标的公司"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "变更单 {code} 涉及多个承诺（{count}），尚未分配",
       "suggestion": "请分配此变更单：输入每个订单或分包的金额"
+    }
+  },
+  "co_external": {
+    "suggestion": "请更正系统外批准的信息，然后重新登记。",
+    "date_missing": {
+      "fail": "请输入变更获批的日期。"
+    },
+    "date_future": {
+      "fail": "原始批准日期 {date} 晚于今天。"
+    },
+    "effective_earlier": {
+      "fail": "生效日期 {effective} 早于批准日期 {approved}。"
+    },
+    "party_missing": {
+      "fail": "请填写批准该变更的个人或机构。"
+    },
+    "evidence_missing": {
+      "fail": "请至少附上一份证明文件，或说明没有文件的原因。"
+    },
+    "own_order": {
+      "fail": "没有证明文件时，必须由创建或提交该变更的人以外的人员登记。如果创建人未知，则必须附上文件。",
+      "suggestion": "请附上文件，或请同事登记。"
+    },
+    "document_unknown": {
+      "fail": "有一份证明文件不属于本项目。"
+    },
+    "period_closed": {
+      "fail": "批准日期 {date} 位于已核定或已关闭的期间：{periods}。",
+      "suggestion": "这些期间的报表今后将包含此变更。确认之前，请与核定人或会计核对。"
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "该授信额度已存在"
+  },
+  "offer": {
+    "customer_missing": "报价单未指定客户。请选择联系人。",
+    "billing_address_missing": "客户没有账单地址。",
+    "site_address_missing": "项目没有施工现场地址。",
+    "number_taken": "报价单编号{number}已被使用。",
+    "validity_missing": "报价单没有有效期。",
+    "validity_before_issue": "有效期截止日必须晚于签发日期。",
+    "payment_terms_missing": "报价单没有付款条件。",
+    "unknown_placeholder": "文本“{block}”使用了未知占位符 {{{placeholder}}}。",
+    "cost_data_prints": "成本或取费数据会被打印出来。请将取费分摊到单价中或为其命名。",
+    "totals_mismatch": "不含税金额、税额和含税金额与打印的明细行不一致。",
+    "rounding_gap": "分摊后的单价使不含税金额与预算相差 {amount}。",
+    "no_quantity": "项目 {ordinal} 没有工程量。请输入工程量,或将其从报价单中删除。",
+    "no_price": "项目 {ordinal} 有工程量但没有价格。请填写价格,或标记为可选项或“由他方完成”。",
+    "alternative_target_missing": "备选项 {ordinal} 指向的项目 {target} 不在报价单中。",
+    "mixed_currencies": "报价单混用了多种货币。",
+    "no_tax_rate": "国家包中没有 {country} 在 {date} 的税率。",
+    "tax_unnamed": "报价单上的每一种税都需要单独的名称。",
+    "tax_amounts_mismatch": "税额与报价单的税种不一致。",
+    "project_tax_changed": "项目现在按 {taxes} 计税。请更新报价单,或保留其原有税率。",
+    "boq_changed": "该草稿计价后工程量清单已变更。请更新报价单以采纳变更。",
+    "reverse_charge_vat_id": "反向征税需要客户的增值税号。",
+    "consumer_gross": "客户为消费者:请显示含税总价(国家包规则)。",
+    "boq_changed_after_send": "修订版 {revision} 发出后工程量清单已变更。请发布新的修订版。",
+    "schedule_total_mismatch": "分期付款合计 {sum},报价单不含税金额为 {net}。",
+    "instalment_negative": "分期款 {code} 为负数。",
+    "instalment_out_of_order": "分期款 {code} 的到期日早于其上一期。",
+    "final_not_last": "尾款必须排在最后一期。",
+    "before_acceptance_cap": "验收前的分期款超过 {cap}%(BGB §650m)。",
+    "insurance_missing": "报价单(devis)未注明强制保险。",
+    "attestation_missing": "适用增值税优惠税率需要客户出具证明。",
+    "cancellation_notice_missing": "向消费者在营业场所外发出的报价缺少撤销权告知。",
+    "licence_missing": "缺少执照编号(BPC §7030.5)。",
+    "address_window": "地址超出信封窗口。",
+    "deposit_over_cap": "预付款超过法定上限 {cap}。"
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "密封招标的截止时间缺少具体时刻或时区",
+      "suggestion": "请将截止时间设为带时区的日期和时刻"
+    },
+    "bid_has_receipt": {
+      "fail": "密封标包中的一份投标没有递交回执",
+      "suggestion": "请删除该投标，并要求该公司通过其投标人链接递交"
+    },
+    "bid_on_time": {
+      "fail": "密封投标在截止时刻或之后才收到",
+      "suggestion": "请将该投标排除在评审之外"
+    },
+    "bid_intact": {
+      "fail": "已保存的投标内容与投标人递交的内容不一致",
+      "suggestion": "评审该投标前，请在审计日志中核查改动"
+    },
+    "dual_opening_distinct": {
+      "fail": "双人开标未由两名不同的用户完成",
+      "suggestion": "请在审计日志中复核开标记录"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "补遗 {revision} 尚未确认签收，未确认的公司数: {count}",
+      "suggestion": "请取得签收确认，或将该投标视为不合格"
+    },
+    "bid_on_current_revision": {
+      "fail": "投标按工程量清单版本 {priced} 报价，当前版本为 {current}",
+      "suggestion": "请投标人按当前版本对变更的清单项重新报价"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "问题 {number} 已答复，距截止天数: {left}，要求天数: {required}",
+      "fail_unanswered": "问题 {number} 未答复，距截止天数: {left}，要求天数: {required}",
+      "suggestion": "请立即答复并发布，或以补遗延长截止时间"
+    },
+    "addendum_not_too_late": {
+      "fail": "补遗 {revision} 已发布，距截止天数: {days}，建议天数: {required}",
+      "suggestion": "请在同一补遗或后续补遗中延长截止时间"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "投标保函 {reference} 于 {expiry} 到期，而投标有效期至 {until}",
+      "fail_no_expiry": "投标保函 {reference} 未设置到期日，投标有效期至 {until}",
+      "suggestion": "请要求投标人延长投标保函期限"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} 未关联联系人",
+      "fail_unnamed": "有投标人未关联联系人",
+      "suggestion": "请将投标人关联到联系人，或确认系统建议的联系人"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "该标包没有可报价的清单项",
+      "suggestion": "请将标包关联到工程量清单，或选择其覆盖的分部"
+    },
+    "override_near_computed": {
+      "fail": "录入的预算与清单项合计相差超过 25%",
+      "suggestion": "请核对录入的预算，或清除它以使用计算合计"
+    },
+    "scope_leaves_cost": {
+      "fail": "清单项 {line} 在标包中已无任何组成部分",
+      "suggestion": "请至少保留该清单项的一项组成部分，或将其移出标包"
+    },
+    "scope_can_split": {
+      "fail": "清单项 {line} 没有成本组成，按全额计入预算",
+      "suggestion": "请在工程量清单中补充该项的资源，或手工录入标包预算"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "该公司已被封禁，不得邀请或授标"
+    },
+    "evidence_expired": {
+      "fail": "一项必备证书已过期: {document}"
+    },
+    "evidence_missing": {
+      "fail": "缺少一项必备证书，付款将被暂扣: {document}"
+    },
+    "gate": {
+      "suggestion": "请在分包商名录中打开该公司，解除封禁或归档证书"
+    },
+    "contract_sum_mismatch": {
+      "fail": "合同金额 {actual} 与最终报价减折扣后的 {expected} 不一致",
+      "suggestion": "请修正合同金额或授标条件，使两者数额一致"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "合同清单项合计为 {lines}，而非约定的总价 {total}",
+      "suggestion": "请将总价重新分摊到各清单项"
+    },
+    "no_final_revision": {
+      "fail": "没有任何投标版本被标记为最终版，将采用最新版本",
+      "suggestion": "请将商定的报价记录为一轮谈判并标记为最终版"
+    },
+    "final_offer_required": {
+      "fail": "该投标有谈判轮次，但没有任何一轮被标记为最终报价",
+      "suggestion": "请将该公司同意的轮次标记为最终版"
+    },
+    "final_offer_not_approved": {
+      "fail": "最终报价尚未批准",
+      "suggestion": "请批准最终报价；审批按承诺支出审批权限表执行"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "分部 {ordinal} {description} 未列入任何招标标包",
+      "suggestion": "请将工程量清单拆分为标包，或把该分部并入现有标包"
+    },
+    "no_line_in_two_packages": {
+      "fail": "同时出现在多个招标标包中的清单项: {count}",
+      "suggestion": "请从其中一个标包移除该项，或将某个标包限定为一项成本组成"
+    },
+    "award_within_budget": {
+      "fail": "{name} 的授标金额超出其清单项预算 {pct}%",
+      "suggestion": "请对照工程量清单核对中标价格，或批准超支"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: 未报价清单项: {count}",
+      "suggestion": "排名前请向投标人索取缺失的价格"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: 异常偏高报价: {high}，异常偏低报价: {low}",
+      "suggestion": "请与投标人核对这些项是否看错了项目、单位或工程量"
+    }
   }
 }

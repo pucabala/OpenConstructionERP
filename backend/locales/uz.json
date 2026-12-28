@@ -1072,7 +1072,8 @@
           "submitted": "Topshirildi",
           "approved": "Tasdiqlandi",
           "rejected": "Rad etildi",
-          "executed": "Bajarildi"
+          "executed": "Bajarildi",
+          "approved_outside": "Tizimdan tashqarida tasdiqlangan"
         },
         "reason": {
           "client_request": "Buyurtmachi talabi",
@@ -2083,6 +2084,8 @@
         "architect_certified": "Arxitektor tasdiqladi",
         "owner_certified": "Buyurtmachi tasdiqladi",
         "amount_certified": "Tasdiqlangan summa",
+        "amount_submitted": "Taqdim etilgan summa",
+        "reduction_reason": "Kamaytirish sababi",
         "continuation_sheet": "Davom varag'i",
         "col_item": "Pozitsiya",
         "col_description": "Ish tavsifi",
@@ -2509,6 +2512,9 @@
       "notifications.deadline.variations.escalated.body": "{project} loyihasidagi oʻzgartirish {reference} \"{title}\" hali ochiq, muddati {due_date_display} edi, kechikish (kun): {days_overdue}. U sizga yuqori darajadan yuborildi.",
       "notifications.deadline.variations.approaching.title": "Muddat yaqin: oʻzgartirish {reference}",
       "notifications.deadline.variations.approaching.body": "{project} loyihasidagi oʻzgartirish {reference} \"{title}\" muddati: {due_date_display}. Qaror talab qilinadi.",
+      "notifications.tendering.bid_received.title": "Taklif qabul qilindi: {package}",
+      "notifications.tendering.bid_received.body": "{company} {project} loyihasidagi {package} bo'yicha taklif berdi.",
+      "notifications.tendering.bid_received_sealed.body": "{project} loyihasidagi {package} bo'yicha yopiq taklif qabul qilindi.",
       "notifications.variation.submitted.title": "Qaror kutayotgan oʻzgartirish: {code}",
       "notifications.variation.submitted.body": "{project} loyihasidagi oʻzgartirish {code} \"{title}\" topshirildi va qarorni kutmoqda.",
       "notifications.variation.approved.title": "Oʻzgartirish tasdiqlandi: {code}",
@@ -2551,7 +2557,9 @@
       "notifications.issues.assigned.title": "Sizga muammo biriktirildi",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Muammoga tashqi javob",
-      "notifications.issues.guest_response.body": "{guest} ({company}) «{title}» bo‘yicha javob berdi."
+      "notifications.issues.guest_response.body": "{guest} ({company}) «{title}» bo‘yicha javob berdi.",
+      "notifications.schedule.change_awaiting_planning.title": "Tasdiqlangan oʻzgarish rejalashtirishni kutmoqda: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Oʻzgartirish buyrugʻi {code} \"{title}\" tasdiqlandi. Muddatga taʼsiri, kunlarda: {days}. Jadvaldagi tegishli ishlarni tuzating; hech qanday sana surilmadi."
     },
     "schedule_headers": {
       "headers": {

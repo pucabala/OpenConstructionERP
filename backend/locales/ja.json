@@ -1087,7 +1087,8 @@
           "executed": "実施済",
           "rejected": "却下",
           "submitted": "提出済",
-          "approved": "承認"
+          "approved": "承認",
+          "approved_outside": "システム外で承認済み"
         }
       },
       "strings": {
@@ -2066,6 +2067,8 @@
         "architect_certified": "建築家による証明",
         "owner_certified": "発注者による証明",
         "amount_certified": "証明額",
+        "amount_submitted": "申請額",
+        "reduction_reason": "減額の理由",
         "continuation_sheet": "継続シート",
         "col_item": "項目",
         "col_description": "工事内容",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "{project} の変更 {reference}「{title}」は未完了で、期限 {due_date_display} を {days_overdue} 日過ぎたため、あなたにエスカレーションされました。",
       "notifications.deadline.variations.approaching.title": "まもなく期限：変更 {reference}",
       "notifications.deadline.variations.approaching.body": "{project} の変更 {reference}「{title}」の期限は {due_date_display} です。判断が必要です。",
+      "notifications.tendering.bid_received.title": "入札を受領しました: {package}",
+      "notifications.tendering.bid_received.body": "{company} が {project} の {package} に入札しました。",
+      "notifications.tendering.bid_received_sealed.body": "{project} の {package} に封印入札が届きました。",
       "notifications.variation.submitted.title": "変更の判断待ち：{code}",
       "notifications.variation.submitted.body": "{project} の変更 {code}「{title}」が提出され、判断待ちです。",
       "notifications.variation.approved.title": "変更が承認されました：{code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "課題が割り当てられました",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "課題への外部からの返信",
-      "notifications.issues.guest_response.body": "{guest}（{company}）が「{title}」に返信しました。"
+      "notifications.issues.guest_response.body": "{guest}（{company}）が「{title}」に返信しました。",
+      "notifications.schedule.change_awaiting_planning.title": "承認済みの変更が計画待ちです：{code}",
+      "notifications.schedule.change_awaiting_planning.body": "変更指示 {code}「{title}」が承認されました。工期への影響（日数）：{days}。工程表の該当アクティビティを見直してください。日付は変更されていません。"
     },
     "schedule_headers": {
       "headers": {

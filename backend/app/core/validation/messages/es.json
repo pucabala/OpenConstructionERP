@@ -1109,6 +1109,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Cuenta de empresa no encontrada",
+    "company_account_code_exists": "El código de cuenta de empresa «{code}» ya existe.",
+    "company_account_inactive": "Esta cuenta de empresa ya no se usa",
+    "invoice_tax_amount_required": "Indique el importe del impuesto al quitar los impuestos de una factura: el importe guardado es su suma.",
+    "not_in_project_chart": "No figura en el plan de cuentas de este proyecto: {codes}",
+    "offer_superseded": "Una revisión más reciente ha sustituido esta oferta. Utilice la última revisión.",
+    "offer_not_a_draft_revision": "Solo se puede descartar un borrador de revisión de una oferta anterior.",
+    "default_payment_schedule_unknown": "El calendario de pagos predeterminado no es una de las plantillas",
+    "rfq_email_not_out": "Solo se puede enviar por correo una solicitud de cotización que ya esté emitida",
+    "rfq_contact_not_available": "Un contacto elegido no está disponible para usted. Selecciónelo de nuevo en la lista de contactos.",
+    "rfq_email_rate_limited": "Demasiados intentos de enviar esta solicitud de cotización. Espere unos minutos e inténtelo de nuevo.",
+    "cost_line_not_in_project": "La línea de coste no pertenece a este proyecto",
+    "package_resources_or_positions": "Elija recursos o partidas para un paquete, no ambos",
     "resource_not_found": "Recurso no encontrado",
     "project_not_found": "Proyecto no encontrado",
     "vendor_not_found": "Proveedor no encontrado",
@@ -1187,6 +1200,7 @@
     "boq_budget_failed": "No se pudieron crear las líneas de presupuesto. Puede que el módulo de finanzas no esté disponible.",
     "boq_bulk_items_required": "La lista 'items' es obligatoria y no debe estar vacía",
     "boq_classification_unavailable": "Servicio de clasificación no disponible",
+    "budget_sync_revision_unmatched": "«{revision}» ya tiene un presupuesto y pertenece a la misma estimación. Partidas aquí sin correspondencia clara: {count}. No se añade nada, para que ningún trabajo se cuente dos veces.",
     "boq_budget_no_positions": "El presupuesto no tiene partidas: nada que presupuestar.",
     "boq_fix_unit_rate_required": "Se requiere un parámetro 'unit_rate' no negativo",
     "levy_code_taken": "Ya existe en el catálogo un cargo con este código.",
@@ -2954,6 +2968,15 @@
     "recipient_outside_radius": {
       "fail": "La empresa está a {distance} km de la obra, fuera del radio de búsqueda de {radius} km",
       "suggestion": "Mantenga la empresa si trabaja en esta zona, o amplíe el radio."
+    },
+    "bill_changed_since_import": {
+      "fail": "El presupuesto difiere del archivo importado {file}, diferencias: {count}: {lines}; se rechaza el archivo de adjudicación (X86)",
+      "suggestion": "Deshaga los cambios en numeración, unidades, mediciones o textos, o acuerde un nuevo presupuesto con el emisor e impórtelo de nuevo"
+    },
+    "decline_has_reason": {
+      "fail": "{company} declinó sin indicar el motivo",
+      "fail_unnamed": "Una empresa declinó sin indicar el motivo",
+      "suggestion": "Pregunte a la empresa por qué declinó, para que el próximo paquete llegue a empresas que vayan a ofertar"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "La orden de cambio {code} afecta a {count} compromisos y no está asignada",
       "suggestion": "Asigne esta orden de cambio: indique el importe de cada pedido o subcontrato"
+    }
+  },
+  "co_external": {
+    "suggestion": "Corrija los datos de la aprobación externa y regístrela de nuevo.",
+    "date_missing": {
+      "fail": "Indique la fecha en que se aprobó el cambio."
+    },
+    "date_future": {
+      "fail": "La fecha de aprobación original {date} está en el futuro."
+    },
+    "effective_earlier": {
+      "fail": "La fecha de entrada en vigor {effective} es anterior a la fecha de aprobación {approved}."
+    },
+    "party_missing": {
+      "fail": "Indique la persona o autoridad que aprobó el cambio."
+    },
+    "evidence_missing": {
+      "fail": "Adjunte al menos un documento de prueba o escriba por qué no lo hay."
+    },
+    "own_order": {
+      "fail": "Sin un documento justificativo, debe registrarlo una persona distinta de quien creó o presentó la orden de cambio. Si se desconoce quién la creó, el documento es obligatorio.",
+      "suggestion": "Adjunte el documento o pida a un colega que lo registre."
+    },
+    "document_unknown": {
+      "fail": "Un documento de prueba no pertenece a este proyecto."
+    },
+    "period_closed": {
+      "fail": "La fecha de aprobación {date} cae en periodos ya certificados o cerrados: {periods}.",
+      "suggestion": "Los informes de estos periodos incluirán este cambio a partir de ahora. Consúltelo con quien certifica o con contabilidad antes de confirmar."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Esta línea de crédito ya existe"
+  },
+  "offer": {
+    "customer_missing": "La oferta no tiene cliente. Elija un contacto.",
+    "billing_address_missing": "El cliente no tiene dirección de facturación.",
+    "site_address_missing": "El proyecto no tiene dirección de obra.",
+    "number_taken": "El número de oferta {number} ya está en uso.",
+    "validity_missing": "La oferta no tiene fecha de validez.",
+    "validity_before_issue": "La fecha de validez debe ser posterior a la fecha de emisión.",
+    "payment_terms_missing": "La oferta no tiene condiciones de pago.",
+    "unknown_placeholder": "El texto «{block}» usa un marcador desconocido {{{placeholder}}}.",
+    "cost_data_prints": "Se imprimirían datos de coste o de recargos. Reparta los recargos o póngales un nombre.",
+    "totals_mismatch": "El neto, el impuesto y el total bruto no resultan de las líneas impresas.",
+    "rounding_gap": "Los precios con recargos repartidos desvían el neto en {amount} respecto a la estimación.",
+    "no_quantity": "La partida {ordinal} no tiene cantidad. Introduzca una cantidad o quítela de la oferta.",
+    "no_price": "La partida {ordinal} tiene cantidad pero no precio. Póngale precio o márquela como opcional o «por terceros».",
+    "alternative_target_missing": "La alternativa {ordinal} remite a la partida {target}, que no está en la oferta.",
+    "mixed_currencies": "La oferta mezcla varias monedas.",
+    "no_tax_rate": "El paquete de país no tiene tipo impositivo para {country} a fecha {date}.",
+    "tax_unnamed": "Cada impuesto de la oferta necesita su propio nombre.",
+    "tax_amounts_mismatch": "Los importes de impuestos no coinciden con los impuestos de la oferta.",
+    "project_tax_changed": "El proyecto aplica ahora {taxes}. Actualice la oferta o conserve su propio impuesto.",
+    "boq_changed": "El presupuesto cambió después de valorar este borrador. Actualice la oferta para incorporar los cambios.",
+    "reverse_charge_vat_id": "La inversión del sujeto pasivo requiere el NIF-IVA del cliente.",
+    "consumer_gross": "Cliente consumidor: muestre el total con impuestos (regla del paquete de país).",
+    "boq_changed_after_send": "El presupuesto cambió después de enviar la revisión {revision}. Emita una nueva revisión.",
+    "schedule_total_mismatch": "Los plazos suman {sum} y el neto de la oferta es {net}.",
+    "instalment_negative": "El plazo {code} es negativo.",
+    "instalment_out_of_order": "El plazo {code} vence antes que el anterior.",
+    "final_not_last": "El pago final debe ser el último plazo.",
+    "before_acceptance_cap": "Los pagos a cuenta antes de la recepción superan el {cap}% (BGB §650m).",
+    "insurance_missing": "La oferta (devis) no menciona el seguro obligatorio.",
+    "attestation_missing": "El tipo reducido de IVA requiere la declaración del cliente.",
+    "cancellation_notice_missing": "Oferta a consumidor fuera del establecimiento sin información sobre el derecho de desistimiento.",
+    "licence_missing": "Falta el número de licencia (BPC §7030.5).",
+    "address_window": "La dirección no cabe en la ventana del sobre.",
+    "deposit_over_cap": "El anticipo supera el límite legal de {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "La fecha límite de la licitación en sobre cerrado no tiene hora o no tiene zona horaria",
+      "suggestion": "Fije la fecha límite con fecha, hora y zona horaria"
+    },
+    "bid_has_receipt": {
+      "fail": "Una oferta de un paquete en sobre cerrado no tiene justificante de presentación",
+      "suggestion": "Elimine la oferta y pida a la empresa que la presente mediante su enlace de licitador"
+    },
+    "bid_on_time": {
+      "fail": "La oferta en sobre cerrado se recibió al vencer el plazo o después",
+      "suggestion": "Excluya la oferta de la evaluación"
+    },
+    "bid_intact": {
+      "fail": "El contenido almacenado de la oferta difiere de lo que presentó el licitador",
+      "suggestion": "Investigue el cambio en el registro de auditoría antes de evaluar esta oferta"
+    },
+    "dual_opening_distinct": {
+      "fail": "La apertura por dos personas no la completaron dos usuarios distintos",
+      "suggestion": "Revise la apertura en el registro de auditoría"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Aclaración {revision} sin acuse de recibo, empresas pendientes: {count}",
+      "suggestion": "Obtenga el acuse de recibo o trate la oferta como no conforme"
+    },
+    "bid_on_current_revision": {
+      "fail": "Oferta valorada sobre la revisión {priced} del presupuesto, la vigente es {current}",
+      "suggestion": "Pida al licitador que vuelva a valorar las partidas modificadas sobre la revisión vigente"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Consulta {number} respondida, días hasta el cierre: {left}, exigidos: {required}",
+      "fail_unanswered": "Consulta {number} sin responder, días hasta el cierre: {left}, exigidos: {required}",
+      "suggestion": "Responda y publique ahora, o amplíe el plazo mediante una aclaración"
+    },
+    "addendum_not_too_late": {
+      "fail": "Aclaración {revision} emitida, días hasta el cierre: {days}, recomendados: {required}",
+      "suggestion": "Amplíe el plazo en la misma aclaración o en otra posterior"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "La garantía de oferta {reference} vence el {expiry}, la validez de la oferta llega hasta {until}",
+      "fail_no_expiry": "La garantía de oferta {reference} no tiene fecha de vencimiento, la validez de la oferta llega hasta {until}",
+      "suggestion": "Pida al licitador una prórroga de la garantía de oferta"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} no está vinculado a ningún contacto",
+      "fail_unnamed": "Un licitador no está vinculado a ningún contacto",
+      "suggestion": "Vincule el licitador a un contacto, o confirme el propuesto"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "El paquete no tiene partidas que valorar",
+      "suggestion": "Vincule el paquete a un presupuesto, o elija los capítulos que abarca"
+    },
+    "override_near_computed": {
+      "fail": "El presupuesto introducido difiere en más de un 25 % de la suma de las partidas",
+      "suggestion": "Revise el presupuesto introducido, o bórrelo para usar la suma calculada"
+    },
+    "scope_leaves_cost": {
+      "fail": "La partida {line} no conserva ningún componente en el paquete",
+      "suggestion": "Incluya al menos un componente de la partida, o saque la partida del paquete"
+    },
+    "scope_can_split": {
+      "fail": "La partida {line} no tiene componentes de coste y se presupuesta completa",
+      "suggestion": "Añada los recursos de la partida en el presupuesto, o introduzca a mano el presupuesto del paquete"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Esta empresa está bloqueada y no puede ser invitada ni adjudicataria"
+    },
+    "evidence_expired": {
+      "fail": "Un certificado obligatorio ha caducado: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Falta un certificado obligatorio, el pago quedará retenido: {document}"
+    },
+    "gate": {
+      "suggestion": "Abra la empresa en el directorio de subcontratistas y levante el bloqueo o archive el certificado"
+    },
+    "contract_sum_mismatch": {
+      "fail": "El importe del contrato {actual} difiere de la oferta final menos el descuento {expected}",
+      "suggestion": "Corrija el valor del contrato o las condiciones de adjudicación para que ambos indiquen la misma cifra"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Las partidas del contrato suman {lines} y no el precio alzado acordado {total}",
+      "suggestion": "Vuelva a repartir el precio alzado entre las partidas"
+    },
+    "no_final_revision": {
+      "fail": "Ninguna revisión de la oferta está marcada como definitiva; se usa la más reciente",
+      "suggestion": "Registre la oferta acordada como ronda de negociación y márquela como definitiva"
+    },
+    "final_offer_required": {
+      "fail": "La oferta tiene rondas de negociación pero ninguna está marcada como oferta final",
+      "suggestion": "Marque como definitiva la ronda que la empresa aceptó"
+    },
+    "final_offer_not_approved": {
+      "fail": "La oferta final aún no está aprobada",
+      "suggestion": "Apruebe la oferta final; la aprobación sigue la matriz de autorización de compromisos"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "El capítulo {ordinal} {description} no está en ningún paquete de licitación",
+      "suggestion": "Divida el presupuesto en paquetes, o añada el capítulo a uno existente"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Partidas incluidas en más de un paquete de licitación: {count}",
+      "suggestion": "Quite la partida de un paquete, o limite uno de ellos a un componente de coste"
+    },
+    "award_within_budget": {
+      "fail": "La adjudicación de {name} supera en un {pct} % el presupuesto de sus partidas",
+      "suggestion": "Compruebe los precios adjudicados con el presupuesto, o apruebe el exceso"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: partidas sin precio: {count}",
+      "suggestion": "Pida al licitador los precios que faltan antes de clasificar las ofertas"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: precios atípicos altos: {high}, bajos: {low}",
+      "suggestion": "Revise con el licitador si leyó mal la partida, la unidad o la medición"
+    }
   }
 }

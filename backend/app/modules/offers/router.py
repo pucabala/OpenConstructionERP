@@ -31,6 +31,7 @@ from app.modules.offers.schemas import (
     OfferUpdate,
     PositionRoleIn,
     PreviewResponse,
+    RefreshRequest,
     SettingsOut,
     SettingsUpdate,
     TextBlockIn,
@@ -250,6 +251,22 @@ async def download_pdf(
     )
 
 
+@router.post("/{offer_id}/refresh", response_model=OfferResponse, dependencies=[_WRITE])
+async def refresh_offer(
+    offer_id: uuid.UUID, data: RefreshRequest, session: SessionDep, user_id: CurrentUserId
+) -> OfferResponse:
+    """Take the current estimate and the project's current taxes over into a draft."""
+    service, _ = await _load(session, user_id, offer_id)
+    return await service.response(await service.refresh(offer_id, data))
+
+
+@router.post("/{offer_id}/texts/reload", response_model=OfferResponse, dependencies=[_WRITE])
+async def reload_offer_texts(offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> OfferResponse:
+    """Replace every text and the title of a draft with the defaults of its document language."""
+    service, _ = await _load(session, user_id, offer_id)
+    return await service.response(await service.reload_texts(offer_id))
+
+
 @router.post("/{offer_id}/texts/{kind}/reset", response_model=OfferResponse, dependencies=[_WRITE])
 async def reset_offer_text(
     offer_id: uuid.UUID, kind: str, session: SessionDep, user_id: CurrentUserId
@@ -269,6 +286,13 @@ async def send_offer(offer_id: uuid.UUID, session: SessionDep, user_id: CurrentU
 async def revise_offer(offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> OfferResponse:
     service, _ = await _load(session, user_id, offer_id)
     return await service.response(await service.revise(offer_id, user_id))
+
+
+@router.delete("/{offer_id}", response_model=OfferResponse, dependencies=[_WRITE])
+async def discard_offer(offer_id: uuid.UUID, session: SessionDep, user_id: CurrentUserId) -> OfferResponse:
+    """Discard a draft revision; answers with the revision that is current again."""
+    service, _ = await _load(session, user_id, offer_id)
+    return await service.response(await service.discard(offer_id))
 
 
 @router.post("/{offer_id}/decline", response_model=OfferResponse, dependencies=[_WRITE])

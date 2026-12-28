@@ -1055,7 +1055,8 @@
           "submitted": "Indsendt",
           "approved": "Godkendt",
           "rejected": "Afvist",
-          "executed": "Gennemført"
+          "executed": "Gennemført",
+          "approved_outside": "Godkendt uden for systemet"
         },
         "reason": {
           "client_request": "Bygherrens ønske",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Attesteret af arkitekten",
         "owner_certified": "Attesteret af bygherren",
         "amount_certified": "Attesteret beløb",
+        "amount_submitted": "Indsendt beløb",
+        "reduction_reason": "Årsag til nedsættelsen",
         "continuation_sheet": "Fortsættelsesark",
         "col_item": "Pos.",
         "col_description": "Beskrivelse af arbejdet",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Tillægsarbejde {reference} »{title}« i {project} er stadig åbent og har overskredet fristen {due_date_display}. Antal dage: {days_overdue}. Sagen er eskaleret til dig.",
       "notifications.deadline.variations.approaching.title": "Forfalder snart: tillægsarbejde {reference}",
       "notifications.deadline.variations.approaching.body": "Tillægsarbejde {reference} »{title}« i {project} forfalder {due_date_display}. Beslutning påkrævet.",
+      "notifications.tendering.bid_received.title": "Tilbud modtaget: {package}",
+      "notifications.tendering.bid_received.body": "{company} har afgivet tilbud på {package} i projektet {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Der er modtaget et forseglet tilbud på {package} i projektet {project}.",
       "notifications.variation.submitted.title": "Tillægsarbejde afventer beslutning: {code}",
       "notifications.variation.submitted.body": "Tillægsarbejde {code} »{title}« i {project} er indsendt og afventer en beslutning.",
       "notifications.variation.approved.title": "Tillægsarbejde godkendt: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Et issue er blevet tildelt dig",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Ekstern svar på et issue",
-      "notifications.issues.guest_response.body": "{guest} ({company}) svarede på „{title}“."
+      "notifications.issues.guest_response.body": "{guest} ({company}) svarede på „{title}“.",
+      "notifications.schedule.change_awaiting_planning.title": "Godkendt ændring mangler planlægning: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Ændringsordre {code} »{title}« er godkendt. Tidspåvirkning i dage: {days}. Revidér de berørte aktiviteter i tidsplanen; ingen datoer er flyttet."
     },
     "schedule_headers": {
       "headers": {

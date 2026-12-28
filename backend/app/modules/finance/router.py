@@ -91,6 +91,7 @@ from app.modules.finance.einvoice_settings_schemas import (
     EInvoiceSettingsUpdate,
 )
 from app.modules.finance.einvoice_tr_schemas import TrEInvoiceFields
+from app.modules.finance.invoice_taxes import einvoice_block
 from app.modules.finance.models import EVMSnapshot, Invoice, InvoiceLineItem, Payment, ProjectBudget
 from app.modules.finance.retention_ledger import RetentionRollup
 from app.modules.finance.schemas import (
@@ -113,6 +114,7 @@ from app.modules.finance.schemas import (
     EVMSnapshotCreate,
     EVMSnapshotResponse,
     IncomeStatementResponse,
+    InvoiceApproveInput,
     InvoiceCreate,
     InvoiceListResponse,
     InvoicePostingCheckRequest,
@@ -137,6 +139,7 @@ from app.modules.finance.schemas import (
     RecordClaimPaymentRequest,
     RetentionLedgerResponse,
     RetentionRollupResponse,
+    SalesTaxesResponse,
     StatementLineResponse,
     TrialBalanceResponse,
     TrialBalanceRow,
@@ -498,6 +501,35 @@ async def list_invoice_commitments(
     found = await service.commitments_for(project_id, contact_id)
     items = [CommitmentResponse.model_validate(c.as_dict()) for c in found]
     return CommitmentListResponse(items=items, total=len(items), offset=0, limit=len(items))
+
+
+@router.get("/sales-taxes/", response_model=SalesTaxesResponse, summary="Sales taxes an outgoing invoice may charge")
+async def suggested_sales_taxes(
+    project_id: uuid.UUID,
+    user_id: CurrentUserId,
+    session: SessionDep,
+    on: date | None = Query(default=None, description="Invoice date; today when absent"),
+    locale: LocaleQuery = None,
+    accept_language: AcceptLanguageHeader = None,
+    _perm: None = Depends(RequirePermission("finance.read")),
+) -> SalesTaxesResponse:
+    """The named taxes of the project's market on a date; empty where the market prints one VAT rate."""
+    from app.modules.finance.pdf_translations import resolve_pdf_locale
+    from app.modules.i18n_foundation.project_taxes import market_tax_components
+    from app.modules.projects.models import Project
+
+    await _require_project_access(session, project_id, user_id)
+    project = await session.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Project not found.")
+    found = await market_tax_components(
+        session,
+        project.country_code,
+        project.subdivision_code,
+        on=on or date.today(),
+        locale=resolve_pdf_locale(locale, accept_language),
+    )
+    return SalesTaxesResponse(taxes=found if len(found) > 1 else [])
 
 
 @router.get(
@@ -1274,6 +1306,23 @@ async def export_invoice_einvoice(
 
     await _require_invoice_access(session, invoice_id, user_id)
     fresh = await service.get_invoice(invoice_id)
+    refusal = einvoice_block(fresh)
+    if refusal and not dry_run:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=refusal)
+    if refusal:
+        return {
+            "format": profile,
+            "valid": False,
+            "problems": [refusal],
+            "violations": [
+                {
+                    "rule_id": "invoice.single_tax_for_einvoice",
+                    "severity": FATAL,
+                    "message": refusal,
+                    "term": "TaxTotal",
+                }
+            ],
+        }
 
     invoice_dict: dict[str, Any] = {
         "invoice_number": fresh.invoice_number,
@@ -3043,6 +3092,7 @@ async def approve_invoice(
     invoice_id: uuid.UUID,
     user_id: CurrentUserId,
     session: SessionDep,
+    data: InvoiceApproveInput | None = None,
     _perm: None = Depends(RequirePermission("finance.approve")),
     service: FinanceService = Depends(_get_service),
 ) -> InvoiceResponse:
@@ -3059,6 +3109,7 @@ async def approve_invoice(
     invoice = await service.approve_invoice(
         invoice_id,
         actor_id=str(user_id) if user_id else None,
+        override_reason=data.override_reason if data else None,
     )
     names = await _fetch_counterparty_names(session, [invoice.contact_id])
     await _add_people_names(session, names, [invoice])

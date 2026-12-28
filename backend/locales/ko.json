@@ -1087,7 +1087,8 @@
           "executed": "이행됨",
           "rejected": "반려",
           "submitted": "제출됨",
-          "approved": "승인"
+          "approved": "승인",
+          "approved_outside": "외부에서 승인됨"
         }
       },
       "strings": {
@@ -2066,6 +2067,8 @@
         "architect_certified": "건축가 증명",
         "owner_certified": "발주자 증명",
         "amount_certified": "증명 금액",
+        "amount_submitted": "제출 금액",
+        "reduction_reason": "감액 사유",
         "continuation_sheet": "연속 시트",
         "col_item": "항목",
         "col_description": "공사 내용",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "{project}의 설계변경 {reference} \"{title}\"은(는) 아직 종결되지 않았고 기한 {due_date_display}을(를) {days_overdue}일 넘겨 귀하에게 에스컬레이션되었습니다.",
       "notifications.deadline.variations.approaching.title": "기한 임박: 설계변경 {reference}",
       "notifications.deadline.variations.approaching.body": "{project}의 설계변경 {reference} \"{title}\"의 기한은 {due_date_display}입니다. 결정이 필요합니다.",
+      "notifications.tendering.bid_received.title": "입찰 접수: {package}",
+      "notifications.tendering.bid_received.body": "{company}에서 {project} 프로젝트의 {package}에 입찰했습니다.",
+      "notifications.tendering.bid_received_sealed.body": "{project} 프로젝트의 {package}에 대한 밀봉 입찰이 접수되었습니다.",
       "notifications.variation.submitted.title": "설계변경 결정 대기: {code}",
       "notifications.variation.submitted.body": "{project}의 설계변경 {code} \"{title}\"이(가) 제출되어 결정을 기다리고 있습니다.",
       "notifications.variation.approved.title": "설계변경이 승인되었습니다: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "이슈가 나에게 할당되었습니다",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "이슈에 대한 외부 답변",
-      "notifications.issues.guest_response.body": "{guest} ({company})님이 “{title}”에 답변했습니다."
+      "notifications.issues.guest_response.body": "{guest} ({company})님이 “{title}”에 답변했습니다.",
+      "notifications.schedule.change_awaiting_planning.title": "승인된 변경이 계획을 기다립니다: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "변경 지시서 {code} \"{title}\"이(가) 승인되었습니다. 공기 영향(일수): {days}. 일정에서 해당 작업을 수정하세요. 날짜는 이동되지 않았습니다."
     },
     "schedule_headers": {
       "headers": {

@@ -1062,7 +1062,8 @@
           "submitted": "Submitted",
           "approved": "Approved",
           "rejected": "Rejected",
-          "executed": "Executed"
+          "executed": "Executed",
+          "approved_outside": "Approved outside"
         },
         "reason": {
           "client_request": "Client request",
@@ -1926,6 +1927,8 @@
         "architect_certified": "Architect certified",
         "owner_certified": "Owner certified",
         "amount_certified": "Amount certified",
+        "amount_submitted": "Amount submitted",
+        "reduction_reason": "Reason for the reduction",
         "continuation_sheet": "Continuation sheet",
         "col_item": "Item",
         "col_description": "Description of work",
@@ -2516,6 +2519,9 @@
       "notifications.variation.rejected.title": "Variation rejected: {code}",
       "notifications.variation.rejected_reason.body": "Variation {code} \"{title}\" on {project} was rejected and returned to you. Reason: {reason}",
       "notifications.variation.submitted.body": "Variation {code} \"{title}\" on {project} was submitted and is waiting for a decision.",
+      "notifications.tendering.bid_received.title": "Offer received: {package}",
+      "notifications.tendering.bid_received.body": "{company} submitted an offer for {package} on {project}.",
+      "notifications.tendering.bid_received_sealed.body": "A sealed offer was received for {package} on {project}.",
       "notifications.variation.submitted.title": "Variation awaiting decision: {code}",
       "dispatch.notify.plan_title": "Your daily plan is ready",
       "dispatch.notify.plan_body": "Plan for {day}: {lines} lines.",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "An issue was assigned to you",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "External reply on an issue",
-      "notifications.issues.guest_response.body": "{guest} ({company}) replied on \"{title}\"."
+      "notifications.issues.guest_response.body": "{guest} ({company}) replied on \"{title}\".",
+      "notifications.schedule.change_awaiting_planning.title": "Approved change awaiting planning: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Change order {code} \"{title}\" is approved. Time impact in days: {days}. Revise the affected activities in the schedule; no dates were moved."
     },
     "schedule_headers": {
       "headers": {

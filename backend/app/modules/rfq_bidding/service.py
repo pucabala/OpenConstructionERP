@@ -31,6 +31,7 @@ from app.core.fsm.registry import RFQ_FSM
 from app.core.i18n import get_locale
 from app.core.json_merge import merge_metadata
 from app.core.validation.engine import ValidationReport, validation_engine
+from app.core.validation.messages import translate
 from app.modules.rfq_bidding.boq_resources import (
     MAX_TRACKED_POSITIONS,
     BoqResourceOption,
@@ -43,6 +44,12 @@ from app.modules.rfq_bidding.constants import (
     BID_STATUS_LATE,
     BID_STATUS_RECEIVED,
     BID_STATUS_WITHDRAWN,
+)
+from app.modules.rfq_bidding.issue_email import (
+    DELIVERY_KEY,
+    allowed_contacts,
+    start_new_round,
+    without_server_keys,
 )
 from app.modules.rfq_bidding.models import (
     RFQ,
@@ -151,6 +158,8 @@ class RFQService:
         Returns:
             The created RFQ, with ``lines`` populated.
         """
+        await self._refuse_foreign_contacts(data.issued_to_contacts, user_id, data.project_id)
+        await self._check_cost_lines(data.project_id, [line.cost_line_id for line in data.lines])
         rfq_number = data.rfq_number
         if not rfq_number:
             rfq_number = await self.rfqs.next_rfq_number(data.project_id)
@@ -169,7 +178,7 @@ class RFQService:
             technical_weight=data.technical_weight,
             require_full_scope=data.require_full_scope,
             created_by=uuid.UUID(user_id) if user_id else None,
-            metadata_=data.metadata,
+            metadata_=without_server_keys(data.metadata),
         )
         for position, line in enumerate(data.lines, start=1):
             rfq.lines.append(self._build_line(line, line_no=line.line_no or position))
@@ -183,6 +192,23 @@ class RFQService:
         rfq = await self.rfqs.create(rfq)
         logger.info("RFQ created: %s (%s)", rfq.rfq_number, rfq.title[:50])
         return rfq
+
+    async def _refuse_foreign_contacts(self, contact_ids: list[str], actor_id: str | None, project_id: Any) -> None:
+        """422 when the caller may not pick one of the contacts.
+
+        An unknown id, a malformed one and somebody else's contact get the same
+        words, so the answer never tells whether a contact exists. Without an
+        actor (a server-side caller) nothing is checked here; the sending checks
+        every contact again.
+        """
+        if actor_id is None or not contact_ids:
+            return
+        allowed = await allowed_contacts(self.session, contact_ids, actor_id=actor_id, project_id=project_id)
+        if any(cid not in allowed for cid in contact_ids):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=translate("errors.rfq_contact_not_available", locale=get_locale()),
+            )
 
     async def list_boq_resources(self, boq_id: uuid.UUID) -> list[BoqResourceOption]:
         """The resources of one BOQ an RFQ can be created from."""
@@ -235,6 +261,24 @@ class RFQService:
 
     # ── Scope lines ─────────────────────────────────────────────────────────
 
+    async def _check_cost_lines(self, project_id: uuid.UUID, ids: list[uuid.UUID | None]) -> None:
+        """Refuse a cost line of another project, with the same answer as one that does not exist."""
+        from sqlalchemy import select
+
+        from app.modules.costmodel.models import CostLine
+
+        wanted = {cid for cid in ids if cid is not None}
+        if not wanted:
+            return
+        rows = await self.session.execute(
+            select(CostLine.id).where(CostLine.id.in_(wanted), CostLine.project_id == project_id)
+        )
+        if set(rows.scalars().all()) != wanted:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=translate("errors.cost_line_not_in_project", locale=get_locale()),
+            )
+
     @staticmethod
     def _build_line(data: RFQLineCreate, *, line_no: int) -> RFQLine:
         """Build a scope line row from its payload."""
@@ -286,7 +330,8 @@ class RFQService:
 
     async def add_line(self, rfq_id: uuid.UUID, data: RFQLineCreate) -> RFQLine:
         """Add one line to an RFQ that has not gone out yet."""
-        await self._require_editable_scope(rfq_id)
+        rfq = await self._require_editable_scope(rfq_id)
+        await self._check_cost_lines(rfq.project_id, [data.cost_line_id])
         line_no = data.line_no or await self.lines_repo.next_line_no(rfq_id)
         line = self._build_line(data, line_no=line_no)
         line.rfq_id = rfq_id
@@ -307,7 +352,8 @@ class RFQService:
         data: RFQLineUpdate,
     ) -> RFQLine:
         """Update one scope line of an RFQ that has not gone out yet."""
-        await self._require_editable_scope(rfq_id)
+        rfq = await self._require_editable_scope(rfq_id)
+        await self._check_cost_lines(rfq.project_id, [data.cost_line_id])
         line = await self._get_line(rfq_id, line_id)
 
         fields = data.model_dump(exclude_unset=True)
@@ -367,24 +413,38 @@ class RFQService:
         self,
         rfq_id: uuid.UUID,
         data: RFQUpdate,
+        *,
+        actor_id: str | None = None,
     ) -> RFQ:
         """Update RFQ fields.
+
+        Only contacts the PATCH adds are checked against what ``actor_id`` may
+        pick: one stored earlier must not block editing the rest of the RFQ.
 
         Raises:
             HTTPException: 409 when the PATCH moves the status somewhere the
                 lifecycle does not allow or that a dedicated action owns, or
                 changes what vendors priced once the RFQ has gone out. See
-                :meth:`_refuse_an_unsafe_rfq_patch`.
+                :meth:`_refuse_an_unsafe_rfq_patch`. 422 when it adds a contact
+                the caller may not pick.
         """
+        # Locked: the metadata merge below would otherwise write back a delivery
+        # log read before a running mail-out added to it.
+        await self.rfqs.lock(rfq_id)
         rfq = await self.get_rfq(rfq_id)  # 404 check
 
         fields = data.model_dump(exclude_unset=True)
         self._refuse_an_unsafe_rfq_patch(rfq, fields)
+        if fields.get("issued_to_contacts"):
+            stored = {str(cid) for cid in rfq.issued_to_contacts or []}
+            added = [cid for cid in fields["issued_to_contacts"] if cid not in stored]
+            await self._refuse_foreign_contacts(added, actor_id, rfq.project_id)
         if "metadata" in fields:
             _incoming = fields.pop("metadata")
-            fields["metadata_"] = (
-                merge_metadata(getattr(rfq, "metadata_", None), _incoming) if isinstance(_incoming, dict) else _incoming
-            )
+            if isinstance(_incoming, dict):
+                fields["metadata_"] = merge_metadata(getattr(rfq, "metadata_", None), without_server_keys(_incoming))
+        if fields.get("status") == "draft" and rfq.status != "draft":
+            fields["metadata_"] = start_new_round(fields.get("metadata_", rfq.metadata_))
 
         if fields:
             await self.rfqs.update(rfq_id, **fields)
@@ -483,6 +543,7 @@ class RFQService:
         ``issued`` rows. We still write ``published`` here to be consistent
         with :mod:`app.core.fsm.registry`.
         """
+        await self.rfqs.lock(rfq_id)  # a second click waits here and then finds it published
         rfq = await self.get_rfq(rfq_id)
         prior = rfq.status
         if prior != "draft":
@@ -504,7 +565,11 @@ class RFQService:
         # expire_all() and any subsequent ORM-managed attribute access
         # would otherwise trigger a sync DB fetch (MissingGreenlet).
         rfq_number_local = rfq.rfq_number
-        await self.rfqs.update(rfq_id, status="published")
+        fields: dict[str, Any] = {"status": "published"}
+        if (rfq.metadata_ or {}).get(DELIVERY_KEY):
+            # Reopened by a release that kept the old log: this version is unsent.
+            fields["metadata_"] = start_new_round(rfq.metadata_)
+        await self.rfqs.update(rfq_id, **fields)
         try:
             from app.core.audit_log import log_activity
 

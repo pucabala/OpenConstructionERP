@@ -1,10 +1,11 @@
 // DDC-CWICR-OE: DataDrivenConstruction · OpenConstructionERP
 // Copyright (c) 2026 Artem Boiko / DataDrivenConstruction
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { fetchContacts, type Contact, type ContactType } from '@/features/contacts/api';
+import { CostLinePicker, useCostLineLabel } from '@/features/costmodel/CostLinePicker';
 import { getErrorMessage } from '@/shared/lib/api';
 import { useToastStore } from '@/stores/useToastStore';
 import {
@@ -26,6 +27,12 @@ export function contactLabel(contact: Contact): string {
     contact.primary_email ||
     contact.id
   );
+}
+
+/** The person and mailbox behind a company, so two contacts of one firm can be told apart. */
+export function contactPerson(contact: Contact): string {
+  const person = [contact.first_name, contact.last_name].filter(Boolean).join(' ');
+  return [person, contact.primary_email].filter((part) => part && part !== contactLabel(contact)).join(' · ');
 }
 
 /** The kinds of contact an RFQ is sent to. */
@@ -114,7 +121,12 @@ export function RfqInviteePicker({
             className="flex cursor-pointer items-center gap-2 border-b border-border-light px-3 py-1.5 text-sm last:border-b-0 hover:bg-surface-secondary"
           >
             <input type="checkbox" checked={chosen.has(c.id)} onChange={() => toggle(c.id)} />
-            <span className="min-w-0 flex-1 truncate text-content-primary">{contactLabel(c)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-content-primary">{contactLabel(c)}</span>
+              {contactPerson(c) && (
+                <span className="block truncate text-xs text-content-tertiary">{contactPerson(c)}</span>
+              )}
+            </span>
             <span className="text-xs text-content-tertiary">
               {t(`contacts.type_${c.contact_type}`, { defaultValue: c.contact_type })}
             </span>
@@ -127,22 +139,34 @@ export function RfqInviteePicker({
 
 /* ── Scope lines ──────────────────────────────────────────────────────── */
 
+/** Unsaved edits by row, each with the call that saves it. */
+type PendingSaves = Map<string, () => Promise<unknown>>;
+
 function LineRow({
+  projectId,
   rfqId,
   line,
   onChanged,
+  pending,
   t,
 }: {
+  projectId: string;
   rfqId: string;
   line: ScopeLine;
   onChanged: () => void;
+  pending: PendingSaves;
   t: Translate;
 }) {
   const addToast = useToastStore((s) => s.addToast);
   const [description, setDescription] = useState(line.description);
   const [unit, setUnit] = useState(line.unit);
   const [quantity, setQuantity] = useState(String(line.quantity));
-  const dirty = description !== line.description || unit !== line.unit || quantity !== String(line.quantity);
+  const [costLineId, setCostLineId] = useState(line.cost_line_id ?? '');
+  const dirty =
+    description !== line.description ||
+    unit !== line.unit ||
+    quantity !== String(line.quantity) ||
+    costLineId !== (line.cost_line_id ?? '');
 
   const fail = (err: unknown) =>
     addToast({
@@ -153,7 +177,12 @@ function LineRow({
 
   const save = useMutation({
     mutationFn: () =>
-      updateScopeLine(rfqId, line.id, { description: description.trim(), unit: unit.trim(), quantity }),
+      updateScopeLine(rfqId, line.id, {
+        description: description.trim(),
+        unit: unit.trim(),
+        quantity,
+        ...(costLineId !== (line.cost_line_id ?? '') ? { cost_line_id: costLineId || null } : {}),
+      }),
     onSuccess: onChanged,
     onError: fail,
   });
@@ -163,18 +192,27 @@ function LineRow({
     onError: fail,
   });
 
+  useEffect(() => {
+    if (dirty && !remove.isPending) pending.set(line.id, () => save.mutateAsync());
+    return () => {
+      pending.delete(line.id);
+    };
+  });
+
   return (
     <div className="flex items-center gap-2" data-testid="rfq-line-row">
       <span className="w-6 text-xs text-content-tertiary">{line.line_no}</span>
       <input
         className="oe-input flex-1"
         value={description}
+        required
         onChange={(e) => setDescription(e.target.value)}
         aria-label={t('rfq_bidding.line_description', { defaultValue: 'Description' })}
       />
       <input
         className="oe-input w-16"
         value={unit}
+        required
         onChange={(e) => setUnit(e.target.value)}
         aria-label={t('rfq_bidding.line_unit', { defaultValue: 'Unit' })}
       />
@@ -184,6 +222,15 @@ function LineRow({
         value={quantity}
         onChange={(e) => setQuantity(e.target.value)}
         aria-label={t('rfq_bidding.line_quantity', { defaultValue: 'Quantity' })}
+      />
+      <CostLinePicker
+        projectId={projectId}
+        value={costLineId}
+        onChange={setCostLineId}
+        allowEmpty
+        placeholder={t('boq.cost_allocation.kind_line', { defaultValue: 'Cost line' })}
+        className="w-44"
+        data-testid="rfq-line-cost-line"
       />
       <button
         type="button"
@@ -212,8 +259,18 @@ function LineRow({
 /**
  * The scope lines of an RFQ: add, change and remove them while it is a draft.
  * Once the RFQ is out the server freezes the scope, so the list is read-only.
+ * `saveRef` lets the dialog save what was typed here together with its header;
+ * it answers false when a line was refused, which has then been said in a toast.
  */
-export function RfqLinesEditor({ rfq, t }: { rfq: RFQ; t: Translate }) {
+export function RfqLinesEditor({
+  rfq,
+  saveRef,
+  t,
+}: {
+  rfq: RFQ;
+  saveRef: MutableRefObject<(() => Promise<boolean>) | null>;
+  t: Translate;
+}) {
   const queryClient = useQueryClient();
   const addToast = useToastStore((s) => s.addToast);
   const editable = rfq.status === 'draft';
@@ -238,7 +295,28 @@ export function RfqLinesEditor({ rfq, t }: { rfq: RFQ; t: Translate }) {
       }),
   });
 
+  const [pending] = useState<PendingSaves>(() => new Map());
+  const adding = useRef<Promise<unknown> | null>(null);
+  const typed = !!(description.trim() || unit.trim());
+  const addTyped = () => {
+    adding.current ??= add.mutateAsync().finally(() => {
+      adding.current = null;
+    });
+    return adding.current;
+  };
+  useEffect(() => {
+    saveRef.current = async () => {
+      const saves = [...pending.values()].map((save) => save());
+      if (editable && typed) saves.push(addTyped());
+      return (await Promise.allSettled(saves)).every((r) => r.status === 'fulfilled');
+    };
+    return () => {
+      saveRef.current = null;
+    };
+  });
+
   const lines = rfq.lines ?? [];
+  const costLineLabel = useCostLineLabel(rfq.project_id);
   return (
     <fieldset data-testid="rfq-lines">
       <legend className="oe-label">{t('rfq_bidding.lines_label', { defaultValue: 'Scope lines' })}</legend>
@@ -257,12 +335,17 @@ export function RfqLinesEditor({ rfq, t }: { rfq: RFQ; t: Translate }) {
         )}
         {editable
           ? lines.map((l) => (
-              <LineRow key={`${l.id}:${l.updated_at}`} rfqId={rfq.id} line={l} onChanged={refresh} t={t} />
+              <LineRow key={`${l.id}:${l.updated_at}`} projectId={rfq.project_id} rfqId={rfq.id} line={l} onChanged={refresh} pending={pending} t={t} />
             ))
           : lines.map((l) => (
               <div key={l.id} className="flex gap-2 text-sm text-content-primary">
                 <span className="w-6 text-xs text-content-tertiary">{l.line_no}</span>
-                <span className="flex-1">{l.description}</span>
+                <span className="flex-1">
+                  {l.description}
+                  {costLineLabel(l.cost_line_id) && (
+                    <span className="block text-xs text-content-tertiary">{costLineLabel(l.cost_line_id)}</span>
+                  )}
+                </span>
                 <span className="text-content-secondary">
                   {l.quantity} {l.unit}
                 </span>
@@ -274,6 +357,7 @@ export function RfqLinesEditor({ rfq, t }: { rfq: RFQ; t: Translate }) {
             <input
               className="oe-input flex-1"
               value={description}
+              required={typed}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('rfq_bidding.line_description', { defaultValue: 'Description' })}
               aria-label={t('rfq_bidding.line_new_description', { defaultValue: 'New line description' })}
@@ -281,6 +365,7 @@ export function RfqLinesEditor({ rfq, t }: { rfq: RFQ; t: Translate }) {
             <input
               className="oe-input w-16"
               value={unit}
+              required={typed}
               onChange={(e) => setUnit(e.target.value)}
               placeholder={t('rfq_bidding.line_unit', { defaultValue: 'Unit' })}
               aria-label={t('rfq_bidding.line_new_unit', { defaultValue: 'New line unit' })}
@@ -295,7 +380,7 @@ export function RfqLinesEditor({ rfq, t }: { rfq: RFQ; t: Translate }) {
             <button
               type="button"
               disabled={!description.trim() || !unit.trim() || add.isPending}
-              onClick={() => add.mutate()}
+              onClick={() => void addTyped().catch(() => undefined)}
               className="flex items-center gap-1 rounded-lg border border-border-light px-2 py-1.5 text-xs font-medium text-content-primary hover:bg-surface-secondary disabled:opacity-40"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />

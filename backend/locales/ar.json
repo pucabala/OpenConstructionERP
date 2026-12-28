@@ -1062,7 +1062,8 @@
           "submitted": "مقدَّم",
           "approved": "معتمد",
           "rejected": "مرفوض",
-          "executed": "منفَّذ"
+          "executed": "منفَّذ",
+          "approved_outside": "معتمد خارج النظام"
         },
         "reason": {
           "client_request": "طلب العميل",
@@ -1926,6 +1927,8 @@
         "architect_certified": "صدّق المهندس المعماري",
         "owner_certified": "صدّق المالك",
         "amount_certified": "المبلغ المصدَّق",
+        "amount_submitted": "المبلغ المقدَّم",
+        "reduction_reason": "سبب التخفيض",
         "continuation_sheet": "ورقة المتابعة",
         "col_item": "البند",
         "col_description": "وصف العمل",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "طلب التغيير {reference} \"{title}\" في مشروع {project} لا يزال مفتوحاً، متأخراً {days_overdue} يوم عن موعد استحقاقه {due_date_display}، وقد تم تصعيده إليكم.",
       "notifications.deadline.variations.approaching.title": "يقترب موعده: طلب التغيير {reference}",
       "notifications.deadline.variations.approaching.body": "موعد استحقاق طلب التغيير {reference} \"{title}\" في مشروع {project} هو {due_date_display}. القرار مطلوب.",
+      "notifications.tendering.bid_received.title": "تم استلام عرض: {package}",
+      "notifications.tendering.bid_received.body": "قدّمت {company} عرضًا لحزمة {package} في مشروع {project}.",
+      "notifications.tendering.bid_received_sealed.body": "تم استلام عرض مختوم لحزمة {package} في مشروع {project}.",
       "notifications.variation.submitted.title": "طلب تغيير بانتظار القرار: {code}",
       "notifications.variation.submitted.body": "تم تقديم طلب التغيير {code} \"{title}\" في مشروع {project} وهو بانتظار القرار.",
       "notifications.variation.approved.title": "تمت الموافقة على طلب التغيير: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "تم إسناد مشكلة إليك",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "رد خارجي على مشكلة",
-      "notifications.issues.guest_response.body": "قام {guest} ({company}) بالرد على «{title}»."
+      "notifications.issues.guest_response.body": "قام {guest} ({company}) بالرد على «{title}».",
+      "notifications.schedule.change_awaiting_planning.title": "تغيير معتمد بانتظار التخطيط: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "تم اعتماد أمر التغيير {code} \"{title}\". الأثر الزمني بالأيام: {days}. راجع الأنشطة المتأثرة في الجدول الزمني؛ لم يُنقل أي تاريخ."
     },
     "schedule_headers": {
       "headers": {

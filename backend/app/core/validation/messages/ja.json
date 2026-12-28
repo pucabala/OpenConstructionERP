@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "会社の勘定科目が見つかりません",
+    "company_account_code_exists": "会社の勘定科目コード「{code}」はすでに存在します。",
+    "company_account_inactive": "この会社の勘定科目は使用されていません",
+    "invoice_tax_amount_required": "請求書の税を削除する場合は税額を入力してください。保存されている金額はそれらの合計です。",
+    "not_in_project_chart": "このプロジェクトの勘定科目表にありません: {codes}",
+    "offer_superseded": "この見積は新しい改訂版に差し替えられています。最新の改訂版を使用してください。",
+    "offer_not_a_draft_revision": "破棄できるのは、以前の見積の改訂の下書きだけです。",
+    "default_payment_schedule_unknown": "既定の支払予定がテンプレートの中にありません",
+    "rfq_email_not_out": "メールで送れるのは発行済みの見積依頼だけです",
+    "rfq_contact_not_available": "選択した連絡先の中に、利用できないものがあります。連絡先一覧から選び直してください。",
+    "rfq_email_rate_limited": "この見積依頼の送信回数が多すぎます。数分待ってからもう一度お試しください。",
+    "cost_line_not_in_project": "この原価科目はこのプロジェクトのものではありません",
+    "package_resources_or_positions": "1つのパッケージには資源か項目のどちらかを選択してください",
     "resource_not_found": "資源が見つかりません",
     "project_not_found": "プロジェクトが見つかりません",
     "vendor_not_found": "業者が見つかりません",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "予算行を作成できませんでした。財務モジュールが利用できない可能性があります。",
     "boq_bulk_items_required": "'items' リストは必須で、空にできません",
     "boq_classification_unavailable": "分類サービスは利用できません",
+    "budget_sync_revision_unmatched": "「{revision}」にはすでに予算があり、同じ見積に属しています。明確に対応付けできない項目: {count}。作業の二重計上を防ぐため、何も追加されません。",
     "boq_budget_no_positions": "数量表に項目がありません。予算化するものがありません。",
     "boq_fix_unit_rate_required": "負でない 'unit_rate' パラメータが必要です",
     "levy_code_taken": "このコードの賦課金はすでにカタログにあります。",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "会社は現場から {distance} km、検索半径 {radius} km の外にあります",
       "suggestion": "この地域に対応する会社なら残すか、半径を広げてください。"
+    },
+    "bill_changed_since_import": {
+      "fail": "内訳書が取り込んだファイル {file} と異なります。相違件数: {count}: {lines}。発注ファイル (X86) は拒否されます",
+      "suggestion": "項目番号、単位、数量、文言の変更を元に戻すか、発行者と新しい内訳書に合意して取り込み直してください"
+    },
+    "decline_has_reason": {
+      "fail": "{company} は理由を示さず辞退しました",
+      "fail_unnamed": "理由を示さず辞退した会社があります",
+      "suggestion": "辞退理由を会社に確認し、次のパッケージが応札する会社に届くようにしてください"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "変更指示 {code} は複数のコミットメントに関係し（{count}）、配分されていません",
       "suggestion": "この変更指示を配分してください：各発注または下請の金額を入力します"
+    }
+  },
+  "co_external": {
+    "suggestion": "システム外の承認の内容を修正して、もう一度記録してください。",
+    "date_missing": {
+      "fail": "変更が承認された日付を入力してください。"
+    },
+    "date_future": {
+      "fail": "元の承認日 {date} は未来の日付です。"
+    },
+    "effective_earlier": {
+      "fail": "発効日 {effective} が承認日 {approved} より前です。"
+    },
+    "party_missing": {
+      "fail": "変更を承認した個人または機関を入力してください。"
+    },
+    "evidence_missing": {
+      "fail": "証拠書類を少なくとも 1 件添付するか、ない理由を記入してください。"
+    },
+    "own_order": {
+      "fail": "証拠書類がない場合、変更を作成または提出した本人以外の人が記録する必要があります。作成者が不明な場合は書類が必須です。",
+      "suggestion": "書類を添付するか、同僚に記録を依頼してください。"
+    },
+    "document_unknown": {
+      "fail": "証拠書類の中に、このプロジェクトのものではない書類があります。"
+    },
+    "period_closed": {
+      "fail": "承認日 {date} は、すでに査定済みまたは締め済みの期間に含まれます: {periods}。",
+      "suggestion": "これらの期間の報告書には、今後この変更が含まれます。確定する前に査定者または経理担当者に確認してください。"
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "この与信枠は既に存在します"
+  },
+  "offer": {
+    "customer_missing": "見積書に顧客がありません。連絡先を選択してください。",
+    "billing_address_missing": "顧客の請求先住所がありません。",
+    "site_address_missing": "プロジェクトの現場住所がありません。",
+    "number_taken": "見積番号{number}はすでに使用されています。",
+    "validity_missing": "見積書に有効期限がありません。",
+    "validity_before_issue": "有効期限は発行日より後にしてください。",
+    "payment_terms_missing": "見積書に支払条件がありません。",
+    "unknown_placeholder": "テキスト「{block}」に不明なプレースホルダー {{{placeholder}}} があります。",
+    "cost_data_prints": "原価または諸経費のデータが印刷されます。諸経費を単価に配分するか、名称を付けてください。",
+    "totals_mismatch": "税抜金額、税額、税込金額が印刷される行と一致しません。",
+    "rounding_gap": "配分後の単価により、税抜金額が積算から{amount}ずれます。",
+    "no_quantity": "項目{ordinal}に数量がありません。数量を入力するか、見積から削除してください。",
+    "no_price": "項目{ordinal}に数量はありますが単価がありません。単価を入力するか、オプションまたは「別途工事」にしてください。",
+    "alternative_target_missing": "代替項目{ordinal}は、見積にない項目{target}を参照しています。",
+    "mixed_currencies": "見積に複数の通貨が混在しています。",
+    "no_tax_rate": "国別パックに{country}の{date}時点の税率がありません。",
+    "tax_unnamed": "見積の各税には固有の名称が必要です。",
+    "tax_amounts_mismatch": "税額が見積の税と一致しません。",
+    "project_tax_changed": "プロジェクトの税は現在{taxes}です。見積を更新するか、見積独自の税を維持してください。",
+    "boq_changed": "このドラフトの値入れ後に内訳書が変更されました。見積を更新して変更を取り込んでください。",
+    "reverse_charge_vat_id": "リバースチャージには顧客のVAT番号が必要です。",
+    "consumer_gross": "消費者の顧客です。税込合計を表示してください（国別パックのルール）。",
+    "boq_changed_after_send": "リビジョン{revision}の送付後に内訳書が変更されました。新しいリビジョンを発行してください。",
+    "schedule_total_mismatch": "分割払額の合計は{sum}、見積の税抜金額は{net}です。",
+    "instalment_negative": "分割払{code}が負の値です。",
+    "instalment_out_of_order": "分割払{code}の支払期日が上の回より早くなっています。",
+    "final_not_last": "最終払いは最後の回にしてください。",
+    "before_acceptance_cap": "引渡し前の分割払が{cap}%を超えています（BGB §650m）。",
+    "insurance_missing": "見積書（devis）に義務付けられた保険の記載がありません。",
+    "attestation_missing": "軽減VAT税率には顧客の証明書が必要です。",
+    "cancellation_notice_missing": "営業所外で消費者に提示する見積に、解約権の告知がありません。",
+    "licence_missing": "ライセンス番号がありません（BPC §7030.5）。",
+    "address_window": "住所が封筒の窓に収まりません。",
+    "deposit_over_cap": "前払金が法定上限{cap}を超えています。"
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "封印入札の締切に時刻またはタイムゾーンがありません",
+      "suggestion": "締切はタイムゾーン付きの日付と時刻で設定してください"
+    },
+    "bid_has_receipt": {
+      "fail": "封印パッケージの入札に提出受領書がありません",
+      "suggestion": "入札を削除し、入札者用リンクから提出するよう会社に依頼してください"
+    },
+    "bid_on_time": {
+      "fail": "封印入札が締切時刻以後に受領されました",
+      "suggestion": "この入札を評価から除外してください"
+    },
+    "bid_intact": {
+      "fail": "保存されている入札内容が入札者の提出内容と異なります",
+      "suggestion": "この入札を評価する前に監査ログで変更を調査してください"
+    },
+    "dual_opening_distinct": {
+      "fail": "二者開札が二人の異なるユーザーによって完了されていません",
+      "suggestion": "監査ログで開札を確認してください"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "追加指示書 {revision} の受領確認がありません。未確認の会社数: {count}",
+      "suggestion": "受領確認を取得するか、その入札を不適合として扱ってください"
+    },
+    "bid_on_current_revision": {
+      "fail": "入札は内訳書の改訂 {priced} で積算されています。最新は {current} です",
+      "suggestion": "変更された項目を最新の改訂で再積算するよう入札者に依頼してください"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "質問 {number} は回答済みです。締切までの日数: {left}、必要日数: {required}",
+      "fail_unanswered": "質問 {number} は未回答です。締切までの日数: {left}、必要日数: {required}",
+      "suggestion": "今すぐ回答して公開するか、追加指示書で締切を延長してください"
+    },
+    "addendum_not_too_late": {
+      "fail": "追加指示書 {revision} を発行しました。締切までの日数: {days}、推奨日数: {required}",
+      "suggestion": "同じ追加指示書または次の追加指示書で締切を延長してください"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "入札保証 {reference} の期限は {expiry} ですが、入札の有効期間は {until} までです",
+      "fail_no_expiry": "入札保証 {reference} に期限が設定されていません。入札の有効期間は {until} までです",
+      "suggestion": "入札保証の延長を入札者に依頼してください"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} は連絡先にリンクされていません",
+      "fail_unnamed": "連絡先にリンクされていない入札者がいます",
+      "suggestion": "入札者を連絡先にリンクするか、提案された連絡先を確認してください"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "パッケージに値入れする項目がありません",
+      "suggestion": "パッケージを内訳書にリンクするか、対象とする章を選択してください"
+    },
+    "override_near_computed": {
+      "fail": "入力した予算が項目の合計と 25% を超えて異なります",
+      "suggestion": "入力した予算を確認するか、削除して計算合計を使用してください"
+    },
+    "scope_leaves_cost": {
+      "fail": "項目 {line} はパッケージ内に構成要素が残っていません",
+      "suggestion": "項目の構成要素を少なくとも一つ含めるか、項目をパッケージから外してください"
+    },
+    "scope_can_split": {
+      "fail": "項目 {line} には原価構成要素がないため、全額が予算計上されます",
+      "suggestion": "内訳書で項目の資源を追加するか、パッケージ予算を手入力してください"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "この会社はブロックされているため、招請も発注もできません"
+    },
+    "evidence_expired": {
+      "fail": "必須の証明書の有効期限が切れています: {document}"
+    },
+    "evidence_missing": {
+      "fail": "必須の証明書が未提出のため、支払は保留されます: {document}"
+    },
+    "gate": {
+      "suggestion": "協力会社一覧でこの会社を開き、ブロックを解除するか証明書を登録してください"
+    },
+    "contract_sum_mismatch": {
+      "fail": "契約金額 {actual} が最終提示額から値引きを引いた {expected} と異なります",
+      "suggestion": "契約金額または発注条件を修正し、両方が同じ金額を示すようにしてください"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "契約項目の合計は {lines} で、合意した一式金額 {total} と一致しません",
+      "suggestion": "一式金額を項目に配分し直してください"
+    },
+    "no_final_revision": {
+      "fail": "最終とされた入札改訂がないため、最新のものが使用されます",
+      "suggestion": "合意した提示額を交渉ラウンドとして記録し、最終にしてください"
+    },
+    "final_offer_required": {
+      "fail": "交渉ラウンドがありますが、最終提示として指定されたものがありません",
+      "suggestion": "会社が合意したラウンドを最終に指定してください"
+    },
+    "final_offer_not_approved": {
+      "fail": "最終提示はまだ承認されていません",
+      "suggestion": "最終提示を承認してください。承認は支出負担の承認権限表に従います"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "章 {ordinal} {description} はどの入札パッケージにも含まれていません",
+      "suggestion": "内訳書をパッケージに分割するか、章を既存のパッケージに追加してください"
+    },
+    "no_line_in_two_packages": {
+      "fail": "複数の入札パッケージに含まれる項目: {count}",
+      "suggestion": "項目を一方のパッケージから外すか、一方を原価構成要素に限定してください"
+    },
+    "award_within_budget": {
+      "fail": "{name} の発注額は対象項目の予算を {pct}% 上回っています",
+      "suggestion": "発注単価を内訳書と照合するか、超過を承認してください"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: 未値入れの項目: {count}",
+      "suggestion": "入札を順位付けする前に、不足している価格を入札者に依頼してください"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: 外れ値 高い価格: {high}、低い価格: {low}",
+      "suggestion": "該当項目について、項目、単位、数量の読み違いがないか入札者に確認してください"
+    }
   }
 }

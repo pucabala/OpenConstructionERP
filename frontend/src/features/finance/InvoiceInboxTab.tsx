@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  Download,
   History,
   Sparkles,
   Info,
@@ -34,11 +33,14 @@ import {
   API_BASE,
   getAuthToken,
   extractErrorMessageFromBody,
-  downloadWithAuth,
 } from '@/shared/lib/api';
 import { useToastStore } from '@/stores/useToastStore';
 import { InvoiceInboxOrderLink, hasOrderMismatch } from './InvoiceInboxOrderLink';
 import { getNumberLocale } from '@/stores/usePreferencesStore';
+import { findingText, type CaptureFinding } from './captureFindings';
+import { CaptureSplitEditor } from './CaptureSplitEditor';
+import { invalidateFinanceFigures } from './financeQueryKeys';
+import { openDocumentWithAuth } from './openDocument';
 import { InvoiceMailboxSettings } from './InvoiceMailboxSettings';
 import { InvoiceCategorySelect } from './InvoiceClassification';
 import { ContactSearchInput } from '@/shared/ui/ContactSearchInput';
@@ -49,12 +51,7 @@ import { withLabelTarget } from '@/shared/ui/labelTarget';
 
 type CaptureStatus = 'captured' | 'coded' | 'approved' | 'posted' | 'rejected' | 'queried';
 
-interface ValidationFinding {
-  severity: string;
-  code: string;
-  message: string;
-  field: string | null;
-}
+type ValidationFinding = CaptureFinding;
 
 interface BookingProposal {
   expense_account: string | null;
@@ -80,12 +77,14 @@ interface Capture {
   supplier_contact_id: string | null;
   category: string | null;
   posted_invoice_id: string | null;
+  split_invoices?: { project_id: string; invoice_id: string }[];
   po_reference: string | null;
   purchase_order_id: string | null;
   invoice_number: string;
   invoice_date: string;
   due_date: string | null;
   currency_code: string;
+  currency_assumed?: boolean;
   amount_net: string;
   amount_tax: string;
   amount_gross: string;
@@ -225,12 +224,8 @@ export function InvoiceInboxTab({ projectId }: { projectId: string }) {
   const captures = listQuery.data?.items ?? [];
   const accounts = accountsQuery.data?.items ?? [];
 
-  const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: ['finance-invoice-inbox', projectId] });
-    if (selectedId) queryClient.invalidateQueries({ queryKey: ['finance-invoice-inbox-item', selectedId] });
-    queryClient.invalidateQueries({ queryKey: ['finance-invoices', projectId] });
-    queryClient.invalidateQueries({ queryKey: ['finance', 'dashboard', projectId] });
-  };
+  // Approving books payables, which also moves the invoiced figures of the linked order.
+  const invalidateAll = () => void invalidateFinanceFigures(queryClient);
 
   const uploadOne = async (file: File, source: CaptureSource): Promise<Capture> => {
     const fd = new FormData();
@@ -598,12 +593,14 @@ function CaptureDetail({
   const [queryNote, setQueryNote] = useState('');
   const [ackMatch, setAckMatch] = useState(false);
   const [ackReason, setAckReason] = useState('');
+  const [splitDirty, setSplitDirty] = useState(false);
   const [confirmApprove, setConfirmApprove] = useState(false);
 
   // Seed the local form once the capture loads or changes identity.
-  const seededFor = useRef<string | null>(null);
-  if (capture && seededFor.current !== capture.id) {
-    seededFor.current = capture.id;
+  // State, not a ref: a render React throws away keeps a ref but drops the form with it.
+  const [seededFor, setSeededFor] = useState<string | null>(null);
+  if (capture && seededFor !== capture.id) {
+    setSeededFor(capture.id);
     setDraft({
       supplier_name: capture.supplier_name,
       supplier_tax_id: capture.supplier_tax_id,
@@ -638,7 +635,8 @@ function CaptureDetail({
 
   const saveMut = useMutation({
     mutationFn: (body: Record<string, unknown>) => apiPatch<Capture>(`/v1/finance/inbox/${captureId}`, body),
-    onSuccess: () => {
+    onSuccess: (row) => {
+      setDraft((d) => (d && row?.currency_code != null ? { ...d, currency_code: row.currency_code } : d));
       refresh();
       addToast({ type: 'success', title: t('finance.inbox.saved', { defaultValue: 'Draft saved' }) });
     },
@@ -675,8 +673,10 @@ function CaptureDetail({
 
   const enrichMut = useMutation({
     mutationFn: () => apiPost<Capture>(`/v1/finance/inbox/${captureId}/enrich`),
-    onSuccess: () => {
-      seededFor.current = null; // re-seed the form from enriched values
+    onSuccess: (enriched) => {
+      // The answer first: re-seeding before the refetch would fill the form with the old values again.
+      queryClient.setQueryData(['finance-invoice-inbox-item', captureId], enriched);
+      setSeededFor(null);
       refresh();
       addToast({ type: 'success', title: t('finance.inbox.enriched', { defaultValue: 'AI enrichment applied' }) });
     },
@@ -753,8 +753,18 @@ function CaptureDetail({
     });
   };
 
+  /** The server books the stored lines, so edited ones have to be saved first. */
+  const splitIsSaved = () => {
+    if (!splitDirty) return true;
+    addToast({
+      type: 'warning',
+      title: t('finance.split_save_first', { defaultValue: 'Save the lines first.' }),
+    });
+    return false;
+  };
+
   const doCode = () => {
-    if (!booking) return;
+    if (!booking || !splitIsSaved()) return;
     if (!booking.expense_account || !booking.payable_account) {
       addToast({
         type: 'warning',
@@ -793,15 +803,14 @@ function CaptureDetail({
         {capture?.has_document && (
           <button
             type="button"
-            // The document route reads only the bearer header, which a plain link never sends.
             onClick={() =>
-              downloadWithAuth(`${API_BASE}/v1/finance/inbox/${captureId}/document`, 'invoice').catch((e: Error) =>
+              openDocumentWithAuth(`${API_BASE}/v1/finance/inbox/${captureId}/document`, capture.original_filename || 'invoice').catch((e: Error) =>
                 addToast({ type: 'error', title: t('common.download_failed', { defaultValue: 'Download failed' }), message: e.message }),
               )
             }
             className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm text-content-secondary hover:bg-surface-secondary"
           >
-            <Download size={16} />
+            <FileText size={16} />
             {t('finance.inbox.view_original', { defaultValue: 'Original' })}
           </button>
         )}
@@ -825,7 +834,9 @@ function CaptureDetail({
         )}
         {status === 'coded' && (
           <Button
-            onClick={() => setConfirmApprove(true)}
+            onClick={() => {
+              if (splitIsSaved()) setConfirmApprove(true);
+            }}
             data-testid="inbox-approve"
             disabled={actionMut.isPending || (mismatch && (!ackMatch || !ackReason.trim()))}
           >
@@ -894,7 +905,7 @@ function CaptureDetail({
               {errors.map((f) => (
                 <div key={f.code} className="flex items-start gap-2 rounded-lg bg-error/10 px-3 py-2 text-sm text-error">
                   <XCircle size={16} className="mt-0.5 shrink-0" />
-                  <span>{f.message}</span>
+                  <span>{findingText(t, f)}</span>
                 </div>
               ))}
               {warnings.map((f) => (
@@ -903,7 +914,7 @@ function CaptureDetail({
                   className="flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning-strong"
                 >
                   <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-                  <span>{f.message}</span>
+                  <span>{findingText(t, f)}</span>
                 </div>
               ))}
             </div>
@@ -1014,10 +1025,30 @@ function CaptureDetail({
                 <input
                   className={inputCls}
                   disabled={!editable}
-                  maxLength={10}
+                  maxLength={3}
                   value={draft.currency_code ?? ''}
                   onChange={(e) => setField('currency_code', e.target.value.toUpperCase())}
                 />
+                {capture.currency_assumed && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs" data-testid="inbox-currency-assumed">
+                    <Badge variant="warning" size="sm">
+                      {t('finance.inbox.currency_assumed', { defaultValue: 'Assumed' })}
+                    </Badge>
+                    {editable && (draft.currency_code ?? '') === capture.currency_code && (
+                      <button
+                        type="button"
+                        className="text-oe-blue hover:underline disabled:opacity-60"
+                        disabled={saveMut.isPending}
+                        onClick={() => saveMut.mutate({ currency_confirmed: true })}
+                      >
+                        {t('finance.inbox.currency_confirm', {
+                          defaultValue: 'Confirm {{currency}}',
+                          currency: capture.currency_code,
+                        })}
+                      </button>
+                    )}
+                  </div>
+                )}
               </Field>
               <Field
                 label={t('finance.inbox.net', { defaultValue: 'Net' })}
@@ -1111,6 +1142,17 @@ function CaptureDetail({
               />
             )}
           </section>
+
+          <CaptureSplitEditor
+            items={capture.line_items ?? []}
+            net={draft?.amount_net ?? capture.amount_net}
+            currency={capture.currency_code}
+            projectId={capture.project_id}
+            editable={editable}
+            saving={saveMut.isPending}
+            onSave={(line_items) => saveMut.mutate({ line_items })}
+            onDirtyChange={setSplitDirty}
+          />
 
           {/* Booking */}
           {status !== 'posted' ? (
@@ -1209,6 +1251,11 @@ function CaptureDetail({
               {t('finance.inbox.in_invoices', {
                 defaultValue: 'This invoice is in the Invoices list, ready for payment.',
               })}
+              {(capture.split_invoices?.length ?? 0) > 1 &&
+                ` ${t('finance.split_payables', {
+                  defaultValue: 'Payables created, one per project: {{n}}.',
+                  n: capture.split_invoices?.length,
+                })}`}
             </p>
           )}
 
@@ -1271,8 +1318,10 @@ function CaptureDetail({
               {(auditQuery.data?.items ?? []).map((a, i) => (
                 <div key={i} className="flex items-center justify-between rounded-md bg-surface-secondary/50 px-3 py-1.5 text-xs">
                   <span className="text-content-primary">
-                    {t(`finance.inbox.event_${a.action}`, { defaultValue: a.action })}
-                    {a.to_status ? ` -> ${a.to_status}` : ''}
+                    {t([`finance.inbox.event_${a.action}`, `finance.inbox.status_${a.action}`], { defaultValue: a.action })}
+                    {a.to_status && a.to_status !== a.action
+                      ? ` -> ${t(`finance.inbox.status_${a.to_status}`, { defaultValue: a.to_status })}`
+                      : ''}
                     {a.reason ? ` (${a.reason})` : ''}
                   </span>
                   <span className="text-content-secondary">

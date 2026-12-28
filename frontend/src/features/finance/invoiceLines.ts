@@ -10,6 +10,9 @@
  * the cent per line, which is how a VAT invoice is itemised.
  */
 
+import { minorDigits } from '@/features/offers/schedule';
+import { taxAmount, type SalesTax } from '@/shared/lib/salesTaxes';
+
 /** One row of the line editor, held as the strings the inputs show. */
 export interface InvoiceEditorLine {
   key: string;
@@ -31,6 +34,10 @@ export interface InvoiceEditorLine {
   contract_line_id?: string;
   /** The purchase order line this line bills, '' for none. */
   po_line_id?: string;
+  /** The ledger account the line is booked to, '' for none. */
+  ledger_account_code?: string;
+  /** labor | material | equipment | subcontractor | other, '' for none. */
+  cost_type?: string;
   /** Fields of a stored line the editor does not show, sent back unchanged so
    *  a save does not cut the line's link to its cost line, WBS or category. */
   keep?: Record<string, unknown>;
@@ -50,7 +57,14 @@ export interface StoredInvoiceLine {
   cost_line_id?: string | null;
   contract_line_id?: string | null;
   po_line_id?: string | null;
+  ledger_account_code?: string | null;
+  cost_type?: string | null;
   sort_order?: number | null;
+}
+
+/** One named tax of an outgoing invoice with its amount. */
+export interface ChargedTax extends SalesTax {
+  tax: string;
 }
 
 let seq = 0;
@@ -118,6 +132,22 @@ export function invoiceTotals(lines: InvoiceEditorLine[]): { subtotal: number; t
   subtotal = roundCents(subtotal);
   tax = roundCents(tax);
   return { subtotal, tax, total: roundCents(subtotal + tax) };
+}
+
+/**
+ * The totals of an invoice with several named taxes: each on the subtotal,
+ * rounded alone. The lines' own VAT rates do not count then.
+ */
+export function namedTaxTotals(
+  lines: InvoiceEditorLine[],
+  taxes: SalesTax[],
+  currency: string,
+): { subtotal: number; tax: number; total: number; charged: ChargedTax[] } {
+  const places = minorDigits(currency);
+  const { subtotal } = invoiceTotals(lines);
+  const charged = taxes.map((tax) => ({ ...tax, tax: taxAmount(canonical(subtotal), tax.rate, places) }));
+  const tax = roundCents(charged.reduce((sum, row) => sum + Number(row.tax), 0));
+  return { subtotal, tax, total: roundCents(subtotal + tax), charged };
 }
 
 /** Apply an edit to one field; quantity and rate re-derive the net amount. */
@@ -189,6 +219,8 @@ export function editorLinesFromInvoice(
       vat_touched: true,
       ...(item.contract_line_id ? { contract_line_id: item.contract_line_id } : {}),
       ...(item.po_line_id ? { po_line_id: item.po_line_id } : {}),
+      ...(item.ledger_account_code ? { ledger_account_code: item.ledger_account_code } : {}),
+      ...(item.cost_type ? { cost_type: item.cost_type } : {}),
       keep: {
         wbs_id: item.wbs_id ?? null,
         cost_category: item.cost_category ?? null,
@@ -234,6 +266,8 @@ export function linesToPayload(lines: InvoiceEditorLine[], fallbackDescription: 
         // Lines are replaced whole on save, so a line without one simply has none.
         ...(contractLine ? { contract_line_id: contractLine, cost_line_id: null } : {}),
         ...(line.po_line_id ? { po_line_id: line.po_line_id } : {}),
+        ...(line.ledger_account_code ? { ledger_account_code: line.ledger_account_code } : {}),
+        ...(line.cost_type ? { cost_type: line.cost_type } : {}),
         description: line.description.trim() || fallbackDescription,
         quantity: qty != null ? String(qty) : '1',
         unit: line.unit.trim() || null,

@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Firemní účet nebyl nalezen",
+    "company_account_code_exists": "Kód firemního účtu „{code}“ již existuje.",
+    "company_account_inactive": "Tento firemní účet se již nepoužívá",
+    "invoice_tax_amount_required": "Při odebrání daní z faktury zadejte částku daně: uložená částka je jejich součtem.",
+    "not_in_project_chart": "Není v účtovém rozvrhu tohoto projektu: {codes}",
+    "offer_superseded": "Tuto nabídku nahradila novější revize. Použijte nejnovější revizi.",
+    "offer_not_a_draft_revision": "Zahodit lze pouze koncept revize dřívější nabídky.",
+    "default_payment_schedule_unknown": "Výchozí platební kalendář není žádná ze šablon",
+    "rfq_email_not_out": "E-mailem lze poslat jen vydanou poptávku",
+    "rfq_contact_not_available": "Vybraný kontakt pro vás není dostupný. Vyberte jej znovu ze seznamu kontaktů.",
+    "rfq_email_rate_limited": "Příliš mnoho pokusů o odeslání této poptávky. Počkejte několik minut a zkuste to znovu.",
+    "cost_line_not_in_project": "Nákladová položka nepatří do tohoto projektu",
+    "package_resources_or_positions": "Pro jeden balíček vyberte buď zdroje, nebo položky",
     "resource_not_found": "Zdroj nebyl nalezen",
     "project_not_found": "Projekt nebyl nalezen",
     "vendor_not_found": "Dodavatel nebyl nalezen",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Nepodařilo se vytvořit řádky rozpočtu. Modul financí možná není dostupný.",
     "boq_bulk_items_required": "Seznam 'items' je povinný a nesmí být prázdný",
     "boq_classification_unavailable": "Služba klasifikace není dostupná",
+    "budget_sync_revision_unmatched": "„{revision}“ již má rozpočet a patří ke stejné kalkulaci. Položky zde bez jednoznačné shody: {count}. Nic se nepřidává, aby se žádná práce nezapočítala dvakrát.",
     "boq_budget_no_positions": "Výkaz výměr nemá žádné položky: není co rozpočtovat.",
     "boq_fix_unit_rate_required": "Je vyžadován nezáporný parametr 'unit_rate'",
     "levy_code_taken": "Poplatek s tímto kódem už v katalogu je.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "Firma je {distance} km od stavby, mimo okruh hledání {radius} km",
       "suggestion": "Ponechte firmu, pokud v této oblasti působí, nebo zvětšete okruh."
+    },
+    "bill_changed_since_import": {
+      "fail": "Výkaz výměr se liší od importovaného souboru {file}, rozdíly: {count}: {lines}; soubor zadání (X86) bude odmítnut",
+      "suggestion": "Vraťte změny čísel položek, jednotek, množství nebo textů, případně s vydavatelem dohodněte nový výkaz a znovu jej importujte"
+    },
+    "decline_has_reason": {
+      "fail": "{company} odmítla bez udání důvodu",
+      "fail_unnamed": "Firma odmítla bez udání důvodu",
+      "suggestion": "Zeptejte se firmy, proč odmítla, aby další balíček dostaly firmy, které nabídnou"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "Změna {code} se týká závazků: {count} a není rozdělena",
       "suggestion": "Rozdělte tuto změnu: zadejte částku pro každou objednávku nebo subdodávku"
+    }
+  },
+  "co_external": {
+    "suggestion": "Opravte údaje o externím schválení a zaznamenejte je znovu.",
+    "date_missing": {
+      "fail": "Zadejte datum, kdy byla změna schválena."
+    },
+    "date_future": {
+      "fail": "Původní datum schválení {date} je v budoucnosti."
+    },
+    "effective_earlier": {
+      "fail": "Datum účinnosti {effective} je před datem schválení {approved}."
+    },
+    "party_missing": {
+      "fail": "Uveďte osobu nebo orgán, který změnu schválil."
+    },
+    "evidence_missing": {
+      "fail": "Přiložte alespoň jeden doklad nebo napište, proč žádný není."
+    },
+    "own_order": {
+      "fail": "Bez dokladu to musí zaznamenat jiná osoba než ta, která změnový list vytvořila nebo podala. Není-li autor znám, je doklad povinný.",
+      "suggestion": "Přiložte dokument nebo požádejte o záznam kolegu."
+    },
+    "document_unknown": {
+      "fail": "Některý doklad nepatří k tomuto projektu."
+    },
+    "period_closed": {
+      "fail": "Datum schválení {date} spadá do období, která jsou už potvrzená nebo uzavřená: {periods}.",
+      "suggestion": "Výkazy za tato období budou odteď tuto změnu obsahovat. Před potvrzením to ověřte u osoby, která potvrzuje platby, nebo v účetnictví."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Tento úvěrový rámec již existuje"
+  },
+  "offer": {
+    "customer_missing": "Nabídka nemá zákazníka. Vyberte kontakt.",
+    "billing_address_missing": "Zákazník nemá fakturační adresu.",
+    "site_address_missing": "Projekt nemá adresu stavby.",
+    "number_taken": "Číslo nabídky {number} je již použito.",
+    "validity_missing": "Nabídka nemá datum platnosti.",
+    "validity_before_issue": "Datum platnosti musí být pozdější než datum vystavení.",
+    "payment_terms_missing": "Nabídka nemá platební podmínky.",
+    "unknown_placeholder": "Text „{block}“ používá neznámý zástupný symbol {{{placeholder}}}.",
+    "cost_data_prints": "Vytiskly by se údaje o nákladech nebo přirážkách. Rozpusťte přirážky do cen nebo je pojmenujte.",
+    "totals_mismatch": "Cena bez daně, daň a cena s daní nevyplývají z tištěných řádků.",
+    "rounding_gap": "Ceny s rozpuštěnými přirážkami posouvají cenu bez daně o {amount} oproti rozpočtu.",
+    "no_quantity": "Položka {ordinal} nemá množství. Zadejte množství nebo ji z nabídky odstraňte.",
+    "no_price": "Položka {ordinal} má množství, ale nemá cenu. Oceňte ji, nebo ji označte jako volitelnou či „dodávka jiných“.",
+    "alternative_target_missing": "Alternativa {ordinal} odkazuje na položku {target}, která v nabídce není.",
+    "mixed_currencies": "Nabídka kombinuje více měn.",
+    "no_tax_rate": "Balíček země nemá sazbu daně pro {country} ke dni {date}.",
+    "tax_unnamed": "Každá daň v nabídce musí mít vlastní název.",
+    "tax_amounts_mismatch": "Částky daně neodpovídají daním nabídky.",
+    "project_tax_changed": "Projekt nyní účtuje {taxes}. Aktualizujte nabídku, nebo ponechte její vlastní daň.",
+    "boq_changed": "Soupis prací se po ocenění tohoto konceptu změnil. Aktualizujte nabídku, aby se změny převzaly.",
+    "reverse_charge_vat_id": "Přenesená daňová povinnost vyžaduje DIČ zákazníka.",
+    "consumer_gross": "Zákazník je spotřebitel: zobrazte celkovou cenu včetně daně (pravidlo balíčku země).",
+    "boq_changed_after_send": "Soupis prací se po odeslání revize {revision} změnil. Vystavte novou revizi.",
+    "schedule_total_mismatch": "Splátky činí {sum}, cena nabídky bez daně je {net}.",
+    "instalment_negative": "Splátka {code} je záporná.",
+    "instalment_out_of_order": "Splátka {code} je splatná dříve než splátka nad ní.",
+    "final_not_last": "Konečná splátka musí být poslední.",
+    "before_acceptance_cap": "Splátky před předáním díla překračují {cap}% (BGB §650m).",
+    "insurance_missing": "Nabídka (devis) neuvádí povinné pojištění.",
+    "attestation_missing": "Snížená sazba DPH vyžaduje prohlášení zákazníka.",
+    "cancellation_notice_missing": "Spotřebitelská nabídka mimo obchodní prostory bez poučení o právu na odstoupení.",
+    "licence_missing": "Chybí číslo licence (BPC §7030.5).",
+    "address_window": "Adresa se nevejde do okénka obálky.",
+    "deposit_over_cap": "Záloha překračuje zákonný limit {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "Lhůta pro zapečetěné nabídky nemá čas nebo časové pásmo",
+      "suggestion": "Zadejte lhůtu jako datum a čas s časovým pásmem"
+    },
+    "bid_has_receipt": {
+      "fail": "Nabídka v zapečetěném balíčku nemá potvrzení o podání",
+      "suggestion": "Odstraňte nabídku a požádejte firmu o podání přes její odkaz uchazeče"
+    },
+    "bid_on_time": {
+      "fail": "Zapečetěná nabídka byla doručena v okamžiku uplynutí lhůty nebo později",
+      "suggestion": "Vyřaďte nabídku z hodnocení"
+    },
+    "bid_intact": {
+      "fail": "Uložený obsah nabídky se liší od toho, co uchazeč podal",
+      "suggestion": "Před hodnocením této nabídky prověřte změnu v auditním protokolu"
+    },
+    "dual_opening_distinct": {
+      "fail": "Otevření dvěma osobami neprovedli dva různí uživatelé",
+      "suggestion": "Zkontrolujte otevření v auditním protokolu"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Dodatek {revision} nepotvrzen, firmy bez potvrzení: {count}",
+      "suggestion": "Zajistěte potvrzení nebo považujte nabídku za nevyhovující"
+    },
+    "bid_on_current_revision": {
+      "fail": "Nabídka je oceněna podle revize výkazu výměr {priced}, aktuální je {current}",
+      "suggestion": "Požádejte uchazeče o nové ocenění změněných položek podle aktuální revize"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Otázka {number} zodpovězena, dnů do uzávěrky: {left}, požadováno: {required}",
+      "fail_unanswered": "Otázka {number} nezodpovězena, dnů do uzávěrky: {left}, požadováno: {required}",
+      "suggestion": "Odpovězte a zveřejněte nyní, nebo prodlužte lhůtu dodatkem"
+    },
+    "addendum_not_too_late": {
+      "fail": "Dodatek {revision} vydán, dnů do uzávěrky: {days}, doporučeno: {required}",
+      "suggestion": "Prodlužte lhůtu v tomtéž nebo dalším dodatku"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "Záruka za nabídku {reference} vyprší {expiry}, zadávací lhůta běží do {until}",
+      "fail_no_expiry": "Záruka za nabídku {reference} nemá datum platnosti, zadávací lhůta běží do {until}",
+      "suggestion": "Požádejte uchazeče o prodloužení záruky za nabídku"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} není propojen s žádným kontaktem",
+      "fail_unnamed": "Uchazeč není propojen s žádným kontaktem",
+      "suggestion": "Propojte uchazeče s kontaktem nebo potvrďte navržený"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "Balíček nemá žádné položky k ocenění",
+      "suggestion": "Propojte balíček s rozpočtem nebo vyberte oddíly, které zahrnuje"
+    },
+    "override_near_computed": {
+      "fail": "Zadaný rozpočet se liší od součtu položek o více než 25 %",
+      "suggestion": "Zkontrolujte zadaný rozpočet nebo jej vymažte a použijte vypočtený součet"
+    },
+    "scope_leaves_cost": {
+      "fail": "U položky {line} nezůstala v balíčku žádná složka",
+      "suggestion": "Zahrňte alespoň jednu složku položky nebo položku z balíčku vyjměte"
+    },
+    "scope_can_split": {
+      "fail": "Položka {line} nemá nákladové složky a je v rozpočtu celá",
+      "suggestion": "Doplňte zdroje položky ve výkazu výměr nebo zadejte rozpočet balíčku ručně"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Tato firma je zablokována a nelze ji vyzvat ani jí zadat zakázku"
+    },
+    "evidence_expired": {
+      "fail": "Platnost požadovaného osvědčení vypršela: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Požadované osvědčení chybí, platba bude pozastavena: {document}"
+    },
+    "gate": {
+      "suggestion": "Otevřete firmu v adresáři subdodavatelů a zrušte blokaci nebo založte osvědčení"
+    },
+    "contract_sum_mismatch": {
+      "fail": "Cena ve smlouvě {actual} se liší od konečné nabídky po slevě {expected}",
+      "suggestion": "Opravte hodnotu smlouvy nebo podmínky zadání tak, aby uváděly stejnou částku"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Položky smlouvy dávají součet {lines}, nikoli sjednanou paušální cenu {total}",
+      "suggestion": "Rozpočítejte paušální cenu na položky znovu"
+    },
+    "no_final_revision": {
+      "fail": "Žádná revize nabídky není označena jako konečná; použije se nejnovější",
+      "suggestion": "Zapište dohodnutou nabídku jako kolo jednání a označte ji jako konečnou"
+    },
+    "final_offer_required": {
+      "fail": "Nabídka má kola jednání, ale žádné není označeno jako konečná nabídka",
+      "suggestion": "Jako konečné označte kolo, se kterým firma souhlasila"
+    },
+    "final_offer_not_approved": {
+      "fail": "Konečná nabídka zatím není schválena",
+      "suggestion": "Schvalte konečnou nabídku; schválení se řídí schvalovací maticí závazků"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "Oddíl {ordinal} {description} není v žádném zadávacím balíčku",
+      "suggestion": "Rozdělte výkaz výměr na balíčky nebo přidejte oddíl do existujícího"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Položky ve více než jednom zadávacím balíčku: {count}",
+      "suggestion": "Odeberte položku z jednoho balíčku nebo jeden z nich omezte na nákladovou složku"
+    },
+    "award_within_budget": {
+      "fail": "Zadání balíčku {name} je o {pct} % nad rozpočtem jeho položek",
+      "suggestion": "Porovnejte zadané ceny s výkazem výměr nebo překročení schvalte"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: neoceněné položky: {count}",
+      "suggestion": "Před seřazením nabídek vyžádejte od uchazeče chybějící ceny"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: odlehlé ceny vysoké: {high}, nízké: {low}",
+      "suggestion": "Ověřte s uchazečem, zda nezaměnil položku, jednotku nebo množství"
+    }
   }
 }

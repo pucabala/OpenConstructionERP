@@ -1055,7 +1055,8 @@
           "submitted": "Złożone",
           "approved": "Zatwierdzone",
           "rejected": "Odrzucone",
-          "executed": "Zrealizowane"
+          "executed": "Zrealizowane",
+          "approved_outside": "Zatwierdzone poza systemem"
         },
         "reason": {
           "client_request": "Wniosek zamawiającego",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Poświadczył architekt",
         "owner_certified": "Poświadczył zamawiający",
         "amount_certified": "Poświadczona kwota",
+        "amount_submitted": "Zgłoszona kwota",
+        "reduction_reason": "Powód zmniejszenia",
         "continuation_sheet": "Arkusz kontynuacji",
         "col_item": "Poz.",
         "col_description": "Opis robót",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Zmiana {reference} \"{title}\", projekt {project}: nadal otwarta po terminie {due_date_display} (opóźnienie w dniach: {days_overdue}). Przekazano do Pana/Pani.",
       "notifications.deadline.variations.approaching.title": "Zbliża się termin: zmiana {reference}",
       "notifications.deadline.variations.approaching.body": "Zmiana {reference} \"{title}\", projekt {project}: termin decyzji {due_date_display}. Wymagana decyzja.",
+      "notifications.tendering.bid_received.title": "Otrzymano ofertę: {package}",
+      "notifications.tendering.bid_received.body": "{company} złożyła ofertę na {package} w projekcie {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Otrzymano zapieczętowaną ofertę na {package} w projekcie {project}.",
       "notifications.variation.submitted.title": "Zmiana czeka na decyzję: {code}",
       "notifications.variation.submitted.body": "Zmiana {code} \"{title}\", projekt {project}: zgłoszona i oczekuje na decyzję.",
       "notifications.variation.approved.title": "Zmiana zatwierdzona: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Przypisano Ci problem",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Zewnętrzna odpowiedź w zgłoszeniu",
-      "notifications.issues.guest_response.body": "{guest} ({company}) odpowiedział(a) w „{title}”."
+      "notifications.issues.guest_response.body": "{guest} ({company}) odpowiedział(a) w „{title}”.",
+      "notifications.schedule.change_awaiting_planning.title": "Zatwierdzona zmiana do zaplanowania: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Zlecenie zmiany {code} \"{title}\" jest zatwierdzone. Wpływ na termin w dniach: {days}. Skoryguj odpowiednie zadania w harmonogramie; żadne daty nie zostały przesunięte."
     },
     "schedule_headers": {
       "headers": {

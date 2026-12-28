@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Ettevõtte kontot ei leitud",
+    "company_account_code_exists": "Ettevõtte kontokood „{code}“ on juba olemas.",
+    "company_account_inactive": "See ettevõtte konto pole enam kasutusel",
+    "invoice_tax_amount_required": "Arvelt maksude eemaldamisel sisestage maksusumma: salvestatud summa on nende kogusumma.",
+    "not_in_project_chart": "Puudub selle projekti kontoplaanis: {codes}",
+    "offer_superseded": "Uuem versioon on selle pakkumise asendanud. Kasutage viimast versiooni.",
+    "offer_not_a_draft_revision": "Tühistada saab ainult varasema pakkumise redaktsiooni mustandit.",
+    "default_payment_schedule_unknown": "Vaikimisi maksegraafik ei ole ükski mallidest",
+    "rfq_email_not_out": "E-postiga saab saata ainult väljastatud hinnapäringut",
+    "rfq_contact_not_available": "Valitud kontakt ei ole teile kättesaadav. Valige uuesti kontaktide loendist.",
+    "rfq_email_rate_limited": "Seda hinnapäringut on püütud liiga palju kordi saata. Oodake mõni minut ja proovige uuesti.",
+    "cost_line_not_in_project": "Kulurida ei kuulu sellesse projekti",
+    "package_resources_or_positions": "Valige ühte paketti kas ressursid või read",
     "resource_not_found": "Ressurssi ei leitud",
     "project_not_found": "Projekti ei leitud",
     "vendor_not_found": "Tarnijat ei leitud",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Eelarveridade loomine ebaõnnestus. Rahanduse moodul ei pruugi olla saadaval.",
     "boq_bulk_items_required": "Loend 'items' on kohustuslik ega tohi olla tühi",
     "boq_classification_unavailable": "Klassifitseerimisteenus ei ole saadaval",
+    "budget_sync_revision_unmatched": "Dokumendil „{revision}“ on juba eelarve ja see kuulub samasse kalkulatsiooni. Selge vasteta positsioonid siin: {count}. Midagi ei lisata, et ühtki tööd ei arvestataks kaks korda.",
     "boq_budget_no_positions": "Mahuloendis pole positsioone: pole mida eelarvestada.",
     "boq_fix_unit_rate_required": "Vajalik on mittenegatiivne parameeter 'unit_rate'",
     "levy_code_taken": "Selle koodiga tasu on kataloogis juba olemas.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "Ettevõte asub objektist {distance} km kaugusel, väljaspool otsinguraadiust {radius} km",
       "suggestion": "Jätke ettevõte alles, kui see teenindab seda piirkonda, või suurendage raadiust."
+    },
+    "bill_changed_since_import": {
+      "fail": "Mahutabel erineb imporditud failist {file}, erinevusi: {count}: {lines}; tellimusfail (X86) lükatakse tagasi",
+      "suggestion": "Võtke tagasi rea numbrite, ühikute, koguste või tekstide muudatused või leppige koostajaga kokku uus tabel ja importige see uuesti"
+    },
+    "decline_has_reason": {
+      "fail": "{company} loobus põhjust märkimata",
+      "fail_unnamed": "Ettevõte loobus põhjust märkimata",
+      "suggestion": "Küsige ettevõttelt loobumise põhjust, et järgmine pakett läheks pakkumust esitavatele ettevõtetele"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "Muudatus {code} puudutab kohustusi: {count} ja pole jaotatud",
       "suggestion": "Jaota see muudatus: sisestage summa iga tellimuse või alltöövõtu kohta"
+    }
+  },
+  "co_external": {
+    "suggestion": "Parandage välise heakskiidu andmed ja märkige see uuesti.",
+    "date_missing": {
+      "fail": "Sisestage kuupäev, millal muudatus heaks kiideti."
+    },
+    "date_future": {
+      "fail": "Algne heakskiitmise kuupäev {date} on tulevikus."
+    },
+    "effective_earlier": {
+      "fail": "Jõustumise kuupäev {effective} on varasem kui heakskiitmise kuupäev {approved}."
+    },
+    "party_missing": {
+      "fail": "Nimetage isik või asutus, kes muudatuse heaks kiitis."
+    },
+    "evidence_missing": {
+      "fail": "Lisage vähemalt üks tõendav dokument või kirjutage, miks seda pole."
+    },
+    "own_order": {
+      "fail": "Ilma tõendava dokumendita peab selle kirja panema keegi teine kui muudatuse looja või esitaja. Kui looja on teadmata, on dokument kohustuslik.",
+      "suggestion": "Lisage dokument või paluge kolleegil see kirja panna."
+    },
+    "document_unknown": {
+      "fail": "Tõendav dokument ei kuulu sellesse projekti."
+    },
+    "period_closed": {
+      "fail": "Heakskiitmise kuupäev {date} langeb juba kinnitatud või suletud perioodidesse: {periods}.",
+      "suggestion": "Nende perioodide aruanded sisaldavad seda muudatust nüüdsest. Enne kinnitamist kooskõlastage see kinnitaja või raamatupidajaga."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "See krediidiliin on juba olemas"
+  },
+  "offer": {
+    "customer_missing": "Pakkumusel puudub klient. Valige kontakt.",
+    "billing_address_missing": "Kliendil puudub arveaadress.",
+    "site_address_missing": "Projektil puudub objekti aadress.",
+    "number_taken": "Pakkumuse number {number} on juba kasutusel.",
+    "validity_missing": "Pakkumusel puudub kehtivuskuupäev.",
+    "validity_before_issue": "Kehtivuskuupäev peab olema väljastamise kuupäevast hilisem.",
+    "payment_terms_missing": "Pakkumusel puuduvad maksetingimused.",
+    "unknown_placeholder": "Tekstis „{block}“ on tundmatu kohahoidja {{{placeholder}}}.",
+    "cost_data_prints": "Trükitaks kulu- või juurdehindluse andmeid. Jaotage juurdehindlused või andke neile nimetus.",
+    "totals_mismatch": "Netosumma, maks ja brutosumma ei tulene trükitud ridadest.",
+    "rounding_gap": "Jaotatud ühikuhinnad muudavad netosummat eelarvega võrreldes {amount} võrra.",
+    "no_quantity": "Real {ordinal} puudub kogus. Sisestage kogus või eemaldage rida pakkumusest.",
+    "no_price": "Real {ordinal} on kogus, kuid puudub hind. Lisage hind või märkige rida valikuliseks või „teiste poolt tehtavaks“.",
+    "alternative_target_missing": "Alternatiiv {ordinal} viitab reale {target}, mida pakkumuses ei ole.",
+    "mixed_currencies": "Pakkumuses on segamini mitu valuutat.",
+    "no_tax_rate": "Riigipaketis puudub maksumäär riigile {country} kuupäeval {date}.",
+    "tax_unnamed": "Igal pakkumuse maksul peab olema oma nimetus.",
+    "tax_amounts_mismatch": "Maksusummad ei vasta pakkumuse maksudele.",
+    "project_tax_changed": "Projektis rakendatakse nüüd {taxes}. Uuendage pakkumust või jätke alles selle oma maks.",
+    "boq_changed": "Mahutabel muutus pärast selle mustandi hinnastamist. Muudatuste ülevõtmiseks uuendage pakkumust.",
+    "reverse_charge_vat_id": "Pöördmaksustamiseks on vaja kliendi käibemaksukohustuslase numbrit.",
+    "consumer_gross": "Tarbijast klient: näidake kogusummat koos maksuga (riigipaketi reegel).",
+    "boq_changed_after_send": "Mahutabel muutus pärast redaktsiooni {revision} saatmist. Koostage uus redaktsioon.",
+    "schedule_total_mismatch": "Osamaksed on kokku {sum}, pakkumuse netosumma on {net}.",
+    "instalment_negative": "Osamakse {code} on negatiivne.",
+    "instalment_out_of_order": "Osamakse {code} tähtaeg saabub enne eelmist.",
+    "final_not_last": "Lõppmakse peab olema viimane osamakse.",
+    "before_acceptance_cap": "Enne vastuvõtmist tasutavad osamaksed ületavad {cap}% (BGB §650m).",
+    "insurance_missing": "Pakkumuses (devis) ei ole märgitud kohustuslikku kindlustust.",
+    "attestation_missing": "Vähendatud käibemaksumäär eeldab kliendi kinnitust.",
+    "cancellation_notice_missing": "Väljaspool äriruume tehtud tarbijapakkumus ilma taganemisõiguse teabeta.",
+    "licence_missing": "Litsentsinumber puudub (BPC §7030.5).",
+    "address_window": "Aadress ei mahu ümbriku aknasse.",
+    "deposit_over_cap": "Ettemaks ületab seadusjärgset ülempiiri {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "Suletud pakkumuste tähtajal puudub kellaaeg või ajavöönd",
+      "suggestion": "Määrake tähtaeg kuupäeva ja kellaajana koos ajavööndiga"
+    },
+    "bid_has_receipt": {
+      "fail": "Suletud paketi pakkumusel puudub esitamise kinnitus",
+      "suggestion": "Eemaldage pakkumus ja paluge ettevõttel esitada see oma pakkuja lingi kaudu"
+    },
+    "bid_on_time": {
+      "fail": "Suletud pakkumus saabus tähtaja saabumisel või hiljem",
+      "suggestion": "Jätke pakkumus hindamisest välja"
+    },
+    "bid_intact": {
+      "fail": "Pakkumuse salvestatud sisu erineb pakkuja esitatust",
+      "suggestion": "Uurige muudatust auditilogis enne selle pakkumuse hindamist"
+    },
+    "dual_opening_distinct": {
+      "fail": "Kahe isiku avamist ei teinud kaks erinevat kasutajat",
+      "suggestion": "Kontrollige avamist auditilogis"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Täiendus {revision} on kinnitamata, kinnituseta ettevõtteid: {count}",
+      "suggestion": "Hankige kinnitus või käsitlege pakkumust mittevastavana"
+    },
+    "bid_on_current_revision": {
+      "fail": "Pakkumus on hinnastatud mahutabeli redaktsiooni {priced} järgi, kehtiv on {current}",
+      "suggestion": "Paluge pakkujal muudetud read kehtiva redaktsiooni järgi uuesti hinnastada"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Küsimusele {number} on vastatud, päevi tähtajani: {left}, nõutud: {required}",
+      "fail_unanswered": "Küsimus {number} on vastamata, päevi tähtajani: {left}, nõutud: {required}",
+      "suggestion": "Vastake ja avaldage kohe või pikendage tähtaega täiendusega"
+    },
+    "addendum_not_too_late": {
+      "fail": "Täiendus {revision} väljastatud, päevi tähtajani: {days}, soovituslik: {required}",
+      "suggestion": "Pikendage tähtaega samas või järgmises täienduses"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "Pakkumuse tagatis {reference} aegub {expiry}, pakkumus kehtib kuni {until}",
+      "fail_no_expiry": "Pakkumuse tagatisel {reference} puudub aegumiskuupäev, pakkumus kehtib kuni {until}",
+      "suggestion": "Paluge pakkujal pakkumuse tagatist pikendada"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} ei ole seotud ühegi kontaktiga",
+      "fail_unnamed": "Pakkuja ei ole seotud ühegi kontaktiga",
+      "suggestion": "Siduge pakkuja kontaktiga või kinnitage soovitatud kontakt"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "Paketis pole hinnastatavaid ridu",
+      "suggestion": "Siduge pakett mahutabeliga või valige jaotised, mida see hõlmab"
+    },
+    "override_near_computed": {
+      "fail": "Sisestatud eelarve erineb ridade summast rohkem kui 25 %",
+      "suggestion": "Kontrollige sisestatud eelarvet või kustutage see, et kasutada arvutatud summat"
+    },
+    "scope_leaves_cost": {
+      "fail": "Real {line} ei ole paketis ühtegi komponenti",
+      "suggestion": "Lisage rea vähemalt üks komponent või võtke rida paketist välja"
+    },
+    "scope_can_split": {
+      "fail": "Real {line} puuduvad kulukomponendid ja see on eelarves täies mahus",
+      "suggestion": "Lisage rea ressursid mahutabelis või sisestage paketi eelarve käsitsi"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "See ettevõte on blokeeritud ning teda ei saa kutsuda ega edukaks tunnistada"
+    },
+    "evidence_expired": {
+      "fail": "Nõutud tõend on aegunud: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Nõutud tõend puudub, makse peetakse kinni: {document}"
+    },
+    "gate": {
+      "suggestion": "Avage ettevõte alltöövõtjate registris ja eemaldage blokeering või lisage tõend"
+    },
+    "contract_sum_mismatch": {
+      "fail": "Lepingusumma {actual} erineb lõplikust pakkumusest pärast allahindlust {expected}",
+      "suggestion": "Parandage lepingu maksumus või sõlmimise tingimused nii, et mõlemas oleks sama summa"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Lepingu read annavad kokku {lines}, mitte kokkulepitud kogusummat {total}",
+      "suggestion": "Jaotage kogusumma uuesti ridadele"
+    },
+    "no_final_revision": {
+      "fail": "Ükski pakkumuse redaktsioon pole märgitud lõplikuks; kasutatakse uusimat",
+      "suggestion": "Kirjendage kokkulepitud pakkumus läbirääkimiste voorina ja märkige see lõplikuks"
+    },
+    "final_offer_required": {
+      "fail": "Pakkumusel on läbirääkimiste voorud, kuid ükski pole märgitud lõplikuks pakkumuseks",
+      "suggestion": "Märkige lõplikuks voor, millega ettevõte nõustus"
+    },
+    "final_offer_not_approved": {
+      "fail": "Lõplik pakkumus pole veel kinnitatud",
+      "suggestion": "Kinnitage lõplik pakkumus; kinnitamine käib kohustuste kinnitamise maatriksi järgi"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "Jaotis {ordinal} {description} ei ole üheski hankepaketis",
+      "suggestion": "Jagage mahutabel pakettideks või lisage jaotis olemasolevasse"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Rohkem kui ühes hankepaketis olevaid ridu: {count}",
+      "suggestion": "Eemaldage rida ühest paketist või piirake üks neist kulukomponendiga"
+    },
+    "award_within_budget": {
+      "fail": "Paketi {name} leping ületab selle ridade eelarvet {pct} %",
+      "suggestion": "Kontrollige lepingu hindu mahutabeli vastu või kinnitage ületamine"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: hinnata ridu: {count}",
+      "suggestion": "Küsige pakkujalt puuduvad hinnad enne pakkumuste järjestamist"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: ebatavaliselt kõrgeid hindu: {high}, madalaid: {low}",
+      "suggestion": "Kontrollige pakkujaga, ega rida, ühikut või kogust pole valesti loetud"
+    }
   }
 }

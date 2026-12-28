@@ -88,6 +88,10 @@ class Invoice(Base):
     # on SQLite for dev-DB compatibility. Python always sees ``Decimal``.
     amount_subtotal: Mapped[Decimal] = mapped_column(MoneyType(), nullable=False, default=Decimal("0"))
     tax_amount: Mapped[Decimal] = mapped_column(MoneyType(), nullable=False, default=Decimal("0"))
+    # Two or more named sales taxes, each with its amount; empty when the tax is the VAT of the lines.
+    tax_components: Mapped[list] = mapped_column(  # type: ignore[assignment]
+        JSON, nullable=False, default=list, server_default="[]"
+    )
     retention_amount: Mapped[Decimal] = mapped_column(MoneyType(), nullable=False, default=Decimal("0"))
     amount_total: Mapped[Decimal] = mapped_column(MoneyType(), nullable=False, default=Decimal("0"))
     tax_config_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
@@ -169,6 +173,10 @@ class InvoiceLineItem(Base):
     contract_line_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
     # The purchase order line this supplier invoice line bills.
     po_line_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    # The chart account this line is booked to; NULL means nobody has chosen one yet.
+    ledger_account_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # One of app.core.cost_types.COST_TYPES.
+    cost_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     # Relationship

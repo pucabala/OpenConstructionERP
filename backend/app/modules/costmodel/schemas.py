@@ -186,12 +186,22 @@ class BudgetLineUpdate(BaseModel):
 
 
 class BudgetSyncStatus(BaseModel):
-    """How many positions of a bill have no budget line yet (what "Sync new positions" would add)."""
+    """What "Sync new positions" would do for a bill. Section headers are not counted."""
 
     boq_id: UUID
-    positions: int = Field(..., ge=0, description="Positions in the bill.")
-    wired: int = Field(..., ge=0, description="Positions that already have a budget line.")
-    unwired: int = Field(..., ge=0, description="Positions without a budget line.")
+    positions: int = Field(..., ge=0, description="Priced positions in the bill.")
+    wired: int = Field(..., ge=0, description="Positions that already have a budget line of their own.")
+    unwired: int = Field(..., ge=0, description="Positions the sync would add a budget line for.")
+    carried: int = Field(
+        default=0, ge=0, description="Positions copied from another revision whose original already has a budget line."
+    )
+    carried_changed: int = Field(
+        default=0, ge=0, description="Carried positions whose total differs from the budgeted original."
+    )
+    unmatched: int = Field(
+        default=0, ge=0, description="Positions that may repeat budgeted work; the sync is refused while there are any."
+    )
+    budgeted_revision: str = Field(default="", description="Name of the revision that holds the budget lines.")
 
 
 class BudgetLineResponse(BaseModel):
@@ -631,6 +641,69 @@ class VarianceResponse(BaseModel):
 # ── Cost Spine (v6.4) ─────────────────────────────────────────────────────────
 
 
+class CompanyAccountCreate(BaseModel):
+    """A cost account for all projects of the company."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    code: str = Field(..., min_length=1, max_length=80)
+    title: str = Field(default="", max_length=255)
+
+
+class CompanyAccountUpdate(BaseModel):
+    """Rename a company account or stop offering it. The code stays: projects carry it."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: str | None = Field(default=None, max_length=255)
+    is_active: bool | None = None
+
+
+class CompanyAccountResponse(BaseModel):
+    """A company account."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    code: str
+    title: str
+    is_active: bool
+
+
+class CompanyAccountListResponse(BaseModel):
+    """The company accounts and how many there are."""
+
+    items: list[CompanyAccountResponse]
+    total: int
+
+
+class CompanyAccountProjectFigures(BaseModel):
+    """What one project carries on a company account, in the project's currency."""
+
+    project_id: UUID
+    project_name: str
+    currency: str = ""
+    mixed_currency: bool = False
+    cost_lines: int = 0
+    estimate: FiniteDecimal = Decimal("0")
+    budget: FiniteDecimal = Decimal("0")
+    committed: FiniteDecimal = Decimal("0")
+    actual: FiniteDecimal = Decimal("0")
+
+    @field_serializer("estimate", "budget", "committed", "actual", when_used="json")
+    def _ser_money(self, v: Decimal) -> str | None:
+        return _serialise_money(v)
+
+
+class CompanyAccountComparison(BaseModel):
+    """A company account side by side in the projects the caller may see."""
+
+    account: CompanyAccountResponse
+    projects: list[CompanyAccountProjectFigures] = Field(default_factory=list)
+    #: More projects use the account than are listed here.
+    truncated: bool = False
+
+
 class ControlAccountCreate(BaseModel):
     """Create a control account in the Cost Breakdown Structure."""
 
@@ -676,6 +749,7 @@ class ControlAccountResponse(BaseModel):
     id: UUID
     project_id: UUID
     parent_id: UUID | None
+    company_account_id: UUID | None = None
     code: str
     name: str
     title: str = ""

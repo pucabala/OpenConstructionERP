@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Contul companiei nu a fost găsit",
+    "company_account_code_exists": "Codul de cont al companiei „{code}” există deja.",
+    "company_account_inactive": "Acest cont al companiei nu mai este folosit",
+    "invoice_tax_amount_required": "Introduceți valoarea taxei când eliminați taxele unei facturi: valoarea salvată este suma lor.",
+    "not_in_project_chart": "Nu există în planul de conturi al proiectului: {codes}",
+    "offer_superseded": "O revizie mai nouă a înlocuit această ofertă. Folosiți ultima revizie.",
+    "offer_not_a_draft_revision": "Se poate renunța doar la ciorna unei revizii a unei oferte anterioare.",
+    "default_payment_schedule_unknown": "Graficul de plăți implicit nu este unul dintre șabloane",
+    "rfq_email_not_out": "Poate fi trimisă prin e-mail doar o cerere de ofertă deja emisă",
+    "rfq_contact_not_available": "Un contact ales nu vă este disponibil. Alegeți din nou din lista de contacte.",
+    "rfq_email_rate_limited": "Prea multe încercări de a trimite această cerere de ofertă. Așteptați câteva minute și încercați din nou.",
+    "cost_line_not_in_project": "Linia de cost nu aparține acestui proiect",
+    "package_resources_or_positions": "Alegeți fie resurse, fie poziții pentru un pachet",
     "resource_not_found": "Resursa nu a fost găsită",
     "project_not_found": "Proiectul nu a fost găsit",
     "vendor_not_found": "Furnizorul nu a fost găsit",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Crearea liniilor de buget a eșuat. Modulul Financiar poate fi indisponibil.",
     "boq_bulk_items_required": "Lista 'items' este obligatorie și nu trebuie să fie goală",
     "boq_classification_unavailable": "Serviciul de clasificare este indisponibil",
+    "budget_sync_revision_unmatched": "„{revision}” are deja un buget și aparține aceleiași estimări. Poziții de aici fără o corespondență clară: {count}. Nu se adaugă nimic, pentru ca nicio lucrare să nu fie numărată de două ori.",
     "boq_budget_no_positions": "Lista de cantități nu are poziții: nimic de bugetat.",
     "boq_fix_unit_rate_required": "Este necesar un parametru 'unit_rate' nenegativ",
     "levy_code_taken": "Există deja în catalog o taxă cu acest cod.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "Firma se află la {distance} km de șantier, în afara razei de căutare de {radius} km",
       "suggestion": "Păstrați firma dacă lucrează în această zonă sau măriți raza."
+    },
+    "bill_changed_since_import": {
+      "fail": "Lista de cantități diferă de fișierul importat {file}, diferențe: {count}: {lines}; fișierul de atribuire (X86) este respins",
+      "suggestion": "Anulați modificările numerelor de articol, unităților, cantităților sau textelor, ori conveniți o nouă listă cu emitentul și importați-o din nou"
+    },
+    "decline_has_reason": {
+      "fail": "{company} a refuzat fără a indica motivul",
+      "fail_unnamed": "O firmă a refuzat fără a indica motivul",
+      "suggestion": "Întrebați firma de ce a refuzat, pentru ca următorul pachet să ajungă la firme care vor oferta"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "Modificarea {code} privește {count} angajamente și nu este repartizată",
       "suggestion": "Repartizați această modificare: introduceți suma pentru fiecare comandă sau subantrepriză"
+    }
+  },
+  "co_external": {
+    "suggestion": "Corectați datele aprobării externe și înregistrați-o din nou.",
+    "date_missing": {
+      "fail": "Introduceți data la care a fost aprobată modificarea."
+    },
+    "date_future": {
+      "fail": "Data inițială a aprobării {date} este în viitor."
+    },
+    "effective_earlier": {
+      "fail": "Data intrării în vigoare {effective} este înaintea datei aprobării {approved}."
+    },
+    "party_missing": {
+      "fail": "Indicați persoana sau autoritatea care a aprobat modificarea."
+    },
+    "evidence_missing": {
+      "fail": "Atașați cel puțin un document justificativ sau scrieți de ce nu există."
+    },
+    "own_order": {
+      "fail": "Fără un document justificativ, înregistrarea trebuie făcută de altă persoană decât cea care a creat sau a trimis modificarea. Dacă autorul este necunoscut, documentul este obligatoriu.",
+      "suggestion": "Atașați documentul sau rugați un coleg să facă înregistrarea."
+    },
+    "document_unknown": {
+      "fail": "Un document justificativ nu aparține acestui proiect."
+    },
+    "period_closed": {
+      "fail": "Data aprobării {date} se află în perioade deja certificate sau închise: {periods}.",
+      "suggestion": "Rapoartele pentru aceste perioade vor include de acum această modificare. Verificați cu persoana care certifică sau cu contabilitatea înainte de a confirma."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Această linie de credit există deja"
+  },
+  "offer": {
+    "customer_missing": "Oferta nu are client. Alegeți un contact.",
+    "billing_address_missing": "Clientul nu are adresă de facturare.",
+    "site_address_missing": "Proiectul nu are adresa șantierului.",
+    "number_taken": "Numărul de ofertă {number} este deja folosit.",
+    "validity_missing": "Oferta nu are dată de valabilitate.",
+    "validity_before_issue": "Data de valabilitate trebuie să fie ulterioară datei emiterii.",
+    "payment_terms_missing": "Oferta nu are condiții de plată.",
+    "unknown_placeholder": "Textul „{block}” folosește un substituent necunoscut {{{placeholder}}}.",
+    "cost_data_prints": "S-ar tipări date de cost sau de adaos. Repartizați adaosurile sau denumiți-le.",
+    "totals_mismatch": "Valoarea netă, taxa și valoarea brută nu rezultă din liniile tipărite.",
+    "rounding_gap": "Prețurile cu adaosuri repartizate modifică valoarea netă cu {amount} față de estimare.",
+    "no_quantity": "Poziția {ordinal} nu are cantitate. Introduceți o cantitate sau eliminați-o din ofertă.",
+    "no_price": "Poziția {ordinal} are cantitate, dar nu are preț. Stabiliți un preț sau marcați-o ca opțională sau „de către alții”.",
+    "alternative_target_missing": "Alternativa {ordinal} trimite la poziția {target}, care nu este în ofertă.",
+    "mixed_currencies": "Oferta amestecă mai multe monede.",
+    "no_tax_rate": "Pachetul de țară nu are o cotă de taxă pentru {country} la {date}.",
+    "tax_unnamed": "Fiecare taxă din ofertă trebuie să aibă propriul nume.",
+    "tax_amounts_mismatch": "Sumele taxelor nu corespund cu taxele ofertei.",
+    "project_tax_changed": "Proiectul aplică acum {taxes}. Actualizați oferta sau păstrați taxa ei.",
+    "boq_changed": "Lista de cantități s-a modificat după evaluarea acestei ciorne. Actualizați oferta pentru a prelua modificările.",
+    "reverse_charge_vat_id": "Taxarea inversă necesită codul de TVA al clientului.",
+    "consumer_gross": "Client consumator: afișați totalul cu taxe (regulă a pachetului de țară).",
+    "boq_changed_after_send": "Lista de cantități s-a modificat după trimiterea reviziei {revision}. Emiteți o revizie nouă.",
+    "schedule_total_mismatch": "Ratele însumează {sum}, iar valoarea netă a ofertei este {net}.",
+    "instalment_negative": "Rata {code} este negativă.",
+    "instalment_out_of_order": "Rata {code} este scadentă înaintea celei de deasupra.",
+    "final_not_last": "Plata finală trebuie să fie ultima rată.",
+    "before_acceptance_cap": "Ratele dinaintea recepției depășesc {cap}% (BGB §650m).",
+    "insurance_missing": "Oferta (devis) nu menționează asigurarea obligatorie.",
+    "attestation_missing": "Cota redusă de TVA necesită declarația clientului.",
+    "cancellation_notice_missing": "Ofertă către consumator în afara spațiilor comerciale fără informarea privind dreptul de retragere.",
+    "licence_missing": "Lipsește numărul licenței (BPC §7030.5).",
+    "address_window": "Adresa nu încape în fereastra plicului.",
+    "deposit_over_cap": "Avansul depășește plafonul legal de {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "Termenul pentru oferte închise nu are oră sau fus orar",
+      "suggestion": "Stabiliți termenul ca dată și oră cu fus orar"
+    },
+    "bid_has_receipt": {
+      "fail": "O ofertă dintr-un pachet închis nu are confirmare de depunere",
+      "suggestion": "Eliminați oferta și cereți firmei să o depună prin linkul ei de ofertant"
+    },
+    "bid_on_time": {
+      "fail": "Oferta închisă a fost primită la expirarea termenului sau după",
+      "suggestion": "Excludeți oferta din evaluare"
+    },
+    "bid_intact": {
+      "fail": "Conținutul salvat al ofertei diferă de ce a depus ofertantul",
+      "suggestion": "Verificați modificarea în jurnalul de audit înainte de a evalua această ofertă"
+    },
+    "dual_opening_distinct": {
+      "fail": "Deschiderea în două persoane nu a fost realizată de doi utilizatori diferiți",
+      "suggestion": "Verificați deschiderea în jurnalul de audit"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Erata {revision} neconfirmată, firme fără confirmare: {count}",
+      "suggestion": "Obțineți confirmarea sau considerați oferta neconformă"
+    },
+    "bid_on_current_revision": {
+      "fail": "Oferta este prețuită pe revizia {priced} a listei de cantități, cea curentă este {current}",
+      "suggestion": "Cereți ofertantului să reprețuiască articolele modificate pe revizia curentă"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Întrebarea {number} are răspuns, zile până la închidere: {left}, necesare: {required}",
+      "fail_unanswered": "Întrebarea {number} fără răspuns, zile până la închidere: {left}, necesare: {required}",
+      "suggestion": "Răspundeți și publicați acum sau prelungiți termenul printr-o erată"
+    },
+    "addendum_not_too_late": {
+      "fail": "Erata {revision} emisă, zile până la închidere: {days}, recomandate: {required}",
+      "suggestion": "Prelungiți termenul în aceeași erată sau într-una ulterioară"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "Garanția de participare {reference} expiră la {expiry}, oferta este valabilă până la {until}",
+      "fail_no_expiry": "Garanția de participare {reference} nu are dată de expirare, oferta este valabilă până la {until}",
+      "suggestion": "Cereți ofertantului prelungirea garanției de participare"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} nu este asociat cu niciun contact",
+      "fail_unnamed": "Un ofertant nu este asociat cu niciun contact",
+      "suggestion": "Asociați ofertantul cu un contact sau confirmați-l pe cel propus"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "Pachetul nu are articole de prețuit",
+      "suggestion": "Asociați pachetul cu un deviz sau alegeți capitolele pe care le acoperă"
+    },
+    "override_near_computed": {
+      "fail": "Bugetul introdus diferă cu peste 25 % de suma articolelor",
+      "suggestion": "Verificați bugetul introdus sau ștergeți-l pentru a folosi suma calculată"
+    },
+    "scope_leaves_cost": {
+      "fail": "Articolul {line} nu mai are nicio componentă în pachet",
+      "suggestion": "Includeți cel puțin o componentă a articolului sau scoateți articolul din pachet"
+    },
+    "scope_can_split": {
+      "fail": "Articolul {line} nu are componente de cost și este bugetat integral",
+      "suggestion": "Adăugați resursele articolului în lista de cantități sau introduceți manual bugetul pachetului"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Această firmă este blocată și nu poate fi invitată sau declarată câștigătoare"
+    },
+    "evidence_expired": {
+      "fail": "Un certificat obligatoriu a expirat: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Un certificat obligatoriu lipsește de la dosar, plata va fi reținută: {document}"
+    },
+    "gate": {
+      "suggestion": "Deschideți firma în registrul subcontractorilor și ridicați blocarea sau atașați certificatul"
+    },
+    "contract_sum_mismatch": {
+      "fail": "Valoarea contractului {actual} diferă de oferta finală minus reducerea {expected}",
+      "suggestion": "Corectați valoarea contractului sau condițiile de atribuire astfel încât să indice aceeași sumă"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Articolele contractului însumează {lines}, nu prețul global convenit {total}",
+      "suggestion": "Repartizați din nou prețul global pe articole"
+    },
+    "no_final_revision": {
+      "fail": "Nicio revizie a ofertei nu este marcată ca finală; se folosește cea mai recentă",
+      "suggestion": "Înregistrați oferta convenită ca rundă de negociere și marcați-o ca finală"
+    },
+    "final_offer_required": {
+      "fail": "Oferta are runde de negociere, dar niciuna nu este marcată ca ofertă finală",
+      "suggestion": "Marcați ca finală runda pe care a acceptat-o firma"
+    },
+    "final_offer_not_approved": {
+      "fail": "Oferta finală nu este încă aprobată",
+      "suggestion": "Aprobați oferta finală; aprobarea urmează matricea de avizare a angajamentelor"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "Capitolul {ordinal} {description} nu este în niciun pachet de licitație",
+      "suggestion": "Împărțiți lista de cantități în pachete sau adăugați capitolul la unul existent"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Articole prezente în mai multe pachete de licitație: {count}",
+      "suggestion": "Scoateți articolul dintr-un pachet sau limitați unul dintre ele la o componentă de cost"
+    },
+    "award_within_budget": {
+      "fail": "Atribuirea {name} depășește cu {pct} % bugetul articolelor sale",
+      "suggestion": "Verificați prețurile atribuite față de lista de cantități sau aprobați depășirea"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: articole fără preț: {count}",
+      "suggestion": "Cereți ofertantului prețurile lipsă înainte de a clasifica ofertele"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: prețuri aberante mari: {high}, mici: {low}",
+      "suggestion": "Verificați cu ofertantul dacă a citit greșit articolul, unitatea sau cantitatea"
+    }
   }
 }

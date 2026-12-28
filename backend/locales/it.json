@@ -1055,7 +1055,8 @@
           "submitted": "Presentato",
           "approved": "Approvato",
           "rejected": "Respinto",
-          "executed": "Eseguito"
+          "executed": "Eseguito",
+          "approved_outside": "Approvata esternamente"
         },
         "reason": {
           "client_request": "Richiesta del committente",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Certificato dall'architetto",
         "owner_certified": "Certificato dal committente",
         "amount_certified": "Importo certificato",
+        "amount_submitted": "Importo presentato",
+        "reduction_reason": "Motivo della riduzione",
         "continuation_sheet": "Foglio di continuazione",
         "col_item": "Voce",
         "col_description": "Descrizione dei lavori",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "La variante {reference} \"{title}\" del progetto {project} è ancora aperta, {days_overdue} giorno/i dopo la scadenza del {due_date_display}, e Le è stata inoltrata.",
       "notifications.deadline.variations.approaching.title": "In scadenza: variante {reference}",
       "notifications.deadline.variations.approaching.body": "La variante {reference} \"{title}\" del progetto {project} scade il {due_date_display}. Decisione necessaria.",
+      "notifications.tendering.bid_received.title": "Offerta ricevuta: {package}",
+      "notifications.tendering.bid_received.body": "{company} ha presentato un'offerta per {package} nel progetto {project}.",
+      "notifications.tendering.bid_received_sealed.body": "È stata ricevuta un'offerta sigillata per {package} nel progetto {project}.",
       "notifications.variation.submitted.title": "Variante in attesa di decisione: {code}",
       "notifications.variation.submitted.body": "La variante {code} \"{title}\" del progetto {project} è stata presentata ed è in attesa di decisione.",
       "notifications.variation.approved.title": "Variante approvata: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Un problema le è stato assegnato",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Risposta esterna su un problema",
-      "notifications.issues.guest_response.body": "{guest} ({company}) ha risposto su «{title}»."
+      "notifications.issues.guest_response.body": "{guest} ({company}) ha risposto su «{title}».",
+      "notifications.schedule.change_awaiting_planning.title": "Modifica approvata da pianificare: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "L'ordine di modifica {code} \"{title}\" è approvato. Impatto sui tempi in giorni: {days}. Rivedi le attività interessate nel programma; nessuna data è stata spostata."
     },
     "schedule_headers": {
       "headers": {

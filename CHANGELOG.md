@@ -7,6 +7,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **Tip:** This file is long. Use your browser's **Find** (Ctrl+F) to jump to a version number, or see the [Releases page](https://github.com/datadrivenconstruction/OpenConstructionERP/releases) for a per-release view with download links.
 
+## [21.2.0] - 2026-12-28
+
+Customer offers, outgoing invoices, received invoices, tenders and cost accounts get the details that daily commercial work needs.
+
+### Added
+
+- Offers and outgoing invoices carry several named sales taxes, for example GST and QST, each calculated and rounded on its own line. The taxes come from the country and region of the project.
+- Payment schedule templates for the company, with a description per document language. Offer documents are available in Canadian French.
+- A received invoice can be split over projects, cost codes, cost types and ledger accounts. The original file opens from the invoice.
+- Purchase orders show what has been invoiced and what remains. Approving an invoice above the order value needs a reason.
+- Requests for quotation can be e-mailed to chosen contacts. Drafts can be edited in full, and a line can point to a cost line.
+- Prices can be requested straight from the resource summary of a BOQ. Resources that are already out for prices are marked.
+- The bidder link takes one offer PDF and one insurance certificate, and the bidder can remove a file again. Insurance can be required per package, and the team is notified of each offer.
+- Cost accounts can be created from the BOQ. A company list of accounts can be reused and compared across projects.
+- CRM accounts have a type and a market segment, can be deleted one by one or in bulk, and the sample accounts can be removed.
+- Weather units can be set per project.
+- A change order that was approved outside the platform can be recorded with its original approval and effective dates, the approving party and the signed document. It is posted once and dated on its original day. Without a document, someone other than the author has to record it.
+- A draft revision of an offer can be discarded, which makes the previous offer valid again.
+
+### Changed
+
+- A draft offer has an editable tax, says when the BOQ or the project tax has changed since it was made, and can load the default texts again.
+- The messages of the offer check follow the language of the user.
+- The button that customizes the menu sits above the menu. A small arrow moves it below the menu and back, and the choice is remembered.
+- Approving a change order with a time impact no longer moves the finish date of the schedule. The planner gets a notification and a list of approved changes on the schedule page, and marks each one when it is worked in.
+- A progress claim is certified only when its certified quantities are recorded and carry the billed amount. The certifier can accept the submitted quantities or certify by amount in one step, and the choice is kept in the audit log. API clients that certify without a body get a 422 on a claim nobody valued.
+- A certified quantity below the submitted one certifies the claim for less. Retention, taxes, documents and the invoice follow the certified amount, the submitted figures stay visible, a reason is required, and the rest can be claimed next time.
+- When a line of a received invoice carries a cost code, the split lines must add up to the net amount before the invoice can be approved.
+
+### Fixed
+
+- A received invoice takes its currency from the document, then from the supplier, the project or the company, and shows when the currency was assumed.
+- Synchronizing the budget with a formal revision of a BOQ adds only new priced lines. Copied lines are recognized, and a revision that cannot be matched reliably is refused before anything is written.
+- Section subtotals are no longer counted as cost lines in the risk, contingency, sensitivity and variance figures.
+- The impact preview of an approved change order no longer adds its cost and days to the forecast a second time.
+- Contract lines return their stored cost line, and contracts return their pay-when-paid and template fields.
+- A payment bond stays a payment bond in the guarantee register and no longer counts as a performance bond. Entries stored with the wrong type are repaired where the linked contract security says so.
+- The chat lists the validation reports of a project, and shortens long lists inside a tool result instead of dropping them.
+- An offer can be started for a project whose client is only a name. A draft follows changes to its client contact, and an offer that was revised is marked as superseded and can no longer be accepted, declined or signed.
+- The data path check asks whether a record needs the next step before it reports a gap, so a time-only change, a direct contract or an uncertified claim no longer shows as missing. A check that could not be completed says so.
+- Demo data can be loaded again next to existing daywork sheets and service contracts.
+- A request for quotation is e-mailed once per contact and version, also after a double click or a restart in the middle of sending. Only contacts the sender may pick receive it, and the result names those left out.
+- Saving a request for quotation also saves scope lines that are still being edited.
+- Archiving a company cost account asks first, and archived accounts can be shown and restored.
+
+### Known limits
+
+- Named taxes apply to the whole subtotal; exempt lines are not supported yet. Invoices made from a progress claim keep one tax rate, and the accounting sync sends one combined rate.
+- E-invoices that are credit notes cannot be approved from the invoice inbox yet.
+- Budget lines that an earlier synchronization created twice are not removed automatically. Check the budget of projects with a formal BOQ revision and delete the extra lines.
+- Approved extra time that nobody has worked into the schedule is listed on the schedule page, but the data path check does not flag it.
+
 ## [21.1.1] - 2026-12-27
 
 Security release. Files, records and settings of one project can no longer be reached from another through stored paths, shared links, bundles, the bin or integrations. Updating is recommended for every installation.

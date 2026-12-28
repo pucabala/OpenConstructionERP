@@ -121,6 +121,8 @@ export interface ImpactBOQ {
   item_count: number;
   sections_added: number;
   positions_added: number;
+  /** Positions an approved change order already holds in `target_boq_name`. */
+  positions_applied?: number;
   target_boq_name: string | null;
   /** The project holds more than one unlocked bill, so the preview cannot name
    *  one and the approval will refuse to pick one. Distinct from
@@ -181,6 +183,11 @@ export interface SimulateImpactResponse {
   co_currency: string;
   co_cost_base: string;
   fx_converted: boolean;
+  /** Approved: the current budget contains the change order, so before/after
+   *  pairs show only what would come on top of it. */
+  already_applied?: boolean;
+  approved_cost_base?: string | null;
+  approved_days?: number | null;
   cost: ImpactCost;
   schedule: ImpactSchedule;
   evm: ImpactEVM;
@@ -292,4 +299,54 @@ export async function fetchStandalonePreflight(projectId: string): Promise<Stand
     `/v1/changeorders/standalone-preflight?project_id=${encodeURIComponent(projectId)}`,
   );
   return page.items;
+}
+
+/* ── Approved outside the platform ─────────────────────────────────────── */
+
+/** An approval given outside, with who recorded it here and when. */
+export interface ExternalApproval {
+  approved_on: string;
+  effective_on: string | null;
+  reference: string;
+  party: string;
+  documents: Array<{ id: string; name: string }>;
+  no_evidence_reason: string;
+  recorded_by: string | null;
+  recorded_by_name: string | null;
+  recorded_at: string | null;
+}
+
+export interface ExternalApprovalBody {
+  approved_on: string | null;
+  effective_on: string | null;
+  party: string;
+  reference: string;
+  evidence_document_ids: string[];
+  no_evidence_reason: string;
+  confirm_closed_period: boolean;
+  boq_id: string | null;
+}
+
+/** The server's texts when the original date is in a certified or closed period. */
+export interface ClosedPeriodWarning {
+  message: string;
+  suggestion: string;
+}
+
+/** Read the "period already certified" refusal, or null for any other body. */
+export function closedPeriodWarning(body: unknown): ClosedPeriodWarning | null {
+  const detail = (body as { detail?: unknown } | null | undefined)?.detail as
+    | { error?: unknown; message?: unknown; suggestion?: unknown }
+    | null
+    | undefined;
+  if (!detail || detail.error !== 'period_already_certified') return null;
+  return { message: String(detail.message ?? ''), suggestion: String(detail.suggestion ?? '') };
+}
+
+/** Record a draft change order that was already approved outside the platform. */
+export function recordExternalApproval(changeOrderId: string, body: ExternalApprovalBody): Promise<unknown> {
+  return apiPost<unknown, ExternalApprovalBody>(
+    `/v1/changeorders/${changeOrderId}/record-external-approval/`,
+    body,
+  );
 }

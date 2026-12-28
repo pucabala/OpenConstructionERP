@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Nie znaleziono konta firmowego",
+    "company_account_code_exists": "Kod konta firmowego „{code}” już istnieje.",
+    "company_account_inactive": "To konto firmowe nie jest już używane",
+    "invoice_tax_amount_required": "Podaj kwotę podatku, gdy usuwasz podatki z faktury: zapisana kwota jest ich sumą.",
+    "not_in_project_chart": "Brak w planie kont tego projektu: {codes}",
+    "offer_superseded": "Nowsza rewizja zastąpiła tę ofertę. Użyj najnowszej rewizji.",
+    "offer_not_a_draft_revision": "Odrzucić można tylko wersję roboczą rewizji wcześniejszej oferty.",
+    "default_payment_schedule_unknown": "Domyślny harmonogram płatności nie jest żadnym z szablonów",
+    "rfq_email_not_out": "E-mailem można wysłać tylko wystawione zapytanie ofertowe",
+    "rfq_contact_not_available": "Wybrany kontakt nie jest dla Ciebie dostępny. Wybierz ponownie z listy kontaktów.",
+    "rfq_email_rate_limited": "Zbyt wiele prób wysłania tego zapytania ofertowego. Poczekaj kilka minut i spróbuj ponownie.",
+    "cost_line_not_in_project": "Pozycja kosztowa nie należy do tego projektu",
+    "package_resources_or_positions": "Dla jednego pakietu wybierz albo zasoby, albo pozycje",
     "resource_not_found": "Nie znaleziono zasobu",
     "project_not_found": "Nie znaleziono projektu",
     "vendor_not_found": "Nie znaleziono dostawcy",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Nie udało się utworzyć linii budżetu. Moduł finansów może być niedostępny.",
     "boq_bulk_items_required": "Lista 'items' jest wymagana i nie może być pusta",
     "boq_classification_unavailable": "Usługa klasyfikacji niedostępna",
+    "budget_sync_revision_unmatched": "„{revision}” ma już budżet i należy do tego samego kosztorysu. Pozycje tutaj bez jednoznacznego dopasowania: {count}. Nic nie jest dodawane, aby żadna praca nie została policzona dwa razy.",
     "boq_budget_no_positions": "Przedmiar nie ma pozycji: nie ma czego budżetować.",
     "boq_fix_unit_rate_required": "Wymagany jest nieujemny parametr 'unit_rate'",
     "levy_code_taken": "Opłata z tym kodem jest już w katalogu.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "Firma jest {distance} km od budowy, poza promieniem wyszukiwania {radius} km",
       "suggestion": "Zostaw firmę, jeśli obsługuje ten rejon, lub zwiększ promień."
+    },
+    "bill_changed_since_import": {
+      "fail": "Przedmiar różni się od zaimportowanego pliku {file}, różnice: {count}: {lines}; plik zlecenia (X86) zostaje odrzucony",
+      "suggestion": "Cofnij zmiany numerów pozycji, jednostek, ilości lub opisów albo uzgodnij nowy przedmiar z jego wystawcą i zaimportuj go ponownie"
+    },
+    "decline_has_reason": {
+      "fail": "{company} odmówiła bez podania powodu",
+      "fail_unnamed": "Firma odmówiła bez podania powodu",
+      "suggestion": "Zapytaj firmę o powód odmowy, aby następny pakiet trafił do firm, które złożą ofertę"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "Zmiana {code} dotyczy zobowiązań: {count} i nie jest rozdzielona",
       "suggestion": "Rozdziel tę zmianę: podaj kwotę dla każdego zamówienia lub podwykonawstwa"
+    }
+  },
+  "co_external": {
+    "suggestion": "Popraw dane zatwierdzenia zewnętrznego i zapisz je ponownie.",
+    "date_missing": {
+      "fail": "Podaj datę zatwierdzenia zmiany."
+    },
+    "date_future": {
+      "fail": "Pierwotna data zatwierdzenia {date} jest w przyszłości."
+    },
+    "effective_earlier": {
+      "fail": "Data wejścia w życie {effective} jest wcześniejsza niż data zatwierdzenia {approved}."
+    },
+    "party_missing": {
+      "fail": "Podaj osobę lub organ, który zatwierdził zmianę."
+    },
+    "evidence_missing": {
+      "fail": "Dołącz co najmniej jeden dokument potwierdzający lub napisz, dlaczego go nie ma."
+    },
+    "own_order": {
+      "fail": "Bez dokumentu potwierdzającego musi to zapisać inna osoba niż ta, która utworzyła lub złożyła zlecenie zmiany. Jeśli autor jest nieznany, dokument jest wymagany.",
+      "suggestion": "Dołącz dokument lub poproś współpracownika o zapisanie."
+    },
+    "document_unknown": {
+      "fail": "Dokument potwierdzający nie należy do tego projektu."
+    },
+    "period_closed": {
+      "fail": "Data zatwierdzenia {date} przypada na okresy już poświadczone lub zamknięte: {periods}.",
+      "suggestion": "Raporty za te okresy będą odtąd zawierać tę zmianę. Przed potwierdzeniem uzgodnij to z osobą poświadczającą lub księgowością."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Ta linia kredytowa już istnieje"
+  },
+  "offer": {
+    "customer_missing": "Oferta nie ma klienta. Wybierz kontakt.",
+    "billing_address_missing": "Klient nie ma adresu do faktury.",
+    "site_address_missing": "Projekt nie ma adresu budowy.",
+    "number_taken": "Numer oferty {number} jest już używany.",
+    "validity_missing": "Oferta nie ma daty ważności.",
+    "validity_before_issue": "Data ważności musi być późniejsza niż data wystawienia.",
+    "payment_terms_missing": "Oferta nie ma warunków płatności.",
+    "unknown_placeholder": "Tekst „{block}” używa nieznanego symbolu zastępczego {{{placeholder}}}.",
+    "cost_data_prints": "Zostałyby wydrukowane dane o kosztach lub narzutach. Rozłóż narzuty w cenach albo je nazwij.",
+    "totals_mismatch": "Kwota netto, podatek i kwota brutto nie wynikają z drukowanych pozycji.",
+    "rounding_gap": "Ceny z rozłożonymi narzutami zmieniają kwotę netto o {amount} względem kosztorysu.",
+    "no_quantity": "Pozycja {ordinal} nie ma ilości. Wpisz ilość albo usuń pozycję z oferty.",
+    "no_price": "Pozycja {ordinal} ma ilość, ale nie ma ceny. Wyceń ją albo oznacz jako opcjonalną lub „po stronie innych”.",
+    "alternative_target_missing": "Alternatywa {ordinal} wskazuje pozycję {target}, której nie ma w ofercie.",
+    "mixed_currencies": "Oferta miesza różne waluty.",
+    "no_tax_rate": "Pakiet krajowy nie ma stawki podatku dla {country} na dzień {date}.",
+    "tax_unnamed": "Każdy podatek w ofercie musi mieć własną nazwę.",
+    "tax_amounts_mismatch": "Kwoty podatków nie zgadzają się z podatkami oferty.",
+    "project_tax_changed": "Projekt nalicza teraz {taxes}. Zaktualizuj ofertę albo zachowaj jej własny podatek.",
+    "boq_changed": "Przedmiar zmienił się po wycenie tego szkicu. Zaktualizuj ofertę, aby przejąć zmiany.",
+    "reverse_charge_vat_id": "Odwrotne obciążenie wymaga numeru VAT klienta.",
+    "consumer_gross": "Klient jest konsumentem: pokaż sumę brutto (reguła pakietu krajowego).",
+    "boq_changed_after_send": "Przedmiar zmienił się po wysłaniu rewizji {revision}. Wystaw nową rewizję.",
+    "schedule_total_mismatch": "Raty sumują się do {sum}, a kwota netto oferty to {net}.",
+    "instalment_negative": "Rata {code} jest ujemna.",
+    "instalment_out_of_order": "Rata {code} jest wymagalna wcześniej niż rata powyżej.",
+    "final_not_last": "Płatność końcowa musi być ostatnią ratą.",
+    "before_acceptance_cap": "Raty przed odbiorem przekraczają {cap}% (BGB §650m).",
+    "insurance_missing": "Oferta (devis) nie wymienia obowiązkowego ubezpieczenia.",
+    "attestation_missing": "Obniżona stawka VAT wymaga oświadczenia klienta.",
+    "cancellation_notice_missing": "Oferta dla konsumenta poza lokalem przedsiębiorstwa bez informacji o prawie odstąpienia.",
+    "licence_missing": "Brakuje numeru licencji (BPC §7030.5).",
+    "address_window": "Adres nie mieści się w okienku koperty.",
+    "deposit_over_cap": "Zaliczka przekracza ustawowy limit {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "Termin składania ofert w zamkniętych kopertach nie ma godziny lub strefy czasowej",
+      "suggestion": "Ustaw termin jako datę i godzinę wraz ze strefą czasową"
+    },
+    "bid_has_receipt": {
+      "fail": "Oferta w pakiecie zamkniętym nie ma potwierdzenia złożenia",
+      "suggestion": "Usuń ofertę i poproś firmę o złożenie jej przez link oferenta"
+    },
+    "bid_on_time": {
+      "fail": "Oferta zamknięta wpłynęła w chwili upływu terminu lub po nim",
+      "suggestion": "Wyłącz ofertę z oceny"
+    },
+    "bid_intact": {
+      "fail": "Zapisana treść oferty różni się od tej, którą złożył oferent",
+      "suggestion": "Sprawdź zmianę w dzienniku audytu przed oceną tej oferty"
+    },
+    "dual_opening_distinct": {
+      "fail": "Otwarcie dwuosobowe nie zostało wykonane przez dwóch różnych użytkowników",
+      "suggestion": "Sprawdź otwarcie w dzienniku audytu"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Zmiana dokumentacji {revision} niepotwierdzona, firmy bez potwierdzenia: {count}",
+      "suggestion": "Uzyskaj potwierdzenie lub uznaj ofertę za niezgodną"
+    },
+    "bid_on_current_revision": {
+      "fail": "Oferta wyceniona na rewizji przedmiaru {priced}, aktualna jest {current}",
+      "suggestion": "Poproś oferenta o ponowną wycenę zmienionych pozycji na aktualnej rewizji"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Na pytanie {number} udzielono odpowiedzi, dni do zamknięcia: {left}, wymagane: {required}",
+      "fail_unanswered": "Pytanie {number} bez odpowiedzi, dni do zamknięcia: {left}, wymagane: {required}",
+      "suggestion": "Odpowiedz i opublikuj teraz albo przedłuż termin zmianą dokumentacji"
+    },
+    "addendum_not_too_late": {
+      "fail": "Zmiana dokumentacji {revision} wydana, dni do zamknięcia: {days}, zalecane: {required}",
+      "suggestion": "Przedłuż termin w tej samej lub kolejnej zmianie dokumentacji"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "Wadium {reference} wygasa {expiry}, termin związania ofertą trwa do {until}",
+      "fail_no_expiry": "Wadium {reference} nie ma daty wygaśnięcia, termin związania ofertą trwa do {until}",
+      "suggestion": "Poproś oferenta o przedłużenie wadium"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} nie jest powiązany z żadnym kontaktem",
+      "fail_unnamed": "Oferent nie jest powiązany z żadnym kontaktem",
+      "suggestion": "Powiąż oferenta z kontaktem lub potwierdź proponowany"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "Pakiet nie ma pozycji do wyceny",
+      "suggestion": "Powiąż pakiet z kosztorysem lub wybierz działy, które obejmuje"
+    },
+    "override_near_computed": {
+      "fail": "Wprowadzony budżet różni się od sumy pozycji o więcej niż 25 %",
+      "suggestion": "Sprawdź wprowadzony budżet lub usuń go, aby użyć obliczonej sumy"
+    },
+    "scope_leaves_cost": {
+      "fail": "W pozycji {line} nie pozostał w pakiecie żaden składnik",
+      "suggestion": "Uwzględnij co najmniej jeden składnik pozycji lub usuń pozycję z pakietu"
+    },
+    "scope_can_split": {
+      "fail": "Pozycja {line} nie ma składników kosztu i jest budżetowana w całości",
+      "suggestion": "Dodaj zasoby pozycji w przedmiarze lub wpisz budżet pakietu ręcznie"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Ta firma jest zablokowana i nie może być zaproszona ani otrzymać zamówienia"
+    },
+    "evidence_expired": {
+      "fail": "Wymagane zaświadczenie utraciło ważność: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Brak wymaganego zaświadczenia, płatność zostanie wstrzymana: {document}"
+    },
+    "gate": {
+      "suggestion": "Otwórz firmę w katalogu podwykonawców i zdejmij blokadę lub dołącz zaświadczenie"
+    },
+    "contract_sum_mismatch": {
+      "fail": "Kwota umowy {actual} różni się od oferty ostatecznej pomniejszonej o rabat {expected}",
+      "suggestion": "Popraw wartość umowy lub warunki udzielenia tak, aby podawały tę samą kwotę"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Pozycje umowy sumują się do {lines}, a nie do uzgodnionego ryczałtu {total}",
+      "suggestion": "Rozłóż ryczałt ponownie na pozycje"
+    },
+    "no_final_revision": {
+      "fail": "Żadna rewizja oferty nie jest oznaczona jako ostateczna; używana jest najnowsza",
+      "suggestion": "Zapisz uzgodnioną ofertę jako rundę negocjacji i oznacz ją jako ostateczną"
+    },
+    "final_offer_required": {
+      "fail": "Oferta ma rundy negocjacji, ale żadna nie jest oznaczona jako oferta ostateczna",
+      "suggestion": "Oznacz jako ostateczną rundę, na którą zgodziła się firma"
+    },
+    "final_offer_not_approved": {
+      "fail": "Oferta ostateczna nie jest jeszcze zatwierdzona",
+      "suggestion": "Zatwierdź ofertę ostateczną; zatwierdzenie przebiega według macierzy akceptacji zobowiązań"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "Dział {ordinal} {description} nie znajduje się w żadnym pakiecie przetargowym",
+      "suggestion": "Podziel przedmiar na pakiety lub dodaj dział do istniejącego"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Pozycje w więcej niż jednym pakiecie przetargowym: {count}",
+      "suggestion": "Usuń pozycję z jednego pakietu lub ogranicz jeden z nich do składnika kosztu"
+    },
+    "award_within_budget": {
+      "fail": "Udzielenie zamówienia {name} przekracza o {pct} % budżet jego pozycji",
+      "suggestion": "Sprawdź przyjęte ceny z przedmiarem lub zatwierdź przekroczenie"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: pozycje bez ceny: {count}",
+      "suggestion": "Poproś oferenta o brakujące ceny przed uszeregowaniem ofert"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: ceny odstające w górę: {high}, w dół: {low}",
+      "suggestion": "Sprawdź z oferentem, czy nie pomylił pozycji, jednostki lub ilości"
+    }
   }
 }

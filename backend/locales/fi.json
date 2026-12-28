@@ -1055,7 +1055,8 @@
           "submitted": "Jätetty",
           "approved": "Hyväksytty",
           "rejected": "Hylätty",
-          "executed": "Toteutettu"
+          "executed": "Toteutettu",
+          "approved_outside": "Hyväksytty muualla"
         },
         "reason": {
           "client_request": "Tilaajan pyyntö",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Arkkitehdin todistus",
         "owner_certified": "Tilaajan todistus",
         "amount_certified": "Todistettu summa",
+        "amount_submitted": "Ilmoitettu summa",
+        "reduction_reason": "Vähennyksen syy",
         "continuation_sheet": "Jatkolehti",
         "col_item": "Nimike",
         "col_description": "Työn kuvaus",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Lisä- ja muutostyö {reference} ”{title}” (projekti: {project}) on yhä avoin, ja eräpäivä {due_date_display} on ohitettu. Päiviä myöhässä: {days_overdue}. Asia on eskaloitu sinulle.",
       "notifications.deadline.variations.approaching.title": "Erääntyy pian: lisä- ja muutostyö {reference}",
       "notifications.deadline.variations.approaching.body": "Lisä- ja muutostyö {reference} ”{title}” (projekti: {project}) erääntyy {due_date_display}. Päätös vaaditaan.",
+      "notifications.tendering.bid_received.title": "Tarjous vastaanotettu: {package}",
+      "notifications.tendering.bid_received.body": "{company} jätti tarjouksen paketista {package} projektissa {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Paketista {package} projektissa {project} vastaanotettiin suljettu tarjous.",
       "notifications.variation.submitted.title": "Lisä- ja muutostyö odottaa päätöstä: {code}",
       "notifications.variation.submitted.body": "Lisä- ja muutostyö {code} ”{title}” (projekti: {project}) on toimitettu ja odottaa päätöstä.",
       "notifications.variation.approved.title": "Lisä- ja muutostyö hyväksytty: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Sinulle on osoitettu tehtävä",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Ulkopuolinen vastaus tehtävään",
-      "notifications.issues.guest_response.body": "{guest} ({company}) vastasi kohteeseen „{title}“."
+      "notifications.issues.guest_response.body": "{guest} ({company}) vastasi kohteeseen „{title}“.",
+      "notifications.schedule.change_awaiting_planning.title": "Hyväksytty muutos odottaa aikataulutusta: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Muutostilaus {code} ”{title}” on hyväksytty. Aikavaikutus päivinä: {days}. Tarkista aikataulun tehtävät, joihin se vaikuttaa; päivämääriä ei siirretty."
     },
     "schedule_headers": {
       "headers": {

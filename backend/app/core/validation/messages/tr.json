@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Şirket hesabı bulunamadı",
+    "company_account_code_exists": "'{code}' şirket hesap kodu zaten mevcut.",
+    "company_account_inactive": "Bu şirket hesabı artık kullanılmıyor",
+    "invoice_tax_amount_required": "Bir faturanın vergilerini kaldırırken vergi tutarını girin: kayıtlı tutar bunların toplamıdır.",
+    "not_in_project_chart": "Bu projenin hesap planında yok: {codes}",
+    "offer_superseded": "Bu teklifin yerini daha yeni bir revizyon aldı. En son revizyonu kullanın.",
+    "offer_not_a_draft_revision": "Yalnızca önceki bir teklifin taslak revizyonu silinebilir.",
+    "default_payment_schedule_unknown": "Varsayılan ödeme planı şablonlardan biri değil",
+    "rfq_email_not_out": "Yalnızca gönderime çıkmış bir teklif talebi e-postayla gönderilebilir",
+    "rfq_contact_not_available": "Seçilen bir kişi sizin için kullanılabilir değil. Kişi listesinden yeniden seçin.",
+    "rfq_email_rate_limited": "Bu teklif talebini göndermek için çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar deneyin.",
+    "cost_line_not_in_project": "Maliyet satırı bu projeye ait değil",
+    "package_resources_or_positions": "Bir paket için ya kaynakları ya da pozları seçin",
     "resource_not_found": "Kaynak bulunamadı",
     "project_not_found": "Proje bulunamadı",
     "vendor_not_found": "Tedarikçi bulunamadı",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Bütçe satırları oluşturulamadı. Finans modülü kullanılamıyor olabilir.",
     "boq_bulk_items_required": "'items' listesi zorunludur ve boş olmamalıdır",
     "boq_classification_unavailable": "Sınıflandırma hizmeti kullanılamıyor",
+    "budget_sync_revision_unmatched": "\"{revision}\" için zaten bütçe var ve aynı keşfe ait. Burada net eşleşmesi olmayan pozisyonlar: {count}. Hiçbir iş iki kez sayılmasın diye hiçbir şey eklenmez.",
     "boq_budget_no_positions": "Metraj cetvelinde poz yok: bütçelenecek bir şey yok.",
     "boq_fix_unit_rate_required": "Negatif olmayan bir 'unit_rate' parametresi gereklidir",
     "levy_code_taken": "Bu koda sahip bir kesinti katalogda zaten var.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "Firma şantiyeye {distance} km uzaklıkta, {radius} km arama yarıçapının dışında",
       "suggestion": "Firma bu bölgede çalışıyorsa tutun ya da yarıçapı büyütün."
+    },
+    "bill_changed_since_import": {
+      "fail": "Keşif içe aktarılan {file} dosyasından farklı, fark sayısı: {count}: {lines}; sözleşme dosyası (X86) reddedilir",
+      "suggestion": "Kalem numarası, birim, miktar veya metin değişikliklerini geri alın ya da düzenleyenle yeni bir keşif üzerinde anlaşıp yeniden içe aktarın"
+    },
+    "decline_has_reason": {
+      "fail": "{company} gerekçe belirtmeden reddetti",
+      "fail_unnamed": "Bir firma gerekçe belirtmeden reddetti",
+      "suggestion": "Sonraki paketin teklif verecek firmalara gitmesi için firmaya neden reddettiğini sorun"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "{code} değişiklik emri şu kadar taahhüdü etkiliyor: {count} ve dağıtılmadı",
       "suggestion": "Bu değişiklik emrini dağıtın: her sipariş veya taşeron için tutarı girin"
+    }
+  },
+  "co_external": {
+    "suggestion": "Dış onayın bilgilerini düzeltip yeniden kaydedin.",
+    "date_missing": {
+      "fail": "Değişikliğin onaylandığı tarihi girin."
+    },
+    "date_future": {
+      "fail": "Özgün onay tarihi {date} gelecekte."
+    },
+    "effective_earlier": {
+      "fail": "Yürürlük tarihi {effective}, onay tarihinden ({approved}) önce."
+    },
+    "party_missing": {
+      "fail": "Değişikliği onaylayan kişiyi veya kurumu belirtin."
+    },
+    "evidence_missing": {
+      "fail": "En az bir kanıt belgesi ekleyin veya neden olmadığını yazın."
+    },
+    "own_order": {
+      "fail": "Kanıt belgesi yoksa bunu, değişikliği oluşturan veya gönderen kişiden başka biri kaydetmelidir. Oluşturan bilinmiyorsa belge zorunludur.",
+      "suggestion": "Belgeyi ekleyin veya bir meslektaşınızdan kaydetmesini isteyin."
+    },
+    "document_unknown": {
+      "fail": "Bir kanıt belgesi bu projeye ait değil."
+    },
+    "period_closed": {
+      "fail": "Onay tarihi {date}, zaten onaylanmış veya kapatılmış dönemlere denk geliyor: {periods}.",
+      "suggestion": "Bu dönemlerin raporları bundan sonra bu değişikliği içerecek. Onaylamadan önce hakedişi onaylayan kişiyle veya muhasebeyle görüşün."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Bu kredi limiti zaten var"
+  },
+  "offer": {
+    "customer_missing": "Teklifte müşteri yok. Bir kişi seçin.",
+    "billing_address_missing": "Müşterinin fatura adresi yok.",
+    "site_address_missing": "Projenin şantiye adresi yok.",
+    "number_taken": "{number} teklif numarası zaten kullanılıyor.",
+    "validity_missing": "Teklifin geçerlilik tarihi yok.",
+    "validity_before_issue": "Geçerlilik tarihi, düzenleme tarihinden sonra olmalıdır.",
+    "payment_terms_missing": "Teklifte ödeme koşulları yok.",
+    "unknown_placeholder": "\"{block}\" metni bilinmeyen bir yer tutucu kullanıyor: {{{placeholder}}}.",
+    "cost_data_prints": "Maliyet veya ek oran verileri yazdırılacaktı. Ek oranları fiyatlara dağıtın veya adlandırın.",
+    "totals_mismatch": "Net, vergi ve brüt tutarlar yazdırılan satırlardan çıkmıyor.",
+    "rounding_gap": "Dağıtılmış birim fiyatlar net tutarı keşfe göre {amount} kaydırıyor.",
+    "no_quantity": "{ordinal} pozunun metrajı yok. Miktar girin veya pozu tekliften çıkarın.",
+    "no_price": "{ordinal} pozunun miktarı var ama fiyatı yok. Fiyat verin veya pozu opsiyonel ya da \"başkalarınca yapılacak\" olarak işaretleyin.",
+    "alternative_target_missing": "{ordinal} alternatifi, teklifte bulunmayan {target} pozunu gösteriyor.",
+    "mixed_currencies": "Teklifte farklı para birimleri karışık.",
+    "no_tax_rate": "Ülke paketinde {country} için {date} tarihinde vergi oranı yok.",
+    "tax_unnamed": "Teklifteki her verginin kendine ait bir adı olmalıdır.",
+    "tax_amounts_mismatch": "Vergi tutarları teklifin vergileriyle uyuşmuyor.",
+    "project_tax_changed": "Proje artık {taxes} uyguluyor. Teklifi güncelleyin veya teklifin kendi vergisini koruyun.",
+    "boq_changed": "Bu taslak fiyatlandırıldıktan sonra keşif değişti. Değişiklikleri almak için teklifi güncelleyin.",
+    "reverse_charge_vat_id": "Sorumlu sıfatıyla beyan (reverse charge) için müşterinin KDV numarası gerekir.",
+    "consumer_gross": "Müşteri tüketici: KDV dahil toplamı gösterin (ülke paketi kuralı).",
+    "boq_changed_after_send": "{revision} revizyonu gönderildikten sonra keşif değişti. Yeni bir revizyon düzenleyin.",
+    "schedule_total_mismatch": "Taksitlerin toplamı {sum}, teklifin net tutarı {net}.",
+    "instalment_negative": "{code} taksiti negatif.",
+    "instalment_out_of_order": "{code} taksitinin vadesi üstündekinden önce geliyor.",
+    "final_not_last": "Son ödeme en sondaki taksit olmalıdır.",
+    "before_acceptance_cap": "Kabulden önceki taksitler %{cap} sınırını aşıyor (BGB §650m).",
+    "insurance_missing": "Teklif (devis) zorunlu sigortayı belirtmiyor.",
+    "attestation_missing": "İndirimli KDV oranı için müşterinin beyanı gerekir.",
+    "cancellation_notice_missing": "İşyeri dışında tüketiciye verilen teklifte cayma hakkı bilgilendirmesi yok.",
+    "licence_missing": "Lisans numarası eksik (BPC §7030.5).",
+    "address_window": "Adres zarf penceresine sığmıyor.",
+    "deposit_over_cap": "Avans, yasal üst sınır olan {cap} tutarını aşıyor."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "Kapalı teklifin son tarihinde saat veya saat dilimi yok",
+      "suggestion": "Son tarihi saat dilimiyle birlikte tarih ve saat olarak girin"
+    },
+    "bid_has_receipt": {
+      "fail": "Kapalı paketteki bir teklifin teslim alındısı yok",
+      "suggestion": "Teklifi kaldırın ve firmadan kendi istekli bağlantısı üzerinden vermesini isteyin"
+    },
+    "bid_on_time": {
+      "fail": "Kapalı teklif son tarihte veya sonrasında alındı",
+      "suggestion": "Teklifi değerlendirme dışı bırakın"
+    },
+    "bid_intact": {
+      "fail": "Kayıtlı teklif içeriği isteklinin verdiğinden farklı",
+      "suggestion": "Bu teklifi değerlendirmeden önce denetim günlüğündeki değişikliği inceleyin"
+    },
+    "dual_opening_distinct": {
+      "fail": "İki kişiyle açma işlemi iki farklı kullanıcı tarafından tamamlanmadı",
+      "suggestion": "Açma işlemini denetim günlüğünden inceleyin"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "{revision} numaralı zeyilname teyit edilmedi, teyit etmeyen firma sayısı: {count}",
+      "suggestion": "Teyidi alın veya teklifi uygun olmayan olarak değerlendirin"
+    },
+    "bid_on_current_revision": {
+      "fail": "Teklif keşif revizyonu {priced} üzerinden fiyatlandı, güncel olan {current}",
+      "suggestion": "İstekliden değişen kalemleri güncel revizyona göre yeniden fiyatlandırmasını isteyin"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "{number} numaralı soru yanıtlandı, kapanışa kalan gün: {left}, gereken: {required}",
+      "fail_unanswered": "{number} numaralı soru yanıtsız, kapanışa kalan gün: {left}, gereken: {required}",
+      "suggestion": "Şimdi yanıtlayıp yayımlayın veya süreyi zeyilname ile uzatın"
+    },
+    "addendum_not_too_late": {
+      "fail": "{revision} numaralı zeyilname yayımlandı, kapanışa kalan gün: {days}, önerilen: {required}",
+      "suggestion": "Süreyi aynı veya yeni bir zeyilname ile uzatın"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "{reference} numaralı geçici teminat {expiry} tarihinde sona eriyor, teklif geçerliliği {until} tarihine kadar",
+      "fail_no_expiry": "{reference} numaralı geçici teminatın bitiş tarihi yok, teklif geçerliliği {until} tarihine kadar",
+      "suggestion": "İstekliden geçici teminatın uzatılmasını isteyin"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} bir kişi veya firma kaydına bağlı değil",
+      "fail_unnamed": "Bir istekli, kişi veya firma kaydına bağlı değil",
+      "suggestion": "İstekliyi bir kayda bağlayın veya önerileni onaylayın"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "Pakette fiyatlandırılacak kalem yok",
+      "suggestion": "Paketi bir keşfe bağlayın veya kapsadığı bölümleri seçin"
+    },
+    "override_near_computed": {
+      "fail": "Girilen bütçe kalemlerin toplamından %25'ten fazla farklı",
+      "suggestion": "Girilen bütçeyi kontrol edin veya hesaplanan toplamı kullanmak için silin"
+    },
+    "scope_leaves_cost": {
+      "fail": "{line} kaleminin pakette hiçbir bileşeni kalmadı",
+      "suggestion": "Kalemin en az bir bileşenini dahil edin veya kalemi paketten çıkarın"
+    },
+    "scope_can_split": {
+      "fail": "{line} kaleminin maliyet bileşeni yok ve tamamı bütçeye alınıyor",
+      "suggestion": "Kalemin kaynaklarını keşifte ekleyin veya paket bütçesini elle girin"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Bu firma engelli, davet edilemez ve ihale verilemez"
+    },
+    "evidence_expired": {
+      "fail": "Zorunlu bir belgenin süresi dolmuş: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Zorunlu bir belge dosyada yok, ödeme bekletilecek: {document}"
+    },
+    "gate": {
+      "suggestion": "Firmayı taşeron rehberinde açıp engeli kaldırın veya belgeyi ekleyin"
+    },
+    "contract_sum_mismatch": {
+      "fail": "Sözleşme bedeli {actual}, son teklif eksi indirim olan {expected} değerinden farklı",
+      "suggestion": "Sözleşme değerini veya ihale koşullarını ikisi de aynı tutarı gösterecek şekilde düzeltin"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Sözleşme kalemlerinin toplamı {lines}, anlaşılan götürü bedel {total} değil",
+      "suggestion": "Götürü bedeli kalemlere yeniden dağıtın"
+    },
+    "no_final_revision": {
+      "fail": "Hiçbir teklif revizyonu nihai olarak işaretli değil; en sonuncusu kullanılıyor",
+      "suggestion": "Üzerinde anlaşılan teklifi bir pazarlık turu olarak kaydedip nihai işaretleyin"
+    },
+    "final_offer_required": {
+      "fail": "Teklifte pazarlık turları var ancak hiçbiri son teklif olarak işaretli değil",
+      "suggestion": "Firmanın kabul ettiği turu nihai olarak işaretleyin"
+    },
+    "final_offer_not_approved": {
+      "fail": "Son teklif henüz onaylanmadı",
+      "suggestion": "Son teklifi onaylayın; onay, taahhüt onay matrisine göre yürür"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "{ordinal} {description} bölümü hiçbir ihale paketinde değil",
+      "suggestion": "Keşfi paketlere ayırın veya bölümü mevcut bir pakete ekleyin"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Birden fazla ihale paketinde yer alan kalem sayısı: {count}",
+      "suggestion": "Kalemi bir paketten çıkarın veya paketlerden birini bir maliyet bileşeniyle sınırlayın"
+    },
+    "award_within_budget": {
+      "fail": "{name} ihalesi, kalemlerinin bütçesinin %{pct} üzerinde",
+      "suggestion": "İhale fiyatlarını keşifle karşılaştırın veya aşımı onaylayın"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: fiyatlanmamış kalem sayısı: {count}",
+      "suggestion": "Teklifleri sıralamadan önce istekliden eksik fiyatları isteyin"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: aşırı yüksek fiyat: {high}, aşırı düşük fiyat: {low}",
+      "suggestion": "Bu kalemlerde kalem, birim veya miktarın yanlış okunup okunmadığını istekliyle kontrol edin"
+    }
   }
 }

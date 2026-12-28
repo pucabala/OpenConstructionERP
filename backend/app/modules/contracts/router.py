@@ -26,7 +26,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from datetime import date
+from collections.abc import Iterable
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -140,6 +141,7 @@ from app.modules.contracts.schemas import (
     PaymentPlanResponse,
     PriceAdjustmentComputeRequest,
     PriceAdjustmentComputeResponse,
+    ProgressClaimCertify,
     ProgressClaimCommitRequest,
     ProgressClaimCreate,
     ProgressClaimLineCreate,
@@ -239,6 +241,10 @@ def _contract_to_response(item: Contract) -> ContractResponse:
         signed_at=item.signed_at,
         terms=item.terms or {},
         created_by=item.created_by,
+        pay_when_paid=item.pay_when_paid,
+        template_code=item.template_code,
+        template_version=item.template_version,
+        cost_line_id=item.cost_line_id,
         metadata=getattr(item, "metadata_", {}) or {},
         created_at=item.created_at,
         updated_at=item.updated_at,
@@ -259,6 +265,7 @@ def _line_to_response(item: ContractLine, *, billed: bool = False) -> ContractLi
         unit_rate=item.unit_rate,
         total_value=item.total_value,
         order_index=item.order_index,
+        cost_line_id=item.cost_line_id,
         metadata=getattr(item, "metadata_", {}) or {},
         billed=billed,
         created_at=item.created_at,
@@ -289,6 +296,9 @@ def _claim_to_response(item: ProgressClaim) -> ProgressClaimResponse:
         application_date=item.application_date,
         completed_stored_to_date=getattr(item, "completed_stored_to_date", None),
         retention_held_to_date=getattr(item, "retention_held_to_date", None),
+        submitted_gross_amount=getattr(item, "submitted_gross_amount", None),
+        submitted_retention_amount=getattr(item, "submitted_retention_amount", None),
+        submitted_net_due=getattr(item, "submitted_net_due", None),
         metadata=getattr(item, "metadata_", {}) or {},
         created_at=item.created_at,
         updated_at=item.updated_at,
@@ -1393,11 +1403,26 @@ async def certify_claim(
     claim_id: uuid.UUID,
     session: SessionDep,
     user_id: CurrentUserId,
+    data: ProgressClaimCertify | None = None,
     _perm: None = Depends(RequirePermission("contracts.certify_claim")),
 ) -> ProgressClaimResponse:
+    """Certify an approved claim, which raises its invoice.
+
+    422 ``certified_valuation_open`` when the certified quantities do not carry
+    the billed amount; ``choices`` then names the bases that would. The same
+    answer carries ``reduction``, submitted against certified, when the claim
+    would be certified for less and no reason was given.
+    """
     await _verify_claim_access(session, claim_id, user_id)
     service = ContractsService(session)
-    claim = await service.transition_claim(claim_id, "certified", user_id)
+    data = data or ProgressClaimCertify()
+    claim = await service.transition_claim(
+        claim_id,
+        "certified",
+        user_id,
+        valuation_basis=data.valuation_basis,
+        reduction_reason=data.reduction_reason,
+    )
     return _claim_to_response(claim)
 
 
@@ -1542,9 +1567,9 @@ async def _with_valuation_findings(items: list[Any], *, target_id: str) -> list[
                 {
                     "id": str(r.id),
                     "label": str(r.contract_line_id),
-                    "submitted": str(r.period_completed_qty),
-                    "assessed": str(r.assessed_qty),
-                    "certified": str(r.certified_qty),
+                    "submitted": str(r.period_completed_qty if r.submitted_qty is None else r.submitted_qty),
+                    "assessed": str(r.assessed_qty) if r.assessed_recorded else None,
+                    "certified": str(r.certified_qty) if r.certified_recorded else None,
                 }
                 for r in out
             ]
@@ -1563,6 +1588,14 @@ async def _with_valuation_findings(items: list[Any], *, target_id: str) -> list[
 #: Claim statuses in which the payer's assessed / certified quantity may still be recorded.
 _QTY_ASSESS_STATUSES = frozenset({"draft", "submitted"})
 _QTY_CERTIFY_STATUSES = frozenset({"draft", "submitted", "approved"})
+
+_RECORDED_FLAG = {"assessed_qty": "assessed_recorded", "certified_qty": "certified_recorded"}
+
+
+def _recorded_now(names: Iterable[str]) -> dict[str, datetime]:
+    """The timestamp columns saying these quantities were written down, a zero included."""
+    now = datetime.now(UTC)
+    return {f"{_RECORDED_FLAG[name]}_at": now for name in names if name in _RECORDED_FLAG}
 
 
 @router.patch(
@@ -1609,8 +1642,8 @@ async def update_claim_line_quantities(
                 },
             )
     if fields:
-        before = {k: str(getattr(obj, k)) for k in fields}
-        await repo.update_fields(line_id, **fields)
+        before = {k: str(getattr(obj, k)) if getattr(obj, _RECORDED_FLAG[k]) else None for k in fields}
+        await repo.update_fields(line_id, **fields, **_recorded_now(fields))
         await session.refresh(obj)
         await log_activity(
             session,
@@ -1695,7 +1728,7 @@ async def create_claim_line(
         await service.refuse_progress_billing_on_plan_contract(claim)
     await service.refuse_stored_materials_on_cost_claim(claim, data.materials_stored_value)
     repo = ProgressClaimLineRepository(session)
-    fields = data.model_dump()
+    fields = {**data.model_dump(), **_recorded_now(data.model_fields_set)}
     # A line entered as a percent alone arrives with a zero value, which billed
     # nothing. The percent is to date, so the period value is worked out from it.
     if data.period_completed_pct > 0 and not data.period_completed_value:
@@ -1761,7 +1794,7 @@ async def update_claim_line(
                 fields["period_completed_value"] = derived
         period_value = fields.get("period_completed_value", obj.period_completed_value)
         fields.update(await service.claim_line_running_totals(claim, obj.contract_line_id, period_value))
-        await repo.update_fields(line_id, **fields)
+        await repo.update_fields(line_id, **fields, **_recorded_now(fields))
         await session.refresh(obj)
         if "period_completed_value" in fields:
             # A value typed in by hand replaces whatever the percent asked for,

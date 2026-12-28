@@ -1055,7 +1055,8 @@
           "submitted": "Soumis",
           "approved": "Approuvé",
           "rejected": "Refusé",
-          "executed": "Exécuté"
+          "executed": "Exécuté",
+          "approved_outside": "Approuvé à l'extérieur"
         },
         "reason": {
           "client_request": "Demande du maître d'ouvrage",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Certifié par l'architecte",
         "owner_certified": "Certifié par le maître d'ouvrage",
         "amount_certified": "Montant certifié",
+        "amount_submitted": "Montant présenté",
+        "reduction_reason": "Motif de la réduction",
         "continuation_sheet": "Feuille de continuation",
         "col_item": "Poste",
         "col_description": "Description des travaux",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "L'avenant {reference} « {title} » du projet {project} est toujours ouvert, {days_overdue} jour(s) après son échéance du {due_date_display}, et vous a été remonté.",
       "notifications.deadline.variations.approaching.title": "Échéance proche : avenant {reference}",
       "notifications.deadline.variations.approaching.body": "L'avenant {reference} « {title} » du projet {project} est attendu pour le {due_date_display}. Décision requise.",
+      "notifications.tendering.bid_received.title": "Offre reçue : {package}",
+      "notifications.tendering.bid_received.body": "{company} a remis une offre pour {package} sur le projet {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Une offre sous pli cacheté a été reçue pour {package} sur le projet {project}.",
       "notifications.variation.submitted.title": "Avenant en attente de décision : {code}",
       "notifications.variation.submitted.body": "L'avenant {code} « {title} » du projet {project} a été soumis et attend une décision.",
       "notifications.variation.approved.title": "Avenant approuvé : {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Un problème vous a été assigné",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Réponse externe sur un problème",
-      "notifications.issues.guest_response.body": "{guest} ({company}) a répondu sur « {title} »."
+      "notifications.issues.guest_response.body": "{guest} ({company}) a répondu sur « {title} ».",
+      "notifications.schedule.change_awaiting_planning.title": "Modification approuvée à planifier : {code}",
+      "notifications.schedule.change_awaiting_planning.body": "L'ordre de modification {code} « {title} » est approuvé. Impact sur le délai en jours : {days}. Révisez les activités concernées dans le planning ; aucune date n'a été déplacée."
     },
     "schedule_headers": {
       "headers": {

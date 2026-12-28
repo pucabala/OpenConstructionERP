@@ -1055,7 +1055,8 @@
           "submitted": "Υποβλήθηκε",
           "approved": "Εγκρίθηκε",
           "rejected": "Απορρίφθηκε",
-          "executed": "Εκτελέστηκε"
+          "executed": "Εκτελέστηκε",
+          "approved_outside": "Εγκρίθηκε εκτός συστήματος"
         },
         "reason": {
           "client_request": "Αίτημα κυρίου του έργου",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Πιστοποίηση αρχιτέκτονα",
         "owner_certified": "Πιστοποίηση κυρίου του έργου",
         "amount_certified": "Πιστοποιημένο ποσό",
+        "amount_submitted": "Υποβληθέν ποσό",
+        "reduction_reason": "Λόγος μείωσης",
         "continuation_sheet": "Φύλλο συνέχειας",
         "col_item": "Είδος",
         "col_description": "Περιγραφή εργασίας",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Η τροποποίηση {reference} \"{title}\" του έργου {project} παραμένει ανοιχτή, η προθεσμία ήταν {due_date_display}, ημέρες καθυστέρησης: {days_overdue}. Έχει κλιμακωθεί σε εσάς.",
       "notifications.deadline.variations.approaching.title": "Λήγει σύντομα: τροποποίηση {reference}",
       "notifications.deadline.variations.approaching.body": "Η προθεσμία για την τροποποίηση {reference} \"{title}\" του έργου {project} είναι {due_date_display}. Απαιτείται απόφαση.",
+      "notifications.tendering.bid_received.title": "Ελήφθη προσφορά: {package}",
+      "notifications.tendering.bid_received.body": "Η εταιρεία {company} υπέβαλε προσφορά για {package} στο έργο {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Ελήφθη σφραγισμένη προσφορά για {package} στο έργο {project}.",
       "notifications.variation.submitted.title": "Τροποποίηση σε αναμονή απόφασης: {code}",
       "notifications.variation.submitted.body": "Η τροποποίηση {code} \"{title}\" του έργου {project} υποβλήθηκε και αναμένει απόφαση.",
       "notifications.variation.approved.title": "Η τροποποίηση εγκρίθηκε: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Σας ανατέθηκε ένα ζήτημα",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Εξωτερική απάντηση σε ζήτημα",
-      "notifications.issues.guest_response.body": "Ο/Η {guest} ({company}) απάντησε στο «{title}»."
+      "notifications.issues.guest_response.body": "Ο/Η {guest} ({company}) απάντησε στο «{title}».",
+      "notifications.schedule.change_awaiting_planning.title": "Εγκεκριμένη αλλαγή προς προγραμματισμό: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Η εντολή αλλαγής {code} \"{title}\" εγκρίθηκε. Επίπτωση στον χρόνο σε ημέρες: {days}. Αναθεωρήστε τις σχετικές δραστηριότητες στο χρονοδιάγραμμα· καμία ημερομηνία δεν μετακινήθηκε."
     },
     "schedule_headers": {
       "headers": {

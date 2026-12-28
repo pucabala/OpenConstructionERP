@@ -1055,7 +1055,8 @@
           "submitted": "Předloženo",
           "approved": "Schváleno",
           "rejected": "Zamítnuto",
-          "executed": "Provedeno"
+          "executed": "Provedeno",
+          "approved_outside": "Schváleno mimo systém"
         },
         "reason": {
           "client_request": "Požadavek objednatele",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Osvědčil architekt",
         "owner_certified": "Osvědčil objednatel",
         "amount_certified": "Osvědčená částka",
+        "amount_submitted": "Předložená částka",
+        "reduction_reason": "Důvod snížení",
         "continuation_sheet": "Pokračovací list",
         "col_item": "Pol.",
         "col_description": "Popis práce",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "Vícepráce {reference} \"{title}\" k projektu {project} jsou stále otevřené, termín {due_date_display} je překročen o {days_overdue} dní a záležitost byla eskalována na vás.",
       "notifications.deadline.variations.approaching.title": "Blíží se termín: vícepráce {reference}",
       "notifications.deadline.variations.approaching.body": "Vícepráce {reference} \"{title}\" k projektu {project} mají termín {due_date_display}. Je třeba rozhodnout.",
+      "notifications.tendering.bid_received.title": "Přijata nabídka: {package}",
+      "notifications.tendering.bid_received.body": "{company} podala nabídku na {package} v projektu {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Byla přijata zapečetěná nabídka na {package} v projektu {project}.",
       "notifications.variation.submitted.title": "Vícepráce čekají na rozhodnutí: {code}",
       "notifications.variation.submitted.body": "Vícepráce {code} \"{title}\" k projektu {project} byly předloženy a čekají na rozhodnutí.",
       "notifications.variation.approved.title": "Vícepráce schváleny: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Problém byl přiřazen vám",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Externí odpověď k problému",
-      "notifications.issues.guest_response.body": "{guest} ({company}) odpověděl(a) k „{title}“."
+      "notifications.issues.guest_response.body": "{guest} ({company}) odpověděl(a) k „{title}“.",
+      "notifications.schedule.change_awaiting_planning.title": "Schválená změna čeká na naplánování: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Změnový list {code} \"{title}\" je schválena. Dopad na termín ve dnech: {days}. Upravte dotčené činnosti v harmonogramu; žádná data nebyla posunuta."
     },
     "schedule_headers": {
       "headers": {

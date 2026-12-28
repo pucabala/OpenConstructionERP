@@ -1062,7 +1062,8 @@
           "submitted": "ارسال‌شده",
           "approved": "تأییدشده",
           "rejected": "ردشده",
-          "executed": "اجراشده"
+          "executed": "اجراشده",
+          "approved_outside": "تأییدشده در خارج از سامانه"
         },
         "reason": {
           "client_request": "درخواست کارفرما",
@@ -1926,6 +1927,8 @@
         "architect_certified": "گواهی معمار",
         "owner_certified": "گواهی کارفرما",
         "amount_certified": "مبلغ گواهی‌شده",
+        "amount_submitted": "مبلغ ارسالی",
+        "reduction_reason": "دلیل کاهش",
         "continuation_sheet": "برگ ادامه",
         "col_item": "ردیف",
         "col_description": "شرح کار",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "درخواست تغییر {reference} \"{title}\" در پروژه {project} همچنان باز است، {days_overdue} روز از سررسید {due_date_display} گذشته و به شما ارجاع شده است.",
       "notifications.deadline.variations.approaching.title": "سررسید نزدیک است: درخواست تغییر {reference}",
       "notifications.deadline.variations.approaching.body": "سررسید درخواست تغییر {reference} \"{title}\" در پروژه {project} تاریخ {due_date_display} است. تصمیم‌گیری لازم است.",
+      "notifications.tendering.bid_received.title": "پیشنهاد دریافت شد: {package}",
+      "notifications.tendering.bid_received.body": "{company} برای {package} در پروژهٔ {project} پیشنهاد قیمت ارائه کرد.",
+      "notifications.tendering.bid_received_sealed.body": "یک پیشنهاد مهر و موم‌شده برای {package} در پروژهٔ {project} دریافت شد.",
       "notifications.variation.submitted.title": "درخواست تغییر در انتظار تصمیم: {code}",
       "notifications.variation.submitted.body": "درخواست تغییر {code} \"{title}\" در پروژه {project} ارائه شد و در انتظار تصمیم است.",
       "notifications.variation.approved.title": "درخواست تغییر تأیید شد: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "یک موضوع به شما واگذار شد",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "پاسخ بیرونی به یک موضوع",
-      "notifications.issues.guest_response.body": "{guest} ({company}) در «{title}» پاسخ داد."
+      "notifications.issues.guest_response.body": "{guest} ({company}) در «{title}» پاسخ داد.",
+      "notifications.schedule.change_awaiting_planning.title": "تغییر تأییدشده در انتظار برنامه‌ریزی: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "دستور تغییر {code} \"{title}\" تأیید شد. اثر زمانی به روز: {days}. فعالیت‌های مربوط را در برنامه زمان‌بندی بازنگری کنید؛ هیچ تاریخی جابه‌جا نشده است."
     },
     "schedule_headers": {
       "headers": {

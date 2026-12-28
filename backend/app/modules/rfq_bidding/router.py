@@ -34,6 +34,9 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 
+from app.core.i18n import get_locale
+from app.core.rate_limiter import RateLimiter
+from app.core.validation.messages import translate
 from app.dependencies import (
     CurrentUserId,
     CurrentUserPayload,
@@ -43,6 +46,8 @@ from app.dependencies import (
 )
 from app.modules.bid_management.legacy_adapter import LegacyRFQRoute
 from app.modules.rfq_bidding.boq_resources import boq_project_id
+from app.modules.rfq_bidding.issue_email import OUT_STATUSES, send_rfq_emails
+from app.modules.rfq_bidding.resource_usage import load_usage
 from app.modules.rfq_bidding.schemas import (
     BidAdjustmentCreate,
     BidAwardRequest,
@@ -57,6 +62,7 @@ from app.modules.rfq_bidding.schemas import (
     RFQAwardResponse,
     RFQBidResponse,
     RFQCreate,
+    RFQIssueResponse,
     RFQLineCreate,
     RFQLineListResponse,
     RFQLineResponse,
@@ -68,6 +74,9 @@ from app.modules.rfq_bidding.schemas import (
 from app.modules.rfq_bidding.service import RFQService
 
 router = APIRouter(tags=["rfq_bidding"], route_class=LegacyRFQRoute)
+
+#: Issue and send-email calls per user and RFQ; one call mails up to 500 vendors.
+mail_limiter = RateLimiter(max_requests=10, window_seconds=600)
 
 
 def _get_service(session: SessionDep) -> RFQService:
@@ -204,6 +213,7 @@ async def list_boq_resources(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="BOQ not found")
     await _verify_project_access(session, project_id, user_id, payload)
     options = await service.list_boq_resources(boq_id)
+    usage = await load_usage(session, boq_id)
     return BoqResourceOptionListResponse(
         boq_id=boq_id,
         items=[
@@ -215,6 +225,7 @@ async def list_boq_resources(
                 unit=o.unit,
                 quantity=o.quantity,
                 position_count=len(o.position_ids),
+                used_in=usage.get(o.key, []),
             )
             for o in options
         ],
@@ -302,7 +313,7 @@ async def update_rfq(
 ) -> RFQResponse:
     """Update an RFQ. Verifies project ownership."""
     await _verify_rfq_access(session, rfq_id, user_id, payload)
-    rfq = await service.update_rfq(rfq_id, data)
+    rfq = await service.update_rfq(rfq_id, data, actor_id=user_id)
     return RFQResponse.model_validate(rfq)
 
 
@@ -325,7 +336,7 @@ async def delete_rfq(
 
 @router.post(
     "/{rfq_id}/issue/",
-    response_model=RFQResponse,
+    response_model=RFQIssueResponse,
     dependencies=[Depends(RequirePermission("rfq.update"))],
 )
 async def issue_rfq(
@@ -334,15 +345,63 @@ async def issue_rfq(
     payload: CurrentUserPayload,
     session: SessionDep,
     service: RFQService = Depends(_get_service),
-) -> RFQResponse:
-    """Issue an RFQ to vendors. Verifies project ownership."""
+) -> RFQIssueResponse:
+    """Issue an RFQ and e-mail it to the chosen contacts; ``email_result`` says who got it.
+
+    On an RFQ that is already published the call only carries on with the
+    contacts not mailed yet, so a repeat after a lost answer is harmless.
+    """
     await _verify_rfq_access(session, rfq_id, user_id, payload)
-    rfq = await service.issue_rfq(
-        rfq_id,
-        actor_id=user_id,
-        reason=(payload.get("reason") if isinstance(payload, dict) else None),
-    )
-    return RFQResponse.model_validate(rfq)
+    _limit_mail_calls(user_id, rfq_id)
+    await service.rfqs.lock(rfq_id)
+    rfq = await service.get_rfq(rfq_id)
+    if rfq.status not in ("published", "issued"):
+        rfq = await service.issue_rfq(
+            rfq_id,
+            actor_id=user_id,
+            reason=(payload.get("reason") if isinstance(payload, dict) else None),
+        )
+    return await _with_emails(session, rfq, user_id)
+
+
+def _limit_mail_calls(user_id: str, rfq_id: uuid.UUID) -> None:
+    key = f"{user_id}:{rfq_id}"
+    allowed, _ = mail_limiter.is_allowed(key)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=translate("errors.rfq_email_rate_limited", locale=get_locale()),
+            headers={"Retry-After": str(mail_limiter.retry_after(key))},
+        )
+
+
+async def _with_emails(session: SessionDep, rfq: Any, user_id: str) -> RFQIssueResponse:
+    result = await send_rfq_emails(session, rfq, actor_id=user_id)
+    await session.refresh(rfq)
+    return RFQIssueResponse(**RFQResponse.model_validate(rfq).model_dump(), email_result=result)
+
+
+@router.post(
+    "/{rfq_id}/send-email/",
+    response_model=RFQIssueResponse,
+    dependencies=[Depends(RequirePermission("rfq.update"))],
+)
+async def send_rfq_email(
+    rfq_id: uuid.UUID,
+    user_id: CurrentUserId,
+    payload: CurrentUserPayload,
+    session: SessionDep,
+    service: RFQService = Depends(_get_service),
+) -> RFQIssueResponse:
+    """E-mail an RFQ that is out to the contacts who have not received it yet."""
+    await _verify_rfq_access(session, rfq_id, user_id, payload)
+    _limit_mail_calls(user_id, rfq_id)
+    rfq = await service.get_rfq(rfq_id)
+    if rfq.status not in OUT_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=translate("errors.rfq_email_not_out", locale=get_locale())
+        )
+    return await _with_emails(session, rfq, user_id)
 
 
 @router.get(

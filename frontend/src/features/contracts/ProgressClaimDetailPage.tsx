@@ -50,7 +50,6 @@ import {
   listContractLines,
   submitClaim,
   approveClaim,
-  certifyClaim,
   rejectClaim,
   markClaimPaid,
   type ProgressClaimItem,
@@ -68,6 +67,8 @@ import { AIAApplicationPanel } from './AIAApplicationPanel';
 import { useMarketScope } from '@/features/market/api';
 import { showAiaForProject } from '@/features/market/logic';
 import { GaebInvoicePanel } from './GaebInvoicePanel';
+import { useCertifyClaim } from './useCertifyClaim';
+import { SubmittedFigure } from './SubmittedFigure';
 import { HakedisPanel, claimMayHaveHakedis, recordHakedisRefusal } from './hakedis';
 import { SubRollupPanel } from './SubRollupPanel';
 import { LenderDrawPreviewPanel } from './LenderDrawPreviewPanel';
@@ -179,7 +180,32 @@ export function ProgressClaimDetailPage() {
 
   // Everything the claim's lines feed, the stored totals among them. Named in
   // one place so a screen that writes a line cannot keep figures from before it.
-  const invalidate = () => invalidateClaimAfterLineWrite(qc, claimId as string);
+  const invalidate = () => {
+    invalidateClaimAfterLineWrite(qc, claimId as string);
+    qc.invalidateQueries({ queryKey: ['contracts', 'dashboard'] });
+    qc.invalidateQueries({ queryKey: ['contracts', 'claim-history'] });
+  };
+
+  const onTransitionError = (err: unknown) => {
+    // A refused Submit is when the report matters most, and the claim may
+    // have changed since the panel last read it.
+    qc.invalidateQueries({ queryKey: claimValidationKey(claimId as string) });
+    // A certification refused over the payment certificate is shown on the
+    // certificate itself, against the lines it names.
+    const overCertificate = recordHakedisRefusal(
+      qc,
+      { kind: 'progress_claim', id: claimId as string },
+      err,
+    );
+    addToast({
+      type: 'error',
+      title: overCertificate
+        ? t('hakedis.certify.refused', {
+            defaultValue: 'The payment certificate is not ready to certify. See what is missing on the certificate.',
+          })
+        : getErrorMessage(err),
+    });
+  };
 
   const transitionMut = (
     fn: (id: string) => Promise<ProgressClaimItem>,
@@ -191,26 +217,7 @@ export function ProgressClaimDetailPage() {
         invalidate();
         addToast({ type: 'success', title: okMsg });
       },
-      onError: (err) => {
-        // A refused Submit is when the report matters most, and the claim may
-        // have changed since the panel last read it.
-        qc.invalidateQueries({ queryKey: claimValidationKey(claimId as string) });
-        // A certification refused over the payment certificate is shown on the
-        // certificate itself, against the lines it names.
-        const overCertificate = recordHakedisRefusal(
-          qc,
-          { kind: 'progress_claim', id: claimId as string },
-          err,
-        );
-        addToast({
-          type: 'error',
-          title: overCertificate
-            ? t('hakedis.certify.refused', {
-                defaultValue: 'The payment certificate is not ready to certify. See what is missing on the certificate.',
-              })
-            : getErrorMessage(err),
-        });
-      },
+      onError: onTransitionError,
     });
 
   const submit = transitionMut(
@@ -221,14 +228,19 @@ export function ProgressClaimDetailPage() {
     approveClaim,
     t('contracts.claim_approved', { defaultValue: 'Claim approved' }),
   );
-  const certify = transitionMut(
-    certifyClaim,
-    t('contracts.claim_certified', { defaultValue: 'Claim certified' }),
-  );
   const reject = transitionMut(
     rejectClaim,
     t('contracts.claim_rejected', { defaultValue: 'Claim rejected' }),
   );
+  const certification = useCertifyClaim({
+    claimId: claimId as string,
+    onCertified: () => {
+      invalidate();
+      addToast({ type: 'success', title: t('contracts.claim_certified', { defaultValue: 'Claim certified' }) });
+    },
+    onError: onTransitionError,
+    onReject: () => reject.mutate(),
+  });
   const paid = transitionMut(
     markClaimPaid,
     t('contracts.claim_paid', { defaultValue: 'Claim marked paid' }),
@@ -345,8 +357,8 @@ export function ProgressClaimDetailPage() {
           {claim.status === 'approved' && canManageClaim && (
             <Button
               variant="secondary"
-              onClick={() => certify.mutate()}
-              loading={certify.isPending}
+              onClick={certification.certify}
+              loading={certification.isPending}
             >
               {t('contracts.certify', { defaultValue: 'Certify' })}
             </Button>
@@ -364,6 +376,8 @@ export function ProgressClaimDetailPage() {
           </>
         }
       />
+
+      {certification.dialog}
 
       {editable && (
         <ClaimValidationPanel
@@ -423,10 +437,10 @@ export function ProgressClaimDetailPage() {
         <KPI
           label={t('contracts.gross', { defaultValue: 'Gross' })}
           value={
-            <MoneyDisplay
-              amount={toNum(claim.gross_amount)}
-              currency={claim.currency || undefined}
-            />
+            <>
+              <MoneyDisplay amount={toNum(claim.gross_amount)} currency={claim.currency || undefined} />
+              <SubmittedFigure amount={claim.submitted_gross_amount} currency={claim.currency} />
+            </>
           }
         />
         <KPI
@@ -450,10 +464,10 @@ export function ProgressClaimDetailPage() {
         <KPI
           label={t('contracts.net_due', { defaultValue: 'Net due' })}
           value={
-            <MoneyDisplay
-              amount={toNum(claim.net_due)}
-              currency={claim.currency || undefined}
-            />
+            <>
+              <MoneyDisplay amount={toNum(claim.net_due)} currency={claim.currency || undefined} />
+              <SubmittedFigure amount={claim.submitted_net_due} currency={claim.currency} />
+            </>
           }
         />
       </div>

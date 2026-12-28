@@ -1087,7 +1087,8 @@
           "executed": "已执行",
           "rejected": "已驳回",
           "submitted": "已提交",
-          "approved": "已批准"
+          "approved": "已批准",
+          "approved_outside": "系统外已批准"
         }
       },
       "strings": {
@@ -2066,6 +2067,8 @@
         "architect_certified": "建筑师证明",
         "owner_certified": "业主证明",
         "amount_certified": "证明金额",
+        "amount_submitted": "申报金额",
+        "reduction_reason": "核减原因",
         "continuation_sheet": "续表",
         "col_item": "项目",
         "col_description": "工程内容",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "项目 {project} 的工程变更 {reference}“{title}”仍未关闭，已超过 {due_date_display} 的到期日 {days_overdue} 天，现已升级给您。",
       "notifications.deadline.variations.approaching.title": "即将到期：工程变更 {reference}",
       "notifications.deadline.variations.approaching.body": "项目 {project} 的工程变更 {reference}“{title}”将于 {due_date_display} 到期，请及时作出决定。",
+      "notifications.tendering.bid_received.title": "收到报价：{package}",
+      "notifications.tendering.bid_received.body": "{company} 已就 {project} 项目的 {package} 提交报价。",
+      "notifications.tendering.bid_received_sealed.body": "收到 {project} 项目 {package} 的密封报价。",
       "notifications.variation.submitted.title": "工程变更待决定：{code}",
       "notifications.variation.submitted.body": "项目 {project} 的工程变更 {code}“{title}”已提交，等待决定。",
       "notifications.variation.approved.title": "工程变更已批准：{code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "一个问题已分配给您",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "外部人员回复了问题",
-      "notifications.issues.guest_response.body": "{guest}（{company}）回复了“{title}”。"
+      "notifications.issues.guest_response.body": "{guest}（{company}）回复了“{title}”。",
+      "notifications.schedule.change_awaiting_planning.title": "已批准的变更待纳入计划：{code}",
+      "notifications.schedule.change_awaiting_planning.body": "变更令 {code}“{title}”已获批准。工期影响天数：{days}。请在进度计划中调整受影响的作业；日期未作任何移动。"
     },
     "schedule_headers": {
       "headers": {

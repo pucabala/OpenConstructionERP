@@ -1055,7 +1055,8 @@
           "submitted": "Presentada",
           "approved": "Aprobada",
           "rejected": "Rechazada",
-          "executed": "Ejecutada"
+          "executed": "Ejecutada",
+          "approved_outside": "Aprobado fuera"
         },
         "reason": {
           "client_request": "Solicitud del cliente",
@@ -2066,6 +2067,8 @@
         "architect_certified": "Certificado por el arquitecto",
         "owner_certified": "Certificado por el propietario",
         "amount_certified": "Importe certificado",
+        "amount_submitted": "Importe presentado",
+        "reduction_reason": "Motivo de la reducción",
         "continuation_sheet": "Hoja de continuación",
         "col_item": "Partida",
         "col_description": "Descripción de la obra",
@@ -2492,6 +2495,9 @@
       "notifications.deadline.variations.escalated.body": "La modificación {reference} \"{title}\" del proyecto {project} sigue abierta, {days_overdue} día(s) después de su vencimiento el {due_date_display}, y se ha escalado a usted.",
       "notifications.deadline.variations.approaching.title": "Próximo vencimiento: modificación {reference}",
       "notifications.deadline.variations.approaching.body": "La modificación {reference} \"{title}\" del proyecto {project} vence el {due_date_display}. Se requiere decisión.",
+      "notifications.tendering.bid_received.title": "Oferta recibida: {package}",
+      "notifications.tendering.bid_received.body": "{company} ha presentado una oferta para {package} en {project}.",
+      "notifications.tendering.bid_received_sealed.body": "Se ha recibido una oferta sellada para {package} en {project}.",
       "notifications.variation.submitted.title": "Modificación pendiente de decisión: {code}",
       "notifications.variation.submitted.body": "La modificación {code} \"{title}\" del proyecto {project} se ha presentado y está pendiente de decisión.",
       "notifications.variation.approved.title": "Modificación aprobada: {code}",
@@ -2534,7 +2540,9 @@
       "notifications.issues.assigned.title": "Se le ha asignado una incidencia",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Respuesta externa en una incidencia",
-      "notifications.issues.guest_response.body": "{guest} ({company}) respondió en «{title}»."
+      "notifications.issues.guest_response.body": "{guest} ({company}) respondió en «{title}».",
+      "notifications.schedule.change_awaiting_planning.title": "Cambio aprobado pendiente de planificar: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "La orden de cambio {code} \"{title}\" está aprobada. Impacto en el plazo en días: {days}. Revise las actividades afectadas en el cronograma; no se ha movido ninguna fecha."
     },
     "schedule_headers": {
       "headers": {

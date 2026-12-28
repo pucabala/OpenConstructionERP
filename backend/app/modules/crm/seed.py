@@ -89,6 +89,20 @@ _SIZE_ROLE = {
 }
 
 
+# The market segment each sample sector stands for, and the kinds of client that build in it.
+_SEGMENT_OF = {
+    "Residential": "residential",
+    "Commercial": "commercial",
+    "Healthcare": "healthcare",
+    "Education": "education",
+    "Infrastructure": "transport_infrastructure",
+    "Industrial": "manufacturing",
+    "Hospitality": "hospitality",
+    "Retail": "retail",
+}
+_PUBLIC_SEGMENTS = {"healthcare", "education", "transport_infrastructure"}
+
+
 _COUNTRIES = (
     "DE",
     "AT",
@@ -167,6 +181,12 @@ async def seed_crm_demo(session: AsyncSession) -> dict[str, int]:
         logger.info("CRM seed: accounts already exist, skipping demo seed.")
         return counts
 
+    from app.modules.crm.sample_data import samples_were_removed
+
+    if await samples_were_removed(session):
+        logger.info("CRM seed: the sample accounts were removed on purpose, skipping demo seed.")
+        return counts
+
     # ── Pipeline stages ──────────────────────────────────────────────────
     stage_objs: list[PipelineStage] = []
     for code, name, order, prob, is_final, is_won, is_lost, color in _STAGES:
@@ -233,6 +253,8 @@ async def seed_crm_demo(session: AsyncSession) -> dict[str, int]:
             description=f"{industry.lower()} client account, {country}",
             status="active",
             tags=[],
+            account_type="public_authority" if _SEGMENT_OF[industry] in _PUBLIC_SEGMENTS else "private_company",
+            market_segment=_SEGMENT_OF[industry],
         )
         session.add(account)
         account_objs.append(account)

@@ -1031,7 +1031,8 @@
           "submitted": "Gönderildi",
           "approved": "Onaylandı",
           "rejected": "Reddedildi",
-          "executed": "Uygulandı"
+          "executed": "Uygulandı",
+          "approved_outside": "Dışarıda onaylandı"
         },
         "reason": {
           "client_request": "İşveren talebi",
@@ -2045,6 +2046,8 @@
         "architect_certified": "Mimar onayı",
         "owner_certified": "İşveren onayı",
         "amount_certified": "Onaylanan tutar",
+        "amount_submitted": "Sunulan tutar",
+        "reduction_reason": "Kesinti nedeni",
         "continuation_sheet": "Devam sayfası",
         "col_item": "Kalem",
         "col_description": "İşin tanımı",
@@ -2473,6 +2476,9 @@
       "notifications.deadline.variations.escalated.body": "{project} projesinde {reference} numaralı İlave İş \"{title}\" hâlâ açık: son tarih {due_date_display}, gecikme {days_overdue} gün. Kayıt size iletildi.",
       "notifications.deadline.variations.approaching.title": "Son tarih yaklaşıyor: İlave İş {reference}",
       "notifications.deadline.variations.approaching.body": "{project} projesinde {reference} numaralı İlave İş \"{title}\" için son tarih {due_date_display}. Karar bekleniyor.",
+      "notifications.tendering.bid_received.title": "Teklif alındı: {package}",
+      "notifications.tendering.bid_received.body": "{company}, {project} projesinde {package} için teklif verdi.",
+      "notifications.tendering.bid_received_sealed.body": "{project} projesinde {package} için kapalı teklif alındı.",
       "notifications.variation.submitted.title": "İlave İş karar bekliyor: {code}",
       "notifications.variation.submitted.body": "{project} projesinde {code} numaralı İlave İş \"{title}\" sunuldu, karar bekleniyor.",
       "notifications.variation.approved.title": "İlave İş onaylandı: {code}",
@@ -2513,7 +2519,9 @@
       "notifications.issues.assigned.title": "Size bir sorun atandı",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Bir soruna dışarıdan yanıt",
-      "notifications.issues.guest_response.body": "{guest} ({company}) \"{title}\" kaydına yanıt verdi."
+      "notifications.issues.guest_response.body": "{guest} ({company}) \"{title}\" kaydına yanıt verdi.",
+      "notifications.schedule.change_awaiting_planning.title": "Onaylanan değişiklik planlama bekliyor: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Değişiklik Emri {code} \"{title}\" onaylandı. Gün olarak süre etkisi: {days}. İş programında etkilenen aktiviteleri gözden geçirin; hiçbir tarih değiştirilmedi."
     },
     "schedule_headers": {
       "headers": {

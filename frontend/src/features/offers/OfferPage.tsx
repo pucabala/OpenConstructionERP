@@ -26,6 +26,7 @@ import {
   useOfferAction,
   useOfferContext,
   useMarkupPreview,
+  useOfferSettings,
   useOfferValidation,
   usePatchOffer,
   type Offer,
@@ -37,8 +38,9 @@ import {
 } from './api';
 import { OfferScheduleEditor } from './OfferScheduleEditor';
 import { renameDefaultInstalments } from './instalmentNames';
+import { DraftChanges, OfferTaxes, ReloadTexts } from './OfferDraftChanges';
 import { ProposalLifecycle } from './ProposalLifecycle';
-import { AcceptDialog, CustomerAddressForm, CustomerEmpty, DraftNotice, IssueConfirm, MarkupPreviewTable, MarkupPresentationField, PlaceholderChips, SendAction } from './offerParts';
+import { AcceptDialog, CustomerAddressForm, CustomerEmpty, DiscardRevision, DraftNotice, IssueConfirm, MarkupPreviewTable, MarkupPresentationField, PlaceholderChips, SendAction } from './offerParts';
 
 const SECTIONS: OfferSection[] = ['customer', 'details', 'items', 'schedule', 'texts', 'layout'];
 const STATUS_VARIANT: Record<OfferStatus, 'neutral' | 'blue' | 'success' | 'warning' | 'error'> = {
@@ -109,6 +111,7 @@ export function OfferPage() {
   const offer = offerQ.data;
   const valQ = useOfferValidation(offerId, offer?.updated_at);
   const patch = usePatchOffer(offerId ?? '');
+  const settingsQ = useOfferSettings();
   const send = useOfferAction(offerId ?? '', 'send');
   const revise = useOfferAction(offerId ?? '', 'revise');
   const decline = useOfferAction(offerId ?? '', 'decline');
@@ -118,9 +121,15 @@ export function OfferPage() {
   const markupQ = useMarkupPreview(offerId, offer ? `${offer.totals.net}|${offer.markup_presentation}|${offer.updated_at}` : undefined);
 
   const save = useCallback(
-    (change: OfferPatch) => {
-      if (!offerId) return;
-      patch.mutate(change, { onError: (e) => addToast({ type: 'error', title: t('offers.page_title', { defaultValue: 'Customer offer' }), message: getErrorMessage(e) }) });
+    async (change: OfferPatch): Promise<boolean> => {
+      if (!offerId) return false;
+      try {
+        await patch.mutateAsync(change);
+        return true;
+      } catch (e) {
+        addToast({ type: 'error', title: t('offers.page_title', { defaultValue: 'Customer offer' }), message: getErrorMessage(e) });
+        return false;
+      }
     },
     [offerId, patch, addToast, t],
   );
@@ -183,6 +192,16 @@ export function OfferPage() {
             <span>
               {offer.number} · {t('offers.revision', { defaultValue: 'Rev' })} {offer.revision}
             </span>
+            <DiscardRevision
+              offer={offer}
+              onDiscarded={(current) => {
+                qc.setQueryData(['offers', 'offer', current.id], current);
+                setOfferId(current.id);
+                qc.removeQueries({ queryKey: ['offers', 'offer', offer.id] });
+                void qc.invalidateQueries({ queryKey: ['offers'], predicate: (q) => !q.queryKey.includes(offer.id) });
+              }}
+              onError={(title, e) => addToast({ type: 'error', title, message: getErrorMessage(e) })}
+            />
             <span data-testid="offer-status" title={offer.status === 'draft' ? t('offers.status_draft_hint', { defaultValue: 'Draft: PDFs carry a DRAFT watermark until the offer is issued.' }) : undefined}>
               <Badge variant={STATUS_VARIANT[offer.status]} icon={STATUS_ICON[offer.status]}>{t(`offers.status.${offer.status}`, { defaultValue: offer.status })}</Badge>
             </span>
@@ -216,6 +235,7 @@ export function OfferPage() {
       />
 
       {offer.status === 'draft' && <DraftNotice />}
+      {offer.status === 'draft' && <DraftChanges offer={offer} />}
       <IssueConfirm
         open={issuing}
         number={`${offer.number} ${offer.revision}`}
@@ -345,11 +365,13 @@ export function OfferPage() {
               currency={offer.currency}
               readOnly={readOnly}
               documentLocale={offer.locale}
+              templates={settingsQ.data?.schedule_templates}
               onChange={(rows) => save({ instalments: rows })}
             />
           </SectionCard>
 
           <SectionCard id="texts" title={t('offers.section.texts', { defaultValue: 'Texts' })} findings={bySection('texts')}>
+            {!readOnly && <ReloadTexts offer={offer} />}
             <div className="space-y-4">
               {TEXT_KINDS.map((kind) => (
                 <TextCard key={`${offer.id}-${kind}`} offer={offer} kind={kind} readOnly={readOnly} onSave={save} />
@@ -378,7 +400,7 @@ export function OfferPage() {
             }
           />
         )}
-        <OfferPreview offerId={offer.id} includeImages={includeImages} version={`${offer.totals.gross}|${JSON.stringify(offer.texts)}|${offer.status}|${offer.number}|${offer.valid_until}|${offer.locale}|${offer.instalments.length}`} />
+        <OfferPreview offerId={offer.id} includeImages={includeImages} version={`${offer.totals.gross}|${JSON.stringify(offer.texts)}|${offer.status}|${offer.number}|${offer.valid_until}|${offer.locale}|${offer.title}|${JSON.stringify(offer.totals.tax_groups)}|${JSON.stringify(offer.instalments)}`} />
       </div>
     </div>
   );
@@ -404,7 +426,7 @@ function SectionCard({ id, title, findings, children }: { id: string; title: str
   );
 }
 
-function DetailsFields({ offer, readOnly, languages, onSave }: { offer: Offer; readOnly: boolean; languages: string[]; onSave: (p: OfferPatch) => void }) {
+function DetailsFields({ offer, readOnly, languages, onSave }: { offer: Offer; readOnly: boolean; languages: string[]; onSave: (p: OfferPatch) => void | Promise<boolean> }) {
   const { t } = useTranslation();
   const [number, setNumber] = useState(offer.number);
   const [taken, setTaken] = useState(false);
@@ -457,6 +479,7 @@ function DetailsFields({ offer, readOnly, languages, onSave }: { offer: Offer; r
           ))}
         </select>
       </label>
+      <OfferTaxes offer={offer} readOnly={readOnly} onSave={onSave} />
       <label className="text-sm sm:col-span-2">
         {t('offers.your_reference', { defaultValue: 'Customer reference' })}
         <input className={inputCls} value={reference} disabled={readOnly} onChange={(e) => setReference(e.target.value)} onBlur={() => reference !== offer.reference && onSave({ reference })} />

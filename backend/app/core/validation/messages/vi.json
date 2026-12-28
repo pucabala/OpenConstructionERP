@@ -1091,6 +1091,19 @@
     }
   },
   "errors": {
+    "company_account_not_found": "Không tìm thấy tài khoản công ty",
+    "company_account_code_exists": "Mã tài khoản công ty '{code}' đã tồn tại.",
+    "company_account_inactive": "Tài khoản công ty này không còn được dùng",
+    "invoice_tax_amount_required": "Nhập số tiền thuế khi bạn xóa các loại thuế của hóa đơn: số tiền đã lưu là tổng của chúng.",
+    "not_in_project_chart": "Không có trong hệ thống tài khoản của dự án này: {codes}",
+    "offer_superseded": "Một bản sửa đổi mới hơn đã thay thế báo giá này. Hãy dùng bản sửa đổi mới nhất.",
+    "offer_not_a_draft_revision": "Chỉ có thể hủy bản nháp sửa đổi của một báo giá trước đó.",
+    "default_payment_schedule_unknown": "Lịch thanh toán mặc định không thuộc các mẫu",
+    "rfq_email_not_out": "Chỉ có thể gửi email yêu cầu báo giá đã phát hành",
+    "rfq_contact_not_available": "Một liên hệ đã chọn không khả dụng với bạn. Hãy chọn lại từ danh sách liên hệ.",
+    "rfq_email_rate_limited": "Quá nhiều lần gửi yêu cầu báo giá này. Vui lòng đợi vài phút rồi thử lại.",
+    "cost_line_not_in_project": "Dòng chi phí không thuộc dự án này",
+    "package_resources_or_positions": "Chỉ chọn nguồn lực hoặc hạng mục cho một gói",
     "resource_not_found": "Không tìm thấy nguồn lực",
     "project_not_found": "Không tìm thấy dự án",
     "vendor_not_found": "Không tìm thấy nhà cung cấp",
@@ -1169,6 +1182,7 @@
     "boq_budget_failed": "Không tạo được các dòng ngân sách. Mô-đun tài chính có thể không khả dụng.",
     "boq_bulk_items_required": "Danh sách 'items' là bắt buộc và không được để trống",
     "boq_classification_unavailable": "Dịch vụ phân loại không khả dụng",
+    "budget_sync_revision_unmatched": "\"{revision}\" đã có ngân sách và thuộc cùng một dự toán. Hạng mục tại đây không khớp rõ ràng: {count}. Không thêm gì để không công việc nào bị tính hai lần.",
     "boq_budget_no_positions": "Bảng khối lượng không có hạng mục: không có gì để lập ngân sách.",
     "boq_fix_unit_rate_required": "Cần tham số 'unit_rate' không âm",
     "levy_code_taken": "Danh mục đã có khoản phí với mã này.",
@@ -2908,6 +2922,15 @@
     "recipient_outside_radius": {
       "fail": "Công ty cách công trường {distance} km, ngoài bán kính tìm kiếm {radius} km",
       "suggestion": "Giữ công ty nếu họ phục vụ khu vực này, hoặc mở rộng bán kính."
+    },
+    "bill_changed_since_import": {
+      "fail": "Bảng tiên lượng khác tệp đã nhập {file}, số khác biệt: {count}: {lines}; tệp giao thầu (X86) bị từ chối",
+      "suggestion": "Hoàn tác thay đổi về số hạng mục, đơn vị, khối lượng hoặc mô tả, hoặc thống nhất bảng mới với bên phát hành và nhập lại"
+    },
+    "decline_has_reason": {
+      "fail": "{company} đã từ chối mà không nêu lý do",
+      "fail_unnamed": "Một công ty đã từ chối mà không nêu lý do",
+      "suggestion": "Hỏi công ty vì sao từ chối, để gói tiếp theo gửi đến các công ty sẽ chào giá"
     }
   },
   "de": {
@@ -3141,6 +3164,35 @@
     "missing": {
       "fail": "Lệnh thay đổi {code} liên quan đến số cam kết: {count} và chưa được phân bổ",
       "suggestion": "Phân bổ lệnh thay đổi này: nhập số tiền cho từng đơn hàng hoặc thầu phụ"
+    }
+  },
+  "co_external": {
+    "suggestion": "Sửa thông tin phê duyệt bên ngoài rồi ghi nhận lại.",
+    "date_missing": {
+      "fail": "Nhập ngày thay đổi được duyệt."
+    },
+    "date_future": {
+      "fail": "Ngày duyệt gốc {date} nằm trong tương lai."
+    },
+    "effective_earlier": {
+      "fail": "Ngày hiệu lực {effective} trước ngày duyệt {approved}."
+    },
+    "party_missing": {
+      "fail": "Nêu tên cá nhân hoặc cơ quan đã duyệt thay đổi."
+    },
+    "evidence_missing": {
+      "fail": "Đính kèm ít nhất một tài liệu chứng minh hoặc viết lý do không có."
+    },
+    "own_order": {
+      "fail": "Nếu không có tài liệu chứng minh, người ghi nhận phải khác với người đã tạo hoặc gửi thay đổi. Nếu không rõ người tạo, bắt buộc phải có tài liệu.",
+      "suggestion": "Đính kèm tài liệu hoặc nhờ đồng nghiệp ghi nhận."
+    },
+    "document_unknown": {
+      "fail": "Có tài liệu chứng minh không thuộc dự án này."
+    },
+    "period_closed": {
+      "fail": "Ngày duyệt {date} rơi vào các kỳ đã được xác nhận hoặc đã đóng: {periods}.",
+      "suggestion": "Từ nay báo cáo của các kỳ này sẽ bao gồm thay đổi này. Hãy kiểm tra với người xác nhận hoặc kế toán trước khi xác nhận."
     }
   },
   "boq_quantity_link": {
@@ -3385,5 +3437,170 @@
   },
   "guarantees": {
     "credit_line_exists": "Hạn mức tín dụng này đã tồn tại"
+  },
+  "offer": {
+    "customer_missing": "Báo giá chưa có khách hàng. Hãy chọn một liên hệ.",
+    "billing_address_missing": "Khách hàng chưa có địa chỉ xuất hóa đơn.",
+    "site_address_missing": "Dự án chưa có địa chỉ công trường.",
+    "number_taken": "Số báo giá {number} đã được sử dụng.",
+    "validity_missing": "Báo giá chưa có thời hạn hiệu lực.",
+    "validity_before_issue": "Ngày hết hiệu lực phải sau ngày phát hành.",
+    "payment_terms_missing": "Báo giá chưa có điều khoản thanh toán.",
+    "unknown_placeholder": "Văn bản \"{block}\" dùng phần giữ chỗ không xác định {{{placeholder}}}.",
+    "cost_data_prints": "Dữ liệu chi phí hoặc phụ phí sẽ bị in ra. Hãy phân bổ phụ phí vào đơn giá hoặc đặt tên cho chúng.",
+    "totals_mismatch": "Giá trị trước thuế, thuế và giá trị sau thuế không khớp với các dòng được in.",
+    "rounding_gap": "Đơn giá đã phân bổ làm giá trị trước thuế lệch {amount} so với dự toán.",
+    "no_quantity": "Mục {ordinal} chưa có khối lượng. Nhập khối lượng hoặc loại khỏi báo giá.",
+    "no_price": "Mục {ordinal} có khối lượng nhưng chưa có giá. Hãy định giá, hoặc đánh dấu là tùy chọn hoặc \"do bên khác thực hiện\".",
+    "alternative_target_missing": "Phương án thay thế {ordinal} trỏ đến mục {target} không có trong báo giá.",
+    "mixed_currencies": "Báo giá trộn lẫn nhiều loại tiền tệ.",
+    "no_tax_rate": "Gói quốc gia không có thuế suất cho {country} vào ngày {date}.",
+    "tax_unnamed": "Mỗi loại thuế trong báo giá cần có tên riêng.",
+    "tax_amounts_mismatch": "Số tiền thuế không khớp với các loại thuế của báo giá.",
+    "project_tax_changed": "Dự án hiện áp dụng {taxes}. Hãy cập nhật báo giá hoặc giữ thuế riêng của báo giá.",
+    "boq_changed": "Bảng khối lượng đã thay đổi sau khi bản nháp này được định giá. Cập nhật báo giá để nhận các thay đổi.",
+    "reverse_charge_vat_id": "Cơ chế khai thuế ngược yêu cầu mã số thuế VAT của khách hàng.",
+    "consumer_gross": "Khách hàng là người tiêu dùng: hiển thị tổng giá gồm thuế (quy tắc của gói quốc gia).",
+    "boq_changed_after_send": "Bảng khối lượng đã thay đổi sau khi gửi bản sửa đổi {revision}. Hãy phát hành bản sửa đổi mới.",
+    "schedule_total_mismatch": "Tổng các đợt thanh toán là {sum}, giá trị trước thuế của báo giá là {net}.",
+    "instalment_negative": "Đợt thanh toán {code} bị âm.",
+    "instalment_out_of_order": "Đợt thanh toán {code} đến hạn trước đợt phía trên.",
+    "final_not_last": "Đợt quyết toán phải là đợt cuối cùng.",
+    "before_acceptance_cap": "Các đợt thanh toán trước nghiệm thu vượt quá {cap}% (BGB §650m).",
+    "insurance_missing": "Báo giá (devis) không nêu bảo hiểm bắt buộc.",
+    "attestation_missing": "Thuế suất VAT ưu đãi cần có xác nhận của khách hàng.",
+    "cancellation_notice_missing": "Đề nghị cho người tiêu dùng ngoài địa điểm kinh doanh thiếu thông báo về quyền hủy.",
+    "licence_missing": "Thiếu số giấy phép (BPC §7030.5).",
+    "address_window": "Địa chỉ không vừa ô cửa sổ phong bì.",
+    "deposit_over_cap": "Tiền đặt cọc vượt mức trần theo luật là {cap}."
+  },
+  "tendering_sealed": {
+    "deadline_is_instant": {
+      "fail": "Hạn nộp hồ sơ niêm phong không có giờ hoặc múi giờ",
+      "suggestion": "Đặt hạn nộp gồm ngày, giờ và múi giờ"
+    },
+    "bid_has_receipt": {
+      "fail": "Một hồ sơ dự thầu của gói niêm phong không có biên nhận nộp",
+      "suggestion": "Xóa hồ sơ và đề nghị công ty nộp qua liên kết nhà thầu của họ"
+    },
+    "bid_on_time": {
+      "fail": "Hồ sơ niêm phong được nhận đúng lúc hết hạn hoặc sau đó",
+      "suggestion": "Loại hồ sơ khỏi việc đánh giá"
+    },
+    "bid_intact": {
+      "fail": "Nội dung hồ sơ đã lưu khác với nội dung nhà thầu đã nộp",
+      "suggestion": "Kiểm tra thay đổi trong nhật ký kiểm toán trước khi đánh giá hồ sơ này"
+    },
+    "dual_opening_distinct": {
+      "fail": "Việc mở thầu hai người chưa do hai người dùng khác nhau thực hiện",
+      "suggestion": "Xem lại việc mở thầu trong nhật ký kiểm toán"
+    }
+  },
+  "tendering_addenda": {
+    "acknowledged_at_closing": {
+      "fail": "Phụ lục làm rõ {revision} chưa được xác nhận, số công ty còn thiếu: {count}",
+      "suggestion": "Lấy xác nhận hoặc coi hồ sơ là không đáp ứng"
+    },
+    "bid_on_current_revision": {
+      "fail": "Hồ sơ được lập giá theo bản sửa đổi {priced} của bảng tiên lượng, bản hiện hành là {current}",
+      "suggestion": "Đề nghị nhà thầu lập giá lại các hạng mục đã thay đổi theo bản hiện hành"
+    },
+    "question_answered_in_time": {
+      "fail_answered": "Câu hỏi {number} đã trả lời, số ngày đến hạn đóng: {left}, yêu cầu: {required}",
+      "fail_unanswered": "Câu hỏi {number} chưa trả lời, số ngày đến hạn đóng: {left}, yêu cầu: {required}",
+      "suggestion": "Trả lời và công bố ngay, hoặc gia hạn bằng phụ lục"
+    },
+    "addendum_not_too_late": {
+      "fail": "Phụ lục {revision} đã phát hành, số ngày đến hạn đóng: {days}, khuyến nghị: {required}",
+      "suggestion": "Gia hạn trong cùng phụ lục hoặc phụ lục tiếp theo"
+    },
+    "bid_bond_covers_validity": {
+      "fail": "Bảo lãnh dự thầu {reference} hết hạn {expiry}, hiệu lực hồ sơ đến {until}",
+      "fail_no_expiry": "Bảo lãnh dự thầu {reference} không có ngày hết hạn, hiệu lực hồ sơ đến {until}",
+      "suggestion": "Đề nghị nhà thầu gia hạn bảo lãnh dự thầu"
+    }
+  },
+  "tendering_parties": {
+    "bidder_has_party": {
+      "fail": "{name} chưa liên kết với liên hệ nào",
+      "fail_unnamed": "Một nhà thầu chưa liên kết với liên hệ nào",
+      "suggestion": "Liên kết nhà thầu với một liên hệ, hoặc xác nhận liên hệ được đề xuất"
+    }
+  },
+  "tendering_contents": {
+    "has_lines": {
+      "fail": "Gói thầu không có hạng mục để chào giá",
+      "suggestion": "Liên kết gói thầu với bảng tiên lượng, hoặc chọn các phần mà gói bao gồm"
+    },
+    "override_near_computed": {
+      "fail": "Ngân sách nhập vào chênh hơn 25% so với tổng các hạng mục",
+      "suggestion": "Kiểm tra ngân sách đã nhập, hoặc xóa để dùng tổng tính toán"
+    },
+    "scope_leaves_cost": {
+      "fail": "Hạng mục {line} không còn thành phần nào trong gói",
+      "suggestion": "Giữ lại ít nhất một thành phần của hạng mục, hoặc đưa hạng mục ra khỏi gói"
+    },
+    "scope_can_split": {
+      "fail": "Hạng mục {line} không có thành phần chi phí và được lập ngân sách toàn bộ",
+      "suggestion": "Thêm nguồn lực của hạng mục trong bảng tiên lượng, hoặc nhập ngân sách gói thủ công"
+    }
+  },
+  "award": {
+    "bidder_blocked": {
+      "fail": "Công ty này đã bị chặn, không thể mời thầu hoặc giao thầu"
+    },
+    "evidence_expired": {
+      "fail": "Một chứng chỉ bắt buộc đã hết hạn: {document}"
+    },
+    "evidence_missing": {
+      "fail": "Thiếu một chứng chỉ bắt buộc, khoản thanh toán sẽ bị giữ lại: {document}"
+    },
+    "gate": {
+      "suggestion": "Mở công ty trong danh bạ thầu phụ và gỡ chặn hoặc lưu chứng chỉ"
+    },
+    "contract_sum_mismatch": {
+      "fail": "Giá hợp đồng {actual} khác với giá chào cuối trừ chiết khấu {expected}",
+      "suggestion": "Sửa giá trị hợp đồng hoặc điều khoản giao thầu để cả hai ghi cùng một số"
+    },
+    "lump_sum_lines_reconcile": {
+      "fail": "Các hạng mục hợp đồng cộng lại là {lines}, không phải giá khoán đã thỏa thuận {total}",
+      "suggestion": "Phân bổ lại giá khoán cho các hạng mục"
+    },
+    "no_final_revision": {
+      "fail": "Chưa có bản sửa đổi hồ sơ nào được đánh dấu là cuối cùng; dùng bản mới nhất",
+      "suggestion": "Ghi giá đã thỏa thuận thành một vòng đàm phán và đánh dấu là cuối cùng"
+    },
+    "final_offer_required": {
+      "fail": "Hồ sơ có các vòng đàm phán nhưng chưa vòng nào được đánh dấu là giá chào cuối",
+      "suggestion": "Đánh dấu là cuối cùng vòng mà công ty đã đồng ý"
+    },
+    "final_offer_not_approved": {
+      "fail": "Giá chào cuối chưa được phê duyệt",
+      "suggestion": "Phê duyệt giá chào cuối; việc phê duyệt theo ma trận thẩm quyền cam kết chi"
+    }
+  },
+  "tendering_plan": {
+    "every_trade_packaged": {
+      "fail": "Phần {ordinal} {description} không thuộc gói thầu nào",
+      "suggestion": "Chia bảng tiên lượng thành các gói, hoặc thêm phần này vào gói hiện có"
+    },
+    "no_line_in_two_packages": {
+      "fail": "Hạng mục nằm trong nhiều hơn một gói thầu: {count}",
+      "suggestion": "Bỏ hạng mục khỏi một gói, hoặc giới hạn một gói ở một thành phần chi phí"
+    },
+    "award_within_budget": {
+      "fail": "Việc giao thầu {name} cao hơn {pct}% so với ngân sách các hạng mục",
+      "suggestion": "Đối chiếu giá trúng thầu với bảng tiên lượng, hoặc phê duyệt phần vượt"
+    }
+  },
+  "tendering_price_mirror": {
+    "bid_fully_priced": {
+      "fail": "{company}: hạng mục chưa có giá: {count}",
+      "suggestion": "Đề nghị nhà thầu bổ sung giá còn thiếu trước khi xếp hạng hồ sơ"
+    },
+    "no_outlier_prices": {
+      "fail": "{company}: giá bất thường cao: {high}, thấp: {low}",
+      "suggestion": "Kiểm tra với nhà thầu xem có đọc nhầm hạng mục, đơn vị hoặc khối lượng không"
+    }
   }
 }

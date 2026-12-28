@@ -10,7 +10,7 @@ Floats are deliberately avoided to prevent silent binary-rounding loss on
 money values.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 from uuid import UUID
@@ -202,6 +202,41 @@ class ChangeOrderUpdate(BaseModel):
         return _validate_decimal(v, "cost_impact")
 
 
+class ExternalApprovalRequest(BaseModel):
+    """An approval given outside the platform, as the evidence states it.
+
+    The date and the party are optional here on purpose: the rule set reports a
+    missing one in the caller's language.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    approved_on: date | None = None
+    effective_on: date | None = None
+    reference: str = Field(default="", max_length=255)
+    party: str = Field(default="", max_length=255)
+    evidence_document_ids: list[UUID] = Field(default_factory=list, max_length=50)
+    no_evidence_reason: str = Field(default="", max_length=2000)
+    #: The caller has seen that the original date is in a certified or closed period.
+    confirm_closed_period: bool = False
+    boq_id: UUID | None = None
+
+
+class ExternalApproval(BaseModel):
+    """The outside approval of a recorded change order, with who recorded it and when."""
+
+    approved_on: date
+    effective_on: date | None = None
+    reference: str = ""
+    party: str = ""
+    documents: list[dict[str, str]] = Field(default_factory=list)
+    no_evidence_reason: str = ""
+    recorded_by: str | None = None
+    recorded_by_name: str | None = None
+    recorded_at: datetime | None = None
+    confirmed_closed_periods: list[dict[str, str]] = Field(default_factory=list)
+
+
 class ChangeOrderItemResponse(BaseModel):
     """Change order item returned from the API."""
 
@@ -272,6 +307,8 @@ class ChangeOrderResponse(BaseModel):
     submitted_at: str | None = None
     approved_at: str | None = None
     rejected_at: str | None = None
+    #: Set when the order was approved outside the platform and only recorded here.
+    external_approval: ExternalApproval | None = None
     cost_impact: str = "0"
     schedule_impact_days: int = 0
     currency: str
@@ -533,6 +570,8 @@ class ImpactBOQ(BaseModel):
     item_count: int = 0
     sections_added: int = 0
     positions_added: int = 0
+    #: Positions an approved CO already holds in ``target_boq_name``.
+    positions_applied: int = 0
     target_boq_name: str | None = None
     #: More than one unlocked bill exists, so the preview cannot name one.
     #: Distinct from ``target_boq_name is None``, which means there is no
@@ -548,6 +587,10 @@ class SimulateImpactResponse(BaseModel):
     is about the project budget it is being compared against: any currency listed
     there is counted in its own units inside every figure below, so the comparison
     is between one converted number and one blended one.
+
+    ``already_applied`` is true once the CO is approved: the current budget then
+    contains it, ``approved_cost_base`` / ``approved_days`` are its recorded
+    impact, and every before/after pair shows only what would come on top.
     """
 
     order_id: UUID
@@ -558,6 +601,9 @@ class SimulateImpactResponse(BaseModel):
     co_currency: str = ""
     co_cost_base: str = "0"
     fx_converted: bool = True
+    already_applied: bool = False
+    approved_cost_base: str | None = None
+    approved_days: int | None = None
     baseline_fx_missing: list[str] = Field(default_factory=list)
     cost: ImpactCost
     schedule: ImpactSchedule

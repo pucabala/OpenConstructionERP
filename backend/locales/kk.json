@@ -1072,7 +1072,8 @@
           "submitted": "Жіберілді",
           "approved": "Бекітілді",
           "rejected": "Қабылданбады",
-          "executed": "Орындалды"
+          "executed": "Орындалды",
+          "approved_outside": "Жүйеден тыс бекітілген"
         },
         "reason": {
           "client_request": "Тапсырыс берушінің сұрауы",
@@ -2083,6 +2084,8 @@
         "architect_certified": "Сәулетші куәландырды",
         "owner_certified": "Тапсырыс беруші куәландырды",
         "amount_certified": "Куәландырылған сома",
+        "amount_submitted": "Ұсынылған сома",
+        "reduction_reason": "Азайту себебі",
         "continuation_sheet": "Жалғасы парағы",
         "col_item": "Поз.",
         "col_description": "Жұмыс сипаттамасы",
@@ -2509,6 +2512,9 @@
       "notifications.deadline.variations.escalated.body": "{project} жобасында қосымша жұмыс {reference} «{title}» әлі ашық: мерзімі {due_date_display}, кешігу {days_overdue} күн. Жазба сізге жолданды.",
       "notifications.deadline.variations.approaching.title": "Мерзім таяп қалды: қосымша жұмыс {reference}",
       "notifications.deadline.variations.approaching.body": "{project} жобасында қосымша жұмыс {reference} «{title}» үшін мерзім {due_date_display}. Шешім қажет.",
+      "notifications.tendering.bid_received.title": "Ұсыныс алынды: {package}",
+      "notifications.tendering.bid_received.body": "{company} {project} жобасындағы {package} бойынша ұсыныс берді.",
+      "notifications.tendering.bid_received_sealed.body": "{project} жобасындағы {package} бойынша жабық ұсыныс алынды.",
       "notifications.variation.submitted.title": "Қосымша жұмыс шешімді күтуде: {code}",
       "notifications.variation.submitted.body": "{project} жобасында қосымша жұмыс {code} «{title}» тапсырылды және шешімді күтуде.",
       "notifications.variation.approved.title": "Қосымша жұмыс бекітілді: {code}",
@@ -2551,7 +2557,9 @@
       "notifications.issues.assigned.title": "Сізге мәселе тағайындалды",
       "notifications.issues.assigned.body": "{source}: {title}",
       "notifications.issues.guest_response.title": "Мәселеге сыртқы жауап",
-      "notifications.issues.guest_response.body": "{guest} ({company}) «{title}» мәселесіне жауап берді."
+      "notifications.issues.guest_response.body": "{guest} ({company}) «{title}» мәселесіне жауап берді.",
+      "notifications.schedule.change_awaiting_planning.title": "Бекітілген өзгеріс жоспарлауды күтуде: {code}",
+      "notifications.schedule.change_awaiting_planning.body": "Өзгеріс бұйрығы {code} «{title}» бекітілді. Мерзімге әсері, күнмен: {days}. Кестедегі тиісті жұмыстарды түзетіңіз; ешбір күн жылжытылған жоқ."
     },
     "schedule_headers": {
       "headers": {
