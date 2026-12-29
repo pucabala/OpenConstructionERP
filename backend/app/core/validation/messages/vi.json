@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Thuế \"{tax}\" được tính trên chi phí trực tiếp nên không bao gồm: {markups}",
+      "suggestion": "Đặt thuế theo «Tổng lũy kế» và chuyển xuống sau các dòng này để thuế tính cả các dòng đó"
+    },
+    "final_price_solvable": {
+      "fail": "Tổng các tỷ lệ trên giá cuối cùng là {percent}%. Từ 100% trở lên không giá nào bù được.",
+      "suggestion": "Giảm một tỷ lệ hoặc tính một trong các dòng này trên chi phí trực tiếp."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\" dùng biểu phí {card}, phiên bản {version}, có hiệu lực đến {date}.",
+      "suggestion": "Mở biểu phí và dùng phiên bản đang có hiệu lực."
+    },
     "contingency_not_on_profit": {
       "fail": "Dự phòng \"{markup}\" được tính trên cơ sở đã bao gồm dòng lợi nhuận \"{profit}\", nên phần tiền dành cho rủi ro cũng bị tính thêm lợi nhuận",
       "suggestion": "Áp dụng dòng này cho chi phí trực tiếp, trừ khi phương pháp tiêu chuẩn của thị trường chủ ý đặt dự phòng rủi ro sau chi phí chung và lợi nhuận"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Việc trao thầu này dựa trên {count} báo giá, ít hơn {minimum} báo giá cần để so sánh cạnh tranh",
       "suggestion": "Ghi lý do chỉ định một nguồn là có cơ sở hoặc mời thêm bên dự thầu"
+    },
+    "quantity_requested_once": {
+      "pass": "Không có khối lượng nào trong bảng khối lượng được yêu cầu hai lần.",
+      "fail": "{line}: đã yêu cầu {requested} {unit}, bảng khối lượng có {quantity} {unit}.",
+      "suggestion": "Bỏ khối lượng khỏi một trong các yêu cầu hoặc hủy yêu cầu không còn dùng."
+    },
+    "bill_fully_requested": {
+      "pass": "Đã yêu cầu báo giá cho mọi hạng mục của bảng khối lượng.",
+      "fail": "Hạng mục chưa được yêu cầu đầy đủ: {open} trên {total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Vai trò không xác định {role}.",
     "menu_not_found": "Công ty chưa có menu.",
     "menu_file_too_large": "Tệp quá lớn để là menu.",
-    "eot_decision_by_action": "Số ngày được chấp thuận và quyết định đối với yêu cầu gia hạn thời gian được ghi nhận bằng cách chấp thuận hoặc từ chối, không phải bằng cách chỉnh sửa yêu cầu."
+    "eot_decision_by_action": "Số ngày được chấp thuận và quyết định đối với yêu cầu gia hạn thời gian được ghi nhận bằng cách chấp thuận hoặc từ chối, không phải bằng cách chỉnh sửa yêu cầu.",
+    "offer_mail_needs_issued": "Chỉ có thể gửi email báo giá đã phát hành.",
+    "offer_mail_off": "Chưa thiết lập máy chủ thư nên email chưa được gửi.",
+    "offer_mail_just_sent": "Báo giá này vừa được gửi đến địa chỉ này. Hãy đợi một phút trước khi gửi lại.",
+    "offer_mail_limit": "Đã gửi quá nhiều email báo giá. Hãy thử lại sau.",
+    "demo_mail": "Tài khoản dùng thử không thể gửi e-mail.",
+    "offer_mail_demo": "Tài khoản dùng thử không thể gửi e-mail. Hãy tải tệp PDF xuống.",
+    "offer_mail_address": "Nhập một địa chỉ e-mail hợp lệ.",
+    "offer_mail_reason_recipient": "Địa chỉ này không nhận thư. Hãy kiểm tra lỗi gõ.",
+    "offer_mail_reason_unreachable": "Không kết nối được với máy chủ thư. Hãy thử lại sau.",
+    "offer_mail_reason_settings": "Cài đặt máy chủ thư không đúng. Hãy hỏi quản trị viên.",
+    "offer_mail_reason_refused": "Máy chủ thư không chấp nhận thư này.",
+    "offer_text_changed_again": "Văn bản của công ty lại thay đổi. Hãy kiểm tra nội dung mới trước.",
+    "offer_contact_not_found": "Không tìm thấy liên hệ",
+    "offer_text_not_found": "Không tìm thấy văn bản",
+    "offer_text_limit": "Một báo giá có thể có tối đa {count} khối văn bản riêng.",
+    "offer_text_needs_title": "Khối văn bản riêng cần có tiêu đề."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Phương án thay thế {ordinal} trỏ đến mục {target} không có trong báo giá.",
     "mixed_currencies": "Báo giá trộn lẫn nhiều loại tiền tệ.",
     "no_tax_rate": "Gói quốc gia không có thuế suất cho {country} vào ngày {date}.",
+    "tax_combined": "Báo giá đang in một mức thuế gộp {rate}%. Hãy dùng các loại thuế riêng {taxes} để từng loại hiển thị trên báo giá.",
     "tax_unnamed": "Mỗi loại thuế trong báo giá cần có tên riêng.",
     "tax_amounts_mismatch": "Số tiền thuế không khớp với các loại thuế của báo giá.",
     "project_tax_changed": "Dự án hiện áp dụng {taxes}. Hãy cập nhật báo giá hoặc giữ thuế riêng của báo giá.",

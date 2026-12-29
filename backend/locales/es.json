@@ -60,6 +60,15 @@
     "no_projects": "Aún no hay proyectos"
   },
   "boq": {
+    "final_price_too_high": "Las tasas sobre el precio final suman {percent} %. A partir del 100 % ningún precio puede cubrirlas.",
+    "final_price_amount_not_positive": "El redondeo, el mínimo y la deducción deben ser importes mayores que cero.",
+    "rate_card_not_found": "Esta tabla de tarifas o línea ya no existe.",
+    "rate_card_state": "El estado de esta tabla ha cambiado. Vuelva a cargar la lista.",
+    "rate_card_source_needed": "Indique la fuente de las tasas antes de revisar la tabla.",
+    "rate_card_same_day": "La versión {version} ya es válida desde el mismo día. Elija otra fecha de inicio.",
+    "rate_card_not_in_force": "Esta no es la versión revisada de la tabla vigente el {date}.",
+    "rate_card_currency": "La tabla está en {card} y el presupuesto en {bill}. Los límites de los tramos no valen en otra moneda.",
+    "final_price_line_rules": "Solo un porcentaje o una tabla de tarifas para todo el presupuesto puede calcularse sobre el precio final. Los impuestos se suman debajo.",
     "title": "Presupuesto",
     "position": "Partida",
     "ordinal": "Número de orden",
@@ -2344,6 +2353,7 @@
       "grand_total": "Total del plan de costes",
       "basis_direct": "{pct} % sobre el coste directo",
       "basis_running": "{pct} % sobre el subtotal acumulado",
+      "basis_final": "{pct} % sobre el precio final",
       "basis_lump": "Importe fijo",
       "basis_banded": "Escala por tramos",
       "basis_escalation": "Revisión por índice",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Oferta recibida: {package}",
       "notifications.tendering.bid_received.body": "{company} ha presentado una oferta para {package} en {project}.",
       "notifications.tendering.bid_received_sealed.body": "Se ha recibido una oferta sellada para {package} en {project}.",
+      "notifications.tendering.bid_declined.title": "Renuncia a ofertar: {package}",
+      "notifications.tendering.bid_declined.body": "{company} no presentará oferta para {package} en {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Una empresa invitada no presentará oferta para {package} en {project}.",
       "notifications.variation.submitted.title": "Modificación pendiente de decisión: {code}",
       "notifications.variation.submitted.body": "La modificación {code} \"{title}\" del proyecto {project} se ha presentado y está pendiente de decisión.",
       "notifications.variation.approved.title": "Modificación aprobada: {code}",
@@ -2696,6 +2709,12 @@
       "answer_intro": "Se ha respondido una consulta sobre el paquete de licitación {package}. La respuesta es aplicable a todos los licitadores.",
       "question_label": "Consulta",
       "answer_label": "Respuesta"
+    },
+    "offer_email": {
+      "intro": "Adjuntamos nuestra oferta {number} para el proyecto {project}.",
+      "validity": "La oferta es válida hasta el {date}.",
+      "questions": "Si tiene alguna pregunta, responda a este correo.",
+      "closing": "Atentamente"
     }
   },
   "ai": {
@@ -3241,6 +3260,9 @@
     "timesheet_changed_concurrently": "Otra persona acaba de modificar esta hoja de horas. Vuelva a cargarla para ver su estado actual.",
     "document_revision_archived": "Este documento está archivado. Los documentos archivados no admiten una nueva revisión.",
     "attachment_too_large": "El adjunto es demasiado grande (máximo {max_mb} MB).",
+    "upload_type_not_allowed": "Este archivo no se acepta. Tipos permitidos: {allowed}.",
+    "upload_too_many": "Se alcanzó el límite de archivos ({max_files}). Quite o sustituya primero un archivo.",
+    "upload_locked": "Este archivo ya se ha enviado o revisado y no se puede cambiar.",
     "transmittal_item_outside_project": "Un elemento de la remisión hace referencia a un documento o revisión que no pertenece a este proyecto.",
     "permit_window_ended": "El periodo de trabajo de este permiso ha terminado. Emita un nuevo permiso para los trabajos.",
     "permit_self_approval": "Un permiso no puede ser aprobado por la persona que lo solicitó.",
@@ -3252,7 +3274,11 @@
     "photo_too_large": "Foto demasiado grande (máx. {max_mb} MB). Reduzca la imagen o súbala con una resolución menor.",
     "user_not_found": "Usuario no encontrado",
     "form_template_archived": "No se puede rellenar una plantilla archivada.",
-    "calibration_tenant_write_required": "Cambiar una calibración de toda la organización requiere qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Cambiar una calibración de toda la organización requiere qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "No se encontró este elemento o marca de barra.",
+    "rebar_member_exists": "Ya existe un elemento con este nombre en el proyecto.",
+    "rebar_member_foreign_link": "El plano o la inspección no pertenece a este proyecto.",
+    "rebar_bar_taken": "Una marca de barra ya pertenece a otro elemento."
   },
   "product_specs": {
     "errors": {
@@ -3263,6 +3289,13 @@
       "reject_approved_candidate": "Apruebe otro candidato antes de rechazar este",
       "attachment_not_of_item": "El adjunto no pertenece a este artículo",
       "procure_needs_approval": "Solo una especificación aprobada puede marcarse como pedida"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Esta versión ya se revisó, se sustituyó o se retiró. Vuelva a cargar la página para ver la actual.",
+      "not_ready": "Esta regla aún no se puede revisar. Resuelva primero los errores que se muestran junto a ella.",
+      "self_review": "Usted introdujo esta versión, por lo que debe revisarla otra persona. Si trabaja solo, cree una segunda cuenta con el rol de gerente en la gestión de usuarios y pida a esa persona que compare la regla con su fuente."
     }
   }
 }

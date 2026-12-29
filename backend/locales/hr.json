@@ -46,6 +46,15 @@
     "zoom_to_fit": "Prilagodi pogledu"
   },
   "boq": {
+    "final_price_too_high": "Stope na konačnu cijenu zajedno iznose {percent}%. Od 100% nadalje nijedna ih cijena ne može pokriti.",
+    "final_price_amount_not_positive": "Zaokruživanje, minimum i odbitak moraju biti iznosi veći od nule.",
+    "rate_card_not_found": "Ovaj cjenik stopa ili stavka više ne postoji.",
+    "rate_card_state": "Status ovog cjenika se promijenio. Ponovno učitajte popis.",
+    "rate_card_source_needed": "Navedite izvor stopa prije provjere cjenika.",
+    "rate_card_same_day": "Verzija {version} već vrijedi od istog dana. Odaberite drugi početni datum.",
+    "rate_card_not_in_force": "Ovo nije provjerena verzija cjenika koja vrijedi na dan {date}.",
+    "rate_card_currency": "Cjenik je u {card}, a troškovnik u {bill}. Granice razreda ne vrijede u drugoj valuti.",
+    "final_price_line_rules": "Na konačnu cijenu može se računati samo postotak ili cjenik stopa za cijeli troškovnik. Porezi se dodaju ispod nje.",
     "add_markups": "Dodaj marže",
     "add_position": "Dodaj stavku",
     "add_section": "Dodaj odjeljak",
@@ -2344,6 +2353,7 @@
       "grand_total": "Ukupno plan troškova",
       "basis_direct": "{pct}% na izravni trošak",
       "basis_running": "{pct}% na kumulativni međuzbroj",
+      "basis_final": "{pct}% na konačnu cijenu",
       "basis_lump": "Paušalni iznos",
       "basis_banded": "Stupnjevana ljestvica",
       "basis_escalation": "Indeksna eskalacija",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Zaprimljena ponuda: {package}",
       "notifications.tendering.bid_received.body": "{company} je predao ponudu za {package} na projektu {project}.",
       "notifications.tendering.bid_received_sealed.body": "Zaprimljena je zapečaćena ponuda za {package} na projektu {project}.",
+      "notifications.tendering.bid_declined.title": "Odustajanje od ponude: {package}",
+      "notifications.tendering.bid_declined.body": "{company} neće dostaviti ponudu za {package} na projektu {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Pozvana tvrtka neće dostaviti ponudu za {package} na projektu {project}.",
       "notifications.variation.submitted.title": "Izmjena čeka odluku: {code}",
       "notifications.variation.submitted.body": "Izmjena {code} \"{title}\" na projektu {project} je predana i čeka odluku.",
       "notifications.variation.approved.title": "Izmjena je odobrena: {code}",
@@ -2715,6 +2728,12 @@
       "answer_intro": "Odgovoreno je na pitanje o natječajnom paketu {package}. Odgovor vrijedi za sve ponuditelje.",
       "question_label": "Pitanje",
       "answer_label": "Odgovor"
+    },
+    "offer_email": {
+      "intro": "U prilogu Vam šaljemo našu ponudu {number} za projekt {project}.",
+      "validity": "Ponuda vrijedi do {date}.",
+      "questions": "Ako imate pitanja, jednostavno odgovorite na ovu e-poruku.",
+      "closing": "Srdačan pozdrav"
     }
   },
   "property_dev": {
@@ -3260,6 +3279,9 @@
     "timesheet_changed_concurrently": "Ovu evidenciju radnog vremena upravo je promijenio netko drugi. Ponovno je učitajte da biste vidjeli trenutačni status.",
     "document_revision_archived": "Ovaj je dokument arhiviran. Arhiviranim dokumentima ne može se dodati nova revizija.",
     "attachment_too_large": "Privitak je prevelik (najviše {max_mb} MB).",
+    "upload_type_not_allowed": "Ova datoteka nije prihvaćena. Dopuštene vrste: {allowed}.",
+    "upload_too_many": "Dosegnuto je ograničenje broja datoteka ({max_files}). Najprije uklonite ili zamijenite datoteku.",
+    "upload_locked": "Ova je datoteka već poslana ili pregledana i više se ne može mijenjati.",
     "transmittal_item_outside_project": "Stavka popratnice upućuje na dokument ili reviziju koji nisu u ovom projektu.",
     "permit_window_ended": "Radno razdoblje ove dozvole je isteklo. Izdajte novu dozvolu za radove.",
     "permit_self_approval": "Dozvolu ne može odobriti osoba koja ju je zatražila.",
@@ -3271,7 +3293,11 @@
     "photo_too_large": "Fotografija je prevelika (najviše {max_mb} MB). Smanjite sliku ili je prenesite u nižoj rezoluciji.",
     "user_not_found": "Korisnik nije pronađen",
     "form_template_archived": "Arhivirani predložak nije moguće ispuniti.",
-    "calibration_tenant_write_required": "Promjena kalibracije na razini cijele organizacije zahtijeva qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Promjena kalibracije na razini cijele organizacije zahtijeva qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Ovaj element ili oznaka šipke nije pronađena.",
+    "rebar_member_exists": "Element s ovim nazivom već postoji u projektu.",
+    "rebar_member_foreign_link": "List nacrta ili pregled ne pripada ovom projektu.",
+    "rebar_bar_taken": "Oznaka šipke već pripada drugom elementu."
   },
   "product_specs": {
     "errors": {
@@ -3282,6 +3308,13 @@
       "reject_approved_candidate": "Odobrite drugog kandidata prije odbijanja ovoga",
       "attachment_not_of_item": "Privitak ne pripada ovom artiklu",
       "procure_needs_approval": "Samo odobrena specifikacija može se označiti kao naručena"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Ova je verzija već provjerena, zamijenjena ili povučena. Ponovno učitajte stranicu da vidite trenutačnu.",
+      "not_ready": "Ovo se pravilo još ne može provjeriti. Najprije riješite pogreške prikazane uz njega.",
+      "self_review": "Ovu ste verziju unijeli vi, zato je mora provjeriti druga osoba. Ako radite sami, u upravljanju korisnicima izradite drugi račun s ulogom upravitelja i neka ta osoba usporedi pravilo s izvorom."
     }
   }
 }

@@ -60,6 +60,15 @@
     "no_projects": "Нет проектов"
   },
   "boq": {
+    "final_price_too_high": "Ставки на итоговую цену вместе составляют {percent}%. Начиная со 100% такой цены не существует.",
+    "final_price_amount_not_positive": "Округление, минимум и вычет должны быть суммами больше нуля.",
+    "rate_card_not_found": "Этой шкалы ставок или строки больше нет.",
+    "rate_card_state": "Статус этой шкалы изменился. Обновите список.",
+    "rate_card_source_needed": "Укажите источник ставок до проверки шкалы.",
+    "rate_card_same_day": "Версия {version} уже действует с того же дня. Выберите другую дату начала.",
+    "rate_card_not_in_force": "Это не проверенная версия шкалы, действующая на {date}.",
+    "rate_card_currency": "Шкала в {card}, смета в {bill}. Границы ступеней нельзя применять в другой валюте.",
+    "final_price_line_rules": "На итоговую цену можно начислить только процент или шкалу ставок для всей сметы. Налоги добавляются ниже.",
     "title": "Смета",
     "position": "Позиция",
     "ordinal": "Номер",
@@ -2323,6 +2332,7 @@
       "grand_total": "Итого по плану затрат",
       "basis_direct": "{pct}% от прямых затрат",
       "basis_running": "{pct}% от нарастающего итога",
+      "basis_final": "{pct}% от итоговой цены",
       "basis_lump": "Фиксированная сумма",
       "basis_banded": "Ступенчатая шкала",
       "basis_escalation": "Индексация",
@@ -2477,6 +2487,9 @@
       "notifications.tendering.bid_received.title": "Получено предложение: {package}",
       "notifications.tendering.bid_received.body": "{company} подала предложение по пакету {package} в проекте {project}.",
       "notifications.tendering.bid_received_sealed.body": "Получено запечатанное предложение по пакету {package} в проекте {project}.",
+      "notifications.tendering.bid_declined.title": "Отказ от участия в торгах: {package}",
+      "notifications.tendering.bid_declined.body": "{company} не подаст предложение по пакету {package} в проекте {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Приглашённая компания не подаст предложение по пакету {package} в проекте {project}.",
       "notifications.variation.submitted.title": "Изменение объема работ ожидает решения: {code}",
       "notifications.variation.submitted.body": "Изменение объема работ {code} \"{title}\" по проекту {project} подано и ожидает решения.",
       "notifications.variation.approved.title": "Изменение объема работ утверждено: {code}",
@@ -2686,6 +2699,12 @@
       "answer_intro": "Дан ответ на вопрос по пакету закупки {package}. Ответ применяется ко всем участникам.",
       "question_label": "Вопрос",
       "answer_label": "Ответ"
+    },
+    "offer_email": {
+      "intro": "Направляем вам наше предложение {number} по проекту {project}.",
+      "validity": "Предложение действительно до {date}.",
+      "questions": "Если у вас есть вопросы, просто ответьте на это письмо.",
+      "closing": "С уважением"
     }
   },
   "property_dev": {
@@ -3231,6 +3250,9 @@
     "timesheet_changed_concurrently": "Этот табель только что изменил другой пользователь. Обновите его, чтобы увидеть текущий статус.",
     "document_revision_archived": "Документ находится в архиве. К архивным документам нельзя добавить новую ревизию.",
     "attachment_too_large": "Вложение слишком большое (не более {max_mb} МБ).",
+    "upload_type_not_allowed": "Этот файл не принимается. Допустимые типы: {allowed}.",
+    "upload_too_many": "Достигнут предел числа файлов ({max_files}). Сначала удалите или замените один из них.",
+    "upload_locked": "Этот файл уже отправлен или проверен, изменить его нельзя.",
     "transmittal_item_outside_project": "Позиция трансмиттала ссылается на документ или ревизию не из этого проекта.",
     "permit_window_ended": "Срок действия этого наряда-допуска истёк. Оформите новый наряд-допуск на работы.",
     "permit_self_approval": "Наряд-допуск не может утвердить тот, кто его запросил.",
@@ -3242,7 +3264,11 @@
     "photo_too_large": "Фото слишком большое (макс. {max_mb} МБ). Уменьшите изображение или загрузите его в меньшем разрешении.",
     "user_not_found": "Пользователь не найден",
     "form_template_archived": "Архивный шаблон нельзя заполнять.",
-    "calibration_tenant_write_required": "Изменение калибровки уровня организации требует права qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Изменение калибровки уровня организации требует права qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Этот элемент или позиция стержня не найдены.",
+    "rebar_member_exists": "Элемент с таким именем уже есть в проекте.",
+    "rebar_member_foreign_link": "Лист чертежа или проверка не относится к этому проекту.",
+    "rebar_bar_taken": "Позиция стержня уже относится к другому элементу."
   },
   "product_specs": {
     "errors": {
@@ -3253,6 +3279,13 @@
       "reject_approved_candidate": "Сначала утвердите другого кандидата, затем отклоните этого",
       "attachment_not_of_item": "Вложение не относится к этому товару",
       "procure_needs_approval": "Отметить как заказанную можно только утверждённую спецификацию"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Эта версия уже проверена, заменена или отозвана. Обновите страницу, чтобы увидеть текущую.",
+      "not_ready": "Это правило пока нельзя проверить. Сначала устраните ошибки, показанные рядом с ним.",
+      "self_review": "Эту версию внесли вы, поэтому проверить её должен другой человек. Если вы работаете в одиночку, создайте в управлении пользователями вторую учётную запись с ролью менеджера и попросите этого человека сверить правило с источником."
     }
   }
 }

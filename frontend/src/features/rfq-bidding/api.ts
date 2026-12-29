@@ -126,6 +126,8 @@ export interface RFQEmailResult {
   not_allowed: string[];
   /** Being mailed by another call right now. */
   in_progress: string[];
+  /** Why nobody was mailed although mail works, in the user's language. */
+  refusal?: string;
 }
 
 export type IssuedRFQ = RFQ & { email_result?: RFQEmailResult };
@@ -169,7 +171,8 @@ export interface ScopeLineCreatePayload {
   description: string;
   unit: string;
   quantity?: string | number;
-  code?: string;
+  /** `null` clears it. */
+  code?: string | null;
   is_optional?: boolean;
   /** Cost line of the RFQ's project the money goes on; `null` clears it. */
   cost_line_id?: string | null;

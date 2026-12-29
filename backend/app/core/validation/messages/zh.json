@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "税费“{tax}”按直接费计取，因此未涵盖：{markups}",
+      "suggestion": "将税费的计取基数设为“累计合计”，并移至这些费用项之后，使其一并计税。"
+    },
+    "final_price_solvable": {
+      "fail": "按最终价格计取的费率合计为 {percent}%。达到 100% 时没有任何价格能够覆盖。",
+      "suggestion": "请降低某项费率，或将其中一行改为按直接费计算。"
+    },
+    "rate_card_current": {
+      "fail": "“{markup}”使用的费率表 {card} 版本 {version} 有效期至 {date}。",
+      "suggestion": "请打开费率表并使用当前有效的版本。"
+    },
     "contingency_not_on_profit": {
       "fail": "风险预备费“{markup}”的计算基数已包含利润项“{profit}”，因此对预留的风险资金也计取了利润。",
       "suggestion": "将此项计取于直接费，除非当地通行计价方法明确要求在管理费和利润之后计取风险费用。"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "本次授标依据 {count} 份报价，少于竞争性比较所需的 {minimum} 份。",
       "suggestion": "请记录采用单一来源授标的正当理由，或邀请更多报价人。"
+    },
+    "quantity_requested_once": {
+      "pass": "工程量清单中没有重复询价的数量。",
+      "fail": "{line}：已询价 {requested} {unit}，清单数量为 {quantity} {unit}。",
+      "suggestion": "请从其中一份询价单中移除该数量，或取消已作废的询价单。"
+    },
+    "bill_fully_requested": {
+      "pass": "工程量清单的所有项目均已询价。",
+      "fail": "尚未全部询价的项目：{open} / {total}。"
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "未知角色 {role}。",
     "menu_not_found": "公司尚无菜单。",
     "menu_file_too_large": "文件过大，不可能是菜单。",
-    "eot_decision_by_action": "工期延长索赔的批准天数和决定通过批准或拒绝该索赔来记录，而不是通过编辑索赔。"
+    "eot_decision_by_action": "工期延长索赔的批准天数和决定通过批准或拒绝该索赔来记录，而不是通过编辑索赔。",
+    "offer_mail_needs_issued": "只有已签发的报价才能用电子邮件发送。",
+    "offer_mail_off": "尚未设置邮件服务器,电子邮件未发送。",
+    "offer_mail_just_sent": "此报价刚刚已发送到该地址。请等待一分钟后再发送。",
+    "offer_mail_limit": "发送的报价邮件过多。请稍后再试。",
+    "demo_mail": "演示账户不能发送电子邮件。",
+    "offer_mail_demo": "演示账户不能发送电子邮件。请改为下载 PDF。",
+    "offer_mail_address": "请输入一个有效的电子邮件地址。",
+    "offer_mail_reason_recipient": "该地址不接收邮件。请检查是否有输入错误。",
+    "offer_mail_reason_unreachable": "无法连接邮件服务器。请稍后再试。",
+    "offer_mail_reason_settings": "邮件服务器设置不正确。请联系管理员。",
+    "offer_mail_reason_refused": "邮件服务器未接受该邮件。",
+    "offer_text_changed_again": "公司文本再次更改。请先查看新的内容。",
+    "offer_contact_not_found": "未找到联系人",
+    "offer_text_not_found": "未找到文本",
+    "offer_text_limit": "一份报价最多可包含 {count} 个自有文本块。",
+    "offer_text_needs_title": "自有文本块需要标题。"
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "备选项 {ordinal} 指向的项目 {target} 不在报价单中。",
     "mixed_currencies": "报价单混用了多种货币。",
     "no_tax_rate": "国家包中没有 {country} 在 {date} 的税率。",
+    "tax_combined": "当前打印的是一个 {rate}% 的合并税项。请使用单独的税项 {taxes},以便在报价中分别显示。",
     "tax_unnamed": "报价单上的每一种税都需要单独的名称。",
     "tax_amounts_mismatch": "税额与报价单的税种不一致。",
     "project_tax_changed": "项目现在按 {taxes} 计税。请更新报价单,或保留其原有税率。",

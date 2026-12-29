@@ -133,6 +133,7 @@ from app.modules.boq.estimate_tools_router import estimate_tools_router
 from app.modules.boq.exchange_fidelity_router import exchange_fidelity_router
 from app.modules.boq.exchange_fidelity_service import with_exchange_fidelity
 from app.modules.boq.exchange_formats import ExchangeCatalogue, build_catalogue
+from app.modules.boq.final_price import pricing_metadata
 from app.modules.boq.gaeb_exchange_router import gaeb_exchange_router
 from app.modules.boq.importers._encoding import is_malformed_cell, parse_numeric_cell
 from app.modules.boq.importers.excel import (
@@ -147,6 +148,7 @@ from app.modules.boq.markup_templates import DEFAULT_MARKUP_TEMPLATES
 from app.modules.boq.pdf_details_router import pdf_details_router
 from app.modules.boq.position_image_router import position_image_router
 from app.modules.boq.position_images import image_id_of, require_usable_image
+from app.modules.boq.rate_card_router import rate_card_router
 from app.modules.boq.resource_review_router import resource_review_router
 from app.modules.boq.roundtrip import (
     EXPORT_META_SHEET,
@@ -304,6 +306,7 @@ router.include_router(exchange_fidelity_router)
 router.include_router(branch_router)
 router.include_router(pdf_details_router)
 router.include_router(position_image_router)
+router.include_router(rate_card_router)
 _log = logging.getLogger(__name__)
 
 
@@ -4559,27 +4562,12 @@ async def validate_boq(
     # key those rules pass vacuously on every bill, which is exactly how a
     # registered rule ends up dormant: nothing errors, nothing is checked, and
     # the report says the bill is clean.
-    markups_data = [
-        {
-            "id": str(markup.id),
-            "name": markup.name,
-            "markup_type": markup.markup_type,
-            "category": markup.category,
-            "percentage": markup.percentage,
-            "fixed_amount": markup.fixed_amount,
-            "apply_to": markup.apply_to,
-            "sort_order": markup.sort_order,
-            "is_active": markup.is_active,
-            "scope_position_id": (str(markup.scope_position_id) if markup.scope_position_id else None),
-            "overrides_id": (str(markup.overrides_id) if markup.overrides_id else None),
-        }
-        for markup in await service.list_markups(boq_id)
-    ]
+    from app.modules.boq.markup_rule_inputs import markup_amounts_for_rules, markup_rule_rows
+
+    markups_data = markup_rule_rows(await service.list_markups(boq_id))
     # Each line's amount as the bill's own markup engine computes it, so a
     # rule that reports what the markups add quotes the bill's figure instead
     # of working out a second one.
-    from app.modules.boq.markup_rule_inputs import markup_amounts_for_rules
-
     markup_context = await markup_amounts_for_rules(service, boq_id, markups_data)
     # The estimator's statement that the rates are published list prices, which
     # already contain overhead and profit (bill setting, or the project's).
@@ -5121,7 +5109,8 @@ def _markup_export_meta(markup: Any) -> str:
     import json as _json
 
     kind = str(getattr(markup, "markup_type", "") or "")
-    if kind not in ("percentage", "fixed"):
+    on_final_price = str(getattr(markup, "apply_to", "") or "") == "final_price"
+    if kind not in ("percentage", "fixed") and not (kind == "banded" and on_final_price):
         return ""
     spec = {
         "markup_type": kind,
@@ -5131,6 +5120,8 @@ def _markup_export_meta(markup: Any) -> str:
         "apply_to": str(getattr(markup, "apply_to", "") or ""),
         "is_active": bool(getattr(markup, "is_active", True)),
     }
+    if on_final_price:
+        spec["pricing"] = pricing_metadata(getattr(markup, "metadata", None))
     return _json.dumps({"markup": spec}, ensure_ascii=False)
 
 
@@ -7513,6 +7504,10 @@ def build_gaeb_xml(
         ``direct_cost`` as its seed); ``direct_cost`` markups base on the
         direct-cost subtotal alone.
         """
+        # A bill with charges on the final price states the base of every line.
+        stated = _to_dec(getattr(m, "base", None))
+        if stated is not None:
+            return stated
         apply_to = str(getattr(m, "apply_to", "") or "direct_cost").lower()
         direct = _to_dec(boq_data.direct_cost) or Decimal("0")
         if apply_to in ("cumulative", "subtotal"):
@@ -9586,7 +9581,11 @@ async def _persist_sheet_markups(
                 "apply_to": str(spec.get("apply_to") or "direct_cost"),
                 "is_active": bool(spec.get("is_active", True)),
                 "sort_order": order,
-                "metadata": {"source": "sheet_import", "exported_amount": str(amount)},
+                "metadata": {
+                    **pricing_metadata(spec.get("pricing")),
+                    "source": "sheet_import",
+                    "exported_amount": str(amount),
+                },
             }
             if kind == "percentage":
                 data = MarkupCreate(
@@ -9596,6 +9595,8 @@ async def _persist_sheet_markups(
                 data = MarkupCreate(
                     markup_type="fixed", fixed_amount=Decimal(str(spec.get("fixed_amount") or "0")), **common
                 )
+            elif kind == "banded":
+                data = MarkupCreate(markup_type="banded", **common)
             elif amount >= 0:
                 data = MarkupCreate(markup_type="fixed", fixed_amount=amount, **{**common, "apply_to": "direct_cost"})
             else:

@@ -77,6 +77,15 @@
     "no_projects": "Hozircha loyihalar yoʻq"
   },
   "boq": {
+    "final_price_too_high": "Yakuniy narxga hisoblangan stavkalar jami {percent}%. 100% dan boshlab buni hech qanday narx qoplay olmaydi.",
+    "final_price_amount_not_positive": "Yaxlitlash, eng kam summa va chegirma noldan katta boʻlishi kerak.",
+    "rate_card_not_found": "Bu jadval yoki qator endi mavjud emas.",
+    "rate_card_state": "Bu jadval holati oʻzgardi. Roʻyxatni qayta yuklang.",
+    "rate_card_source_needed": "Jadvalni tekshirishdan oldin stavkalar manbasini koʻrsating.",
+    "rate_card_same_day": "{version}-versiya shu kundan boshlab allaqachon amalda. Boshqa boshlanish sanasini tanlang.",
+    "rate_card_not_in_force": "Bu {date} sanasida amalda boʻlgan tekshirilgan versiya emas.",
+    "rate_card_currency": "Jadval {card} valyutasida, smeta {bill} valyutasida. Pogʻona chegaralari boshqa valyutada qoʻllanmaydi.",
+    "final_price_line_rules": "Yakuniy narxga faqat butun smeta boʻyicha foiz yoki stavkalar jadvali hisoblanadi. Soliqlar uning ostiga qoʻshiladi.",
     "title": "Ish hajmlari qaydnomasi",
     "position": "Pozitsiya",
     "ordinal": "Tartib raqami",
@@ -2361,6 +2370,7 @@
       "grand_total": "Xarajatlar rejasi jami",
       "basis_direct": "Toʻgʻridan-toʻgʻri xarajatdan {pct}%",
       "basis_running": "Jamlanma oraliq yigʻindidan {pct}%",
+      "basis_final": "Yakuniy narxdan {pct}%",
       "basis_lump": "Qatʼiy summa",
       "basis_banded": "Pogʻonali shkala",
       "basis_escalation": "Indeks boʻyicha qayta hisoblash",
@@ -2515,6 +2525,9 @@
       "notifications.tendering.bid_received.title": "Taklif qabul qilindi: {package}",
       "notifications.tendering.bid_received.body": "{company} {project} loyihasidagi {package} bo'yicha taklif berdi.",
       "notifications.tendering.bid_received_sealed.body": "{project} loyihasidagi {package} bo'yicha yopiq taklif qabul qilindi.",
+      "notifications.tendering.bid_declined.title": "Taklif berishdan voz kechdi: {package}",
+      "notifications.tendering.bid_declined.body": "{company} {project} loyihasidagi {package} boʻyicha taklif bermaydi.",
+      "notifications.tendering.bid_declined_sealed.body": "Taklif qilingan kompaniya {project} loyihasidagi {package} boʻyicha taklif bermaydi.",
       "notifications.variation.submitted.title": "Qaror kutayotgan oʻzgartirish: {code}",
       "notifications.variation.submitted.body": "{project} loyihasidagi oʻzgartirish {code} \"{title}\" topshirildi va qarorni kutmoqda.",
       "notifications.variation.approved.title": "Oʻzgartirish tasdiqlandi: {code}",
@@ -2731,6 +2744,12 @@
       "answer_intro": "{package} tender paketi boʼyicha savolga javob berildi. Javob barcha ishtirokchilarga taalluqli.",
       "question_label": "Savol",
       "answer_label": "Javob"
+    },
+    "offer_email": {
+      "intro": "{project} loyihasi bo'yicha {number} taklifimizni ilova qilib yubormoqdamiz.",
+      "validity": "Taklif {date} sanasigacha amal qiladi.",
+      "questions": "Savollaringiz bo'lsa, shu xatga javob yozing.",
+      "closing": "Hurmat bilan"
     }
   },
   "property_dev": {
@@ -3259,6 +3278,9 @@
     "timesheet_changed_concurrently": "Bu tabelni hozirgina boshqa foydalanuvchi oʻzgartirdi. Joriy holatini koʻrish uchun uni qayta yuklang.",
     "document_revision_archived": "Bu hujjat arxivlangan. Arxivlangan hujjatlarga yangi reviziya qo‘shib bo‘lmaydi.",
     "attachment_too_large": "Ilova juda katta (ko‘pi bilan {max_mb} MB).",
+    "upload_type_not_allowed": "Bu fayl qabul qilinmaydi. Ruxsat etilgan turlar: {allowed}.",
+    "upload_too_many": "Fayllar chegarasiga yetildi ({max_files}). Avval bitta faylni olib tashlang yoki almashtiring.",
+    "upload_locked": "Bu fayl allaqachon yuborilgan yoki tekshirilgan, uni endi oʻzgartirib boʻlmaydi.",
     "transmittal_item_outside_project": "Kuzatuv xatining bir bandi ushbu loyihada bo‘lmagan hujjat yoki reviziyaga ishora qiladi.",
     "permit_window_ended": "Ushbu ruxsatnomaning ish muddati tugagan. Ishlar uchun yangi ruxsatnoma rasmiylashtiring.",
     "permit_self_approval": "Ruxsatnomani uni so'ragan shaxs tasdiqlay olmaydi.",
@@ -3270,7 +3292,11 @@
     "photo_too_large": "Rasm juda katta (ko'pi bilan {max_mb} MB). Rasmni kichiklashtiring yoki pastroq aniqlikda yuklang.",
     "user_not_found": "Foydalanuvchi topilmadi",
     "form_template_archived": "Arxivlangan shablonni to‘ldirib bo‘lmaydi.",
-    "calibration_tenant_write_required": "Butun tashkilot uchun kalibrlashni o‘zgartirish qms.calibration.tenant_write (MANAGER+) huquqini talab qiladi."
+    "calibration_tenant_write_required": "Butun tashkilot uchun kalibrlashni o‘zgartirish qms.calibration.tenant_write (MANAGER+) huquqini talab qiladi.",
+    "rebar_member_not_found": "Bu element yoki sterjen belgisi topilmadi.",
+    "rebar_member_exists": "Loyihada bunday nomli element allaqachon mavjud.",
+    "rebar_member_foreign_link": "Chizma varagʻi yoki tekshiruv bu loyihaga tegishli emas.",
+    "rebar_bar_taken": "Sterjen belgisi allaqachon boshqa elementga tegishli."
   },
   "product_specs": {
     "errors": {
@@ -3281,6 +3307,13 @@
       "reject_approved_candidate": "Buni rad etishdan oldin boshqa nomzodni tasdiqlang",
       "attachment_not_of_item": "Ilova ushbu mahsulotga tegishli emas",
       "procure_needs_approval": "Faqat tasdiqlangan spetsifikatsiyani buyurtma qilingan deb belgilash mumkin"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Bu versiya allaqachon tekshirilgan, almashtirilgan yoki qaytarib olingan. Joriysini ko'rish uchun sahifani qayta yuklang.",
+      "not_ready": "Bu qoidani hali tekshirib bo'lmaydi. Avval uning yonida ko'rsatilgan xatolarni bartaraf eting.",
+      "self_review": "Bu versiyani siz kiritgansiz, shuning uchun uni ikkinchi kishi tekshirishi kerak. Yolgʻiz ishlasangiz, foydalanuvchilarni boshqarishda menejer roli bilan ikkinchi hisob yarating va oʻsha kishi qoidani manbasi bilan solishtirsin."
     }
   }
 }

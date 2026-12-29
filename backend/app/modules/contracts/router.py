@@ -245,6 +245,7 @@ def _contract_to_response(item: Contract) -> ContractResponse:
         template_code=item.template_code,
         template_version=item.template_version,
         cost_line_id=item.cost_line_id,
+        tax_components=item.tax_components,
         metadata=getattr(item, "metadata_", {}) or {},
         created_at=item.created_at,
         updated_at=item.updated_at,
@@ -1748,6 +1749,10 @@ async def create_claim_line(
     return ProgressClaimLineResponse.model_validate(obj)
 
 
+#: What a claim line says was done; the readings kept for it explain these and nothing else.
+_LINE_WORK_FIELDS = ("period_completed_qty", "period_completed_value", "period_completed_pct")
+
+
 @router.patch(
     "/progress-claim-lines/{line_id}",
     response_model=ProgressClaimLineResponse,
@@ -1774,6 +1779,8 @@ async def update_claim_line(
     fields = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
     await service.refuse_stored_materials_on_cost_claim(claim, fields.get("materials_stored_value"))
     if fields:
+        if any(fields.get(name, getattr(obj, name)) != getattr(obj, name) for name in _LINE_WORK_FIELDS):
+            await service.forget_line_sources(claim, obj.contract_line_id)
         # cumulative_completed_value is cumulative-to-date, never client-authored:
         # accepting it lets the inline editor clobber the running total and corrupt
         # earned-value + the AIA 'previous' column. Recompute it server-side with
@@ -1829,6 +1836,7 @@ async def delete_claim_line(
     # same guard applies: it used to delete lines off an approved claim.
     service = ContractsService(session)
     service._assert_claim_editable(claim)
+    await service.forget_line_sources(claim, obj.contract_line_id)
     await repo.delete(line_id)
     # The claim is what its lines say, a claim with none included.
     await service.roll_claim_retention(claim.id, gross_follows_lines=True)
@@ -3533,3 +3541,7 @@ async def export_form_application_xlsx(
 from app.modules.contracts.export_routes import export_router  # noqa: E402
 
 router.include_router(export_router)
+
+from app.modules.contracts.sov_breakdown_routes import breakdown_router  # noqa: E402
+
+router.include_router(breakdown_router)

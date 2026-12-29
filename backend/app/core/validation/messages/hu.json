@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "A(z) „{tax}” adó a közvetlen költségre számítódik, ezért nem terjed ki ezekre: {markups}",
+      "suggestion": "Állítsa az adó alapját „Futó összeg“ értékre, és helyezze e tételek után, hogy ezekre is kiterjedjen"
+    },
+    "final_price_solvable": {
+      "fail": "A végső árra számított kulcsok összege {percent}%. 100%-tól egyetlen ár sem fedezi őket.",
+      "suggestion": "Csökkentsen egy kulcsot, vagy számítsa az egyik tételt a közvetlen költségre."
+    },
+    "rate_card_current": {
+      "fail": "A(z) „{markup}” a(z) {card} díjtábla {version}. verzióját használja, amely eddig volt érvényes: {date}.",
+      "suggestion": "Nyissa meg a díjtáblákat, és használja a most érvényes verziót."
+    },
     "contingency_not_on_profit": {
       "fail": "A(z) „{markup}” kockázati tartalék alapja már tartalmazza a(z) „{profit}” nyereségtételt, így a kockázatra félretett összegre is árrés kerül",
       "suggestion": "Ezt a tételt a közvetlen költségre alkalmazza, kivéve, ha a piacon szokásos módszer szándékosan az általános költségek és a nyereség után számolja a kockázatot"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Az odaítélés {count} ajánlaton alapul, ami kevesebb, mint a versenyeztetett összehasonlításhoz szükséges {minimum}",
       "suggestion": "Rögzítse, mi indokolja az egyetlen forrásból történő odaítélést, vagy hívjon meg több ajánlattevőt"
+    },
+    "quantity_requested_once": {
+      "pass": "A költségvetés egyetlen mennyisége sincs kétszer bekérve.",
+      "fail": "{line}: bekérve {requested} {unit}, a költségvetésben {quantity} {unit}.",
+      "suggestion": "Vegye ki a mennyiséget az egyik ajánlatkérésből, vagy törölje az elavult ajánlatkérést."
+    },
+    "bill_fully_requested": {
+      "pass": "A költségvetés minden tételére kértek árat.",
+      "fail": "Még nem teljesen bekért tételek: {open} / {total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Ismeretlen szerepkör: {role}.",
     "menu_not_found": "A cégnek még nincs menüje.",
     "menu_file_too_large": "A fájl túl nagy ahhoz, hogy menü legyen.",
-    "eot_decision_by_action": "A határidő-hosszabbítási igényre megadott napokat és a döntést az igény jóváhagyása vagy elutasítása rögzíti, nem az igény szerkesztése."
+    "eot_decision_by_action": "A határidő-hosszabbítási igényre megadott napokat és a döntést az igény jóváhagyása vagy elutasítása rögzíti, nem az igény szerkesztése.",
+    "offer_mail_needs_issued": "Csak kiadott ajánlat küldhető e-mailben.",
+    "offer_mail_off": "Nincs beállítva levelezőszerver, az e-mail nem lett elküldve.",
+    "offer_mail_just_sent": "Ezt az ajánlatot épp most küldték el erre a címre. Várjon egy percet az újraküldés előtt.",
+    "offer_mail_limit": "Túl sok ajánlati e-mailt küldtek. Próbálja meg később.",
+    "demo_mail": "A demófiókok nem küldhetnek e-mailt.",
+    "offer_mail_demo": "A demófiókok nem küldhetnek e-mailt. Töltse le inkább a PDF-et.",
+    "offer_mail_address": "Adjon meg egy érvényes e-mail-címet.",
+    "offer_mail_reason_recipient": "A cím nem fogad leveleket. Ellenőrizze, nincs-e elgépelés.",
+    "offer_mail_reason_unreachable": "A levelezőszerver nem érhető el. Próbálja újra később.",
+    "offer_mail_reason_settings": "A levelezőszerver beállításai hibásak. Forduljon a rendszergazdához.",
+    "offer_mail_reason_refused": "A levelezőszerver nem fogadta el az üzenetet.",
+    "offer_text_changed_again": "A céges szöveg ismét megváltozott. Előbb ellenőrizze az új szöveget.",
+    "offer_contact_not_found": "A kapcsolat nem található",
+    "offer_text_not_found": "A szöveg nem található",
+    "offer_text_limit": "Egy ajánlat legfeljebb {count} saját szövegblokkot tartalmazhat.",
+    "offer_text_needs_title": "A saját szövegblokknak címre van szüksége."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "A(z) {ordinal} alternatíva a(z) {target} tételre hivatkozik, amely nincs benne az ajánlatban.",
     "mixed_currencies": "Az ajánlat több pénznemet kever.",
     "no_tax_rate": "Az országcsomagban nincs adókulcs erre: {country}, {date}.",
+    "tax_combined": "Egyetlen összevont, {rate}%-os adó kerül nyomtatásra. Használja a külön adókat ({taxes}), hogy mindegyik látszódjon az ajánlaton.",
     "tax_unnamed": "Az ajánlat minden adójának saját név kell.",
     "tax_amounts_mismatch": "Az adóösszegek nem egyeznek az ajánlat adóival.",
     "project_tax_changed": "A projekt most ezt számítja fel: {taxes}. Frissítse az ajánlatot, vagy tartsa meg a saját adóját.",

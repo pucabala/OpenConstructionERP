@@ -27,6 +27,8 @@ import {
   useOfferContext,
   useMarkupPreview,
   useOfferSettings,
+  useProjectSchedule,
+  useSaveOfferSettings,
   useOfferValidation,
   usePatchOffer,
   type Offer,
@@ -38,7 +40,10 @@ import {
 } from './api';
 import { OfferScheduleEditor } from './OfferScheduleEditor';
 import { renameDefaultInstalments } from './instalmentNames';
-import { DraftChanges, OfferTaxes, ReloadTexts } from './OfferDraftChanges';
+import { DraftChanges, OfferTaxes, OutdatedDownload, ReloadTexts } from './OfferDraftChanges';
+import { EmailAction, EmailDeliveries } from './OfferEmail';
+import { OwnTexts, TextChanges } from './OfferOwnTexts';
+import { useServerField } from './useServerField';
 import { ProposalLifecycle } from './ProposalLifecycle';
 import { AcceptDialog, CustomerAddressForm, CustomerEmpty, DiscardRevision, DraftNotice, IssueConfirm, MarkupPreviewTable, MarkupPresentationField, PlaceholderChips, SendAction } from './offerParts';
 
@@ -118,6 +123,9 @@ export function OfferPage() {
   const accept = useAcceptOffer(offerId ?? '');
   const [accepting, setAccepting] = useState(false);
   const [issuing, setIssuing] = useState(false);
+  const [outdated, setOutdated] = useState(false);
+  const saveSettings = useSaveOfferSettings();
+  const projectSchedule = useProjectSchedule(projectId ?? '');
   const markupQ = useMarkupPreview(offerId, offer ? `${offer.totals.net}|${offer.markup_presentation}|${offer.updated_at}` : undefined);
 
   const save = useCallback(
@@ -140,7 +148,11 @@ export function OfferPage() {
         void qc.invalidateQueries({ queryKey: ['offers'] });
         onDone?.(r);
       },
-      onError: (e) => addToast({ type: 'error', title: label, message: getErrorMessage(e) }),
+      onError: (e) => {
+        addToast({ type: 'error', title: label, message: getErrorMessage(e) });
+        // A refusal can mean the estimate moved; the page then has to offer the update.
+        void qc.invalidateQueries({ queryKey: ['offers', 'offer', offerId] });
+      },
     });
 
   if (!projectId) {
@@ -173,6 +185,8 @@ export function OfferPage() {
     );
   }
 
+  const scheduleFailed = (e: unknown) =>
+    addToast({ type: 'error', title: t('offers.section.schedule', { defaultValue: 'Payment schedule' }), message: getErrorMessage(e) });
   const findings = valQ.data?.findings ?? [];
   const bySection = (s: OfferSection) => findings.filter((f) => f.section === s);
   const readOnly = !offer.editable;
@@ -223,11 +237,12 @@ export function OfferPage() {
                 onSend={() => setIssuing(true)}
               />
             )}
+            <EmailAction key={offer.id} offer={offer} canSend={valQ.data?.can_send !== false} includeImages={includeImages} />
             <label className="flex items-center gap-1.5 text-xs text-content-secondary">
               <input type="checkbox" checked={includeImages} onChange={(e) => setIncludeImages(e.target.checked)} />
               {t('boq.thumbnail.export_include_short', { defaultValue: 'Include position images' })}
             </label>
-            <Button variant="secondary" icon={<Download size={16} />} onClick={() => void downloadPdf(offer, includeImages)}>
+            <Button variant="secondary" icon={<Download size={16} />} onClick={() => (offer.status === 'draft' && (offer.boq_changed || offer.tax_changed) ? setOutdated(true) : void downloadPdf(offer, includeImages))}>
               {offer.status === 'draft' ? t('offers.download_draft', { defaultValue: 'Download draft' }) : t('offers.download', { defaultValue: 'Download' })}
             </Button>
           </>
@@ -236,6 +251,14 @@ export function OfferPage() {
 
       {offer.status === 'draft' && <DraftNotice />}
       {offer.status === 'draft' && <DraftChanges offer={offer} />}
+      <OutdatedDownload
+        open={outdated}
+        onCancel={() => setOutdated(false)}
+        onConfirm={() => {
+          setOutdated(false);
+          void downloadPdf(offer, includeImages);
+        }}
+      />
       <IssueConfirm
         open={issuing}
         number={`${offer.number} ${offer.revision}`}
@@ -272,6 +295,7 @@ export function OfferPage() {
               </Link>
             )}
           </div>
+          <EmailDeliveries offerId={offer.id} />
         </div>
       )}
 
@@ -367,16 +391,29 @@ export function OfferPage() {
               documentLocale={offer.locale}
               templates={settingsQ.data?.schedule_templates}
               onChange={(rows) => save({ instalments: rows })}
+              onSaveTemplate={async (template) => {
+                try {
+                  await saveSettings.mutateAsync({ schedule_templates: [...(settingsQ.data?.schedule_templates ?? []), template] });
+                  return true;
+                } catch (e) {
+                  scheduleFailed(e);
+                  return false;
+                }
+              }}
+              projectDefault={ctxQ.data?.default_schedule ?? ''}
+              onProjectDefault={(name) => projectSchedule.mutate(name, { onError: scheduleFailed })}
             />
           </SectionCard>
 
           <SectionCard id="texts" title={t('offers.section.texts', { defaultValue: 'Texts' })} findings={bySection('texts')}>
             {!readOnly && <ReloadTexts offer={offer} />}
+            {!readOnly && <TextChanges offer={offer} />}
             <div className="space-y-4">
               {TEXT_KINDS.map((kind) => (
                 <TextCard key={`${offer.id}-${kind}`} offer={offer} kind={kind} readOnly={readOnly} onSave={save} />
               ))}
             </div>
+            <OwnTexts key={offer.id} offer={offer} readOnly={readOnly} onSave={save} />
           </SectionCard>
 
           <SectionCard id="layout" title={t('offers.section.layout', { defaultValue: 'Layout' })} findings={bySection('layout')}>
@@ -491,15 +528,13 @@ function DetailsFields({ offer, readOnly, languages, onSave }: { offer: Offer; r
 function TextCard({ offer, kind, readOnly, onSave }: { offer: Offer; kind: string; readOnly: boolean; onSave: (p: OfferPatch) => void }) {
   const { t } = useTranslation();
   const entry = offer.texts[kind];
-  const [body, setBody] = useState(entry?.body ?? '');
+  const [body, setBody, releaseBody] = useServerField(entry?.body ?? '');
   const [forProject, setForProject] = useState(entry?.source === 'project');
   const area = useRef<HTMLTextAreaElement>(null);
   const reset = useResetOfferText(offer.id);
-  useEffect(() => {
-    setBody(entry?.body ?? '');
-    setForProject(entry?.source === 'project');
-  }, [entry?.body, entry?.source]);
+  useEffect(() => setForProject(entry?.source === 'project'), [entry?.source]);
   const commit = () => {
+    if (body === (entry?.body ?? '')) releaseBody();
     if (body !== (entry?.body ?? '') || (forProject && entry?.source !== 'project')) {
       onSave({ texts: { [kind]: { source: forProject ? 'project' : 'offer', body, block_id: null } } });
     }
@@ -516,7 +551,7 @@ function TextCard({ offer, kind, readOnly, onSave }: { offer: Offer; kind: strin
         <span className="flex items-center gap-2">
           {entry && <Badge size="sm">{t(`offers.texts.source.${entry.source}`, { defaultValue: entry.source })}</Badge>}
           {!readOnly && entry && entry.source !== 'company' && (
-            <button type="button" className="text-xs underline" onClick={() => reset.mutate(kind)}>
+            <button type="button" className="text-xs underline" onClick={() => { releaseBody(); reset.mutate(kind); }}>
               {t('offers.texts.reset', { defaultValue: 'Reset to company text' })}
             </button>
           )}

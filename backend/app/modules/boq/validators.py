@@ -37,6 +37,9 @@ The rules:
   on preceding markups while no markup precedes it. It computes on the direct
   cost, which is correct arithmetic under a label that says otherwise, and the
   next person to reorder the stack changes its base without touching it.
+* ``boq.markup.tax_covers_markups`` - a tax on the direct cost while other
+  lines are charged as well. The tax leaves those lines out, so the bill comes
+  to less than an offer or invoice that taxes its whole net.
 
 There is no forward-reference rule here, and that absence is deliberate. In
 this model ``cumulative`` means "every line before me in the order" and names
@@ -55,7 +58,9 @@ resolves through :mod:`app.core.validation.messages`.
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from types import SimpleNamespace
 from typing import Any
 
 from app.core.validation.engine import (
@@ -67,6 +72,7 @@ from app.core.validation.engine import (
     rule_registry,
 )
 from app.core.validation.messages import DEFAULT_LOCALE, translate
+from app.modules.boq.final_price import FinalPriceError, charge_of, check_solvable, is_final_price, percent_text
 from app.modules.boq.resource_norms import REVIEW_CATEGORIES, UNIT_RATE_KEPT_KEY, untrusted_buildup_reason
 
 logger = logging.getLogger(__name__)
@@ -139,6 +145,18 @@ def _percentage(markup: dict[str, Any]) -> Decimal | None:
         return Decimal(str(markup.get("percentage", "0") or "0"))
     except (InvalidOperation, ValueError):
         return None
+
+
+def _charges_money(markup: dict[str, Any]) -> bool:
+    """False for a line kept at zero. Tiers are not read, so a banded line always counts."""
+    kind = str(markup.get("markup_type") or "percentage").lower()
+    field = {"percentage": "percentage", "fixed": "fixed_amount"}.get(kind)
+    if field is None:
+        return True
+    try:
+        return Decimal(str(markup.get(field) or "0")) != 0
+    except InvalidOperation:
+        return True
 
 
 def _locale(context: ValidationContext) -> str:
@@ -360,6 +378,59 @@ class MarkupCumulativeBaseIsSettled(ValidationRule):
                         )
                     )
 
+        return results
+
+
+class TaxCoversMarkups(ValidationRule):
+    """A tax on the direct cost leaves every other markup of the bill untaxed."""
+
+    rule_id = "boq.markup.tax_covers_markups"
+    name = "A tax covers the markups charged beside it"
+    standard = "universal"
+    severity = Severity.WARNING
+    category = RuleCategory.CONSISTENCY
+    description = (
+        "A tax calculated on the direct cost does not cover overhead, profit, a bond premium "
+        "or any other markup, so the bill falls short of a document that taxes its whole net."
+    )
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        """One finding per tax line on the direct cost, naming the lines it leaves out."""
+        locale = _locale(context)
+        lines = _active(_get_markups(context))
+        others = [m for m in lines if str(m.get("category") or "").lower() != "tax" and _charges_money(m)]
+        results: list[RuleResult] = []
+        for tax in lines:
+            if (
+                str(tax.get("category") or "").lower() != "tax"
+                or str(tax.get("markup_type") or "percentage").lower() == "fixed"
+                or str(tax.get("apply_to") or "direct_cost").lower() != "direct_cost"
+                or not _charges_money(tax)
+            ):
+                continue
+            # Lines of two different sections never meet; a bill-wide line meets both.
+            missed = [m for m in others if not _scope(m) or not _scope(tax) or _scope(m) == _scope(tax)]
+            if not missed:
+                continue
+            names = [str(m.get("name") or "") for m in missed]
+            results.append(
+                RuleResult(
+                    rule_id=self.rule_id,
+                    rule_name=self.name,
+                    severity=self.severity,
+                    category=self.category,
+                    passed=False,
+                    message=translate(
+                        "boq_markup.tax_covers_markups.fail",
+                        locale,
+                        tax=str(tax.get("name") or ""),
+                        markups=", ".join(names),
+                    ),
+                    element_ref=_ref(tax),
+                    suggestion=translate("boq_markup.tax_covers_markups.suggestion", locale),
+                    details={"markups": names, "suggested_apply_to": "cumulative"},
+                )
+            )
         return results
 
 
@@ -1058,13 +1129,111 @@ class TenderAdjustmentIsPlausible(ValidationRule):
         return results
 
 
+class MarkupFinalPriceSolvable(ValidationRule):
+    """Charges on the final price must leave a final price to find."""
+
+    rule_id = "boq.markup.final_price_solvable"
+    name = "Charges on the final price can be solved"
+    standard = "universal"
+    severity = Severity.WARNING
+    category = RuleCategory.COMPLIANCE
+    description = (
+        "A bond premium or levy charged on the final price is part of that price. When "
+        "the rates of such lines reach 100% together, no price satisfies them."
+    )
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        """One finding for the group, passed or not; none on a bill without such lines."""
+        from app.modules.boq.service import _read_bands
+
+        lines = [
+            SimpleNamespace(
+                markup_type=markup.get("markup_type"),
+                apply_to=markup.get("apply_to"),
+                percentage=markup.get("percentage"),
+                metadata_=markup.get("pricing") or {},
+            )
+            for markup in _active(_get_markups(context))
+        ]
+        group = [line for line in lines if is_final_price(line)]
+        if not group:
+            return []
+        locale = _locale(context)
+        percent = ""
+        try:
+            check_solvable([charge_of(line, _read_bands(line.metadata_)) for line in group])
+        except FinalPriceError as exc:
+            percent = percent_text(exc.percent)
+        except InvalidOperation:
+            percent = "?"
+        return [
+            RuleResult(
+                rule_id=self.rule_id,
+                rule_name=self.name,
+                severity=self.severity,
+                category=self.category,
+                passed=not percent,
+                message=translate("boq_markup.final_price_solvable.fail", locale, percent=percent)
+                if percent
+                else translate("common.ok", locale),
+                suggestion=translate("boq_markup.final_price_solvable.suggestion", locale) if percent else None,
+            )
+        ]
+
+
+class MarkupRateCardCurrent(ValidationRule):
+    """A line priced from a rate card should not outlive the card."""
+
+    rule_id = "boq.markup.rate_card_current"
+    name = "Rate card is still valid"
+    standard = "universal"
+    severity = Severity.WARNING
+    category = RuleCategory.QUALITY
+    description = "A markup line was priced from a rate card whose validity has ended."
+
+    async def validate(self, context: ValidationContext) -> list[RuleResult]:
+        """Flag each active line whose card ended before today."""
+        locale = _locale(context)
+        today = datetime.now(UTC).date().isoformat()
+        results: list[RuleResult] = []
+        for markup in _active(_get_markups(context)):
+            card = (markup.get("pricing") or {}).get("rate_card")
+            ended = str(card.get("valid_to") or "") if isinstance(card, dict) else ""
+            if not ended or ended >= today:
+                continue
+            results.append(
+                RuleResult(
+                    rule_id=self.rule_id,
+                    rule_name=self.name,
+                    severity=self.severity,
+                    category=self.category,
+                    passed=False,
+                    message=translate(
+                        "boq_markup.rate_card_current.fail",
+                        locale,
+                        markup=str(markup.get("name") or ""),
+                        card=str(card.get("name") or ""),
+                        version=str(card.get("version") or ""),
+                        date=ended,
+                    ),
+                    element_ref=_ref(markup),
+                    suggestion=translate("boq_markup.rate_card_current.suggestion", locale),
+                    details={"card_id": card.get("card_id"), "valid_to": ended},
+                )
+            )
+        return results
+
+
 _BOQ_MARKUP_RULES: tuple[ValidationRule, ...] = (
     MarkupContingencyNotOnProfit(),
     MarkupOrderIsDeclared(),
     MarkupPercentageWithinBand(),
     MarkupCumulativeBaseIsSettled(),
+    TaxCoversMarkups(),
     TenderAdjustmentIsPlausible(),
     TaxIncludedAndTaxMarkup(),
+    MarkupFinalPriceSolvable(),
+    MarkupRateCardCurrent(),
 )
 
 

@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Kinakalkula ang buwis na \"{tax}\" sa direktang gastos, kaya hindi nito saklaw ang: {markups}",
+      "suggestion": "Itakda ang buwis sa «Running na kabuuan» at ilagay ito pagkatapos ng mga linyang ito para masaklaw rin ang mga ito"
+    },
+    "final_price_solvable": {
+      "fail": "Umaabot sa {percent}% ang pinagsamang rate sa huling presyo. Mula 100%, walang presyong makakasagot dito.",
+      "suggestion": "Babaan ang isang rate, o kuwentahin ang isa sa mga linyang ito sa direktang gastos."
+    },
+    "rate_card_current": {
+      "fail": "Ginagamit ng \"{markup}\" ang talaang {card}, bersyon {version}, na may bisa hanggang {date}.",
+      "suggestion": "Buksan ang mga talaan ng rate at gamitin ang bersyong may bisa ngayon."
+    },
     "contingency_not_on_profit": {
       "fail": "Ang contingency na \"{markup}\" ay kinukuwenta sa base na kasama na ang linya ng tubo na \"{profit}\", kaya pinapatungan ng tubo ang perang nakalaan para sa panganib",
       "suggestion": "Ilapat ang linyang ito sa direktang gastos, maliban kung sadyang inilalagay ng pamantayang pamamaraan ng merkado ang panganib pagkatapos ng overhead at tubo"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Nakabatay ang paggawad na ito sa {count} bid, mas kaunti sa {minimum} na kailangan para sa mapagkumpitensiyang paghahambing",
       "suggestion": "Itala kung bakit may katwiran ang single-source award o mag-imbita ng higit pang bidder"
+    },
+    "quantity_requested_once": {
+      "pass": "Walang dami sa BOQ na hiniling nang dalawang beses.",
+      "fail": "{line}: hiniling ang {requested} {unit}, {quantity} {unit} ang nasa BOQ.",
+      "suggestion": "Alisin ang dami sa isa sa mga kahilingan o kanselahin ang kahilingang hindi na kailangan."
+    },
+    "bill_fully_requested": {
+      "pass": "Humiling na ng presyo para sa lahat ng linya ng BOQ.",
+      "fail": "Mga linyang hindi pa ganap na nahihiling: {open} sa {total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Hindi kilalang tungkulin {role}.",
     "menu_not_found": "Wala pang menu ang kumpanya.",
     "menu_file_too_large": "Masyadong malaki ang file para maging menu.",
-    "eot_decision_by_action": "Ang mga araw na ibinigay at ang pasya sa claim sa extension of time ay itinatala sa pag-apruba o pagtanggi nito, hindi sa pag-edit ng claim."
+    "eot_decision_by_action": "Ang mga araw na ibinigay at ang pasya sa claim sa extension of time ay itinatala sa pag-apruba o pagtanggi nito, hindi sa pag-edit ng claim.",
+    "offer_mail_needs_issued": "Inilabas na alok lamang ang maaaring ipadala sa e-mail.",
+    "offer_mail_off": "Walang nakatakdang mail server, kaya hindi naipadala ang e-mail.",
+    "offer_mail_just_sent": "Kakapadala lang ng alok na ito sa address na ito. Maghintay ng isang minuto bago ito ipadala ulit.",
+    "offer_mail_limit": "Masyadong maraming e-mail ng alok ang naipadala. Subukan ulit mamaya.",
+    "demo_mail": "Hindi makapagpadala ng e-mail ang mga demo account.",
+    "offer_mail_demo": "Hindi makapagpadala ng e-mail ang mga demo account. I-download na lang ang PDF.",
+    "offer_mail_address": "Maglagay ng isang wastong e-mail address.",
+    "offer_mail_reason_recipient": "Hindi tumatanggap ng mail ang address. Tingnan kung may maling baybay.",
+    "offer_mail_reason_unreachable": "Hindi maabot ang mail server. Subukang muli mamaya.",
+    "offer_mail_reason_settings": "Hindi tama ang mga setting ng mail server. Magtanong sa administrator.",
+    "offer_mail_reason_refused": "Hindi tinanggap ng mail server ang mensahe.",
+    "offer_text_changed_again": "Nagbago ulit ang teksto ng kumpanya. Suriin muna ang bagong teksto.",
+    "offer_contact_not_found": "Hindi nakita ang contact",
+    "offer_text_not_found": "Hindi nakita ang teksto",
+    "offer_text_limit": "Hanggang {count} sariling bloke ng teksto ang maaaring ilagay sa isang alok.",
+    "offer_text_needs_title": "Kailangan ng pamagat ang sariling bloke ng teksto."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Ang alternatibong {ordinal} ay tumuturo sa item {target} na wala sa alok.",
     "mixed_currencies": "Naghahalo ang alok ng magkakaibang pera.",
     "no_tax_rate": "Walang tax rate sa country pack para sa {country} sa petsang {date}.",
+    "tax_combined": "Iisang pinagsamang buwis na {rate}% ang naka-print. Gamitin ang magkakahiwalay na buwis na {taxes} para makita ang bawat isa sa alok.",
     "tax_unnamed": "Kailangan ng sariling pangalan ang bawat buwis sa alok.",
     "tax_amounts_mismatch": "Hindi tugma ang mga halaga ng buwis sa mga buwis ng alok.",
     "project_tax_changed": "Naniningil na ngayon ang proyekto ng {taxes}. I-update ang alok o panatilihin ang sarili nitong buwis.",

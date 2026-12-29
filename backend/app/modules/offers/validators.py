@@ -133,7 +133,7 @@ def _placeholders_resolved(offer: dict[str, Any], _pack: dict[str, Any], _facts:
             out.append(
                 (
                     f"texts.{kind}",
-                    _t("unknown_placeholder", block=kind, placeholder=name),
+                    _t("unknown_placeholder", block=(entry or {}).get("title") or kind, placeholder=name),
                     {"block": kind, "placeholder": name},
                 )
             )
@@ -262,6 +262,18 @@ def _draft_tax_current(offer: dict[str, Any], _pack: dict[str, Any], facts: dict
         return []
     now = " + ".join(f"{t.get('label') or ''} {t.get('rate')}%".strip() for t in facts.get("project_taxes") or [])
     return [("tax", _t("project_tax_changed", taxes=now), {"project_taxes": now})]
+
+
+def _tax_split(offer: dict[str, Any], _pack: dict[str, Any], facts: dict[str, Any]) -> list[Finding]:
+    """One rate that is only the sum of the market's separate taxes: the customer cannot see what is charged."""
+    market = facts.get("market_taxes") or []
+    if offer.get("status") != "draft" or offer.get("tax_mode") != "standard" or not taxes_mod.is_multi(market):
+        return []
+    rate = pricing.dec(offer.get("tax_rate"))
+    if taxes_mod.is_multi(offer.get("tax_components") or []) or rate != taxes_mod.combined_rate(market):
+        return []
+    names = " + ".join(f"{t.get('label') or ''} {t.get('rate')}%".strip() for t in market)
+    return [("tax", _t("tax_combined", rate=pricing.plain(rate), taxes=names), {"taxes": market})]
 
 
 def _draft_boq_current(offer: dict[str, Any], _pack: dict[str, Any], facts: dict[str, Any]) -> list[Finding]:
@@ -480,6 +492,13 @@ _SPEC: tuple[tuple[str, str, Severity, RuleCategory, Check], ...] = (
         Severity.WARNING,
         RuleCategory.CONSISTENCY,
         _draft_tax_current,
+    ),
+    (
+        "offer.tax_split",
+        "Separate taxes print separately",
+        Severity.WARNING,
+        RuleCategory.COMPLIANCE,
+        _tax_split,
     ),
     (
         "offer.draft_boq_current",

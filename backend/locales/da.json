@@ -60,6 +60,15 @@
     "no_projects": "Ingen projekter endnu"
   },
   "boq": {
+    "final_price_too_high": "Satserne af slutprisen giver tilsammen {percent} %. Fra 100 % kan ingen pris dække dem.",
+    "final_price_amount_not_positive": "Afrunding, minimum og fradrag skal være beløb over nul.",
+    "rate_card_not_found": "Denne takstskala eller linje findes ikke længere.",
+    "rate_card_state": "Takstskalaens status er ændret. Genindlæs listen.",
+    "rate_card_source_needed": "Angiv kilden til satserne, før skalaen gennemgås.",
+    "rate_card_same_day": "Version {version} gælder allerede fra samme dag. Vælg en anden startdato.",
+    "rate_card_not_in_force": "Dette er ikke den gennemgåede version af skalaen, der gælder den {date}.",
+    "rate_card_currency": "Takstskalaen er i {card}, tilbuddet i {bill}. Trinenes grænser gælder ikke i en anden valuta.",
+    "final_price_line_rules": "Kun en procentsats eller en takstskala for hele tilbuddet kan beregnes af slutprisen. Skatter lægges til nedenunder.",
     "title": "Tilbudsliste",
     "position": "Post",
     "ordinal": "Positionsnummer",
@@ -2344,6 +2353,7 @@
       "grand_total": "Sum for omkostningsplanen",
       "basis_direct": "{pct}% af direkte omkostninger",
       "basis_running": "{pct}% af løbende delsum",
+      "basis_final": "{pct}% af slutprisen",
       "basis_lump": "Fast beløb",
       "basis_banded": "Trappeskala",
       "basis_escalation": "Indeksregulering",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Tilbud modtaget: {package}",
       "notifications.tendering.bid_received.body": "{company} har afgivet tilbud på {package} i projektet {project}.",
       "notifications.tendering.bid_received_sealed.body": "Der er modtaget et forseglet tilbud på {package} i projektet {project}.",
+      "notifications.tendering.bid_declined.title": "Afslår at give tilbud: {package}",
+      "notifications.tendering.bid_declined.body": "{company} afgiver ikke tilbud på {package} på {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "En inviteret virksomhed afgiver ikke tilbud på {package} på {project}.",
       "notifications.variation.submitted.title": "Tillægsarbejde afventer beslutning: {code}",
       "notifications.variation.submitted.body": "Tillægsarbejde {code} »{title}« i {project} er indsendt og afventer en beslutning.",
       "notifications.variation.approved.title": "Tillægsarbejde godkendt: {code}",
@@ -2715,6 +2728,12 @@
       "answer_intro": "Et spørgsmål til udbudspakken {package} er besvaret. Svaret gælder for alle bydere.",
       "question_label": "Spørgsmål",
       "answer_label": "Svar"
+    },
+    "offer_email": {
+      "intro": "Vedhæftet finder du vores tilbud {number} på projektet {project}.",
+      "validity": "Tilbuddet gælder til og med {date}.",
+      "questions": "Har du spørgsmål, er du velkommen til at svare på denne e-mail.",
+      "closing": "Med venlig hilsen"
     }
   },
   "property_dev": {
@@ -3260,6 +3279,9 @@
     "timesheet_changed_concurrently": "Denne timeseddel er netop blevet ændret af en anden. Genindlæs den for at se den aktuelle status.",
     "document_revision_archived": "Dette dokument er arkiveret. Arkiverede dokumenter kan ikke få en ny revision.",
     "attachment_too_large": "Vedhæftningen er for stor (højst {max_mb} MB).",
+    "upload_type_not_allowed": "Denne fil accepteres ikke. Tilladte typer: {allowed}.",
+    "upload_too_many": "Grænsen for antal filer er nået ({max_files}). Fjern eller udskift først en fil.",
+    "upload_locked": "Denne fil er allerede sendt eller gennemgået og kan ikke længere ændres.",
     "transmittal_item_outside_project": "En linje i følgeskrivelsen henviser til et dokument eller en revision, der ikke er i dette projekt.",
     "permit_window_ended": "Arbejdsperioden for denne tilladelse er udløbet. Udsted en ny tilladelse til arbejdet.",
     "permit_self_approval": "En tilladelse kan ikke godkendes af den person, der har ansøgt om den.",
@@ -3271,7 +3293,11 @@
     "photo_too_large": "Billedet er for stort (maks. {max_mb} MB). Gør billedet mindre, eller upload det i lavere opløsning.",
     "user_not_found": "Bruger ikke fundet",
     "form_template_archived": "En arkiveret skabelon kan ikke udfyldes.",
-    "calibration_tenant_write_required": "Ændring af en kalibrering for hele organisationen kræver qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Ændring af en kalibrering for hele organisationen kræver qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Elementet eller jernnummeret blev ikke fundet.",
+    "rebar_member_exists": "Der findes allerede et element med dette navn i projektet.",
+    "rebar_member_foreign_link": "Tegningen eller inspektionen hører ikke til dette projekt.",
+    "rebar_bar_taken": "Et jernnummer hører allerede til et andet element."
   },
   "product_specs": {
     "errors": {
@@ -3282,6 +3308,13 @@
       "reject_approved_candidate": "Godkend en anden kandidat, før du afviser denne",
       "attachment_not_of_item": "Vedhæftningen hører ikke til denne vare",
       "procure_needs_approval": "Kun en godkendt specifikation kan markeres som bestilt"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Denne version er allerede kontrolleret, erstattet eller trukket tilbage. Genindlæs siden for at se den aktuelle.",
+      "not_ready": "Denne regel kan ikke kontrolleres endnu. Ret først de fejl, der vises ved siden af.",
+      "self_review": "Du har selv indtastet denne version, så en anden person skal kontrollere den. Hvis du arbejder alene, så opret en ekstra konto med rollen leder i brugeradministrationen, og lad den person sammenligne reglen med kilden."
     }
   }
 }

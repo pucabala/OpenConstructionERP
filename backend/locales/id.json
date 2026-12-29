@@ -60,6 +60,15 @@
     "no_projects": "Belum ada proyek"
   },
   "boq": {
+    "final_price_too_high": "Tarif atas harga akhir berjumlah {percent}%. Mulai 100% tidak ada harga yang dapat menutupnya.",
+    "final_price_amount_not_positive": "Pembulatan, minimum, dan potongan harus lebih besar dari nol.",
+    "rate_card_not_found": "Tabel tarif atau baris ini sudah tidak ada.",
+    "rate_card_state": "Status tabel tarif ini telah berubah. Muat ulang daftar.",
+    "rate_card_source_needed": "Sebutkan sumber tarif sebelum tabel ditinjau.",
+    "rate_card_same_day": "Versi {version} sudah berlaku sejak hari yang sama. Pilih tanggal mulai lain.",
+    "rate_card_not_in_force": "Ini bukan versi tabel yang sudah ditinjau dan berlaku pada {date}.",
+    "rate_card_currency": "Tabel dalam {card}, RAB dalam {bill}. Batas jenjang tidak berlaku dalam mata uang lain.",
+    "final_price_line_rules": "Hanya persentase atau tabel tarif untuk seluruh RAB yang dapat dihitung dari harga akhir. Pajak ditambahkan di bawahnya.",
     "title": "Daftar Kuantitas (BOQ)",
     "position": "Posisi",
     "ordinal": "Urutan",
@@ -2344,6 +2353,7 @@
       "grand_total": "Total rencana biaya",
       "basis_direct": "{pct}% dari biaya langsung",
       "basis_running": "{pct}% dari subtotal kumulatif",
+      "basis_final": "{pct}% dari harga akhir",
       "basis_lump": "Lumpsum",
       "basis_banded": "Skala berjenjang",
       "basis_escalation": "Eskalasi berdasarkan indeks",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Penawaran diterima: {package}",
       "notifications.tendering.bid_received.body": "{company} mengajukan penawaran untuk {package} pada proyek {project}.",
       "notifications.tendering.bid_received_sealed.body": "Penawaran tersegel diterima untuk {package} pada proyek {project}.",
+      "notifications.tendering.bid_declined.title": "Menolak mengajukan penawaran: {package}",
+      "notifications.tendering.bid_declined.body": "{company} tidak akan mengajukan penawaran untuk {package} di {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Sebuah perusahaan yang diundang tidak akan mengajukan penawaran untuk {package} di {project}.",
       "notifications.variation.submitted.title": "Variasi menunggu keputusan: {code}",
       "notifications.variation.submitted.body": "Variasi {code} \"{title}\" pada {project} telah diajukan dan menunggu keputusan.",
       "notifications.variation.approved.title": "Variasi disetujui: {code}",
@@ -2718,6 +2731,12 @@
       "answer_intro": "Pertanyaan terkait paket tender {package} telah dijawab. Jawaban ini berlaku untuk semua peserta.",
       "question_label": "Pertanyaan",
       "answer_label": "Jawaban"
+    },
+    "offer_email": {
+      "intro": "Terlampir penawaran kami {number} untuk proyek {project}.",
+      "validity": "Penawaran berlaku sampai {date}.",
+      "questions": "Jika ada pertanyaan, silakan balas email ini.",
+      "closing": "Hormat kami"
     }
   },
   "property_dev": {
@@ -3263,6 +3282,9 @@
     "timesheet_changed_concurrently": "Lembar waktu ini baru saja diubah oleh orang lain. Muat ulang untuk melihat statusnya saat ini.",
     "document_revision_archived": "Dokumen ini telah diarsipkan. Dokumen yang diarsipkan tidak dapat menerima revisi baru.",
     "attachment_too_large": "Lampiran terlalu besar (maksimum {max_mb} MB).",
+    "upload_type_not_allowed": "Berkas ini tidak diterima. Jenis yang diizinkan: {allowed}.",
+    "upload_too_many": "Batas jumlah berkas tercapai ({max_files}). Hapus atau ganti satu berkas terlebih dahulu.",
+    "upload_locked": "Berkas ini sudah dikirim atau ditinjau dan tidak dapat diubah lagi.",
     "transmittal_item_outside_project": "Salah satu item transmittal merujuk dokumen atau revisi yang tidak ada di proyek ini.",
     "permit_window_ended": "Periode kerja izin ini telah berakhir. Terbitkan izin baru untuk pekerjaan tersebut.",
     "permit_self_approval": "Izin tidak dapat disetujui oleh orang yang mengajukannya.",
@@ -3274,7 +3296,11 @@
     "photo_too_large": "Foto terlalu besar (maks. {max_mb} MB). Perkecil gambar atau unggah dengan resolusi lebih rendah.",
     "user_not_found": "Pengguna tidak ditemukan",
     "form_template_archived": "Template yang diarsipkan tidak dapat diisi.",
-    "calibration_tenant_write_required": "Mengubah kalibrasi tingkat organisasi memerlukan qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Mengubah kalibrasi tingkat organisasi memerlukan qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Elemen atau tanda tulangan ini tidak ditemukan.",
+    "rebar_member_exists": "Elemen dengan nama ini sudah ada di proyek.",
+    "rebar_member_foreign_link": "Lembar gambar atau inspeksi bukan milik proyek ini.",
+    "rebar_bar_taken": "Sebuah tanda tulangan sudah termasuk elemen lain."
   },
   "product_specs": {
     "errors": {
@@ -3285,6 +3311,13 @@
       "reject_approved_candidate": "Setujui kandidat lain sebelum menolak kandidat ini",
       "attachment_not_of_item": "Lampiran bukan milik barang ini",
       "procure_needs_approval": "Hanya spesifikasi yang disetujui yang dapat ditandai sudah dipesan"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Versi ini sudah ditinjau, digantikan, atau ditarik. Muat ulang halaman untuk melihat versi saat ini.",
+      "not_ready": "Aturan ini belum dapat ditinjau. Selesaikan dulu kesalahan yang ditampilkan di sampingnya.",
+      "self_review": "Anda memasukkan versi ini, jadi orang kedua harus meninjaunya. Jika Anda bekerja sendiri, buat akun kedua dengan peran manajer di pengelolaan pengguna dan minta orang itu membandingkan aturan dengan sumbernya."
     }
   }
 }

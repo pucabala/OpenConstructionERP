@@ -919,6 +919,9 @@ const SiteLogisticsPage = lazy(() =>
 const CommissioningPage = lazy(() =>
   import('@/features/commissioning').then((m) => ({ default: m.CommissioningPage }))
 );
+const LocalChargesPage = lazy(() =>
+  import('@/features/local-charges').then((m) => ({ default: m.LocalChargesPage }))
+);
 const ProductSpecsPage = lazy(() =>
   import('@/features/product-specs').then((m) => ({ default: m.ProductSpecsPage }))
 );
@@ -979,8 +982,14 @@ const WorkflowsPage = lazy(() =>
 const RebarSchedulePage = lazy(() =>
   import('@/features/rebar-schedule').then((m) => ({ default: m.RebarSchedulePage }))
 );
+const RebarMemberPage = lazy(() =>
+  import('@/features/rebar-schedule').then((m) => ({ default: m.MemberPage }))
+);
 const RFQBiddingPage = lazy(() =>
   import('@/features/rfq-bidding').then((m) => ({ default: m.RFQBiddingPage }))
+);
+const RequestWorkspacePage = lazy(() =>
+  import('@/features/rfq-bidding/workspace').then((m) => ({ default: m.RequestWorkspacePage }))
 );
 const TendersPage = lazy(() =>
   import('@/features/tenders').then((m) => ({ default: m.TendersPage }))
@@ -1656,6 +1665,8 @@ export default function App() {
         <Route path="/funding" element={<P title="Public Funding"><FundingPage /></P>} />
         <Route path="/tenders" element={<P title="Tenders"><TendersPage /></P>} />
         <Route path="/projects/:projectId/tenders" element={<P title="Tenders"><TendersPage /></P>} />
+        <Route path="/tenders/workspace" element={<P title="Requests from the BOQ"><RequestWorkspacePage /></P>} />
+        <Route path="/projects/:projectId/tenders/workspace" element={<P title="Requests from the BOQ"><RequestWorkspacePage /></P>} />
         <Route path="/tenders/edit/tendering" element={<P title="Tendering"><TenderingPage /></P>} />
         <Route path="/tenders/edit/rfq" element={<P title="RFQ Bidding"><RFQBiddingPage /></P>} />
         <Route path="/projects/:projectId/tenders/edit/rfq" element={<P title="RFQ Bidding"><RFQBiddingPage /></P>} />
@@ -1850,6 +1861,8 @@ export default function App() {
         <Route path="/projects/:projectId/workflows" element={<P title="Approval Workflows"><WorkflowsPage /></P>} />
         <Route path="/rebar-schedule" element={<P title="Rebar Schedule"><RebarSchedulePage /></P>} />
         <Route path="/projects/:projectId/rebar-schedule" element={<P title="Rebar Schedule"><RebarSchedulePage /></P>} />
+        <Route path="/rebar-schedule/member" element={<P title="Rebar Schedule"><RebarMemberPage /></P>} />
+        <Route path="/projects/:projectId/rebar-schedule/member" element={<P title="Rebar Schedule"><RebarMemberPage /></P>} />
         <Route path="/rfq-bidding" element={<P title="Tenders"><LegacyTenderRedirect source="rfq_bidding" /></P>} />
         <Route path="/projects/:projectId/rfq-bidding" element={<P title="Tenders"><LegacyTenderRedirect source="rfq_bidding" /></P>} />
         <Route path="/saved-views" element={<P title="Saved Views"><SavedViewsPage /></P>} />
@@ -1967,6 +1980,7 @@ export default function App() {
         <Route path="/tax-withholding" element={<P title="Withholding Tax"><TaxWithholdingPage /></P>} />
         <Route path="/china-tax" element={<P title="China VAT"><ChinaTaxPage /></P>} />
         <Route path="/tax-rates" element={<P title="Tax Rates"><TaxRatesPage /></P>} />
+        <Route path="/local-charges" element={<P title="Local charges"><LocalChargesPage /></P>} />
         <Route path="/admin/legal-entities" element={<P title="Legal Entities"><LegalEntitiesPage /></P>} />
         <Route path="/einvoice-clearance" element={<P title="E-invoice Clearance"><EInvoiceClearancePage /></P>} />
         <Route path="/cost-match" element={<P title="Cost Match"><CostMatchPage /></P>} />

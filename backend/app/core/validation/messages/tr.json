@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "\"{tax}\" vergisi doğrudan maliyet üzerinden hesaplanıyor, bu yüzden şunları kapsamıyor: {markups}",
+      "suggestion": "Vergiyi “Yürüyen toplam” olarak ayarlayın ve bu kalemlerden sonraya yerleştirin; böylece onları da kapsar"
+    },
+    "final_price_solvable": {
+      "fail": "Son fiyat üzerindeki oranların toplamı %{percent}. %100'den itibaren hiçbir fiyat bunları karşılayamaz.",
+      "suggestion": "Bir oranı düşürün veya bu satırlardan birini doğrudan maliyet üzerinden hesaplayın."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\", {date} tarihine kadar geçerli olan {card} tablosunun {version} numaralı sürümünü kullanıyor.",
+      "suggestion": "Oran tablolarını açın ve şu anda geçerli olan sürümü kullanın."
+    },
     "contingency_not_on_profit": {
       "fail": "\"{markup}\" risk payı, \"{profit}\" kâr kalemini zaten içeren bir matrah üzerinden hesaplanıyor; böylece risk için ayrılan tutara kâr marjı uygulanıyor",
       "suggestion": "Piyasanın standart yöntemi riski bilinçli olarak genel gider ve kârdan sonra konumlandırmıyorsa bu kalemi doğrudan maliyete uygulayın"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Bu iş verme kararı {count} teklife dayanıyor; rekabetçi karşılaştırma için gereken {minimum} tekliften az",
       "suggestion": "Tek kaynaktan iş vermenin gerekçesini kaydedin veya daha fazla teklif vereni davet edin"
+    },
+    "quantity_requested_once": {
+      "pass": "Keşifteki hiçbir miktar iki kez talep edilmemiş.",
+      "fail": "{line}: talep edilen {requested} {unit}, keşifte {quantity} {unit}.",
+      "suggestion": "Miktarı taleplerden birinden çıkarın veya geçerliliğini yitiren talebi iptal edin."
+    },
+    "bill_fully_requested": {
+      "pass": "Keşfin tüm kalemleri için fiyat talep edildi.",
+      "fail": "Henüz tamamı talep edilmemiş kalemler: {open}/{total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Bilinmeyen rol {role}.",
     "menu_not_found": "Şirketin henüz bir menüsü yok.",
     "menu_file_too_large": "Dosya bir menü için çok büyük.",
-    "eot_decision_by_action": "Süre uzatımı talebinde verilen günler ve karar, talep düzenlenerek değil, onaylanarak veya reddedilerek kaydedilir."
+    "eot_decision_by_action": "Süre uzatımı talebinde verilen günler ve karar, talep düzenlenerek değil, onaylanarak veya reddedilerek kaydedilir.",
+    "offer_mail_needs_issued": "Yalnızca düzenlenmiş bir teklif e-posta ile gönderilebilir.",
+    "offer_mail_off": "E-posta sunucusu ayarlanmamış, e-posta gönderilmedi.",
+    "offer_mail_just_sent": "Bu teklif az önce bu adrese gönderildi. Yeniden göndermeden önce bir dakika bekleyin.",
+    "offer_mail_limit": "Çok fazla teklif e-postası gönderildi. Daha sonra yeniden deneyin.",
+    "demo_mail": "Demo hesapları e-posta gönderemez.",
+    "offer_mail_demo": "Demo hesapları e-posta gönderemez. Bunun yerine PDF'yi indirin.",
+    "offer_mail_address": "Geçerli tek bir e-posta adresi girin.",
+    "offer_mail_reason_recipient": "Bu adres posta kabul etmiyor. Yazım hatası olup olmadığını denetleyin.",
+    "offer_mail_reason_unreachable": "Posta sunucusuna ulaşılamadı. Daha sonra yeniden deneyin.",
+    "offer_mail_reason_settings": "Posta sunucusu ayarları doğru değil. Yöneticinize danışın.",
+    "offer_mail_reason_refused": "Posta sunucusu iletiyi kabul etmedi.",
+    "offer_text_changed_again": "Şirket metni yeniden değişti. Önce yeni metni kontrol edin.",
+    "offer_contact_not_found": "Kişi bulunamadı",
+    "offer_text_not_found": "Metin bulunamadı",
+    "offer_text_limit": "Bir teklif en fazla {count} özel metin bloğu içerebilir.",
+    "offer_text_needs_title": "Özel metin bloğunun bir başlığı olmalıdır."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "{ordinal} alternatifi, teklifte bulunmayan {target} pozunu gösteriyor.",
     "mixed_currencies": "Teklifte farklı para birimleri karışık.",
     "no_tax_rate": "Ülke paketinde {country} için {date} tarihinde vergi oranı yok.",
+    "tax_combined": "%{rate} oranında tek bir birleşik vergi basılıyor. Her birinin teklifte görünmesi için ayrı vergileri kullanın: {taxes}.",
     "tax_unnamed": "Teklifteki her verginin kendine ait bir adı olmalıdır.",
     "tax_amounts_mismatch": "Vergi tutarları teklifin vergileriyle uyuşmuyor.",
     "project_tax_changed": "Proje artık {taxes} uyguluyor. Teklifi güncelleyin veya teklifin kendi vergisini koruyun.",

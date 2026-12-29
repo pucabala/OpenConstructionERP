@@ -60,6 +60,15 @@
     "no_projects": "Henüz proje yok"
   },
   "boq": {
+    "final_price_too_high": "Son fiyat üzerindeki oranların toplamı %{percent}. %100'den itibaren hiçbir fiyat bunları karşılayamaz.",
+    "final_price_amount_not_positive": "Yuvarlama, en düşük tutar ve indirim sıfırdan büyük olmalıdır.",
+    "rate_card_not_found": "Bu oran tablosu veya satır artık yok.",
+    "rate_card_state": "Bu tablonun durumu değişti. Listeyi yenileyin.",
+    "rate_card_source_needed": "Tablo incelenmeden önce oranların kaynağını belirtin.",
+    "rate_card_same_day": "{version} numaralı sürüm zaten aynı günden itibaren geçerli. Başka bir başlangıç tarihi seçin.",
+    "rate_card_not_in_force": "Bu, tablonun {date} tarihinde geçerli olan incelenmiş sürümü değil.",
+    "rate_card_currency": "Tablo {card}, keşif {bill} para biriminde. Kademe sınırları başka bir para biriminde kullanılamaz.",
+    "final_price_line_rules": "Son fiyat üzerinden yalnızca tüm keşif için bir yüzde veya oran tablosu hesaplanabilir. Vergiler altına eklenir.",
     "title": "Keşif Özeti",
     "position": "Pozisyon",
     "ordinal": "Sıra numarası",
@@ -2323,6 +2332,7 @@
       "grand_total": "Maliyet planı toplamı",
       "basis_direct": "Doğrudan maliyet üzerinden %{pct}",
       "basis_running": "Ara toplam üzerinden %{pct}",
+      "basis_final": "Nihai fiyat üzerinden %{pct}",
       "basis_lump": "Götürü bedel",
       "basis_banded": "Kademeli tarife",
       "basis_escalation": "Endeks fiyat farkı",
@@ -2479,6 +2489,9 @@
       "notifications.tendering.bid_received.title": "Teklif alındı: {package}",
       "notifications.tendering.bid_received.body": "{company}, {project} projesinde {package} için teklif verdi.",
       "notifications.tendering.bid_received_sealed.body": "{project} projesinde {package} için kapalı teklif alındı.",
+      "notifications.tendering.bid_declined.title": "Teklif vermekten vazgeçildi: {package}",
+      "notifications.tendering.bid_declined.body": "{company}, {project} projesinde {package} için teklif vermeyecek.",
+      "notifications.tendering.bid_declined_sealed.body": "Davet edilen bir firma {project} projesinde {package} için teklif vermeyecek.",
       "notifications.variation.submitted.title": "İlave İş karar bekliyor: {code}",
       "notifications.variation.submitted.body": "{project} projesinde {code} numaralı İlave İş \"{title}\" sunuldu, karar bekleniyor.",
       "notifications.variation.approved.title": "İlave İş onaylandı: {code}",
@@ -2676,6 +2689,12 @@
       "answer_intro": "{package} ihale paketine ilişkin bir soru yanıtlanmıştır. Yanıt tüm teklif verenler için geçerlidir.",
       "question_label": "Soru",
       "answer_label": "Yanıt"
+    },
+    "offer_email": {
+      "intro": "{project} projesi için {number} numaralı teklifimiz ektedir.",
+      "validity": "Teklif {date} tarihine kadar geçerlidir.",
+      "questions": "Sorularınız varsa bu e-postayı yanıtlamanız yeterlidir.",
+      "closing": "Saygılarımızla"
     }
   },
   "property_dev": {
@@ -3221,6 +3240,9 @@
     "timesheet_changed_concurrently": "Bu puantaj az önce başka biri tarafından değiştirildi. Güncel durumunu görmek için yeniden yükleyin.",
     "document_revision_archived": "Bu belge arşivlendi. Arşivlenmiş belgelere yeni revizyon eklenemez.",
     "attachment_too_large": "Ek çok büyük (en fazla {max_mb} MB).",
+    "upload_type_not_allowed": "Bu dosya kabul edilmiyor. İzin verilen türler: {allowed}.",
+    "upload_too_many": "Dosya sınırına ulaşıldı ({max_files}). Önce bir dosyayı kaldırın veya değiştirin.",
+    "upload_locked": "Bu dosya zaten gönderildi veya incelendi, artık değiştirilemez.",
     "transmittal_item_outside_project": "İletim yazısındaki bir kalem bu projede olmayan bir belgeye veya revizyona işaret ediyor.",
     "permit_window_ended": "Bu iznin çalışma süresi sona erdi. İş için yeni bir izin düzenleyin.",
     "permit_self_approval": "Bir izin, onu talep eden kişi tarafından onaylanamaz.",
@@ -3232,7 +3254,11 @@
     "photo_too_large": "Fotoğraf çok büyük (en fazla {max_mb} MB). Görüntüyü küçültün veya daha düşük çözünürlükte yükleyin.",
     "user_not_found": "Kullanıcı bulunamadı",
     "form_template_archived": "Arşivlenmiş bir şablon doldurulamaz.",
-    "calibration_tenant_write_required": "Kuruluş genelindeki bir kalibrasyonu değiştirmek için qms.calibration.tenant_write (MANAGER+) gerekir."
+    "calibration_tenant_write_required": "Kuruluş genelindeki bir kalibrasyonu değiştirmek için qms.calibration.tenant_write (MANAGER+) gerekir.",
+    "rebar_member_not_found": "Bu eleman veya donatı pozu bulunamadı.",
+    "rebar_member_exists": "Projede bu adda bir eleman zaten var.",
+    "rebar_member_foreign_link": "Çizim paftası veya denetim bu projeye ait değil.",
+    "rebar_bar_taken": "Bir donatı pozu zaten başka bir elemana ait."
   },
   "product_specs": {
     "errors": {
@@ -3243,6 +3269,13 @@
       "reject_approved_candidate": "Bunu reddetmeden önce başka bir adayı onaylayın",
       "attachment_not_of_item": "Ek bu ürüne ait değil",
       "procure_needs_approval": "Yalnızca onaylanmış bir şartname sipariş edildi olarak işaretlenebilir"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Bu sürüm zaten incelendi, değiştirildi veya geri çekildi. Güncel sürümü görmek için sayfayı yeniden yükleyin.",
+      "not_ready": "Bu kural henüz incelenemez. Önce yanında gösterilen hataları giderin.",
+      "self_review": "Bu sürümü siz girdiniz, bu nedenle ikinci bir kişinin incelemesi gerekir. Tek başınıza çalışıyorsanız kullanıcı yönetiminde müdür rolüyle ikinci bir hesap oluşturun ve o kişinin kuralı kaynağıyla karşılaştırmasını sağlayın."
     }
   }
 }

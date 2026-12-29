@@ -53,7 +53,9 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
+from app.core.demo_mail import sender_is_demo
 from app.core.i18n import t
+from app.core.outsider_uploads import PARTNER_UPLOADS
 from app.core.rate_limiter import client_identifier, registration_limiter, upload_limiter
 from app.dependencies import (
     CurrentUserId,
@@ -217,8 +219,12 @@ def _link_email_args(kind: EmailKind, user: PortalUser, token: str, expires_at: 
     }
 
 
-async def _email_link(kind: EmailKind, user: PortalUser, token: str, expires_at: datetime) -> EmailStatus:
-    """Email a portal user their magic link, in their own language."""
+async def _email_link(
+    kind: EmailKind, user: PortalUser, token: str, expires_at: datetime, *, session: SessionDep, sender_id: str
+) -> EmailStatus:
+    """Email a portal user their magic link, in their own language; a demo login only gets the link to copy."""
+    if await sender_is_demo(session, sender_id):
+        return "failed"
     return await send_login_email(**_link_email_args(kind, user, token, expires_at))
 
 
@@ -253,7 +259,7 @@ async def admin_invite_user(
         # Commit first: a link mailed out of a transaction that then fails
         # would not open.
         await service.session.commit()
-        email_status = await _email_link("invite", user, plain, expires_at)
+        email_status = await _email_link("invite", user, plain, expires_at, session=service.session, sender_id=user_id)
     return PortalUserInviteResponse(
         user=PortalUserResponse.model_validate(user),
         magic_link_token=plain,
@@ -348,7 +354,7 @@ async def admin_resend_invite(
         user=PortalUserResponse.model_validate(user),
         magic_link_token=plain,
         magic_link_expires_at=expires_at,
-        email_status=await _email_link("invite", user, plain, expires_at),
+        email_status=await _email_link("invite", user, plain, expires_at, session=service.session, sender_id=user_id),
     )
 
 
@@ -1910,6 +1916,7 @@ async def portal_me_purchase_orders(user: RequirePortalSession, session: Session
         items=items,
         total=len(items),
         certificate_types=[PortalCertificateType(code=c.code, label=c.label) for c in certificate_types()],
+        upload_limits=PARTNER_UPLOADS.limits(),
     )
 
 
@@ -1923,11 +1930,13 @@ async def portal_me_upload_delivery_document(
     user: RequirePortalSession,
     session: SessionDep,
     file: UploadFile = File(...),
+    replaces: uuid.UUID | None = None,
 ) -> PortalUploadedDocument:
     """Upload a delivery note or certificate scan for a delivery against this order.
 
     RLS: ``submit`` on the order, else 404. The file is stored under the
-    order's project with the portal account as its uploader.
+    order's project with the portal account as its uploader. ``replaces`` names
+    an earlier upload, not sent with a delivery yet, that this one takes the place of.
     """
     from app.modules.portal.deliveries import PortalDeliveryService
 
@@ -1938,8 +1947,22 @@ async def portal_me_upload_delivery_document(
             detail="Too many uploads. Please wait a moment and try again.",
             headers={"Retry-After": "60"},
         )
-    doc = await PortalDeliveryService(session).upload_document(user.id, po_id, file)
+    doc = await PortalDeliveryService(session).upload_document(user.id, po_id, file, replaces=replaces)
     return PortalUploadedDocument(document_id=doc.id, name=doc.name)
+
+
+@router.delete("/me/purchase-orders/{po_id}/documents/{document_id}", status_code=204)
+async def portal_me_remove_delivery_document(
+    po_id: uuid.UUID,
+    document_id: uuid.UUID,
+    user: RequirePortalSession,
+    session: SessionDep,
+) -> Response:
+    """Take back a file the caller uploaded for this order, until it is sent with a delivery."""
+    from app.modules.portal.deliveries import PortalDeliveryService
+
+    await PortalDeliveryService(session).remove_document(user.id, po_id, document_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/me/deliveries", response_model=PortalDeliveryEntry, status_code=201)

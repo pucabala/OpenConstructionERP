@@ -60,6 +60,15 @@
     "no_projects": "אין עדיין פרויקטים"
   },
   "boq": {
+    "final_price_too_high": "השיעורים על המחיר הסופי מסתכמים ב-{percent}%. מ-100% ומעלה אין מחיר שיכסה אותם.",
+    "final_price_amount_not_positive": "עיגול, מינימום וניכוי חייבים להיות סכומים גדולים מאפס.",
+    "rate_card_not_found": "טבלת התעריפים או השורה כבר לא קיימת.",
+    "rate_card_state": "מצב הטבלה השתנה. טענו מחדש את הרשימה.",
+    "rate_card_source_needed": "ציינו את מקור התעריפים לפני בדיקת הטבלה.",
+    "rate_card_same_day": "גרסה {version} כבר בתוקף מאותו יום. בחרו תאריך התחלה אחר.",
+    "rate_card_not_in_force": "זו אינה הגרסה הבדוקה של הטבלה שבתוקף בתאריך {date}.",
+    "rate_card_currency": "הטבלה במטבע {card} וכתב הכמויות במטבע {bill}. גבולות המדרגות אינם תקפים במטבע אחר.",
+    "final_price_line_rules": "על המחיר הסופי אפשר לחשב רק אחוז או טבלת תעריפים לכל כתב הכמויות. המסים נוספים מתחתיו.",
     "title": "כתב כמויות",
     "position": "סעיף",
     "ordinal": "מספר סידורי",
@@ -2344,6 +2353,7 @@
       "grand_total": "סה\"כ תכנית העלויות",
       "basis_direct": "{pct}% על העלות הישירה",
       "basis_running": "{pct}% על הסכום המצטבר",
+      "basis_final": "{pct}% על המחיר הסופי",
       "basis_lump": "סכום כולל קבוע",
       "basis_banded": "סולם מדורג",
       "basis_escalation": "התייקרות לפי מדד",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "התקבלה הצעה: {package}",
       "notifications.tendering.bid_received.body": "{company} הגישה הצעה עבור {package} בפרויקט {project}.",
       "notifications.tendering.bid_received_sealed.body": "התקבלה הצעה חתומה עבור {package} בפרויקט {project}.",
+      "notifications.tendering.bid_declined.title": "ויתור על הגשת הצעה: {package}",
+      "notifications.tendering.bid_declined.body": "{company} לא תגיש הצעה עבור {package} בפרויקט {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "חברה שהוזמנה לא תגיש הצעה עבור {package} בפרויקט {project}.",
       "notifications.variation.submitted.title": "בקשת שינוי ממתינה להחלטה: {code}",
       "notifications.variation.submitted.body": "בקשת שינוי {code} \"{title}\" בפרויקט {project} הוגשה וממתינה להחלטה.",
       "notifications.variation.approved.title": "בקשת שינוי אושרה: {code}",
@@ -2717,6 +2730,12 @@
       "answer_intro": "נענתה שאלה בנוגע לחבילת המכרז {package}. התשובה חלה על כל המציעים.",
       "question_label": "שאלה",
       "answer_label": "תשובה"
+    },
+    "offer_email": {
+      "intro": "מצורפת הצעתנו {number} לפרויקט {project}.",
+      "validity": "ההצעה בתוקף עד {date}.",
+      "questions": "לכל שאלה אפשר פשוט להשיב להודעה זו.",
+      "closing": "בברכה"
     }
   },
   "property_dev": {
@@ -3262,6 +3281,9 @@
     "timesheet_changed_concurrently": "גיליון השעות הזה שונה זה עתה על ידי מישהו אחר. טען אותו מחדש כדי לראות את מצבו הנוכחי.",
     "document_revision_archived": "מסמך זה הועבר לארכיון. לא ניתן להוסיף מהדורה חדשה למסמכים בארכיון.",
     "attachment_too_large": "הקובץ המצורף גדול מדי (עד {max_mb} MB).",
+    "upload_type_not_allowed": "הקובץ הזה אינו מתקבל. סוגים מותרים: {allowed}.",
+    "upload_too_many": "הושגה מגבלת הקבצים ({max_files}). יש להסיר או להחליף קובץ תחילה.",
+    "upload_locked": "הקובץ כבר נשלח או נבדק ולא ניתן עוד לשנותו.",
     "transmittal_item_outside_project": "פריט במכתב ההעברה מפנה למסמך או למהדורה שאינם בפרויקט זה.",
     "permit_window_ended": "חלון העבודה של היתר זה הסתיים. הנפיקו היתר חדש לעבודה.",
     "permit_self_approval": "לא ניתן לאשר היתר על ידי מי שביקש אותו.",
@@ -3273,7 +3295,11 @@
     "photo_too_large": "התמונה גדולה מדי (עד {max_mb} MB). הקטינו את התמונה או העלו אותה ברזולוציה נמוכה יותר.",
     "user_not_found": "המשתמש לא נמצא",
     "form_template_archived": "לא ניתן למלא תבנית שהועברה לארכיון.",
-    "calibration_tenant_write_required": "שינוי כיול ברמת הארגון דורש את ההרשאה qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "שינוי כיול ברמת הארגון דורש את ההרשאה qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "הרכיב או סימון המוט לא נמצא.",
+    "rebar_member_exists": "כבר קיים בפרויקט רכיב בשם זה.",
+    "rebar_member_foreign_link": "גיליון השרטוט או הבדיקה אינם שייכים לפרויקט זה.",
+    "rebar_bar_taken": "סימון מוט כבר שייך לרכיב אחר."
   },
   "product_specs": {
     "errors": {
@@ -3284,6 +3310,13 @@
       "reject_approved_candidate": "אשרו מועמד אחר לפני דחיית מועמד זה",
       "attachment_not_of_item": "הקובץ המצורף אינו שייך לפריט זה",
       "procure_needs_approval": "רק מפרט מאושר ניתן לסמן כמוזמן"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "גרסה זו כבר נבדקה, הוחלפה או בוטלה. טענו את הדף מחדש כדי לראות את הנוכחית.",
+      "not_ready": "עדיין לא ניתן לבדוק כלל זה. תחילה פתרו את השגיאות המוצגות לצידו.",
+      "self_review": "הזנתם את הגרסה הזו בעצמכם, ולכן אדם שני צריך לבדוק אותה. אם אתם עובדים לבד, צרו בניהול המשתמשים חשבון שני בתפקיד מנהל ובקשו מאותו אדם להשוות את הכלל למקור שלו."
     }
   }
 }

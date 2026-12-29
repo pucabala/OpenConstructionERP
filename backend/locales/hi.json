@@ -77,6 +77,15 @@
     "no_projects": "अभी तक कोई परियोजना नहीं"
   },
   "boq": {
+    "final_price_too_high": "अंतिम मूल्य पर दरें मिलकर {percent}% हैं। 100% से आगे कोई मूल्य इन्हें पूरा नहीं कर सकता।",
+    "final_price_amount_not_positive": "पूर्णांकन, न्यूनतम और कटौती शून्य से अधिक राशि होनी चाहिए।",
+    "rate_card_not_found": "यह दर तालिका या पंक्ति अब मौजूद नहीं है।",
+    "rate_card_state": "इस तालिका की स्थिति बदल गई है। सूची फिर से लोड करें।",
+    "rate_card_source_needed": "तालिका की समीक्षा से पहले दरों का स्रोत लिखें।",
+    "rate_card_same_day": "संस्करण {version} पहले से उसी दिन से मान्य है। दूसरी आरंभ तिथि चुनें।",
+    "rate_card_not_in_force": "यह तालिका का {date} को मान्य समीक्षित संस्करण नहीं है।",
+    "rate_card_currency": "तालिका {card} में है और बिल {bill} में। स्लैब की सीमाएँ दूसरी मुद्रा में लागू नहीं होतीं।",
+    "final_price_line_rules": "अंतिम मूल्य पर केवल पूरे बिल का प्रतिशत या दर तालिका लगाई जा सकती है। कर उसके नीचे जुड़ते हैं।",
     "title": "मात्रा बिल (BOQ)",
     "position": "मद",
     "ordinal": "क्रम संख्या",
@@ -2361,6 +2370,7 @@
       "grand_total": "लागत योजना का कुल योग",
       "basis_direct": "प्रत्यक्ष लागत पर {pct}%",
       "basis_running": "संचयी उप-योग पर {pct}%",
+      "basis_final": "अंतिम मूल्य पर {pct}%",
       "basis_lump": "एकमुश्त राशि",
       "basis_banded": "स्लैब-आधारित दर",
       "basis_escalation": "सूचकांक आधारित मूल्य वृद्धि",
@@ -2515,6 +2525,9 @@
       "notifications.tendering.bid_received.title": "प्रस्ताव प्राप्त हुआ: {package}",
       "notifications.tendering.bid_received.body": "{company} ने {project} में {package} के लिए प्रस्ताव जमा किया।",
       "notifications.tendering.bid_received_sealed.body": "{project} में {package} के लिए एक सीलबंद प्रस्ताव प्राप्त हुआ।",
+      "notifications.tendering.bid_declined.title": "बोली देने से इनकार: {package}",
+      "notifications.tendering.bid_declined.body": "{company} {project} में {package} के लिए प्रस्ताव जमा नहीं करेगी।",
+      "notifications.tendering.bid_declined_sealed.body": "एक आमंत्रित कंपनी {project} में {package} के लिए प्रस्ताव जमा नहीं करेगी।",
       "notifications.variation.submitted.title": "वैरिएशन निर्णय की प्रतीक्षा में: {code}",
       "notifications.variation.submitted.body": "{project} पर वैरिएशन {code} \"{title}\" प्रस्तुत किया गया है और निर्णय की प्रतीक्षा में है।",
       "notifications.variation.approved.title": "वैरिएशन स्वीकृत: {code}",
@@ -2737,6 +2750,12 @@
       "answer_intro": "निविदा पैकेज {package} पर एक प्रश्न का उत्तर दिया गया है। यह उत्तर सभी बोलीदाताओं पर लागू होता है।",
       "question_label": "प्रश्न",
       "answer_label": "उत्तर"
+    },
+    "offer_email": {
+      "intro": "परियोजना {project} के लिए हमारा प्रस्ताव {number} संलग्न है।",
+      "validity": "यह प्रस्ताव {date} तक मान्य है।",
+      "questions": "कोई प्रश्न हो तो इसी ई-मेल का उत्तर दें।",
+      "closing": "सादर"
     }
   },
   "property_dev": {
@@ -3265,6 +3284,9 @@
     "timesheet_changed_concurrently": "इस टाइमशीट को अभी किसी और ने बदला है। इसकी वर्तमान स्थिति देखने के लिए इसे फिर से लोड करें।",
     "document_revision_archived": "यह दस्तावेज़ संग्रहीत है। संग्रहीत दस्तावेज़ों में नया संशोधन नहीं जोड़ा जा सकता।",
     "attachment_too_large": "संलग्नक बहुत बड़ा है (अधिकतम {max_mb} MB)।",
+    "upload_type_not_allowed": "यह फ़ाइल स्वीकार नहीं की जाती। अनुमत प्रकार: {allowed}।",
+    "upload_too_many": "फ़ाइलों की सीमा पूरी हो गई है ({max_files})। पहले कोई फ़ाइल हटाएँ या बदलें।",
+    "upload_locked": "यह फ़ाइल पहले ही भेजी या जाँची जा चुकी है और अब बदली नहीं जा सकती।",
     "transmittal_item_outside_project": "ट्रांसमिटल की एक मद ऐसे दस्तावेज़ या संशोधन को इंगित करती है जो इस परियोजना में नहीं है।",
     "permit_window_ended": "इस परमिट की कार्य अवधि समाप्त हो गई है। कार्य के लिए नया परमिट जारी करें।",
     "permit_self_approval": "परमिट को वही व्यक्ति स्वीकृत नहीं कर सकता जिसने इसके लिए आवेदन किया है।",
@@ -3276,7 +3298,11 @@
     "photo_too_large": "फ़ोटो बहुत बड़ी है (अधिकतम {max_mb} MB)। छवि का आकार घटाएँ या कम रिज़ॉल्यूशन में अपलोड करें।",
     "user_not_found": "उपयोगकर्ता नहीं मिला",
     "form_template_archived": "संग्रहीत टेम्पलेट भरा नहीं जा सकता।",
-    "calibration_tenant_write_required": "संगठन-स्तर के कैलिब्रेशन को बदलने के लिए qms.calibration.tenant_write (MANAGER+) चाहिए।"
+    "calibration_tenant_write_required": "संगठन-स्तर के कैलिब्रेशन को बदलने के लिए qms.calibration.tenant_write (MANAGER+) चाहिए।",
+    "rebar_member_not_found": "यह सदस्य या सरिया मार्क नहीं मिला।",
+    "rebar_member_exists": "इस नाम का सदस्य परियोजना में पहले से मौजूद है।",
+    "rebar_member_foreign_link": "ड्रॉइंग शीट या निरीक्षण इस परियोजना का नहीं है।",
+    "rebar_bar_taken": "एक सरिया मार्क पहले से किसी अन्य सदस्य का है।"
   },
   "product_specs": {
     "errors": {
@@ -3287,6 +3313,13 @@
       "reject_approved_candidate": "इसे अस्वीकार करने से पहले किसी अन्य उम्मीदवार को स्वीकृत करें",
       "attachment_not_of_item": "संलग्नक इस आइटम का नहीं है",
       "procure_needs_approval": "केवल स्वीकृत विनिर्देश को ही ऑर्डर किया गया चिह्नित किया जा सकता है"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "यह संस्करण पहले ही जाँचा, बदला या वापस लिया जा चुका है। मौजूदा संस्करण देखने के लिए पेज फिर से लोड करें।",
+      "not_ready": "इस नियम की अभी जाँच नहीं हो सकती। पहले उसके पास दिखाई गई त्रुटियाँ ठीक करें।",
+      "self_review": "यह संस्करण आपने दर्ज किया है, इसलिए किसी दूसरे व्यक्ति को इसकी जाँच करनी होगी। यदि आप अकेले काम करते हैं, तो उपयोगकर्ता प्रबंधन में प्रबंधक भूमिका वाला दूसरा खाता बनाएँ और उस व्यक्ति से नियम का मिलान स्रोत से करवाएँ।"
     }
   }
 }

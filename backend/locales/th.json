@@ -60,6 +60,15 @@
     "no_projects": "ยังไม่มีโครงการ"
   },
   "boq": {
+    "final_price_too_high": "อัตราที่คิดจากราคาสุดท้ายรวมกันเป็น {percent}% ตั้งแต่ 100% ขึ้นไปไม่มีราคาใดครอบคลุมได้",
+    "final_price_amount_not_positive": "การปัดเศษ ค่าขั้นต่ำ และส่วนหักต้องมากกว่าศูนย์",
+    "rate_card_not_found": "ไม่มีตารางอัตราหรือรายการนี้แล้ว",
+    "rate_card_state": "สถานะของตารางอัตราเปลี่ยนไปแล้ว โปรดโหลดรายการใหม่",
+    "rate_card_source_needed": "ระบุแหล่งที่มาของอัตราก่อนตรวจสอบตาราง",
+    "rate_card_same_day": "เวอร์ชัน {version} มีผลตั้งแต่วันเดียวกันอยู่แล้ว โปรดเลือกวันที่เริ่มต้นอื่น",
+    "rate_card_not_in_force": "นี่ไม่ใช่เวอร์ชันที่ตรวจสอบแล้วซึ่งมีผลในวันที่ {date}",
+    "rate_card_currency": "ตารางเป็นสกุล {card} แต่บัญชีปริมาณงานเป็นสกุล {bill} ขีดจำกัดของขั้นใช้กับสกุลเงินอื่นไม่ได้",
+    "final_price_line_rules": "คำนวณจากราคาสุดท้ายได้เฉพาะเปอร์เซ็นต์หรือตารางอัตราของทั้งบัญชีปริมาณงาน ภาษีจะบวกเพิ่มด้านล่าง",
     "title": "บัญชีปริมาณงาน",
     "position": "รายการ",
     "ordinal": "ลำดับ",
@@ -2344,6 +2353,7 @@
       "grand_total": "รวมแผนต้นทุนทั้งสิ้น",
       "basis_direct": "{pct}% ของต้นทุนทางตรง",
       "basis_running": "{pct}% ของยอดสะสมย่อย",
+      "basis_final": "{pct}% ของราคาสุดท้าย",
       "basis_lump": "เหมาจ่าย",
       "basis_banded": "อัตราตามช่วง",
       "basis_escalation": "ปรับราคาตามดัชนี",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "ได้รับข้อเสนอ: {package}",
       "notifications.tendering.bid_received.body": "{company} ยื่นข้อเสนอสำหรับ {package} ในโครงการ {project}",
       "notifications.tendering.bid_received_sealed.body": "ได้รับข้อเสนอแบบปิดผนึกสำหรับ {package} ในโครงการ {project}",
+      "notifications.tendering.bid_declined.title": "ปฏิเสธการเสนอราคา: {package}",
+      "notifications.tendering.bid_declined.body": "{company} จะไม่ยื่นข้อเสนอสำหรับ {package} ในโครงการ {project}",
+      "notifications.tendering.bid_declined_sealed.body": "บริษัทที่ได้รับเชิญรายหนึ่งจะไม่ยื่นข้อเสนอสำหรับ {package} ในโครงการ {project}",
       "notifications.variation.submitted.title": "ใบสั่งเปลี่ยนแปลงงานรอการตัดสินใจ: {code}",
       "notifications.variation.submitted.body": "ใบสั่งเปลี่ยนแปลงงาน {code} \"{title}\" ของโครงการ {project} ถูกส่งเข้ามาและรอการตัดสินใจ",
       "notifications.variation.approved.title": "อนุมัติใบสั่งเปลี่ยนแปลงงานแล้ว: {code}",
@@ -2710,6 +2723,12 @@
       "answer_intro": "คำถามเกี่ยวกับแพ็กเกจประมูล {package} ได้รับคำตอบแล้ว คำตอบนี้มีผลกับผู้ยื่นข้อเสนอทุกราย",
       "question_label": "คำถาม",
       "answer_label": "คำตอบ"
+    },
+    "offer_email": {
+      "intro": "เราขอส่งใบเสนอราคา {number} สำหรับโครงการ {project} ตามไฟล์แนบ",
+      "validity": "ใบเสนอราคานี้มีผลถึงวันที่ {date}",
+      "questions": "หากมีคำถาม โปรดตอบกลับอีเมลนี้",
+      "closing": "ขอแสดงความนับถือ"
     }
   },
   "property_dev": {
@@ -3255,6 +3274,9 @@
     "timesheet_changed_concurrently": "ใบบันทึกเวลานี้เพิ่งถูกผู้อื่นแก้ไข โปรดโหลดใหม่เพื่อดูสถานะปัจจุบัน",
     "document_revision_archived": "เอกสารนี้ถูกเก็บถาวรแล้ว ไม่สามารถเพิ่มฉบับแก้ไขใหม่ให้กับเอกสารที่เก็บถาวรได้",
     "attachment_too_large": "ไฟล์แนบมีขนาดใหญ่เกินไป (สูงสุด {max_mb} MB)",
+    "upload_type_not_allowed": "ไม่รับไฟล์นี้ ประเภทที่อนุญาต: {allowed}",
+    "upload_too_many": "จำนวนไฟล์ถึงขีดจำกัดแล้ว ({max_files}) โปรดลบหรือแทนที่ไฟล์ก่อน",
+    "upload_locked": "ไฟล์นี้ถูกส่งหรือตรวจสอบแล้ว จึงไม่สามารถเปลี่ยนได้อีก",
     "transmittal_item_outside_project": "รายการในใบนำส่งอ้างถึงเอกสารหรือฉบับแก้ไขที่ไม่อยู่ในโครงการนี้",
     "permit_window_ended": "ช่วงเวลาทำงานของใบอนุญาตนี้สิ้นสุดแล้ว กรุณาออกใบอนุญาตใหม่สำหรับงานนี้",
     "permit_self_approval": "ผู้ขอใบอนุญาตไม่สามารถอนุมัติใบอนุญาตของตนเองได้",
@@ -3266,7 +3288,11 @@
     "photo_too_large": "รูปภาพมีขนาดใหญ่เกินไป (สูงสุด {max_mb} MB) โปรดย่อขนาดรูปหรืออัปโหลดด้วยความละเอียดที่ต่ำลง",
     "user_not_found": "ไม่พบผู้ใช้",
     "form_template_archived": "ไม่สามารถกรอกเทมเพลตที่เก็บถาวรได้",
-    "calibration_tenant_write_required": "การเปลี่ยนการสอบเทียบระดับองค์กรต้องมีสิทธิ์ qms.calibration.tenant_write (MANAGER+)"
+    "calibration_tenant_write_required": "การเปลี่ยนการสอบเทียบระดับองค์กรต้องมีสิทธิ์ qms.calibration.tenant_write (MANAGER+)",
+    "rebar_member_not_found": "ไม่พบชิ้นส่วนหรือเบอร์เหล็กนี้",
+    "rebar_member_exists": "มีชิ้นส่วนชื่อนี้อยู่ในโครงการแล้ว",
+    "rebar_member_foreign_link": "แผ่นแบบหรือการตรวจสอบไม่ได้อยู่ในโครงการนี้",
+    "rebar_bar_taken": "เบอร์เหล็กนี้เป็นของชิ้นส่วนอื่นแล้ว"
   },
   "product_specs": {
     "errors": {
@@ -3277,6 +3303,13 @@
       "reject_approved_candidate": "อนุมัติตัวเลือกอื่นก่อนปฏิเสธตัวเลือกนี้",
       "attachment_not_of_item": "ไฟล์แนบไม่ได้เป็นของสินค้านี้",
       "procure_needs_approval": "ทำเครื่องหมายว่าสั่งซื้อแล้วได้เฉพาะข้อกำหนดที่อนุมัติแล้วเท่านั้น"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "เวอร์ชันนี้ถูกตรวจสอบ แทนที่ หรือถอนไปแล้ว โปรดโหลดหน้าใหม่เพื่อดูเวอร์ชันปัจจุบัน",
+      "not_ready": "ยังตรวจสอบกฎนี้ไม่ได้ โปรดแก้ไขข้อผิดพลาดที่แสดงอยู่ข้าง ๆ ก่อน",
+      "self_review": "คุณเป็นผู้ป้อนเวอร์ชันนี้ จึงต้องให้บุคคลที่สองตรวจสอบ หากคุณทำงานคนเดียว ให้สร้างบัญชีที่สองที่มีบทบาทผู้จัดการในการจัดการผู้ใช้ และให้บุคคลนั้นเทียบกฎกับแหล่งที่มา"
     }
   }
 }

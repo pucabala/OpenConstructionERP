@@ -383,6 +383,16 @@ const FIXED_ALLOWED: ReadonlyArray<{ file: string; snippet: string; why: string 
   /* FIXED-ALLOWED:START */
   [
   {
+    file: 'features/boq/finalPrice.ts',
+    snippet: "const text = typeof value === 'number' ? (Number.isFinite(value) ? value.toFixed(6) : '') : value.trim();",
+    why: 'Input of the exact fraction parser, which reads a plain decimal; no reader sees it.',
+  },
+  {
+    file: 'features/rfq-bidding/workspace/model.ts',
+    snippet: "return text.includes('e') ? trimZeros(value.toFixed(18)) : text;",
+    why: 'Plain decimal text for the request body and the exact split; the server parses it.',
+  },
+  {
     file: 'features/finance/invoiceLines.ts',
     snippet: "return Number.isFinite(value) ? value.toFixed(decimals) : '';",
     why: 'The value of an <input type="number"> and of the invoice line posted to the API; both parse a plain decimal.',
@@ -709,6 +719,8 @@ describe('every number and date is written in the language the reader picked', (
     // anything left over has to be argued in a sentence someone can disagree
     // with. A list long enough to skim is a list nobody reads.
     expect(FIXED_ALLOWED.map((a) => `${a.file} :: ${a.snippet}`)).toEqual([
+      "features/boq/finalPrice.ts :: const text = typeof value === 'number' ? (Number.isFinite(value) ? value.toFixed(6) : '') : value.trim();",
+      "features/rfq-bidding/workspace/model.ts :: return text.includes('e') ? trimZeros(value.toFixed(18)) : text;",
       "features/finance/invoiceLines.ts :: return Number.isFinite(value) ? value.toFixed(decimals) : '';",
       'features/procurement/ProcurementPage.tsx :: amount_subtotal: String(poSubtotal.toFixed(poDigits)),',
       'features/procurement/ProcurementPage.tsx :: amount_total: String(poTotal.toFixed(poDigits)),',

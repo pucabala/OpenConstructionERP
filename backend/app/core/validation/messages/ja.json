@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "税「{tax}」は直接工事費を基礎として計算されるため、次の項目には課税されません：{markups}",
+      "suggestion": "税の適用先を「累計」に設定し、これらの項目の後に配置すると、これらにも課税されます"
+    },
+    "final_price_solvable": {
+      "fail": "最終価格に対する率の合計は {percent}% です。100%以上では成り立つ価格がありません。",
+      "suggestion": "率を下げるか、いずれかの行を直接費に対して計算してください。"
+    },
+    "rate_card_current": {
+      "fail": "「{markup}」が使っている料率表 {card} バージョン {version} の有効期限は {date} でした。",
+      "suggestion": "料率表を開き、現在有効なバージョンを使ってください。"
+    },
     "contingency_not_on_profit": {
       "fail": "予備費「{markup}」の計算基礎に利益項目「{profit}」が既に含まれているため、リスクに備えた資金にも利益率が適用されています",
       "suggestion": "市場の標準方式でリスク費を一般管理費と利益の後に計上する場合を除き、この項目は直接工事費を基礎として計算してください"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "この発注先決定は {count} 件の見積に基づいており、競争比較に必要な {minimum} 件を下回っています",
       "suggestion": "単独業者からの調達が妥当な理由を記録するか、追加の業者に見積を依頼してください"
+    },
+    "quantity_requested_once": {
+      "pass": "内訳書の数量に重複した見積依頼はありません。",
+      "fail": "{line}：依頼数量 {requested} {unit}、内訳書の数量 {quantity} {unit}。",
+      "suggestion": "いずれかの依頼からこの数量を外すか、不要になった依頼を取り消してください。"
+    },
+    "bill_fully_requested": {
+      "pass": "内訳書のすべての明細について見積を依頼済みです。",
+      "fail": "依頼がまだ完了していない明細：{total} 件中 {open} 件。"
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "不明なロール {role}。",
     "menu_not_found": "会社にはまだメニューがありません。",
     "menu_file_too_large": "ファイルが大きすぎるためメニューとして扱えません。",
-    "eot_decision_by_action": "工期延長請求で認められた日数と判断は、請求の承認または却下によって記録され、請求の編集では記録されません。"
+    "eot_decision_by_action": "工期延長請求で認められた日数と判断は、請求の承認または却下によって記録され、請求の編集では記録されません。",
+    "offer_mail_needs_issued": "メールで送信できるのは発行済みの見積書だけです。",
+    "offer_mail_off": "メールサーバーが設定されていないため、メールは送信されませんでした。",
+    "offer_mail_just_sent": "この見積書はたった今この宛先に送信されました。1 分待ってから再送してください。",
+    "offer_mail_limit": "見積書のメール送信が多すぎます。しばらくしてからもう一度お試しください。",
+    "demo_mail": "デモアカウントからはメールを送信できません。",
+    "offer_mail_demo": "デモアカウントからはメールを送信できません。代わりにPDFをダウンロードしてください。",
+    "offer_mail_address": "有効なメールアドレスを1件入力してください。",
+    "offer_mail_reason_recipient": "このアドレスはメールを受け付けていません。入力ミスがないか確認してください。",
+    "offer_mail_reason_unreachable": "メールサーバーに接続できませんでした。後でもう一度お試しください。",
+    "offer_mail_reason_settings": "メールサーバーの設定が正しくありません。管理者に確認してください。",
+    "offer_mail_reason_refused": "メールサーバーがメッセージを受け付けませんでした。",
+    "offer_text_changed_again": "会社の文章が再び変更されました。まず新しい文章を確認してください。",
+    "offer_contact_not_found": "連絡先が見つかりません",
+    "offer_text_not_found": "テキストが見つかりません",
+    "offer_text_limit": "1件の見積に追加できる独自のテキストブロックは{count}個までです。",
+    "offer_text_needs_title": "独自のテキストブロックにはタイトルが必要です。"
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "代替項目{ordinal}は、見積にない項目{target}を参照しています。",
     "mixed_currencies": "見積に複数の通貨が混在しています。",
     "no_tax_rate": "国別パックに{country}の{date}時点の税率がありません。",
+    "tax_combined": "{rate}%の合算税が1行で印刷されます。見積書に各税を表示するには、個別の税 {taxes} を使用してください。",
     "tax_unnamed": "見積の各税には固有の名称が必要です。",
     "tax_amounts_mismatch": "税額が見積の税と一致しません。",
     "project_tax_changed": "プロジェクトの税は現在{taxes}です。見積を更新するか、見積独自の税を維持してください。",

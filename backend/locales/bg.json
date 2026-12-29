@@ -60,6 +60,15 @@
     "no_projects": "Все още няма проекти"
   },
   "boq": {
+    "final_price_too_high": "Ставките върху крайната цена са общо {percent}%. От 100% нагоре никоя цена не може да ги покрие.",
+    "final_price_amount_not_positive": "Закръглянето, минимумът и приспадането трябва да са суми над нула.",
+    "rate_card_not_found": "Тази тарифна таблица или ред вече не съществува.",
+    "rate_card_state": "Състоянието на таблицата е променено. Презаредете списъка.",
+    "rate_card_source_needed": "Посочете източника на ставките преди проверката на таблицата.",
+    "rate_card_same_day": "Версия {version} вече е валидна от същия ден. Изберете друга начална дата.",
+    "rate_card_not_in_force": "Това не е проверената версия на таблицата, валидна на {date}.",
+    "rate_card_currency": "Таблицата е в {card}, сметката в {bill}. Границите на степените не важат в друга валута.",
+    "final_price_line_rules": "Върху крайната цена може да се изчисли само процент или тарифна таблица за цялата сметка. Данъците се добавят отдолу.",
     "title": "Количествено-стойностна сметка",
     "position": "Позиция",
     "ordinal": "Пореден номер",
@@ -2344,6 +2353,7 @@
       "grand_total": "Общо по разходния план",
       "basis_direct": "{pct}% върху преките разходи",
       "basis_running": "{pct}% върху натрупаната междинна сума",
+      "basis_final": "{pct}% върху крайната цена",
       "basis_lump": "Паушална сума",
       "basis_banded": "Скала по диапазони",
       "basis_escalation": "Индексно оскъпяване",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Получена оферта: {package}",
       "notifications.tendering.bid_received.body": "{company} подаде оферта за {package} по проект {project}.",
       "notifications.tendering.bid_received_sealed.body": "Получена е запечатана оферта за {package} по проект {project}.",
+      "notifications.tendering.bid_declined.title": "Отказ от оферта: {package}",
+      "notifications.tendering.bid_declined.body": "{company} няма да подаде оферта за {package} по {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Поканена фирма няма да подаде оферта за {package} по {project}.",
       "notifications.variation.submitted.title": "Промяна, очакваща решение: {code}",
       "notifications.variation.submitted.body": "Промяна {code} \"{title}\" по проект {project} е подадена и очаква решение.",
       "notifications.variation.approved.title": "Промяната е одобрена: {code}",
@@ -2717,6 +2730,12 @@
       "answer_intro": "На въпрос по търговия пакет {package} е даден отговор. Отговорът важи за всички участници.",
       "question_label": "Въпрос",
       "answer_label": "Отговор"
+    },
+    "offer_email": {
+      "intro": "Приложено Ви изпращаме нашата оферта {number} за проект {project}.",
+      "validity": "Офертата е валидна до {date}.",
+      "questions": "При въпроси просто отговорете на този имейл.",
+      "closing": "С уважение"
     }
   },
   "property_dev": {
@@ -3262,6 +3281,9 @@
     "timesheet_changed_concurrently": "Този табел току-що беше променен от друг потребител. Заредете го отново, за да видите текущия му статус.",
     "document_revision_archived": "Този документ е архивиран. Към архивирани документи не може да се добавя нова ревизия.",
     "attachment_too_large": "Прикаченият файл е твърде голям (максимум {max_mb} MB).",
+    "upload_type_not_allowed": "Този файл не се приема. Разрешени типове: {allowed}.",
+    "upload_too_many": "Достигнат е лимитът за файлове ({max_files}). Първо премахнете или заменете файл.",
+    "upload_locked": "Този файл вече е изпратен или прегледан и не може да се променя.",
     "transmittal_item_outside_project": "Позиция от трансмитала сочи документ или ревизия, които не са в този проект.",
     "permit_window_ended": "Срокът за работа по това разрешение е изтекъл. Издайте ново разрешение за работата.",
     "permit_self_approval": "Разрешението не може да бъде одобрено от лицето, което го е поискало.",
@@ -3273,7 +3295,11 @@
     "photo_too_large": "Снимката е твърде голяма (макс. {max_mb} MB). Намалете изображението или го качете с по-ниска резолюция.",
     "user_not_found": "Потребителят не е намерен",
     "form_template_archived": "Архивиран шаблон не може да се попълва.",
-    "calibration_tenant_write_required": "Промяната на калибровка за цялата организация изисква qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Промяната на калибровка за цялата организация изисква qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Този елемент или позиция на прът не е намерен.",
+    "rebar_member_exists": "В проекта вече има елемент с това име.",
+    "rebar_member_foreign_link": "Чертежът или проверката не принадлежи към този проект.",
+    "rebar_bar_taken": "Позиция на прът вече принадлежи към друг елемент."
   },
   "product_specs": {
     "errors": {
@@ -3284,6 +3310,13 @@
       "reject_approved_candidate": "Първо одобрете друг кандидат, преди да отхвърлите този",
       "attachment_not_of_item": "Прикаченият файл не принадлежи на този артикул",
       "procure_needs_approval": "Само одобрена спецификация може да бъде маркирана като поръчана"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Тази версия вече е проверена, заменена или оттеглена. Презаредете страницата, за да видите текущата.",
+      "not_ready": "Това правило още не може да бъде проверено. Първо отстранете грешките, показани до него.",
+      "self_review": "Вие сте въвели тази версия, затова трябва да я провери втори човек. Ако работите сами, създайте втори акаунт с роля мениджър в управлението на потребителите и нека този човек сравни правилото с източника му."
     }
   }
 }

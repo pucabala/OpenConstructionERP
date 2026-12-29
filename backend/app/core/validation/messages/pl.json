@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Podatek „{tax}” jest naliczany od kosztów bezpośrednich, więc nie obejmuje: {markups}",
+      "suggestion": "Ustaw dla podatku „Suma bieżąca” i umieść go za tymi pozycjami, aby obejmował także je"
+    },
+    "final_price_solvable": {
+      "fail": "Stawki od ceny końcowej dają razem {percent}%. Od 100% żadna cena ich nie pokryje.",
+      "suggestion": "Obniż stawkę albo licz jedną z tych pozycji od kosztu bezpośredniego."
+    },
+    "rate_card_current": {
+      "fail": "„{markup}” używa tabeli {card}, wersja {version}, ważnej do {date}.",
+      "suggestion": "Otwórz tabele stawek i użyj wersji obowiązującej teraz."
+    },
     "contingency_not_on_profit": {
       "fail": "Rezerwa na ryzyko „{markup}” jest naliczana od podstawy zawierającej już pozycję zysku „{profit}”, więc marża obejmuje środki przeznaczone na ryzyko",
       "suggestion": "Nalicz tę pozycję od kosztów bezpośrednich, chyba że przyjęta na rynku metoda celowo umieszcza ryzyko po kosztach ogólnych i zysku"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Udzielenie zamówienia opiera się na {count} ofertach, mniej niż {minimum} wymagane do konkurencyjnego porównania",
       "suggestion": "Zapisz uzasadnienie zamówienia z jednego źródła lub zaproś więcej oferentów"
+    },
+    "quantity_requested_once": {
+      "pass": "Żadna ilość z przedmiaru nie jest objęta zapytaniem dwukrotnie.",
+      "fail": "{line}: w zapytaniach {requested} {unit}, w przedmiarze {quantity} {unit}.",
+      "suggestion": "Usuń ilość z jednego z zapytań lub anuluj nieaktualne zapytanie."
+    },
+    "bill_fully_requested": {
+      "pass": "Zapytano o ceny wszystkich pozycji przedmiaru.",
+      "fail": "Pozycje jeszcze nie w pełni objęte zapytaniami: {open} z {total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Nieznana rola {role}.",
     "menu_not_found": "Firma nie ma jeszcze menu.",
     "menu_file_too_large": "Plik jest za duży, aby był menu.",
-    "eot_decision_by_action": "Przyznane dni i decyzja w sprawie wniosku o przedłużenie terminu są zapisywane przez jego przyznanie lub odrzucenie, a nie przez edycję wniosku."
+    "eot_decision_by_action": "Przyznane dni i decyzja w sprawie wniosku o przedłużenie terminu są zapisywane przez jego przyznanie lub odrzucenie, a nie przez edycję wniosku.",
+    "offer_mail_needs_issued": "E-mailem można wysłać tylko wystawioną ofertę.",
+    "offer_mail_off": "Serwer pocztowy nie jest skonfigurowany, e-mail nie został wysłany.",
+    "offer_mail_just_sent": "Ta oferta została właśnie wysłana na ten adres. Odczekaj minutę przed ponownym wysłaniem.",
+    "offer_mail_limit": "Wysłano zbyt wiele e-maili z ofertami. Spróbuj później.",
+    "demo_mail": "Konta demonstracyjne nie mogą wysyłać e-maili.",
+    "offer_mail_demo": "Konta demonstracyjne nie mogą wysyłać e-maili. Pobierz zamiast tego plik PDF.",
+    "offer_mail_address": "Podaj jeden prawidłowy adres e-mail.",
+    "offer_mail_reason_recipient": "Ten adres nie przyjmuje poczty. Sprawdź, czy nie ma literówki.",
+    "offer_mail_reason_unreachable": "Nie można połączyć się z serwerem poczty. Spróbuj ponownie później.",
+    "offer_mail_reason_settings": "Ustawienia serwera poczty są nieprawidłowe. Skontaktuj się z administratorem.",
+    "offer_mail_reason_refused": "Serwer poczty nie przyjął wiadomości.",
+    "offer_text_changed_again": "Tekst firmowy znów się zmienił. Najpierw sprawdź nowe brzmienie.",
+    "offer_contact_not_found": "Nie znaleziono kontaktu",
+    "offer_text_not_found": "Nie znaleziono tekstu",
+    "offer_text_limit": "Maksymalna liczba własnych bloków tekstu w ofercie: {count}.",
+    "offer_text_needs_title": "Własny blok tekstu musi mieć tytuł."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Alternatywa {ordinal} wskazuje pozycję {target}, której nie ma w ofercie.",
     "mixed_currencies": "Oferta miesza różne waluty.",
     "no_tax_rate": "Pakiet krajowy nie ma stawki podatku dla {country} na dzień {date}.",
+    "tax_combined": "Drukowany jest jeden łączny podatek {rate}%. Użyj osobnych podatków {taxes}, aby każdy był widoczny w ofercie.",
     "tax_unnamed": "Każdy podatek w ofercie musi mieć własną nazwę.",
     "tax_amounts_mismatch": "Kwoty podatków nie zgadzają się z podatkami oferty.",
     "project_tax_changed": "Projekt nalicza teraz {taxes}. Zaktualizuj ofertę albo zachowaj jej własny podatek.",

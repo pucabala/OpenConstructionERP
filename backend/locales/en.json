@@ -60,6 +60,15 @@
     "no_projects": "No projects yet"
   },
   "boq": {
+    "final_price_too_high": "The rates on the final price come to {percent}% together. From 100% on no price can cover them.",
+    "final_price_amount_not_positive": "Rounding, minimum and deduction must be amounts above zero.",
+    "rate_card_not_found": "This rate card or line no longer exists.",
+    "rate_card_state": "The status of this rate card has changed. Reload the list.",
+    "rate_card_source_needed": "Name the source of the rates before the card is reviewed.",
+    "rate_card_same_day": "Version {version} is already valid from the same day. Choose another start date.",
+    "rate_card_not_in_force": "This is not the reviewed version of the rate card valid on {date}.",
+    "rate_card_currency": "The rate card is in {card}, the bill in {bill}. Tier limits cannot be used in another currency.",
+    "final_price_line_rules": "Only a percentage or a rate card for the whole bill can be charged on the final price. Taxes are added below it.",
     "title": "Bill of Quantities",
     "position": "Position",
     "ordinal": "Ordinal",
@@ -2344,6 +2353,7 @@
       "grand_total": "Cost plan total",
       "basis_direct": "{pct}% on direct cost",
       "basis_running": "{pct}% on running subtotal",
+      "basis_final": "{pct}% on the final price",
       "basis_lump": "Lump sum",
       "basis_banded": "Banded scale",
       "basis_escalation": "Index escalation",
@@ -2522,6 +2532,9 @@
       "notifications.tendering.bid_received.title": "Offer received: {package}",
       "notifications.tendering.bid_received.body": "{company} submitted an offer for {package} on {project}.",
       "notifications.tendering.bid_received_sealed.body": "A sealed offer was received for {package} on {project}.",
+      "notifications.tendering.bid_declined.title": "Declined to bid: {package}",
+      "notifications.tendering.bid_declined.body": "{company} will not submit an offer for {package} on {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "An invited firm will not submit an offer for {package} on {project}.",
       "notifications.variation.submitted.title": "Variation awaiting decision: {code}",
       "dispatch.notify.plan_title": "Your daily plan is ready",
       "dispatch.notify.plan_body": "Plan for {day}: {lines} lines.",
@@ -2733,6 +2746,12 @@
       "answer_intro": "A question on the tender package {package} has been answered. The answer applies to all bidders.",
       "question_label": "Question",
       "answer_label": "Answer"
+    },
+    "offer_email": {
+      "intro": "Please find attached our offer {number} for the project {project}.",
+      "validity": "The offer is valid until {date}.",
+      "questions": "If you have any questions, simply reply to this e-mail.",
+      "closing": "Kind regards"
     }
   },
   "property_dev": {
@@ -3278,6 +3297,9 @@
     "timesheet_changed_concurrently": "This timesheet was just changed by someone else. Reload it to see its current status.",
     "document_revision_archived": "This document is archived. Archived documents cannot take a new revision.",
     "attachment_too_large": "The attachment is too large (maximum {max_mb} MB).",
+    "upload_type_not_allowed": "This file is not accepted. Allowed types: {allowed}.",
+    "upload_too_many": "The file limit is reached ({max_files}). Remove or replace a file first.",
+    "upload_locked": "This file has already been sent or reviewed and can no longer be changed.",
     "transmittal_item_outside_project": "A transmittal item names a document or revision that is not in this project.",
     "permit_window_ended": "The work window of this permit has ended. Raise a new permit for the work.",
     "permit_self_approval": "A permit cannot be approved by the person who applied for it.",
@@ -3289,7 +3311,11 @@
     "photo_too_large": "Photo too large (max {max_mb} MB). Resize the image or upload it at a lower resolution.",
     "user_not_found": "User not found",
     "form_template_archived": "An archived template cannot be filled in.",
-    "calibration_tenant_write_required": "Changing a tenant-wide calibration requires qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Changing a tenant-wide calibration requires qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "This member or bar mark was not found.",
+    "rebar_member_exists": "A member with this name already exists in the project.",
+    "rebar_member_foreign_link": "The drawing sheet or inspection does not belong to this project.",
+    "rebar_bar_taken": "A bar mark already belongs to another member."
   },
   "product_specs": {
     "errors": {
@@ -3300,6 +3326,13 @@
       "reject_approved_candidate": "Approve another candidate before rejecting this one",
       "attachment_not_of_item": "Attachment does not belong to this item",
       "procure_needs_approval": "Only an approved spec can be marked procured"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "This version has already been reviewed, replaced or withdrawn. Reload the page to see the current one.",
+      "not_ready": "This rule cannot be reviewed yet. Resolve the errors shown beside it first.",
+      "self_review": "You entered this version, so a second person has to review it. If you work alone, create a second account with the manager role in the user management and let that person compare the rule with its source."
     }
   }
 }

@@ -5,16 +5,18 @@ Money is a decimal string on every field, in and out.
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, TypeAdapter, field_validator, model_validator
 
 from app.core.tax_components import TaxComponentIn, check_components
 from app.modules.offers.pricing import LINE_ROLES, MARKUP_PRESENTATIONS, TAX_MODES, dec
 
-TextKind = Literal["intro", "payment_terms", "validity", "conditions", "warranty", "closing", "legal_notice"]
+StandardTextKind = Literal["intro", "payment_terms", "validity", "conditions", "warranty", "closing", "legal_notice"]
+TextKind = StandardTextKind | Literal["custom"]
 Status = Literal["draft", "sent", "accepted", "declined", "expired", "superseded"]
 _DECIMAL = r"^-?\d{1,15}(\.\d{1,6})?$"
 
@@ -51,6 +53,10 @@ class TextEntryIn(BaseModel):
     source: Literal["company", "project", "offer"] = "offer"
     body: str = Field(default="", max_length=8000)
     block_id: uuid.UUID | None = None
+    title: str = Field(default="", max_length=120, description="Custom blocks only: the heading they print under.")
+    position: StandardTextKind = Field(
+        default="conditions", description="Custom blocks only: the standard text they print after."
+    )
 
 
 class OfferCreate(BaseModel):
@@ -83,7 +89,9 @@ class OfferUpdate(BaseModel):
     markup_presentation: str | None = None
     site_same_as_billing: bool | None = None
     options: dict[str, Any] | None = None
-    texts: dict[str, TextEntryIn] | None = None
+    texts: dict[str, TextEntryIn | None] | None = Field(
+        default=None, description="By text kind, or 'custom:<hex id>' for an own block; null removes an own block."
+    )
     instalments: list[InstalmentIn] | None = None
     retention_percent: str | None = Field(default=None, pattern=r"^\d{1,3}(\.\d{1,4})?$")
     advance_security: bool | None = None
@@ -174,6 +182,26 @@ class RefreshRequest(BaseModel):
     taxes: Literal["apply", "keep"] | None = None
 
 
+class ChangePreviewRequest(BaseModel):
+    """A change to price without saving it: the project's taxes, taxes typed on the draft, or the estimate alone."""
+
+    taxes: Literal["apply"] | None = None
+    tax_components: list[TaxComponentIn] | None = None
+
+    @field_validator("tax_components")
+    @classmethod
+    def _components(cls, v: list[TaxComponentIn] | None) -> list[TaxComponentIn] | None:
+        check_components(v or [])
+        return v
+
+
+class ChangePreview(BaseModel):
+    """The totals a draft shows now and the ones it would show after the change."""
+
+    current: dict[str, Any]
+    changed: dict[str, Any]
+
+
 class OfferSummary(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID
@@ -212,8 +240,79 @@ class ValidationOut(BaseModel):
     first_error: str | None = None
 
 
-class SendRequest(BaseModel):
-    via: Literal["download", "email"] = "download"
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+_ADDRESS = TypeAdapter(EmailStr)
+
+
+class EmailWording(BaseModel):
+    subject: str = Field(min_length=1, max_length=200)
+    message: str = Field(min_length=1, max_length=8000, description="Plain text; it is escaped in the mail.")
+
+    @field_validator("subject")
+    @classmethod
+    def _one_header_line(cls, v: str) -> str:
+        if _CONTROL.search(v) or not v.strip():
+            raise ValueError("the subject must be one line of text")
+        return v.strip()
+
+    @field_validator("message")
+    @classmethod
+    def _has_text(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("the message is empty")
+        return v.strip()
+
+
+class OfferEmailIn(EmailWording):
+    """One mail to one mailbox; there is no way to name several."""
+
+    to: str = Field(max_length=320, description="One bare address; anything else is refused in the caller's language.")
+    issue: bool = Field(default=False, description="Confirms that sending a draft issues and freezes it.")
+    include_images: bool = True
+
+    def address(self) -> str | None:
+        """``to`` when it is exactly one bare mailbox."""
+        if _CONTROL.search(self.to) or any(c in self.to for c in '<>,;"'):
+            return None
+        try:
+            return str(_ADDRESS.validate_python(self.to))
+        except ValueError:
+            return None
+
+
+class EmailPreviewOut(BaseModel):
+    html: str
+
+
+class DeliveryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    recipient: str
+    subject: str
+    #: ``unconfirmed``: the attempt never reported back, so the mail may or may not have arrived.
+    status: Literal["sending", "sent", "failed", "unconfirmed"]
+    reason: str
+    requested_at: datetime
+    finished_at: datetime | None
+
+
+class OfferEmailDraft(BaseModel):
+    configured: bool
+    #: Why this user may not send at all, in their language; empty when they may.
+    refusal: str = ""
+    to: str
+    subject: str
+    message: str
+    reply_to: str | None
+    filename: str
+    rtl: bool
+    deliveries: list[DeliveryOut]
+
+
+class OfferEmailResult(BaseModel):
+    offer: OfferResponse
+    delivery: DeliveryOut
 
 
 class AcceptRequest(BaseModel):
@@ -246,6 +345,7 @@ class ContextResponse(BaseModel):
     client_contact_id: uuid.UUID | None
     default_validity_days: int
     default_payment_days: int | None
+    default_schedule: str = Field(default="", description="The project's own default payment schedule, if it has one.")
     next_number: str
     document_languages: list[str]
     offers: list[OfferSummary]
@@ -253,9 +353,13 @@ class ContextResponse(BaseModel):
 
 
 class ScheduleTemplateIn(BaseModel):
-    """A company payment schedule. Percentages only, so it fits an offer of any size."""
+    """A company payment schedule: percentages of the offer, fixed amounts, or both.
+
+    With an amount in it the last instalment takes the rest, and the schedule fits offers in its currency only.
+    """
 
     name: str = Field(min_length=1, max_length=40)
+    currency: str = Field(default="", pattern=r"^([A-Z]{3})?$", description="The currency of the fixed amounts.")
     rows: list[InstalmentIn] = Field(min_length=1, max_length=24)
 
     @field_validator("name")
@@ -267,6 +371,22 @@ class ScheduleTemplateIn(BaseModel):
 
     @model_validator(mode="after")
     def _adds_up(self) -> ScheduleTemplateIn:
+        above, last = self.rows[:-1], self.rows[-1]
+        if any(r.basis == "value" for r in above):
+            if not self.currency:
+                raise ValueError(f"the amounts of '{self.name}' need a currency")
+            for row in above:
+                if dec(row.value if row.basis == "value" else row.percent) <= 0:
+                    raise ValueError(f"every instalment of '{self.name}' needs a percentage or an amount above zero")
+                if row.basis == "value":
+                    row.percent = None
+                else:
+                    row.value, row.basis = None, "percent"
+            if sum((dec(r.percent) for r in above), dec("0")) >= 100:
+                raise ValueError(f"the instalments of '{self.name}' leave nothing for the last one")
+            last.percent, last.value, last.basis = None, None, "percent"
+            return self
+        self.currency = ""
         if any(dec(r.percent) <= 0 for r in self.rows):
             raise ValueError(f"every instalment of '{self.name}' needs a percentage above zero")
         total = sum((dec(r.percent) for r in self.rows), dec("0"))
@@ -320,6 +440,13 @@ class SettingsUpdate(BaseModel):
         return v
 
 
+class ProjectScheduleIn(BaseModel):
+    """The payment schedule new offers of a project start with; empty for the company's own default."""
+
+    project_id: uuid.UUID
+    name: str = Field(default="", max_length=40)
+
+
 class TextBlockIn(BaseModel):
     kind: TextKind
     name: str = Field(default="", max_length=120)
@@ -328,6 +455,13 @@ class TextBlockIn(BaseModel):
     scope: Literal["company", "project"] = "company"
     project_id: uuid.UUID | None = None
     is_default: bool = False
+    position: StandardTextKind = "conditions"
+
+    @model_validator(mode="after")
+    def _custom_has_a_title(self) -> TextBlockIn:
+        if self.kind == "custom" and not self.name.strip():
+            raise ValueError("a text block of your own needs a title")
+        return self
 
 
 class TextBlockOut(BaseModel):
@@ -342,6 +476,39 @@ class TextBlockOut(BaseModel):
     body: str
     is_default: bool
     pack_key: str | None
+    position: str = "conditions"
+
+
+class TextChange(BaseModel):
+    """A library text that differs from the one a draft took over."""
+
+    kind: str
+    title: str
+    old_title: str
+    new_title: str
+    old_position: str
+    new_position: str
+    old_body: str
+    new_body: str
+    new_source: str
+    digest: str
+
+
+class KeptText(BaseModel):
+    kind: str
+    title: str
+
+
+class TextChangesOut(BaseModel):
+    changes: list[TextChange]
+    #: Texts that differ from the library because they were edited on this offer; they are not replaced.
+    kept: list[KeptText]
+
+
+class TextChangesApply(BaseModel):
+    """The texts to take over, each with the digest of the wording that was shown."""
+
+    texts: dict[str, str] = Field(min_length=1, max_length=40)
 
 
 class TextBlocksListResponse(BaseModel):

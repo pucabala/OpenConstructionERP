@@ -118,6 +118,7 @@ import {
   type LucideIcon,
   KeyRound,
   BookCheck,
+  Landmark,
 } from 'lucide-react';
 import { getIconOverride } from './menuIcons';
 import { navGroups } from './navCatalog';
@@ -224,6 +225,7 @@ const EXTRA_ROUTE_ICONS: Record<string, LucideIcon> = {
   '/central-purchasing': Boxes,
   '/payment-clock': Scale,
   '/tax-withholding': Percent,
+  '/local-charges': Landmark,
   '/china-tax': Receipt,
   '/einvoice-clearance': Stamp,
   '/cost-match': Link2,

@@ -60,6 +60,15 @@
     "no_projects": "Проєктів ще немає"
   },
   "boq": {
+    "final_price_too_high": "Ставки на підсумкову ціну разом становлять {percent}%. Від 100% такої ціни не існує.",
+    "final_price_amount_not_positive": "Округлення, мінімум і вирахування мають бути сумами більше нуля.",
+    "rate_card_not_found": "Цієї шкали ставок або рядка вже немає.",
+    "rate_card_state": "Статус цієї шкали змінився. Оновіть список.",
+    "rate_card_source_needed": "Вкажіть джерело ставок до перевірки шкали.",
+    "rate_card_same_day": "Версія {version} вже діє з того самого дня. Виберіть іншу дату початку.",
+    "rate_card_not_in_force": "Це не перевірена версія шкали, чинна на {date}.",
+    "rate_card_currency": "Шкала у {card}, кошторис у {bill}. Межі ступенів не можна застосовувати в іншій валюті.",
+    "final_price_line_rules": "На підсумкову ціну можна нарахувати лише відсоток або шкалу ставок для всього кошторису. Податки додаються нижче.",
     "title": "Кошторис",
     "position": "Позиція",
     "ordinal": "Порядковий номер",
@@ -2344,6 +2353,7 @@
       "grand_total": "Усього за кошторисом",
       "basis_direct": "{pct}% від прямих витрат",
       "basis_running": "{pct}% від наростаючого проміжного підсумку",
+      "basis_final": "{pct}% від кінцевої ціни",
       "basis_lump": "Паушальна сума",
       "basis_banded": "Ступінчаста шкала",
       "basis_escalation": "Індексація",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Отримано пропозицію: {package}",
       "notifications.tendering.bid_received.body": "{company} подала пропозицію щодо пакета {package} у проєкті {project}.",
       "notifications.tendering.bid_received_sealed.body": "Отримано запечатану пропозицію щодо пакета {package} у проєкті {project}.",
+      "notifications.tendering.bid_declined.title": "Відмова від участі в торгах: {package}",
+      "notifications.tendering.bid_declined.body": "{company} не подасть пропозицію щодо {package} у проєкті {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Запрошена компанія не подасть пропозицію щодо {package} у проєкті {project}.",
       "notifications.variation.submitted.title": "Зміна обсягу робіт очікує рішення: {code}",
       "notifications.variation.submitted.body": "Зміну обсягу робіт {code} \"{title}\" за проєктом {project} подано, вона очікує рішення.",
       "notifications.variation.approved.title": "Зміну обсягу робіт затверджено: {code}",
@@ -2714,6 +2727,12 @@
       "answer_intro": "На запитання щодо тендерного пакета {package} надано відповідь. Відповідь стосується всіх учасників.",
       "question_label": "Запитання",
       "answer_label": "Відповідь"
+    },
+    "offer_email": {
+      "intro": "Надсилаємо вам нашу пропозицію {number} щодо проєкту {project}.",
+      "validity": "Пропозиція дійсна до {date}.",
+      "questions": "Якщо у вас є запитання, просто дайте відповідь на цей лист.",
+      "closing": "З повагою"
     }
   },
   "property_dev": {
@@ -3259,6 +3278,9 @@
     "timesheet_changed_concurrently": "Цей табель щойно змінив інший користувач. Оновіть його, щоб побачити поточний статус.",
     "document_revision_archived": "Документ перебуває в архіві. До архівних документів не можна додати нову ревізію.",
     "attachment_too_large": "Вкладення завелике (не більше {max_mb} МБ).",
+    "upload_type_not_allowed": "Цей файл не приймається. Дозволені типи: {allowed}.",
+    "upload_too_many": "Досягнуто межі кількості файлів ({max_files}). Спочатку видаліть або замініть один із них.",
+    "upload_locked": "Цей файл уже надіслано або перевірено, змінити його не можна.",
     "transmittal_item_outside_project": "Позиція трансміталу посилається на документ або ревізію не з цього проєкту.",
     "permit_window_ended": "Строк дії цього наряду-допуску минув. Оформіть новий наряд-допуск на роботи.",
     "permit_self_approval": "Наряд-допуск не може затвердити той, хто його запросив.",
@@ -3270,7 +3292,11 @@
     "photo_too_large": "Фото завелике (макс. {max_mb} МБ). Зменште зображення або завантажте його в меншій роздільній здатності.",
     "user_not_found": "Користувача не знайдено",
     "form_template_archived": "Архівний шаблон не можна заповнювати.",
-    "calibration_tenant_write_required": "Зміна калібрування рівня організації потребує права qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Зміна калібрування рівня організації потребує права qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Цей елемент або позицію стрижня не знайдено.",
+    "rebar_member_exists": "Елемент із такою назвою вже є в проєкті.",
+    "rebar_member_foreign_link": "Аркуш креслення або перевірка не належить до цього проєкту.",
+    "rebar_bar_taken": "Позиція стрижня вже належить до іншого елемента."
   },
   "product_specs": {
     "errors": {
@@ -3281,6 +3307,13 @@
       "reject_approved_candidate": "Спочатку затвердьте іншого кандидата, потім відхиліть цього",
       "attachment_not_of_item": "Вкладення не належить до цього товару",
       "procure_needs_approval": "Позначити як замовлену можна лише затверджену специфікацію"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Цю версію вже перевірено, замінено або відкликано. Оновіть сторінку, щоб побачити поточну.",
+      "not_ready": "Це правило ще не можна перевірити. Спершу усуньте помилки, показані поруч із ним.",
+      "self_review": "Цю версію внесли ви, тому перевірити її має інша людина. Якщо ви працюєте самі, створіть у керуванні користувачами другий обліковий запис із роллю менеджера й попросіть цю людину звірити правило з джерелом."
     }
   }
 }

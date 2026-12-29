@@ -60,6 +60,15 @@
     "no_projects": "Még nincs projekt"
   },
   "boq": {
+    "final_price_too_high": "A végső árra számított kulcsok összege {percent}%. 100%-tól egyetlen ár sem fedezi őket.",
+    "final_price_amount_not_positive": "A kerekítés, a minimum és a levonás csak nullánál nagyobb összeg lehet.",
+    "rate_card_not_found": "Ez a díjtábla vagy tétel már nem létezik.",
+    "rate_card_state": "A díjtábla állapota megváltozott. Töltse be újra a listát.",
+    "rate_card_source_needed": "Adja meg a díjak forrását a díjtábla ellenőrzése előtt.",
+    "rate_card_same_day": "A(z) {version}. verzió már ugyanettől a naptól érvényes. Válasszon másik kezdőnapot.",
+    "rate_card_not_in_force": "Ez nem a díjtábla {date} napján érvényes, ellenőrzött verziója.",
+    "rate_card_currency": "A díjtábla pénzneme {card}, a költségvetésé {bill}. A sávhatárok más pénznemben nem érvényesek.",
+    "final_price_line_rules": "A végső árra csak százalék vagy az egész költségvetésre szóló díjtábla számítható. Az adók alatta adódnak hozzá.",
     "title": "Tételes költségvetés",
     "position": "Tétel",
     "ordinal": "Sorszám",
@@ -2344,6 +2353,7 @@
       "grand_total": "Költségterv összesen",
       "basis_direct": "{pct}% a közvetlen költségre",
       "basis_running": "{pct}% a folyó részösszegre",
+      "basis_final": "{pct}% a végső árra",
       "basis_lump": "Átalányösszeg",
       "basis_banded": "Sávos skála",
       "basis_escalation": "Indexálás",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Ajánlat érkezett: {package}",
       "notifications.tendering.bid_received.body": "{company} ajánlatot adott be a következőre: {package}, projekt: {project}.",
       "notifications.tendering.bid_received_sealed.body": "Lezárt ajánlat érkezett a következőre: {package}, projekt: {project}.",
+      "notifications.tendering.bid_declined.title": "Ajánlattétel elutasítva: {package}",
+      "notifications.tendering.bid_declined.body": "{company} nem ad ajánlatot erre: {package}, projekt: {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Egy meghívott cég nem ad ajánlatot erre: {package}, projekt: {project}.",
       "notifications.variation.submitted.title": "Pótmunka döntésre vár: {code}",
       "notifications.variation.submitted.body": "Pótmunka {code} \"{title}\", projekt: {project}. Benyújtva, döntésre vár.",
       "notifications.variation.approved.title": "Pótmunka jóváhagyva: {code}",
@@ -2714,6 +2727,12 @@
       "answer_intro": "A(z) {package} ajánlati csomagra vonatkozó kérdésre választ adtunk. A válasz minden ajánlattevőre vonatkozik.",
       "question_label": "Kérdés",
       "answer_label": "Válasz"
+    },
+    "offer_email": {
+      "intro": "Mellékelten küldjük {number} számú ajánlatunkat a következő projekthez: {project}.",
+      "validity": "Az ajánlat érvényessége: {date}.",
+      "questions": "Kérdés esetén válaszoljon erre az e-mailre.",
+      "closing": "Üdvözlettel"
     }
   },
   "property_dev": {
@@ -3259,6 +3278,9 @@
     "timesheet_changed_concurrently": "Ezt a munkaidő-kimutatást valaki más éppen módosította. Töltse be újra az aktuális állapot megtekintéséhez.",
     "document_revision_archived": "Ez a dokumentum archivált. Archivált dokumentumhoz nem adható új revízió.",
     "attachment_too_large": "A melléklet túl nagy (legfeljebb {max_mb} MB).",
+    "upload_type_not_allowed": "Ez a fájl nem fogadható el. Engedélyezett típusok: {allowed}.",
+    "upload_too_many": "Elérte a fájlok korlátját ({max_files}). Előbb távolítson el vagy cseréljen le egy fájlt.",
+    "upload_locked": "Ezt a fájlt már elküldték vagy ellenőrizték, ezért nem módosítható.",
     "transmittal_item_outside_project": "A kísérőlap egyik tétele olyan dokumentumra vagy revízióra hivatkozik, amely nem ebben a projektben van.",
     "permit_window_ended": "Az engedély munkavégzési időszaka lejárt. Állítson ki új engedélyt a munkára.",
     "permit_self_approval": "Az engedélyt nem hagyhatja jóvá az, aki kérelmezte.",
@@ -3270,7 +3292,11 @@
     "photo_too_large": "A fénykép túl nagy (max. {max_mb} MB). Kicsinyítse le a képet, vagy töltse fel kisebb felbontásban.",
     "user_not_found": "A felhasználó nem található",
     "form_template_archived": "Archivált sablont nem lehet kitölteni.",
-    "calibration_tenant_write_required": "A szervezet egészére érvényes kalibrálás módosításához qms.calibration.tenant_write (MANAGER+) szükséges."
+    "calibration_tenant_write_required": "A szervezet egészére érvényes kalibrálás módosításához qms.calibration.tenant_write (MANAGER+) szükséges.",
+    "rebar_member_not_found": "Ez az elem vagy betétjel nem található.",
+    "rebar_member_exists": "Ilyen nevű elem már van a projektben.",
+    "rebar_member_foreign_link": "A tervlap vagy az ellenőrzés nem ehhez a projekthez tartozik.",
+    "rebar_bar_taken": "Az egyik betétjel már másik elemhez tartozik."
   },
   "product_specs": {
     "errors": {
@@ -3281,6 +3307,13 @@
       "reject_approved_candidate": "Hagyjon jóvá egy másik jelöltet, mielőtt ezt elutasítja",
       "attachment_not_of_item": "A melléklet nem ehhez a termékhez tartozik",
       "procure_needs_approval": "Csak jóváhagyott specifikáció jelölhető megrendeltnek"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Ezt a verziót már ellenőrizték, felváltották vagy visszavonták. Töltse újra az oldalt a jelenlegi megtekintéséhez.",
+      "not_ready": "Ez a szabály még nem ellenőrizhető. Előbb javítsa a mellette látható hibákat.",
+      "self_review": "Ezt a verziót Ön vitte fel, ezért egy második személynek kell ellenőriznie. Ha egyedül dolgozik, hozzon létre a felhasználókezelésben egy második fiókot vezetői szerepkörrel, és az a személy vesse össze a szabályt a forrásával."
     }
   }
 }

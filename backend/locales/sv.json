@@ -60,6 +60,15 @@
     "no_projects": "Inga projekt ännu"
   },
   "boq": {
+    "final_price_too_high": "Satserna på slutpriset blir tillsammans {percent} %. Från 100 % kan inget pris täcka dem.",
+    "final_price_amount_not_positive": "Avrundning, minimum och avdrag måste vara belopp över noll.",
+    "rate_card_not_found": "Denna taxetabell eller rad finns inte längre.",
+    "rate_card_state": "Taxetabellens status har ändrats. Ladda om listan.",
+    "rate_card_source_needed": "Ange källan till satserna innan tabellen granskas.",
+    "rate_card_same_day": "Version {version} gäller redan från samma dag. Välj ett annat startdatum.",
+    "rate_card_not_in_force": "Detta är inte den granskade version av tabellen som gäller den {date}.",
+    "rate_card_currency": "Taxetabellen är i {card}, kalkylen i {bill}. Stegens gränser gäller inte i en annan valuta.",
+    "final_price_line_rules": "Endast en procentsats eller en taxetabell för hela kalkylen kan beräknas på slutpriset. Skatter läggs till under det.",
     "title": "Mängdförteckning",
     "position": "Post",
     "ordinal": "Positionsnummer",
@@ -2344,6 +2353,7 @@
       "grand_total": "Total kostnadsplan",
       "basis_direct": "{pct}% på direkt kostnad",
       "basis_running": "{pct}% på löpande delsumma",
+      "basis_final": "{pct}% på slutpriset",
       "basis_lump": "Fast belopp",
       "basis_banded": "Intervalltrappa",
       "basis_escalation": "Indexreglering",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Anbud mottaget: {package}",
       "notifications.tendering.bid_received.body": "{company} har lämnat anbud på {package} i projektet {project}.",
       "notifications.tendering.bid_received_sealed.body": "Ett förseglat anbud på {package} i projektet {project} har tagits emot.",
+      "notifications.tendering.bid_declined.title": "Avstår från att lämna anbud: {package}",
+      "notifications.tendering.bid_declined.body": "{company} lämnar inget anbud på {package} i {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Ett inbjudet företag lämnar inget anbud på {package} i {project}.",
       "notifications.variation.submitted.title": "ÄTA-arbete väntar på beslut: {code}",
       "notifications.variation.submitted.body": "ÄTA-arbete {code} ”{title}” i {project} har lämnats in och väntar på beslut.",
       "notifications.variation.approved.title": "ÄTA-arbete godkänt: {code}",
@@ -2714,6 +2727,12 @@
       "answer_intro": "En fråga om upphandlingspaketet {package} har besvarats. Svaret gäller alla anbudsgivare.",
       "question_label": "Fråga",
       "answer_label": "Svar"
+    },
+    "offer_email": {
+      "intro": "Bifogat finns vår offert {number} för projektet {project}.",
+      "validity": "Offerten gäller till och med {date}.",
+      "questions": "Har du frågor är det bara att svara på detta mejl.",
+      "closing": "Med vänliga hälsningar"
     }
   },
   "property_dev": {
@@ -3259,6 +3278,9 @@
     "timesheet_changed_concurrently": "Den här tidrapporten ändrades nyss av någon annan. Ladda om den för att se aktuell status.",
     "document_revision_archived": "Det här dokumentet är arkiverat. Arkiverade dokument kan inte få en ny revision.",
     "attachment_too_large": "Bilagan är för stor (högst {max_mb} MB).",
+    "upload_type_not_allowed": "Den här filen godtas inte. Tillåtna typer: {allowed}.",
+    "upload_too_many": "Gränsen för antal filer är nådd ({max_files}). Ta bort eller ersätt en fil först.",
+    "upload_locked": "Den här filen har redan skickats eller granskats och kan inte längre ändras.",
     "transmittal_item_outside_project": "En rad i följesedeln hänvisar till ett dokument eller en revision som inte finns i detta projekt.",
     "permit_window_ended": "Arbetsperioden för detta tillstånd har löpt ut. Utfärda ett nytt tillstånd för arbetet.",
     "permit_self_approval": "Ett tillstånd kan inte godkännas av den som har ansökt om det.",
@@ -3270,7 +3292,11 @@
     "photo_too_large": "Fotot är för stort (max {max_mb} MB). Förminska bilden eller ladda upp den i lägre upplösning.",
     "user_not_found": "Användaren hittades inte",
     "form_template_archived": "En arkiverad mall kan inte fyllas i.",
-    "calibration_tenant_write_required": "Att ändra en kalibrering för hela organisationen kräver qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Att ändra en kalibrering för hela organisationen kräver qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Byggdelen eller järnmärket hittades inte.",
+    "rebar_member_exists": "Det finns redan en byggdel med detta namn i projektet.",
+    "rebar_member_foreign_link": "Ritningsbladet eller inspektionen hör inte till detta projekt.",
+    "rebar_bar_taken": "Ett järnmärke hör redan till en annan byggdel."
   },
   "product_specs": {
     "errors": {
@@ -3281,6 +3307,13 @@
       "reject_approved_candidate": "Godkänn en annan kandidat innan du avvisar den här",
       "attachment_not_of_item": "Bilagan hör inte till den här artikeln",
       "procure_needs_approval": "Endast en godkänd specifikation kan markeras som beställd"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Den här versionen har redan granskats, ersatts eller dragits tillbaka. Läs in sidan igen för att se den aktuella.",
+      "not_ready": "Den här regeln kan inte granskas ännu. Åtgärda först felen som visas bredvid.",
+      "self_review": "Du har själv angett den här versionen, så en annan person måste granska den. Om du arbetar ensam skapar du ett andra konto med rollen chef i användarhanteringen och låter den personen jämföra regeln med källan."
     }
   }
 }

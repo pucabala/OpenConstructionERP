@@ -67,6 +67,13 @@ const UNRELEASED: ChangelogEntry | null = null;
 // carry the long form and are left alone as the record of what shipped.
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '21.3.0',
+    date: '2026-12-28',
+    tag: 'NEW',
+    summary:
+      'Requests for prices planned on the BOQ tree, offers by e-mail, payment lines billed from BOQ progress, submission checklists and bid bond extensions, local charges, bond rate cards, a takeoff scope list and sourced bar shapes. Project totals count every priced line once, so some totals can change.',
+  },
+  {
     version: '21.2.0',
     date: '2026-12-28',
     tag: 'NEW',

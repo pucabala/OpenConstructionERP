@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Avgiften \"{tax}\" beregnes av direkte kostnader og omfatter derfor ikke: {markups}",
+      "suggestion": "Sett avgiften til «Løpende sum» og plasser den etter disse linjene, slik at den også omfatter dem"
+    },
+    "final_price_solvable": {
+      "fail": "Satsene på sluttprisen blir til sammen {percent} %. Fra 100 % kan ingen pris dekke dem.",
+      "suggestion": "Senk en sats, eller beregn en av linjene av direkte kostnad."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\" bruker satstabellen {card}, versjon {version}, som gjaldt til {date}.",
+      "suggestion": "Åpne satstabellene og bruk versjonen som gjelder nå."
+    },
     "contingency_not_on_profit": {
       "fail": "Risikopåslaget \"{markup}\" beregnes på et grunnlag som allerede inneholder fortjenestelinjen \"{profit}\", slik at det legges margin på penger satt av til risiko",
       "suggestion": "Beregn denne linjen på direkte kostnader, med mindre markedets standardmetode bevisst plasserer risiko etter indirekte kostnader og fortjeneste"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Tildelingen bygger på {count} tilbud, færre enn de {minimum} en konkurransebasert sammenligning krever",
       "suggestion": "Registrer hvorfor direkte tildeling til én leverandør er berettiget, eller inviter flere tilbydere"
+    },
+    "quantity_requested_once": {
+      "pass": "Ingen mengde i mengdefortegnelsen er forespurt to ganger.",
+      "fail": "{line}: forespurt {requested} {unit}, mengdefortegnelsen inneholder {quantity} {unit}.",
+      "suggestion": "Ta mengden ut av en av forespørslene, eller kanseller den utdaterte forespørselen."
+    },
+    "bill_fully_requested": {
+      "pass": "Det er bedt om priser på alle poster i mengdefortegnelsen.",
+      "fail": "Poster som ennå ikke er fullt forespurt: {open} av {total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Ukjent rolle {role}.",
     "menu_not_found": "Selskapet har ingen meny ennå.",
     "menu_file_too_large": "Filen er for stor til å være en meny.",
-    "eot_decision_by_action": "De innvilgede dagene og avgjørelsen om et krav om fristforlengelse registreres ved å innvilge eller avvise kravet, ikke ved å redigere det."
+    "eot_decision_by_action": "De innvilgede dagene og avgjørelsen om et krav om fristforlengelse registreres ved å innvilge eller avvise kravet, ikke ved å redigere det.",
+    "offer_mail_needs_issued": "Bare et avgitt tilbud kan sendes på e-post.",
+    "offer_mail_off": "Ingen e-postserver er satt opp, så e-posten ble ikke sendt.",
+    "offer_mail_just_sent": "Tilbudet er nettopp sendt til denne adressen. Vent et minutt før du sender det på nytt.",
+    "offer_mail_limit": "Det er sendt for mange tilbuds-e-poster. Prøv igjen senere.",
+    "demo_mail": "Demokontoer kan ikke sende e-post.",
+    "offer_mail_demo": "Demokontoer kan ikke sende e-post. Last ned PDF-filen i stedet.",
+    "offer_mail_address": "Skriv inn én gyldig e-postadresse.",
+    "offer_mail_reason_recipient": "Adressen tar ikke imot e-post. Se etter skrivefeil.",
+    "offer_mail_reason_unreachable": "Fikk ikke kontakt med e-postserveren. Prøv igjen senere.",
+    "offer_mail_reason_settings": "Innstillingene for e-postserveren er feil. Spør administratoren.",
+    "offer_mail_reason_refused": "E-postserveren godtok ikke meldingen.",
+    "offer_text_changed_again": "Firmateksten er endret igjen. Kontroller den nye ordlyden først.",
+    "offer_contact_not_found": "Kontakten ble ikke funnet",
+    "offer_text_not_found": "Teksten ble ikke funnet",
+    "offer_text_limit": "Et tilbud kan ha høyst {count} egne tekstblokker.",
+    "offer_text_needs_title": "En egen tekstblokk må ha en tittel."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Alternativ {ordinal} viser til post {target}, som ikke finnes i tilbudet.",
     "mixed_currencies": "Tilbudet blander flere valutaer.",
     "no_tax_rate": "Landpakken har ingen avgiftssats for {country} per {date}.",
+    "tax_combined": "Det skrives ut én samlet avgift på {rate} %. Bruk de separate avgiftene {taxes}, slik at hver av dem vises i tilbudet.",
     "tax_unnamed": "Hver avgift i tilbudet må ha sitt eget navn.",
     "tax_amounts_mismatch": "Avgiftsbeløpene stemmer ikke med tilbudets avgifter.",
     "project_tax_changed": "Prosjektet beregner nå {taxes}. Oppdater tilbudet eller behold tilbudets egen avgift.",

@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from app.core.content_disposition import attachment_disposition
+from app.core.demo_mail import refuse_demo_mail
 from app.core.i18n import get_locale
 from app.core.regional_format import format_date, format_timestamp, parse_sheet_date
 from app.dependencies import (
@@ -275,6 +276,9 @@ def _bid_to_response(bid: object, sealed: bool = False) -> BidResponse:
         notes=bid.notes,  # type: ignore[attr-defined]
         line_items=bid.line_items,  # type: ignore[attr-defined]
         metadata=bid.metadata_,  # type: ignore[attr-defined]
+        contact_id=getattr(bid, "contact_id", None),
+        contact_match_method=getattr(bid, "contact_match_method", None),
+        contact_match_confidence=getattr(bid, "contact_match_confidence", None),
         created_at=bid.created_at,  # type: ignore[attr-defined]
         updated_at=bid.updated_at,  # type: ignore[attr-defined]
     )
@@ -296,6 +300,8 @@ def _package_with_bids(package: object, sealing: object | None = None) -> Packag
         created_at=package.created_at,  # type: ignore[attr-defined]
         updated_at=package.updated_at,  # type: ignore[attr-defined]
         bid_count=len(bids),
+        legal_entity_id=getattr(package, "legal_entity_id", None),
+        trade=getattr(package, "trade", None),
         bids=[_bid_to_response(b, hide) for b in bids],
         **_sealed_info(package, sealing),
     )
@@ -1136,6 +1142,7 @@ async def remove_package_recipient(
 @router.post(
     "/packages/{package_id}/distribute/",
     response_model=DistributeResponse,
+    dependencies=[Depends(refuse_demo_mail)],
 )
 async def distribute_package(
     package_id: uuid.UUID,
@@ -2287,7 +2294,11 @@ async def preview_rejections(
     return await award_flow.rejection_preview(session, package)  # type: ignore[arg-type]
 
 
-@router.post("/packages/{package_id}/rejections/send/", response_model=RejectionsSendResponse)
+@router.post(
+    "/packages/{package_id}/rejections/send/",
+    response_model=RejectionsSendResponse,
+    dependencies=[Depends(refuse_demo_mail)],
+)
 async def send_rejections(
     package_id: uuid.UUID,
     body: RejectionsSendRequest,

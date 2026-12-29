@@ -37,6 +37,7 @@ from app.core.company_profile import (
     MAX_PHONE,
     MAX_REGISTRATION_LINE,
     MAX_TAX_ID,
+    MAX_TAX_REGISTRATION_CHARS,
     MAX_WEBSITE,
     company_profile_path,
     has_letterhead,
@@ -68,6 +69,7 @@ _FULL_PROFILE = {
     "registration_line": "USt-IdNr. DE123456789 · HRB 12345",
     "vat_id": "DE123456789",
     "tax_number": "",
+    "tax_registrations": "",
     "phone": "+49 30 1234567",
     "email": "office@acme.example",
     "website": "acme.example",
@@ -452,7 +454,11 @@ def test_the_options_are_the_numbers_the_sanitiser_enforces(admin: TestClient) -
 
     assert options["max_address_lines"] == MAX_ADDRESS_LINES
     assert options["max_logo_data_url_chars"] == MAX_LOGO_DATA_URL_CHARS
-    assert options["max_lengths"] == {**_LINE_CAPS, "address": MAX_ADDRESS_CHARS}
+    assert options["max_lengths"] == {
+        **_LINE_CAPS,
+        "address": MAX_ADDRESS_CHARS,
+        "tax_registrations": MAX_TAX_REGISTRATION_CHARS,
+    }
     for field, cap in options["max_lengths"].items():
         assert len(sanitise({field: "z" * (cap + 1)})[field]) == cap
     for mime in options["logo_mime_types"]:
@@ -489,3 +495,14 @@ def test_the_public_branding_endpoint_never_carries_the_profile(_data_dir: Path)
     for value in sentinels.values():
         for line in value.split("\n"):
             assert line not in response.text
+
+
+def test_a_registration_number_is_found_by_the_tax_in_any_document_language() -> None:
+    from app.core.company_profile import issuing_company, tax_registration, with_tax_registration
+
+    write_company_profile({**DEFAULT_COMPANY_PROFILE, "legal_name": "A", "tax_registrations": "GST: 111\nQST 222"})
+    assert (tax_registration("GST"), tax_registration("TPS")) == ("111", "111")
+    assert with_tax_registration("QST 9.975 %", "QST") == "QST 9.975 % (222)"
+    assert with_tax_registration("VAT 20 %", "VAT") == "VAT 20 %"
+    with issuing_company({"legal_name": "Other"}):
+        assert tax_registration("GST") == ""

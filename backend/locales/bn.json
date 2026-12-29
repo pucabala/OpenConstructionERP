@@ -77,6 +77,15 @@
     "no_projects": "এখনো কোনো প্রকল্প নেই"
   },
   "boq": {
+    "final_price_too_high": "চূড়ান্ত মূল্যের উপর হারগুলোর যোগফল {percent}%। 100% থেকে কোনো মূল্যই তা মেটাতে পারে না।",
+    "final_price_amount_not_positive": "পূর্ণকরণ, সর্বনিম্ন ও বাদ দেওয়ার পরিমাণ শূন্যের বেশি হতে হবে।",
+    "rate_card_not_found": "এই হারের তালিকা বা লাইনটি আর নেই।",
+    "rate_card_state": "এই তালিকার অবস্থা বদলেছে। তালিকাটি আবার লোড করুন।",
+    "rate_card_source_needed": "পর্যালোচনার আগে হারের উৎস লিখুন।",
+    "rate_card_same_day": "সংস্করণ {version} ইতিমধ্যে একই দিন থেকে কার্যকর। অন্য শুরুর তারিখ বেছে নিন।",
+    "rate_card_not_in_force": "এটি {date} তারিখে কার্যকর পর্যালোচিত সংস্করণ নয়।",
+    "rate_card_currency": "তালিকা {card} মুদ্রায়, বিল {bill} মুদ্রায়। ধাপের সীমা অন্য মুদ্রায় প্রযোজ্য নয়।",
+    "final_price_line_rules": "চূড়ান্ত মূল্যের উপর শুধু পুরো বিলের শতাংশ বা হারের তালিকা ধরা যায়। কর তার নিচে যোগ হয়।",
     "title": "বিল অফ কোয়ান্টিটিজ",
     "position": "পজিশন",
     "ordinal": "ক্রমিক",
@@ -1023,6 +1032,7 @@
       "grand_total": "ব্যয় পরিকল্পনার সর্বমোট",
       "basis_direct": "সরাসরি ব্যয়ের উপর {pct}%",
       "basis_running": "ক্রমযোজিত উপমোটের উপর {pct}%",
+      "basis_final": "চূড়ান্ত মূল্যের উপর {pct}%",
       "basis_lump": "এককালীন অঙ্ক",
       "basis_banded": "স্তরভিত্তিক হার",
       "basis_escalation": "সূচকভিত্তিক মূল্যবৃদ্ধি",
@@ -1177,6 +1187,9 @@
       "notifications.tendering.bid_received.title": "দরপ্রস্তাব পাওয়া গেছে: {package}",
       "notifications.tendering.bid_received.body": "{company} {project} প্রকল্পে {package}-এর জন্য দরপ্রস্তাব জমা দিয়েছে।",
       "notifications.tendering.bid_received_sealed.body": "{project} প্রকল্পে {package}-এর জন্য একটি সিলবদ্ধ দরপ্রস্তাব পাওয়া গেছে।",
+      "notifications.tendering.bid_declined.title": "দরপ্রস্তাব দিতে অস্বীকৃতি: {package}",
+      "notifications.tendering.bid_declined.body": "{company} {project} প্রকল্পে {package} এর জন্য প্রস্তাব জমা দেবে না।",
+      "notifications.tendering.bid_declined_sealed.body": "একটি আমন্ত্রিত প্রতিষ্ঠান {project} প্রকল্পে {package} এর জন্য প্রস্তাব জমা দেবে না।",
       "notifications.variation.submitted.title": "ভ্যারিয়েশন সিদ্ধান্তের অপেক্ষায়: {code}",
       "notifications.variation.submitted.body": "{project}-এর ভ্যারিয়েশন {code} \"{title}\" দাখিল করা হয়েছে এবং সিদ্ধান্তের অপেক্ষায় আছে।",
       "notifications.variation.approved.title": "ভ্যারিয়েশন অনুমোদিত: {code}",
@@ -1396,6 +1409,12 @@
       "answer_intro": "টেন্ডার প্যাকেজ {package} সংক্রান্ত একটি প্রশ্নের উত্তর দেওয়া হয়েছে। এই উত্তর সব দরদাতার জন্য প্রযোজ্য।",
       "question_label": "প্রশ্ন",
       "answer_label": "উত্তর"
+    },
+    "offer_email": {
+      "intro": "{project} প্রকল্পের জন্য আমাদের প্রস্তাব {number} সংযুক্ত করা হলো।",
+      "validity": "প্রস্তাবটি {date} পর্যন্ত বৈধ।",
+      "questions": "কোনো প্রশ্ন থাকলে এই ই-মেইলের উত্তর দিন।",
+      "closing": "শুভেচ্ছান্তে"
     }
   },
   "document_forms": {
@@ -2155,9 +2174,65 @@
       }
     },
     "changeorders": {
+      "strings": {
+        "register_title": "পরিবর্তন আদেশ নিবন্ধন",
+        "doc_title": "পরিবর্তন আদেশ",
+        "col_code": "কোড",
+        "col_title": "শিরোনাম",
+        "col_reason": "কারণ",
+        "col_instrument": "দলিলের ধরন",
+        "col_submitted": "জমার তারিখ",
+        "col_contractor_amount": "ঠিকাদারের পরিমাণ",
+        "col_engineer_amount": "প্রকৌশলীর পরিমাণ",
+        "col_approved_amount": "অনুমোদিত পরিমাণ",
+        "col_cost_impact": "ব্যয়ের প্রভাব",
+        "col_time_impact": "সময়ের প্রভাব (দিন)",
+        "col_approved_time": "অনুমোদিত সময় (দিন)",
+        "time_impact": "সময়ের প্রভাব",
+        "approved_time": "অনুমোদিত সময়",
+        "col_approved": "অনুমোদনের তারিখ",
+        "submitted_by": "জমা দিয়েছেন",
+        "approved_by": "অনুমোদন করেছেন",
+        "description": "বিবরণ",
+        "no_description": "কোনো বিবরণ নথিভুক্ত নেই।",
+        "items": "পরিবর্তনের আইটেম",
+        "item_description": "বিবরণ",
+        "item_change": "পরিবর্তন",
+        "item_unit": "একক",
+        "item_original_quantity": "মূল পরিমাণ",
+        "item_new_quantity": "নতুন পরিমাণ",
+        "item_original_rate": "মূল দর",
+        "item_new_rate": "নতুন দর",
+        "item_cost_delta": "ব্যয়ের পার্থক্য",
+        "register_filename": "change-order-register"
+      },
       "labels": {
         "status": {
-          "approved_outside": "বাইরে অনুমোদিত"
+          "draft": "খসড়া",
+          "submitted": "জমা দেওয়া হয়েছে",
+          "approved": "অনুমোদিত",
+          "rejected": "প্রত্যাখ্যাত",
+          "executed": "সম্পাদিত",
+          "approved_outside": "সিস্টেমের বাইরে অনুমোদিত"
+        },
+        "reason": {
+          "client_request": "গ্রাহকের অনুরোধ",
+          "design_change": "নকশা পরিবর্তন",
+          "unforeseen": "অপ্রত্যাশিত পরিস্থিতি",
+          "regulatory": "নিয়ন্ত্রক",
+          "error": "ত্রুটি বা বাদ পড়া",
+          "non_conformance": "অসঙ্গতি",
+          "value_engineering": "মূল্য প্রকৌশল"
+        },
+        "instrument": {
+          "works_change": "নির্দেশিত পরিবর্তন",
+          "site_confirmation": "সাইট নিশ্চিতকরণ",
+          "claim": "দাবি"
+        },
+        "change": {
+          "added": "যোগ করা হয়েছে",
+          "removed": "সরানো হয়েছে",
+          "modified": "পরিবর্তিত"
         }
       }
     }
@@ -2688,6 +2763,9 @@
     "timesheet_changed_concurrently": "এই টাইমশিটটি এইমাত্র অন্য কেউ পরিবর্তন করেছেন। বর্তমান অবস্থা দেখতে এটি আবার লোড করুন।",
     "document_revision_archived": "এই নথিটি আর্কাইভ করা হয়েছে। আর্কাইভ করা নথিতে নতুন সংশোধন যোগ করা যায় না।",
     "attachment_too_large": "সংযুক্তিটি খুব বড় (সর্বোচ্চ {max_mb} MB)।",
+    "upload_type_not_allowed": "এই ফাইলটি গ্রহণ করা হয় না। অনুমোদিত ধরন: {allowed}।",
+    "upload_too_many": "ফাইলের সীমা পূর্ণ হয়েছে ({max_files})। আগে একটি ফাইল সরান বা প্রতিস্থাপন করুন।",
+    "upload_locked": "এই ফাইলটি ইতিমধ্যে পাঠানো বা পর্যালোচনা করা হয়েছে, আর পরিবর্তন করা যাবে না।",
     "transmittal_item_outside_project": "ট্রান্সমিটালের একটি আইটেম এমন নথি বা সংশোধনকে নির্দেশ করে যা এই প্রকল্পে নেই।",
     "permit_window_ended": "এই পারমিটের কাজের সময়সীমা শেষ হয়ে গেছে। কাজের জন্য নতুন পারমিট জারি করুন।",
     "permit_self_approval": "যিনি পারমিটের জন্য আবেদন করেছেন তিনি সেটি অনুমোদন করতে পারবেন না।",
@@ -2699,7 +2777,11 @@
     "photo_too_large": "ছবিটি খুব বড় (সর্বোচ্চ {max_mb} MB)। ছবিটি ছোট করুন বা কম রেজোলিউশনে আপলোড করুন।",
     "user_not_found": "ব্যবহারকারী পাওয়া যায়নি",
     "form_template_archived": "আর্কাইভ করা টেমপ্লেট পূরণ করা যায় না।",
-    "calibration_tenant_write_required": "সংস্থা-ব্যাপী ক্যালিব্রেশন পরিবর্তনের জন্য qms.calibration.tenant_write (MANAGER+) প্রয়োজন।"
+    "calibration_tenant_write_required": "সংস্থা-ব্যাপী ক্যালিব্রেশন পরিবর্তনের জন্য qms.calibration.tenant_write (MANAGER+) প্রয়োজন।",
+    "rebar_member_not_found": "এই সদস্য বা রড মার্ক পাওয়া যায়নি।",
+    "rebar_member_exists": "এই নামে একটি সদস্য প্রকল্পে আগে থেকেই আছে।",
+    "rebar_member_foreign_link": "ড্রয়িং শিট বা পরিদর্শনটি এই প্রকল্পের নয়।",
+    "rebar_bar_taken": "একটি রড মার্ক আগে থেকেই অন্য সদস্যের অন্তর্ভুক্ত।"
   },
   "product_specs": {
     "errors": {
@@ -2710,6 +2792,13 @@
       "reject_approved_candidate": "এটি বাতিল করার আগে অন্য একটি প্রার্থী অনুমোদন করুন",
       "attachment_not_of_item": "সংযুক্তিটি এই পণ্যের নয়",
       "procure_needs_approval": "শুধুমাত্র অনুমোদিত স্পেসিফিকেশনকে অর্ডার করা হিসেবে চিহ্নিত করা যায়"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "এই সংস্করণটি ইতিমধ্যে যাচাই, প্রতিস্থাপন বা প্রত্যাহার করা হয়েছে। বর্তমানটি দেখতে পৃষ্ঠাটি আবার লোড করুন।",
+      "not_ready": "এই নিয়মটি এখনও যাচাই করা যাবে না। আগে এর পাশে দেখানো ত্রুটিগুলো ঠিক করুন।",
+      "self_review": "এই সংস্করণটি আপনি লিখেছেন, তাই দ্বিতীয় একজনকে এটি যাচাই করতে হবে। আপনি একা কাজ করলে ব্যবহারকারী ব্যবস্থাপনায় ম্যানেজার ভূমিকার দ্বিতীয় একটি অ্যাকাউন্ট তৈরি করুন এবং সেই ব্যক্তিকে নিয়মটি উৎসের সঙ্গে মিলিয়ে দেখতে দিন।"
     }
   }
 }

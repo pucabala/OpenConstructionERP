@@ -60,6 +60,15 @@
     "no_projects": "Brak projektów"
   },
   "boq": {
+    "final_price_too_high": "Stawki od ceny końcowej dają razem {percent}%. Od 100% żadna cena ich nie pokryje.",
+    "final_price_amount_not_positive": "Zaokrąglenie, minimum i odliczenie muszą być kwotami większymi od zera.",
+    "rate_card_not_found": "Ta tabela stawek lub pozycja już nie istnieje.",
+    "rate_card_state": "Status tej tabeli stawek się zmienił. Odśwież listę.",
+    "rate_card_source_needed": "Podaj źródło stawek przed sprawdzeniem tabeli.",
+    "rate_card_same_day": "Wersja {version} obowiązuje już od tego samego dnia. Wybierz inną datę początkową.",
+    "rate_card_not_in_force": "To nie jest sprawdzona wersja tabeli obowiązująca w dniu {date}.",
+    "rate_card_currency": "Tabela jest w {card}, a kosztorys w {bill}. Progów nie można stosować w innej walucie.",
+    "final_price_line_rules": "Od ceny końcowej można liczyć tylko procent lub tabelę stawek dla całego kosztorysu. Podatki są doliczane poniżej.",
     "title": "Kosztorys",
     "position": "Pozycja",
     "ordinal": "Numer porządkowy",
@@ -2344,6 +2353,7 @@
       "grand_total": "Razem plan kosztów",
       "basis_direct": "{pct} % od kosztów bezpośrednich",
       "basis_running": "{pct} % od sumy częściowej narastająco",
+      "basis_final": "{pct} % od ceny końcowej",
       "basis_lump": "Kwota ryczałtowa",
       "basis_banded": "Skala progowa",
       "basis_escalation": "Waloryzacja wskaźnikowa",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Otrzymano ofertę: {package}",
       "notifications.tendering.bid_received.body": "{company} złożyła ofertę na {package} w projekcie {project}.",
       "notifications.tendering.bid_received_sealed.body": "Otrzymano zapieczętowaną ofertę na {package} w projekcie {project}.",
+      "notifications.tendering.bid_declined.title": "Rezygnacja ze złożenia oferty: {package}",
+      "notifications.tendering.bid_declined.body": "{company} nie złoży oferty na {package} w projekcie {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Zaproszona firma nie złoży oferty na {package} w projekcie {project}.",
       "notifications.variation.submitted.title": "Zmiana czeka na decyzję: {code}",
       "notifications.variation.submitted.body": "Zmiana {code} \"{title}\", projekt {project}: zgłoszona i oczekuje na decyzję.",
       "notifications.variation.approved.title": "Zmiana zatwierdzona: {code}",
@@ -2692,6 +2705,12 @@
       "answer_intro": "Odpowiedziano na pytanie dotyczące pakietu przetargowego {package}. Odpowiedź dotyczy wszystkich oferentów.",
       "question_label": "Pytanie",
       "answer_label": "Odpowiedź"
+    },
+    "offer_email": {
+      "intro": "W załączeniu przesyłamy naszą ofertę {number} dla projektu {project}.",
+      "validity": "Oferta jest ważna do {date}.",
+      "questions": "W razie pytań prosimy odpowiedzieć na tę wiadomość.",
+      "closing": "Z poważaniem"
     }
   },
   "property_dev": {
@@ -3237,6 +3256,9 @@
     "timesheet_changed_concurrently": "Ta karta czasu pracy została właśnie zmieniona przez kogoś innego. Odśwież ją, aby zobaczyć bieżący status.",
     "document_revision_archived": "Ten dokument jest zarchiwizowany. Do zarchiwizowanych dokumentów nie można dodać nowej rewizji.",
     "attachment_too_large": "Załącznik jest za duży (maksymalnie {max_mb} MB).",
+    "upload_type_not_allowed": "Ten plik nie jest przyjmowany. Dozwolone typy: {allowed}.",
+    "upload_too_many": "Osiągnięto limit plików ({max_files}). Najpierw usuń lub zastąp plik.",
+    "upload_locked": "Ten plik został już wysłany lub sprawdzony i nie można go zmienić.",
     "transmittal_item_outside_project": "Pozycja pisma przewodniego wskazuje dokument lub rewizję spoza tego projektu.",
     "permit_window_ended": "Okres pracy tego pozwolenia upłynął. Wystaw nowe pozwolenie na te prace.",
     "permit_self_approval": "Pozwolenia nie może zatwierdzić osoba, która o nie wnioskowała.",
@@ -3248,7 +3270,11 @@
     "photo_too_large": "Zdjęcie jest za duże (maks. {max_mb} MB). Zmniejsz obraz lub prześlij go w niższej rozdzielczości.",
     "user_not_found": "Nie znaleziono użytkownika",
     "form_template_archived": "Zarchiwizowanego szablonu nie można wypełnić.",
-    "calibration_tenant_write_required": "Zmiana kalibracji obowiązującej w całej organizacji wymaga uprawnienia qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Zmiana kalibracji obowiązującej w całej organizacji wymaga uprawnienia qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Nie znaleziono tego elementu lub numeru pręta.",
+    "rebar_member_exists": "Element o tej nazwie już istnieje w projekcie.",
+    "rebar_member_foreign_link": "Arkusz rysunku lub kontrola nie należy do tego projektu.",
+    "rebar_bar_taken": "Numer pręta należy już do innego elementu."
   },
   "product_specs": {
     "errors": {
@@ -3259,6 +3285,13 @@
       "reject_approved_candidate": "Zatwierdź innego kandydata przed odrzuceniem tego",
       "attachment_not_of_item": "Załącznik nie należy do tego artykułu",
       "procure_needs_approval": "Tylko zatwierdzoną specyfikację można oznaczyć jako zamówioną"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Ta wersja została już sprawdzona, zastąpiona lub wycofana. Odśwież stronę, aby zobaczyć bieżącą.",
+      "not_ready": "Tej reguły nie można jeszcze sprawdzić. Najpierw usuń błędy pokazane obok niej.",
+      "self_review": "Ta wersja została wprowadzona przez Ciebie, więc musi ją sprawdzić druga osoba. Jeśli pracujesz samodzielnie, utwórz w zarządzaniu użytkownikami drugie konto z rolą menedżera i poproś tę osobę o porównanie reguły ze źródłem."
     }
   }
 }

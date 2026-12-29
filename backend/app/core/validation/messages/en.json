@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "The tax \"{tax}\" is calculated on the direct cost, so it does not cover: {markups}",
+      "suggestion": "Set the tax to \"Running total\" and place it after these lines, so that it covers them too"
+    },
+    "final_price_solvable": {
+      "fail": "The rates on the final price come to {percent}% together. From 100% on no price can cover them.",
+      "suggestion": "Lower a rate, or calculate one of these lines on the direct cost."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\" uses rate card {card}, version {version}, which was valid until {date}.",
+      "suggestion": "Open the rate cards and use the version that is valid now."
+    },
     "contingency_not_on_profit": {
       "fail": "Contingency \"{markup}\" is computed on a base that already carries the profit line \"{profit}\", so a margin is charged on money set aside for risk",
       "suggestion": "Apply this line to the direct cost, unless the market's standard method deliberately places risk after overhead and profit"
@@ -1124,6 +1136,15 @@
     "award_has_competition": {
       "fail": "This award rests on {count} bids, fewer than the {minimum} a competitive comparison needs",
       "suggestion": "Record why a single-source award is justified, or invite more bidders"
+    },
+    "quantity_requested_once": {
+      "pass": "No quantity of the BOQ is requested twice.",
+      "fail": "{line}: requested {requested} {unit}, the BOQ holds {quantity} {unit}.",
+      "suggestion": "Take the quantity out of one of the requests, or cancel the request that is obsolete."
+    },
+    "bill_fully_requested": {
+      "pass": "Prices have been requested for every line of the BOQ.",
+      "fail": "BOQ lines not fully requested yet: {open} of {total}."
     }
   },
   "errors": {
@@ -1227,7 +1248,23 @@
     "unknown_role": "Unknown role {role}.",
     "menu_not_found": "The company has no menu yet.",
     "menu_file_too_large": "The file is too large to be a menu.",
-    "eot_decision_by_action": "The days granted and the decision on an extension of time claim are recorded by granting or rejecting it, not by editing the claim."
+    "eot_decision_by_action": "The days granted and the decision on an extension of time claim are recorded by granting or rejecting it, not by editing the claim.",
+    "offer_mail_needs_issued": "Only an issued offer can be e-mailed.",
+    "offer_mail_off": "No mail server is set up, so the e-mail was not sent.",
+    "offer_mail_just_sent": "This offer was just sent to this address. Wait a minute before sending it again.",
+    "offer_mail_limit": "Too many offer e-mails were sent. Try again later.",
+    "demo_mail": "Demo accounts cannot send e-mail.",
+    "offer_mail_demo": "Demo accounts cannot send e-mail. Download the PDF instead.",
+    "offer_mail_address": "Enter one valid e-mail address.",
+    "offer_mail_reason_recipient": "The address does not accept mail. Check it for typing errors.",
+    "offer_mail_reason_unreachable": "The mail server could not be reached. Try again later.",
+    "offer_mail_reason_settings": "The mail server settings are not right. Ask your administrator.",
+    "offer_mail_reason_refused": "The mail server did not accept the message.",
+    "offer_text_changed_again": "The company text changed again. Check the new wording first.",
+    "offer_contact_not_found": "Contact not found",
+    "offer_text_not_found": "Text not found",
+    "offer_text_limit": "An offer can hold up to {count} text blocks of its own.",
+    "offer_text_needs_title": "A text block of your own needs a title."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Alternative {ordinal} points to item {target}, which is not in the offer.",
     "mixed_currencies": "The offer mixes currencies.",
     "no_tax_rate": "No tax rate for {country} on {date} in the pack.",
+    "tax_combined": "One combined tax of {rate}% is printed. Use the separate taxes {taxes} so that each one shows on the offer.",
     "tax_unnamed": "Every tax on the offer needs its own name.",
     "tax_amounts_mismatch": "The tax amounts do not match the taxes of the offer.",
     "project_tax_changed": "The project now charges {taxes}. Update the offer or keep its own tax.",

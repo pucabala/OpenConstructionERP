@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
+from app.modules.boq.final_price import is_final_price
 from app.modules.boq.models import BOQMarkup, Position
 from app.modules.boq.service import (
     _calculate_markup_amounts,
@@ -79,6 +80,11 @@ def is_embedded(markup: object) -> bool:
     return str(getattr(markup, "category", "") or "").lower() not in NOT_EMBEDDED_BY_DEFAULT
 
 
+def is_embedded_net(markup: object) -> bool:
+    """The same for a document that charges its taxes itself: a tax never reaches its unit rates."""
+    return str(getattr(markup, "category", "") or "").lower() not in NOT_EMBEDDED_BY_DEFAULT and is_embedded(markup)
+
+
 def embed_enabled(boq_metadata: object) -> bool:
     """Whether the bill opted into embedded-markup exports."""
     return isinstance(boq_metadata, dict) and boq_metadata.get(EMBED_SETTING_KEY) is True
@@ -121,6 +127,11 @@ class EmbeddingPlan:
     positions: Sequence[Position]
     markups: Sequence[BOQMarkup]
     escalation_factors: Mapping[uuid.UUID, Decimal] | None
+    embeds: Callable[[object], bool] = is_embedded
+    #: Amount and base of each charge on the final price, as the bill has them,
+    #: so a line left visible prints the bill's figure, not one solved again.
+    settled: dict[int, tuple[Decimal, Decimal]] = field(default_factory=dict)
+    money_step: Decimal = _CENT
     new_base: dict[uuid.UUID, Decimal] = field(default_factory=dict)
     rates: dict[uuid.UUID, tuple[Decimal, Decimal]] = field(default_factory=dict)
 
@@ -134,6 +145,8 @@ def plan_embedding(
     markups: Sequence[BOQMarkup],
     leaf_amount: Callable[[Position], Decimal],
     escalation_factors: Mapping[uuid.UUID, Decimal] | None = None,
+    embeds: Callable[[object], bool] = is_embedded,
+    money_step: Decimal = _CENT,
 ) -> EmbeddingPlan:
     """Bucket the leaves and work out each bucket's embedded markup amount."""
     scope_ids = {m.scope_position_id for m in markups if m.scope_position_id is not None and m.is_active}
@@ -158,10 +171,33 @@ def plan_embedding(
         bucket_of[p.id] = key
         old_base[p.id] = amount
 
+    # Charges on the final price are settled once on the whole bill, so their
+    # buckets come from the bill's own run instead of one run per bucket.
+    settled: dict[int, tuple[Decimal, Decimal]] = {}
+    by_bucket: dict[tuple[uuid.UUID, ...], list[tuple[BOQMarkup, Decimal]]] = {}
+    group = {id(m) for m in markups if is_final_price(m)}
+    if group:
+        bases: dict[int, Decimal] = {}
+        rows = _calculate_markup_amounts_scoped(
+            sum((b.direct_cost for b in buckets.values()), Decimal("0")),
+            list(markups),
+            positions,
+            leaf_amount,
+            escalation_factors,
+            money_step=money_step,
+            bases_out=bases,
+            buckets_out=by_bucket,
+        )
+        settled = {id(m): (amount, bases[id(m)]) for m, amount in rows if id(m) in group}
+
     for key, bucket in buckets.items():
         stack = _effective_stack(bill_wide, overrides_by_scope, key) if scope_ids else list(markups)
-        for markup, amount in _calculate_markup_amounts(bucket.direct_cost, stack, escalation_factors):
-            if markup.is_active and is_embedded(markup):
+        for markup, amount in (
+            by_bucket.get(key, [])
+            if group
+            else _calculate_markup_amounts(bucket.direct_cost, stack, escalation_factors)
+        ):
+            if markup.is_active and embeds(markup):
                 bucket.embedded_amount += amount
 
     return EmbeddingPlan(
@@ -173,6 +209,9 @@ def plan_embedding(
         positions=positions,
         markups=markups,
         escalation_factors=escalation_factors,
+        embeds=embeds,
+        settled=settled,
+        money_step=money_step,
     )
 
 
@@ -241,7 +280,7 @@ def apply_embedding(structured: Any, plan: EmbeddingPlan) -> EmbeddingResult:
     """Rewrite a ``BOQWithSections`` payload into sale rates. The input is not mutated."""
     out = structured.model_copy(deep=True)
     editor_embedded = sum(
-        (_dec(m.amount) for m in structured.markups if m.is_active and is_embedded(m)),
+        (_dec(m.amount) for m in structured.markups if m.is_active and plan.embeds(m)),
         Decimal("0"),
     )
     editor_net = _round_currency(_dec(structured.direct_cost) + editor_embedded)
@@ -275,8 +314,11 @@ def apply_embedding(structured: Any, plan: EmbeddingPlan) -> EmbeddingResult:
         section.subtotal = _round_currency(rolled.get(section.id, Decimal("0")))
 
     sale_net = _round_currency(sum(plan.new_base.values(), Decimal("0")))
-    kept = [m for m in plan.markups if not is_embedded(m)]
+    kept = [m for m in plan.markups if not plan.embeds(m)]
     amounts: dict[Any, Decimal] = {}
+    bases: dict[int, Decimal] = {}
+    base_of: dict[Any, Decimal] = {}
+    kept_settled = {id(m): plan.settled[id(m)] for m in kept if id(m) in plan.settled}
     if kept:
         for markup, amount in _calculate_markup_amounts_scoped(
             sale_net,
@@ -284,12 +326,21 @@ def apply_embedding(structured: Any, plan: EmbeddingPlan) -> EmbeddingResult:
             plan.positions,
             lambda p: plan.new_base.get(p.id, Decimal("0")),
             plan.escalation_factors,
+            settled=kept_settled or None,
+            money_step=plan.money_step,
+            bases_out=bases,
         ):
             amounts[markup.id] = amount
+            base_of[markup.id] = bases.get(id(markup), Decimal("0"))
     out.markups = [
-        m.model_copy(update={"amount": _round_currency(amounts.get(m.id, Decimal("0")))})
+        m.model_copy(
+            update={
+                "amount": _round_currency(amounts.get(m.id, Decimal("0"))),
+                "base": None if m.base is None else _round_currency(base_of.get(m.id, Decimal("0"))),
+            }
+        )
         for m in out.markups
-        if not is_embedded(m)
+        if not plan.embeds(m)
     ]
     total = sale_net + sum((m.amount for m in out.markups if m.is_active), Decimal("0"))
     out.direct_cost = sale_net

@@ -60,6 +60,15 @@
     "no_projects": "プロジェクトなし"
   },
   "boq": {
+    "final_price_too_high": "最終価格に対する率の合計は {percent}% です。100%以上では成り立つ価格がありません。",
+    "final_price_amount_not_positive": "端数処理、最低料金、控除額は0より大きい金額にしてください。",
+    "rate_card_not_found": "この料率表または行はもう存在しません。",
+    "rate_card_state": "この料率表の状態が変わりました。一覧を再読み込みしてください。",
+    "rate_card_source_needed": "料率表を確認する前に、料率の出典を記入してください。",
+    "rate_card_same_day": "バージョン {version} が同じ日から有効です。別の開始日を選んでください。",
+    "rate_card_not_in_force": "これは {date} に有効な確認済みバージョンではありません。",
+    "rate_card_currency": "料率表は {card}、見積は {bill} です。段階の上限は別の通貨では使えません。",
+    "final_price_line_rules": "最終価格に対して計算できるのは、見積全体にかかる率または料率表だけです。税はその後に加算されます。",
     "title": "数量調書",
     "position": "項目",
     "ordinal": "番号",
@@ -2344,6 +2353,7 @@
       "grand_total": "コストプラン総額",
       "basis_direct": "直接工事費の {pct}%",
       "basis_running": "累計小計の {pct}%",
+      "basis_final": "最終価格の {pct}%",
       "basis_lump": "一式",
       "basis_banded": "段階別料率",
       "basis_escalation": "指数による物価変動調整",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "入札を受領しました: {package}",
       "notifications.tendering.bid_received.body": "{company} が {project} の {package} に入札しました。",
       "notifications.tendering.bid_received_sealed.body": "{project} の {package} に封印入札が届きました。",
+      "notifications.tendering.bid_declined.title": "入札辞退: {package}",
+      "notifications.tendering.bid_declined.body": "{company} は {project} の {package} に見積を提出しません。",
+      "notifications.tendering.bid_declined_sealed.body": "招待した会社の 1 社が {project} の {package} に見積を提出しません。",
       "notifications.variation.submitted.title": "変更の判断待ち：{code}",
       "notifications.variation.submitted.body": "{project} の変更 {code}「{title}」が提出され、判断待ちです。",
       "notifications.variation.approved.title": "変更が承認されました：{code}",
@@ -2710,6 +2723,12 @@
       "answer_intro": "入札パッケージ {package} に関するご質問への回答を掲載しました。この回答は全入札者に適用されます。",
       "question_label": "質問",
       "answer_label": "回答"
+    },
+    "offer_email": {
+      "intro": "プロジェクト「{project}」の見積書 {number} を添付いたします。",
+      "validity": "見積書の有効期限は {date} です。",
+      "questions": "ご不明な点がございましたら、このメールにご返信ください。",
+      "closing": "よろしくお願いいたします"
     }
   },
   "property_dev": {
@@ -3255,6 +3274,9 @@
     "timesheet_changed_concurrently": "このタイムシートは他のユーザーによって変更されたところです。再読み込みして現在のステータスを確認してください。",
     "document_revision_archived": "この文書はアーカイブ済みです。アーカイブ済みの文書に新しい版を追加することはできません。",
     "attachment_too_large": "添付ファイルが大きすぎます(最大 {max_mb} MB)。",
+    "upload_type_not_allowed": "このファイルは受け付けられません。使用できる形式: {allowed}。",
+    "upload_too_many": "ファイル数の上限 ({max_files}) に達しました。先にファイルを削除するか差し替えてください。",
+    "upload_locked": "このファイルは送信済みまたは確認済みのため、変更できません。",
     "transmittal_item_outside_project": "送付状の項目が、このプロジェクトにない文書または版を指しています。",
     "permit_window_ended": "この作業許可の作業期間は終了しています。作業のために新しい許可を発行してください。",
     "permit_self_approval": "作業許可は申請者本人が承認することはできません。",
@@ -3266,7 +3288,11 @@
     "photo_too_large": "写真が大きすぎます（最大 {max_mb} MB）。画像を縮小するか、低い解像度でアップロードしてください。",
     "user_not_found": "ユーザーが見つかりません",
     "form_template_archived": "アーカイブ済みのテンプレートには入力できません。",
-    "calibration_tenant_write_required": "組織全体の校正を変更するには qms.calibration.tenant_write（MANAGER以上）が必要です。"
+    "calibration_tenant_write_required": "組織全体の校正を変更するには qms.calibration.tenant_write（MANAGER以上）が必要です。",
+    "rebar_member_not_found": "この部材または鉄筋記号が見つかりません。",
+    "rebar_member_exists": "この名前の部材はプロジェクトに既に存在します。",
+    "rebar_member_foreign_link": "図面シートまたは検査はこのプロジェクトのものではありません。",
+    "rebar_bar_taken": "鉄筋記号が既に別の部材に属しています。"
   },
   "product_specs": {
     "errors": {
@@ -3277,6 +3303,13 @@
       "reject_approved_candidate": "この候補を却下する前に別の候補を承認してください",
       "attachment_not_of_item": "添付ファイルはこの品目のものではありません",
       "procure_needs_approval": "承認済みの仕様のみ発注済みにできます"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "この版はすでに確認、置き換え、または取り下げられています。ページを再読み込みして現在の版を表示してください。",
+      "not_ready": "この規則はまだ確認できません。先に横に表示されたエラーを解消してください。",
+      "self_review": "この版はご自身が入力したため、別の人が確認する必要があります。お一人で作業している場合は、ユーザー管理でマネージャー権限の2つ目のアカウントを作成し、その人に規則と出典を照合してもらってください。"
     }
   }
 }

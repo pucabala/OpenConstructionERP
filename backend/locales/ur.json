@@ -60,6 +60,15 @@
     "no_projects": "ابھی تک کوئی پروجیکٹ نہیں"
   },
   "boq": {
+    "final_price_too_high": "حتمی قیمت پر شرحوں کا مجموعہ {percent}% ہے۔ 100% سے کوئی قیمت انہیں پورا نہیں کر سکتی۔",
+    "final_price_amount_not_positive": "گول کرنے کی اکائی، کم از کم رقم اور کٹوتی صفر سے زیادہ ہونی چاہئیں۔",
+    "rate_card_not_found": "یہ شرح نامہ یا سطر اب موجود نہیں۔",
+    "rate_card_state": "اس شرح نامے کی حالت بدل گئی ہے۔ فہرست دوبارہ لوڈ کریں۔",
+    "rate_card_source_needed": "جائزے سے پہلے شرحوں کا ماخذ لکھیں۔",
+    "rate_card_same_day": "ورژن {version} پہلے ہی اسی دن سے نافذ ہے۔ آغاز کی کوئی اور تاریخ منتخب کریں۔",
+    "rate_card_not_in_force": "یہ شرح نامے کا وہ جائزہ شدہ ورژن نہیں جو {date} کو نافذ ہے۔",
+    "rate_card_currency": "شرح نامہ {card} میں ہے اور بل {bill} میں۔ درجوں کی حدیں دوسری کرنسی میں لاگو نہیں ہوتیں۔",
+    "final_price_line_rules": "حتمی قیمت پر صرف پورے بل کا فیصد یا شرح نامہ لگایا جا سکتا ہے۔ ٹیکس اس کے نیچے شامل ہوتے ہیں۔",
     "title": "مقدار کا بل (BOQ)",
     "position": "پوزیشن",
     "ordinal": "ترتیبی نمبر",
@@ -2344,6 +2353,7 @@
       "grand_total": "لاگت منصوبے کا کل",
       "basis_direct": "براہِ راست لاگت پر {pct}%",
       "basis_running": "مجموعی ذیلی کل پر {pct}%",
+      "basis_final": "حتمی قیمت پر {pct}%",
       "basis_lump": "یکمشت رقم",
       "basis_banded": "درجہ وار پیمانہ",
       "basis_escalation": "اشاریہ کے مطابق اضافہ",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "پیشکش موصول ہوئی: {package}",
       "notifications.tendering.bid_received.body": "{company} نے {project} میں {package} کے لیے پیشکش جمع کرائی۔",
       "notifications.tendering.bid_received_sealed.body": "{project} میں {package} کے لیے ایک مہر بند پیشکش موصول ہوئی۔",
+      "notifications.tendering.bid_declined.title": "پیشکش دینے سے معذرت: {package}",
+      "notifications.tendering.bid_declined.body": "{company} پروجیکٹ {project} میں {package} کے لیے پیشکش جمع نہیں کرائے گی۔",
+      "notifications.tendering.bid_declined_sealed.body": "ایک مدعو کمپنی پروجیکٹ {project} میں {package} کے لیے پیشکش جمع نہیں کرائے گی۔",
       "notifications.variation.submitted.title": "تبدیلی کی درخواست فیصلے کی منتظر: {code}",
       "notifications.variation.submitted.body": "پراجیکٹ {project} کی تبدیلی کی درخواست {code} \"{title}\" جمع کرائی گئی اور فیصلے کی منتظر ہے۔",
       "notifications.variation.approved.title": "تبدیلی کی درخواست منظور: {code}",
@@ -2719,6 +2732,12 @@
       "answer_intro": "ٹینڈر پیکیج {package} کے بارے میں ایک سوال کا جواب دیا گیا ہے۔ یہ جواب تمام بولی دہندگان پر لاگو ہوتا ہے۔",
       "question_label": "سوال",
       "answer_label": "جواب"
+    },
+    "offer_email": {
+      "intro": "منصوبے {project} کے لیے ہماری پیشکش {number} منسلک ہے۔",
+      "validity": "یہ پیشکش {date} تک کارآمد ہے۔",
+      "questions": "اگر کوئی سوال ہو تو اسی ای میل کا جواب دیں۔",
+      "closing": "نیک تمناؤں کے ساتھ"
     }
   },
   "property_dev": {
@@ -3264,6 +3283,9 @@
     "timesheet_changed_concurrently": "اس ٹائم شیٹ کو ابھی کسی اور نے تبدیل کیا ہے۔ موجودہ حیثیت دیکھنے کے لیے اسے دوبارہ لوڈ کریں۔",
     "document_revision_archived": "یہ دستاویز آرکائیو ہو چکی ہے۔ آرکائیو شدہ دستاویزات میں نئی نظرثانی شامل نہیں کی جا سکتی۔",
     "attachment_too_large": "منسلکہ بہت بڑا ہے (زیادہ سے زیادہ {max_mb} MB)۔",
+    "upload_type_not_allowed": "یہ فائل قبول نہیں کی جاتی۔ اجازت یافتہ اقسام: {allowed}۔",
+    "upload_too_many": "فائلوں کی حد پوری ہو گئی ہے ({max_files})۔ پہلے کوئی فائل ہٹائیں یا تبدیل کریں۔",
+    "upload_locked": "یہ فائل پہلے ہی بھیجی یا جانچی جا چکی ہے اور اب تبدیل نہیں ہو سکتی۔",
     "transmittal_item_outside_project": "ٹرانسمیٹل کی ایک مد ایسی دستاویز یا نظرثانی کی طرف اشارہ کرتی ہے جو اس منصوبے میں نہیں۔",
     "permit_window_ended": "اس اجازت نامے کی کام کی مدت ختم ہو چکی ہے۔ کام کے لیے نیا اجازت نامہ جاری کریں۔",
     "permit_self_approval": "اجازت نامہ وہ شخص منظور نہیں کر سکتا جس نے اس کی درخواست دی ہو۔",
@@ -3275,7 +3297,11 @@
     "photo_too_large": "تصویر بہت بڑی ہے (زیادہ سے زیادہ {max_mb} MB)۔ تصویر چھوٹی کریں یا کم ریزولوشن میں اپ لوڈ کریں۔",
     "user_not_found": "صارف نہیں ملا",
     "form_template_archived": "محفوظ شدہ ٹیمپلیٹ بھرا نہیں جا سکتا۔",
-    "calibration_tenant_write_required": "پوری تنظیم کی کیلیبریشن بدلنے کے لیے qms.calibration.tenant_write (MANAGER+) درکار ہے۔"
+    "calibration_tenant_write_required": "پوری تنظیم کی کیلیبریشن بدلنے کے لیے qms.calibration.tenant_write (MANAGER+) درکار ہے۔",
+    "rebar_member_not_found": "یہ رکن یا سریا نمبر نہیں ملا۔",
+    "rebar_member_exists": "اس نام کا رکن منصوبے میں پہلے سے موجود ہے۔",
+    "rebar_member_foreign_link": "ڈرائنگ شیٹ یا معائنہ اس منصوبے کا نہیں ہے۔",
+    "rebar_bar_taken": "ایک سریا نمبر پہلے سے کسی دوسرے رکن کا ہے۔"
   },
   "product_specs": {
     "errors": {
@@ -3286,6 +3312,13 @@
       "reject_approved_candidate": "اسے مسترد کرنے سے پہلے کسی دوسرے امیدوار کو منظور کریں",
       "attachment_not_of_item": "منسلکہ اس آئٹم سے تعلق نہیں رکھتا",
       "procure_needs_approval": "صرف منظور شدہ تفصیل کو آرڈر شدہ نشان زد کیا جا سکتا ہے"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "یہ ورژن پہلے ہی جانچا، تبدیل یا واپس لیا جا چکا ہے۔ موجودہ ورژن دیکھنے کے لیے صفحہ دوبارہ لوڈ کریں۔",
+      "not_ready": "اس قاعدے کی ابھی جانچ نہیں ہو سکتی۔ پہلے اس کے ساتھ دکھائی گئی غلطیاں دور کریں۔",
+      "self_review": "یہ ورژن آپ نے درج کیا ہے، اس لیے کسی دوسرے شخص کو اس کی جانچ کرنی ہوگی۔ اگر آپ اکیلے کام کرتے ہیں تو صارفین کے انتظام میں مینیجر کے کردار والا دوسرا اکاؤنٹ بنائیں اور اس شخص سے قاعدے کا اس کے ماخذ سے موازنہ کروائیں۔"
     }
   }
 }

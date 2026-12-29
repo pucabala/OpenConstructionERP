@@ -60,6 +60,15 @@
     "no_projects": "Wala pang proyekto"
   },
   "boq": {
+    "final_price_too_high": "Umaabot sa {percent}% ang pinagsamang rate sa huling presyo. Mula 100%, walang presyong makakasagot dito.",
+    "final_price_amount_not_positive": "Dapat mas mataas sa zero ang rounding, minimum at bawas.",
+    "rate_card_not_found": "Wala na ang talaan ng rate o linyang ito.",
+    "rate_card_state": "Nagbago ang katayuan ng talaang ito. I-reload ang listahan.",
+    "rate_card_source_needed": "Ilagay ang pinagmulan ng mga rate bago suriin ang talaan.",
+    "rate_card_same_day": "May bisa na ang bersyon {version} mula sa parehong araw. Pumili ng ibang petsa ng simula.",
+    "rate_card_not_in_force": "Hindi ito ang nasuring bersyon ng talaan na may bisa sa {date}.",
+    "rate_card_currency": "Nasa {card} ang talaan at nasa {bill} ang bill. Hindi magagamit ang mga limitasyon ng antas sa ibang pera.",
+    "final_price_line_rules": "Porsyento o talaan ng rate para sa buong bill lang ang maaaring kuwentahin sa huling presyo. Idinaragdag ang mga buwis sa ibaba nito.",
     "title": "Bill of Quantities (BOQ)",
     "position": "Posisyon",
     "ordinal": "Ayos",
@@ -2344,6 +2353,7 @@
       "grand_total": "Kabuuan ng cost plan",
       "basis_direct": "{pct}% sa direktang gastos",
       "basis_running": "{pct}% sa pinagsama-samang subtotal",
+      "basis_final": "{pct}% sa huling presyo",
       "basis_lump": "Lump sum",
       "basis_banded": "Eskalang may antas",
       "basis_escalation": "Eskalasyon batay sa index",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Natanggap ang alok: {package}",
       "notifications.tendering.bid_received.body": "Nagsumite ang {company} ng alok para sa {package} sa {project}.",
       "notifications.tendering.bid_received_sealed.body": "Nakatanggap ng selyadong alok para sa {package} sa {project}.",
+      "notifications.tendering.bid_declined.title": "Tumangging mag-bid: {package}",
+      "notifications.tendering.bid_declined.body": "Hindi magsusumite ang {company} ng alok para sa {package} sa {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Hindi magsusumite ang isang inimbitahang kumpanya ng alok para sa {package} sa {project}.",
       "notifications.variation.submitted.title": "Naghihintay ng desisyon ang variation: {code}",
       "notifications.variation.submitted.body": "Naisumite ang variation {code} \"{title}\" sa {project} at naghihintay ng desisyon.",
       "notifications.variation.approved.title": "Naaprubahan ang variation: {code}",
@@ -2726,6 +2739,12 @@
       "answer_intro": "Nasagot na ang isang tanong tungkol sa tender package {package}. Naaangkop ang sagot sa lahat ng bidder.",
       "question_label": "Tanong",
       "answer_label": "Sagot"
+    },
+    "offer_email": {
+      "intro": "Nakalakip ang aming alok {number} para sa proyektong {project}.",
+      "validity": "May bisa ang alok hanggang {date}.",
+      "questions": "Kung may mga tanong kayo, sagutin lamang ang e-mail na ito.",
+      "closing": "Lubos na gumagalang"
     }
   },
   "property_dev": {
@@ -3271,6 +3290,9 @@
     "timesheet_changed_concurrently": "Binago lang ng ibang tao ang timesheet na ito. I-reload ito para makita ang kasalukuyang status nito.",
     "document_revision_archived": "Naka-archive ang dokumentong ito. Hindi maaaring magdagdag ng bagong rebisyon sa mga naka-archive na dokumento.",
     "attachment_too_large": "Masyadong malaki ang attachment (hanggang {max_mb} MB lamang).",
+    "upload_type_not_allowed": "Hindi tinatanggap ang file na ito. Mga pinapayagang uri: {allowed}.",
+    "upload_too_many": "Naabot na ang limitasyon ng mga file ({max_files}). Mag-alis o magpalit muna ng isang file.",
+    "upload_locked": "Naipadala o nasuri na ang file na ito at hindi na mababago.",
     "transmittal_item_outside_project": "Ang isang item ng transmittal ay tumutukoy sa dokumento o rebisyon na wala sa proyektong ito.",
     "permit_window_ended": "Natapos na ang panahon ng trabaho ng permit na ito. Mag-isyu ng bagong permit para sa trabaho.",
     "permit_self_approval": "Hindi maaaring aprubahan ang permit ng taong nag-apply para rito.",
@@ -3282,7 +3304,11 @@
     "photo_too_large": "Masyadong malaki ang larawan (max {max_mb} MB). Paliitin ang larawan o i-upload ito sa mas mababang resolution.",
     "user_not_found": "Hindi nahanap ang user",
     "form_template_archived": "Hindi maaaring punan ang naka-archive na template.",
-    "calibration_tenant_write_required": "Ang pagbabago ng calibration na para sa buong organisasyon ay nangangailangan ng qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Ang pagbabago ng calibration na para sa buong organisasyon ay nangangailangan ng qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Hindi nahanap ang miyembro o marka ng bakal na ito.",
+    "rebar_member_exists": "May miyembro nang may ganitong pangalan sa proyekto.",
+    "rebar_member_foreign_link": "Ang drawing sheet o inspeksyon ay hindi kabilang sa proyektong ito.",
+    "rebar_bar_taken": "May marka ng bakal na kabilang na sa ibang miyembro."
   },
   "product_specs": {
     "errors": {
@@ -3293,6 +3319,13 @@
       "reject_approved_candidate": "Mag-apruba muna ng ibang kandidato bago tanggihan ang isang ito",
       "attachment_not_of_item": "Hindi kabilang sa item na ito ang attachment",
       "procure_needs_approval": "Ang naaprubahang spec lamang ang maaaring markahan bilang na-order"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Nasuri, napalitan o nabawi na ang bersyong ito. I-reload ang pahina para makita ang kasalukuyan.",
+      "not_ready": "Hindi pa masusuri ang tuntuning ito. Ayusin muna ang mga error na ipinapakita sa tabi nito.",
+      "self_review": "Ikaw ang naglagay ng bersyong ito, kaya ibang tao ang dapat magsuri nito. Kung mag-isa kang nagtatrabaho, gumawa ng ikalawang account na may tungkuling tagapamahala sa pamamahala ng mga user at ipahambing sa taong iyon ang tuntunin sa pinagmulan nito."
     }
   }
 }

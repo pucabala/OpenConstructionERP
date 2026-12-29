@@ -60,6 +60,15 @@
     "no_projects": "Niciun proiect încă"
   },
   "boq": {
+    "final_price_too_high": "Cotele la prețul final însumează {percent}%. De la 100% niciun preț nu le poate acoperi.",
+    "final_price_amount_not_positive": "Rotunjirea, minimul și deducerea trebuie să fie sume mai mari decât zero.",
+    "rate_card_not_found": "Acest tabel de cote sau această linie nu mai există.",
+    "rate_card_state": "Starea acestui tabel s-a schimbat. Reîncărcați lista.",
+    "rate_card_source_needed": "Indicați sursa cotelor înainte de verificarea tabelului.",
+    "rate_card_same_day": "Versiunea {version} este deja valabilă din aceeași zi. Alegeți altă dată de început.",
+    "rate_card_not_in_force": "Aceasta nu este versiunea verificată a tabelului valabilă la {date}.",
+    "rate_card_currency": "Tabelul este în {card}, devizul în {bill}. Limitele tranșelor nu sunt valabile în altă monedă.",
+    "final_price_line_rules": "La prețul final se poate calcula doar un procent sau un tabel de cote pentru tot devizul. Taxele se adaugă dedesubt.",
     "title": "Antemăsurătoare",
     "position": "Articol",
     "ordinal": "Număr de ordine",
@@ -2344,6 +2353,7 @@
       "grand_total": "Total plan de costuri",
       "basis_direct": "{pct}% asupra costului direct",
       "basis_running": "{pct}% asupra subtotalului cumulat",
+      "basis_final": "{pct}% asupra prețului final",
       "basis_lump": "Sumă forfetară",
       "basis_banded": "Scară pe trepte",
       "basis_escalation": "Actualizare pe bază de indici",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Ofertă primită: {package}",
       "notifications.tendering.bid_received.body": "{company} a depus o ofertă pentru {package} în proiectul {project}.",
       "notifications.tendering.bid_received_sealed.body": "A fost primită o ofertă sigilată pentru {package} în proiectul {project}.",
+      "notifications.tendering.bid_declined.title": "Renunțare la ofertare: {package}",
+      "notifications.tendering.bid_declined.body": "{company} nu va depune ofertă pentru {package} la {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "O firmă invitată nu va depune ofertă pentru {package} la {project}.",
       "notifications.variation.submitted.title": "Modificare în așteptarea deciziei: {code}",
       "notifications.variation.submitted.body": "Modificarea {code} \"{title}\" din proiectul {project} a fost depusă și așteaptă o decizie.",
       "notifications.variation.approved.title": "Modificare aprobată: {code}",
@@ -2715,6 +2728,12 @@
       "answer_intro": "A fost răspuns la o întrebare privind pachetul de licitație {package}. Răspunsul se aplică tuturor ofertanților.",
       "question_label": "Întrebare",
       "answer_label": "Răspuns"
+    },
+    "offer_email": {
+      "intro": "Vă transmitem atașat oferta noastră {number} pentru proiectul {project}.",
+      "validity": "Oferta este valabilă până la {date}.",
+      "questions": "Dacă aveți întrebări, răspundeți la acest e-mail.",
+      "closing": "Cu stimă"
     }
   },
   "property_dev": {
@@ -3260,6 +3279,9 @@
     "timesheet_changed_concurrently": "Această fișă de pontaj tocmai a fost modificată de altcineva. Reîncărcați-o pentru a vedea starea actuală.",
     "document_revision_archived": "Acest document este arhivat. Documentele arhivate nu pot primi o revizie nouă.",
     "attachment_too_large": "Atașamentul este prea mare (maximum {max_mb} MB).",
+    "upload_type_not_allowed": "Acest fișier nu este acceptat. Tipuri permise: {allowed}.",
+    "upload_too_many": "Limita de fișiere a fost atinsă ({max_files}). Eliminați sau înlocuiți mai întâi un fișier.",
+    "upload_locked": "Acest fișier a fost deja trimis sau verificat și nu mai poate fi modificat.",
     "transmittal_item_outside_project": "Un element al borderoului indică un document sau o revizie care nu se află în acest proiect.",
     "permit_window_ended": "Perioada de lucru a acestui permis s-a încheiat. Emiteți un permis nou pentru lucrări.",
     "permit_self_approval": "Un permis nu poate fi aprobat de persoana care l-a solicitat.",
@@ -3271,7 +3293,11 @@
     "photo_too_large": "Fotografia este prea mare (max. {max_mb} MB). Micșorați imaginea sau încărcați-o la o rezoluție mai mică.",
     "user_not_found": "Utilizatorul nu a fost găsit",
     "form_template_archived": "Un șablon arhivat nu poate fi completat.",
-    "calibration_tenant_write_required": "Modificarea unei calibrări valabile la nivel de organizație necesită qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Modificarea unei calibrări valabile la nivel de organizație necesită qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Acest element sau această marcă de bară nu a fost găsită.",
+    "rebar_member_exists": "Un element cu acest nume există deja în proiect.",
+    "rebar_member_foreign_link": "Planșa sau inspecția nu aparține acestui proiect.",
+    "rebar_bar_taken": "O marcă de bară aparține deja altui element."
   },
   "product_specs": {
     "errors": {
@@ -3282,6 +3308,13 @@
       "reject_approved_candidate": "Aprobați alt candidat înainte de a-l respinge pe acesta",
       "attachment_not_of_item": "Atașamentul nu aparține acestui articol",
       "procure_needs_approval": "Doar o specificație aprobată poate fi marcată drept comandată"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Această versiune a fost deja verificată, înlocuită sau retrasă. Reîncărcați pagina pentru a o vedea pe cea actuală.",
+      "not_ready": "Această regulă nu poate fi verificată încă. Rezolvați mai întâi erorile afișate lângă ea.",
+      "self_review": "Dumneavoastră ați introdus această versiune, așa că trebuie verificată de o a doua persoană. Dacă lucrați singur, creați un al doilea cont cu rolul de manager în gestionarea utilizatorilor și rugați acea persoană să compare regula cu sursa."
     }
   }
 }

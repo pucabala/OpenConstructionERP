@@ -22,7 +22,7 @@ from app.core.events import event_bus
 from app.core.i18n import get_locale
 from app.core.i18n import t as i18n_t
 from app.core.money import money_quantum
-from app.core.tax_components import is_multi
+from app.core.tax_components import is_multi, normalise
 from app.core.validation.messages import translate
 from app.modules.finance import gaap
 from app.modules.finance.account_statement import STATEMENT_STATUSES, AccountStatement, build_statement
@@ -43,7 +43,12 @@ from app.modules.finance.commitment import (
     po_line_statement,
 )
 from app.modules.finance.commitment_rules import OVERRIDABLE_RULES
-from app.modules.finance.invoice_taxes import checked_invoice_taxes, components_changed, without_line_vat
+from app.modules.finance.invoice_taxes import (
+    charge_invoice,
+    checked_invoice_taxes,
+    components_changed,
+    without_line_vat,
+)
 from app.modules.finance.models import (
     EVM_SNAPSHOT_SOURCE_SCHEDULE_PROGRESS,
     EVMSnapshot,
@@ -2974,6 +2979,15 @@ class FinanceService:
             else Decimal("0")
         )
         line_vat_rate: Decimal | None = None
+        tax_rows: list[dict[str, str]] = []
+        agreed = normalise(getattr(contract, "tax_components", None)) if direction == "receivable" else []
+        # Several named taxes have no single-rate equivalent; one tax gives way to a rate the contract states itself.
+        if not on_certificate and (is_multi(agreed) or (agreed and vat_rate <= 0)):
+            charged, tax_base = charge_invoice(agreed, subtotal=gross_base, currency=invoice_currency)
+            if is_multi(agreed):
+                tax_rows = charged
+            else:
+                line_vat_rate = Decimal(agreed[0]["rate"])
         if on_certificate:
             # The second VAT calculation ends here: on a certificate the VAT is
             # read from the claim's confirmed statutory taxes, never recomputed
@@ -2992,6 +3006,7 @@ class FinanceService:
             currency_code=invoice_currency,
             amount_subtotal=gross_base,
             tax_amount=tax_base,
+            tax_components=tax_rows,
             retention_amount=retention_base,
             amount_total=gross_base + tax_base,
             status="draft",
@@ -3483,7 +3498,8 @@ class FinanceService:
           amount, so revisions already booked against the row survive.
         * A formal revision of a bill that already has a share gets none of its
           own: it repeats the same work. Approved change orders reach the budget
-          through their own rows.
+          through their own rows, so the lines of an order that has one are
+          skipped here.
         * A bill that already has a budget from the "Create Budget" button of
           18.0 and earlier (rows stamped ``boq_id`` in their metadata) keeps
           that budget and gets no second one. Those rows may carry revisions
@@ -3538,23 +3554,35 @@ class FinanceService:
 
         rows = (
             await self.session.execute(
-                select(Position.id, Position.parent_id, Position.wbs_id, Position.total).where(
-                    Position.boq_id == boq_id
-                )
+                select(
+                    Position.id,
+                    Position.parent_id,
+                    Position.wbs_id,
+                    Position.total,
+                    Position.metadata_["change_order_id"].as_string(),
+                ).where(Position.boq_id == boq_id)
             )
         ).all()
-        parents = {parent_id for _, parent_id, _, _ in rows if parent_id is not None}
+        parents = {parent_id for _, parent_id, _, _, _ in rows if parent_id is not None}
+        budget_rows = list(
+            (await self.session.execute(select(ProjectBudget).where(ProjectBudget.project_id == project_id))).scalars()
+        )
+        budgeted_orders = {(b.metadata_ or {}).get("change_order_id") for b in budget_rows} - {None}
         by_wbs: dict[str | None, Decimal] = {}
-        for pos_id, _, wbs_id, total in rows:
-            if pos_id in parents:
+        for pos_id, _, wbs_id, total, change_order_id in rows:
+            if pos_id in parents or change_order_id in budgeted_orders:
                 continue
             key = (wbs_id or "").strip() or None
             by_wbs[key] = by_wbs.get(key, Decimal("0")) + _safe_decimal(total)
+        marker = f"from_boq:{boq_id}"
+        # A share seeded earlier on a WBS this bill no longer fills goes back to zero.
+        for b in budget_rows:
+            if b.category == "estimate" and marker in (b.metadata_ or {}):
+                by_wbs.setdefault(b.wbs_id, Decimal("0"))
         if not by_wbs:
             return []
 
         currency_code = await self._project_currency(project_id)
-        marker = f"from_boq:{boq_id}"
         touched: list[ProjectBudget] = []
         # Create the rows in WBS order. The positions come back in whatever
         # order the table holds them, and the row created first is the one a

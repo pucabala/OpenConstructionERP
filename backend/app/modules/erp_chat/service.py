@@ -25,7 +25,7 @@ from typing import Any
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, text
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -233,8 +233,54 @@ def _shrunk_result(result: dict[str, Any], max_items: int, max_chars: int | None
     notes = cut[:8] + ([f"{len(cut) - 8} more lists shortened"] if len(cut) > 8 else [])
     if max_chars is not None:
         notes.append(f"texts cut to {max_chars} characters")
+    page = out["data"].get("page") if isinstance(out.get("data"), dict) else None
+    shown, total = seen.get(f"data.{page.get('rows')}", (0, 0)) if isinstance(page, dict) else (0, 0)
+    if shown < total:
+        # The page has to describe the rows the model sees, or it would skip the ones cut here.
+        page["returned"], page["next_offset"] = shown, page["offset"] + shown
+        notes.insert(0, f"call the tool again with offset {page['next_offset']} for the next rows")
     out["_truncated"] = "; ".join(notes) or "summary shortened"
     return out
+
+
+def _tool_failure(exc: Exception) -> dict[str, Any]:
+    return {"renderer": "error", "data": {"error": str(exc)}, "summary": f"Tool error: {exc}"}
+
+
+def _is_open(session: AsyncSession, savepoint: Any) -> bool:
+    """Whether *savepoint* still has to be ended; after a failed flush it does, although it is not active."""
+    return session.sync_session.get_nested_transaction() is savepoint.sync_transaction
+
+
+async def _undo(session: AsyncSession, savepoint: Any) -> None:
+    if _is_open(session, savepoint):
+        await savepoint.rollback()
+
+
+async def _run_isolated(
+    session: AsyncSession, name: str, handler: Any, args: dict[str, Any], user_id: str
+) -> dict[str, Any]:
+    """Run one tool in its own savepoint.
+
+    Handlers catch their own exceptions, so a failed statement would leave the turn's
+    transaction aborted and every later tool, and the save of the turn, would fail with it.
+    """
+    savepoint = await session.begin_nested()
+    try:
+        result = await handler(session, args, user_id)
+        failed = isinstance(result, dict) and result.get("renderer") == "error"
+        if failed:
+            await _undo(session, savepoint)
+        elif _is_open(session, savepoint):
+            # Releasing an aborted savepoint cannot be undone any more, so a hidden error must show up first.
+            await session.flush()
+            await session.execute(text("SELECT 1"))
+            await savepoint.commit()
+        return result
+    except Exception as exc:
+        logger.exception("Tool handler %s failed", name)
+        await _undo(session, savepoint)
+        return _tool_failure(exc)
 
 
 def _truncate_tool_result(result: Any) -> Any:
@@ -1068,19 +1114,7 @@ class ERPChatService:
                                     tool_result = manager_permission_error_result()
 
                         if tool_result is None:
-                            try:
-                                tool_result = await handler(
-                                    self.session,
-                                    tool_args,
-                                    user_id,
-                                )
-                            except Exception as exc:
-                                logger.exception("Tool handler %s failed", tool_name)
-                                tool_result = {
-                                    "renderer": "error",
-                                    "data": {"error": str(exc)},
-                                    "summary": f"Tool error: {exc}",
-                                }
+                            tool_result = await _run_isolated(self.session, tool_name, handler, tool_args, user_id)
                     else:
                         tool_result = {
                             "renderer": "error",

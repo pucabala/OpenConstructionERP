@@ -60,6 +60,15 @@
     "no_projects": "Chưa có dự án nào"
   },
   "boq": {
+    "final_price_too_high": "Tổng các tỷ lệ trên giá cuối cùng là {percent}%. Từ 100% trở lên không giá nào bù được.",
+    "final_price_amount_not_positive": "Mức làm tròn, mức tối thiểu và khoản trừ phải lớn hơn không.",
+    "rate_card_not_found": "Biểu phí hoặc dòng này không còn tồn tại.",
+    "rate_card_state": "Trạng thái của biểu phí đã thay đổi. Hãy tải lại danh sách.",
+    "rate_card_source_needed": "Hãy ghi nguồn của tỷ lệ trước khi duyệt biểu phí.",
+    "rate_card_same_day": "Phiên bản {version} đã có hiệu lực từ cùng ngày. Hãy chọn ngày bắt đầu khác.",
+    "rate_card_not_in_force": "Đây không phải phiên bản đã duyệt có hiệu lực vào {date}.",
+    "rate_card_currency": "Biểu phí tính bằng {card}, dự toán bằng {bill}. Giới hạn bậc không dùng được cho tiền tệ khác.",
+    "final_price_line_rules": "Chỉ có tỷ lệ phần trăm hoặc biểu phí cho toàn bộ dự toán mới tính được trên giá cuối cùng. Thuế được cộng bên dưới.",
     "title": "Bảng khối lượng",
     "position": "Hạng mục",
     "ordinal": "Số thứ tự",
@@ -2344,6 +2353,7 @@
       "grand_total": "Tổng kế hoạch chi phí",
       "basis_direct": "{pct}% trên chi phí trực tiếp",
       "basis_running": "{pct}% trên tổng phụ lũy kế",
+      "basis_final": "{pct}% trên giá cuối cùng",
       "basis_lump": "Trọn gói",
       "basis_banded": "Thang bậc",
       "basis_escalation": "Trượt giá theo chỉ số",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Đã nhận hồ sơ chào giá: {package}",
       "notifications.tendering.bid_received.body": "{company} đã nộp hồ sơ chào giá cho {package} trong dự án {project}.",
       "notifications.tendering.bid_received_sealed.body": "Đã nhận một hồ sơ chào giá niêm phong cho {package} trong dự án {project}.",
+      "notifications.tendering.bid_declined.title": "Từ chối dự thầu: {package}",
+      "notifications.tendering.bid_declined.body": "{company} sẽ không nộp hồ sơ chào giá cho {package} tại {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Một công ty được mời sẽ không nộp hồ sơ chào giá cho {package} tại {project}.",
       "notifications.variation.submitted.title": "Phát sinh đang chờ quyết định: {code}",
       "notifications.variation.submitted.body": "Phát sinh {code} \"{title}\" của dự án {project} đã được trình và đang chờ quyết định.",
       "notifications.variation.approved.title": "Phát sinh đã được duyệt: {code}",
@@ -2712,6 +2725,12 @@
       "answer_intro": "Câu hỏi về gói thầu {package} đã được trả lời. Câu trả lời áp dụng cho tất cả nhà thầu.",
       "question_label": "Câu hỏi",
       "answer_label": "Trả lời"
+    },
+    "offer_email": {
+      "intro": "Chúng tôi xin gửi kèm báo giá {number} cho dự án {project}.",
+      "validity": "Báo giá có hiệu lực đến {date}.",
+      "questions": "Nếu có câu hỏi, vui lòng trả lời email này.",
+      "closing": "Trân trọng"
     }
   },
   "property_dev": {
@@ -3257,6 +3276,9 @@
     "timesheet_changed_concurrently": "Bảng chấm công này vừa được người khác thay đổi. Hãy tải lại để xem trạng thái hiện tại.",
     "document_revision_archived": "Tài liệu này đã được lưu trữ. Không thể thêm bản sửa đổi mới cho tài liệu đã lưu trữ.",
     "attachment_too_large": "Tệp đính kèm quá lớn (tối đa {max_mb} MB).",
+    "upload_type_not_allowed": "Tệp này không được chấp nhận. Loại cho phép: {allowed}.",
+    "upload_too_many": "Đã đạt giới hạn số tệp ({max_files}). Hãy xóa hoặc thay thế một tệp trước.",
+    "upload_locked": "Tệp này đã được gửi hoặc xem xét và không thể thay đổi nữa.",
     "transmittal_item_outside_project": "Một mục của phiếu chuyển giao trỏ tới tài liệu hoặc bản sửa đổi không thuộc dự án này.",
     "permit_window_ended": "Thời gian làm việc của giấy phép này đã kết thúc. Hãy cấp giấy phép mới cho công việc.",
     "permit_self_approval": "Người đã xin giấy phép không thể tự phê duyệt giấy phép đó.",
@@ -3268,7 +3290,11 @@
     "photo_too_large": "Ảnh quá lớn (tối đa {max_mb} MB). Hãy thu nhỏ ảnh hoặc tải lên với độ phân giải thấp hơn.",
     "user_not_found": "Không tìm thấy người dùng",
     "form_template_archived": "Không thể điền mẫu đã lưu trữ.",
-    "calibration_tenant_write_required": "Thay đổi hiệu chuẩn cấp toàn tổ chức cần quyền qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Thay đổi hiệu chuẩn cấp toàn tổ chức cần quyền qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Không tìm thấy cấu kiện hoặc số hiệu thanh thép này.",
+    "rebar_member_exists": "Dự án đã có cấu kiện với tên này.",
+    "rebar_member_foreign_link": "Tờ bản vẽ hoặc phiếu kiểm tra không thuộc dự án này.",
+    "rebar_bar_taken": "Một số hiệu thanh thép đã thuộc cấu kiện khác."
   },
   "product_specs": {
     "errors": {
@@ -3279,6 +3305,13 @@
       "reject_approved_candidate": "Hãy phê duyệt ứng viên khác trước khi từ chối ứng viên này",
       "attachment_not_of_item": "Tệp đính kèm không thuộc mặt hàng này",
       "procure_needs_approval": "Chỉ đặc tả đã phê duyệt mới có thể được đánh dấu là đã đặt hàng"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Phiên bản này đã được kiểm tra, thay thế hoặc thu hồi. Hãy tải lại trang để xem phiên bản hiện tại.",
+      "not_ready": "Chưa thể kiểm tra quy tắc này. Trước tiên hãy xử lý các lỗi hiển thị bên cạnh.",
+      "self_review": "Bạn đã nhập phiên bản này nên cần người thứ hai kiểm tra. Nếu bạn làm việc một mình, hãy tạo tài khoản thứ hai với vai trò quản lý trong phần quản lý người dùng và để người đó đối chiếu quy tắc với nguồn."
     }
   }
 }

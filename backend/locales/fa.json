@@ -60,6 +60,15 @@
     "no_projects": "هنوز پروژه‌ای نیست"
   },
   "boq": {
+    "final_price_too_high": "مجموع نرخ‌ها روی قیمت نهایی {percent}% است. از ۱۰۰٪ به بالا هیچ قیمتی آن را پوشش نمی‌دهد.",
+    "final_price_amount_not_positive": "گرد کردن، حداقل و کسر باید مبلغی بیشتر از صفر باشند.",
+    "rate_card_not_found": "این جدول نرخ یا ردیف دیگر وجود ندارد.",
+    "rate_card_state": "وضعیت این جدول تغییر کرده است. فهرست را دوباره بارگذاری کنید.",
+    "rate_card_source_needed": "پیش از بررسی جدول، منبع نرخ‌ها را بنویسید.",
+    "rate_card_same_day": "نسخه {version} از همان روز معتبر است. تاریخ شروع دیگری انتخاب کنید.",
+    "rate_card_not_in_force": "این نسخه بررسی‌شده جدول برای تاریخ {date} نیست.",
+    "rate_card_currency": "جدول به {card} و برآورد به {bill} است. سقف پله‌ها در ارز دیگر معتبر نیست.",
+    "final_price_line_rules": "فقط درصد یا جدول نرخ برای کل فهرست بها را می‌توان بر قیمت نهایی محاسبه کرد. مالیات‌ها زیر آن اضافه می‌شوند.",
     "title": "صورت مقادیر (BOQ)",
     "position": "ردیف",
     "ordinal": "شماره ردیف",
@@ -2344,6 +2353,7 @@
       "grand_total": "جمع کل طرح هزینه",
       "basis_direct": "{pct}% بر هزینه مستقیم",
       "basis_running": "{pct}% بر جمع انباشته",
+      "basis_final": "{pct}% بر قیمت نهایی",
       "basis_lump": "مبلغ مقطوع",
       "basis_banded": "جدول پله‌ای",
       "basis_escalation": "تعدیل بر اساس شاخص",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "پیشنهاد دریافت شد: {package}",
       "notifications.tendering.bid_received.body": "{company} برای {package} در پروژهٔ {project} پیشنهاد قیمت ارائه کرد.",
       "notifications.tendering.bid_received_sealed.body": "یک پیشنهاد مهر و موم‌شده برای {package} در پروژهٔ {project} دریافت شد.",
+      "notifications.tendering.bid_declined.title": "انصراف از ارائه پیشنهاد: {package}",
+      "notifications.tendering.bid_declined.body": "{company} برای {package} در پروژه {project} پیشنهاد ارائه نمی‌دهد.",
+      "notifications.tendering.bid_declined_sealed.body": "یکی از شرکت‌های دعوت‌شده برای {package} در پروژه {project} پیشنهاد ارائه نمی‌دهد.",
       "notifications.variation.submitted.title": "درخواست تغییر در انتظار تصمیم: {code}",
       "notifications.variation.submitted.body": "درخواست تغییر {code} \"{title}\" در پروژه {project} ارائه شد و در انتظار تصمیم است.",
       "notifications.variation.approved.title": "درخواست تغییر تأیید شد: {code}",
@@ -2716,6 +2729,12 @@
       "answer_intro": "به یک پرسش درباره بسته مناقصه {package} پاسخ داده شد. این پاسخ برای همه پیشنهاددهندگان معتبر است.",
       "question_label": "پرسش",
       "answer_label": "پاسخ"
+    },
+    "offer_email": {
+      "intro": "پیشنهاد {number} ما برای پروژه {project} پیوست شده است.",
+      "validity": "این پیشنهاد تا {date} معتبر است.",
+      "questions": "اگر پرسشی دارید، کافی است به این ایمیل پاسخ دهید.",
+      "closing": "با احترام"
     }
   },
   "property_dev": {
@@ -3261,6 +3280,9 @@
     "timesheet_changed_concurrently": "این برگه ساعت کاری همین الان توسط شخص دیگری تغییر کرد. برای دیدن وضعیت فعلی آن را دوباره بارگیری کنید.",
     "document_revision_archived": "این سند بایگانی شده است. نمی‌توان به اسناد بایگانی‌شده بازنگری جدید افزود.",
     "attachment_too_large": "پیوست بیش از حد بزرگ است (حداکثر {max_mb} مگابایت).",
+    "upload_type_not_allowed": "این فایل پذیرفته نمی‌شود. انواع مجاز: {allowed}.",
+    "upload_too_many": "سقف تعداد فایل‌ها پر شده است ({max_files}). ابتدا یک فایل را حذف یا جایگزین کنید.",
+    "upload_locked": "این فایل قبلاً ارسال یا بررسی شده است و دیگر قابل تغییر نیست.",
     "transmittal_item_outside_project": "یکی از اقلام نامه ارسال به سند یا بازنگری‌ای اشاره دارد که در این پروژه نیست.",
     "permit_window_ended": "بازه کاری این مجوز به پایان رسیده است. برای کار مجوز جدیدی صادر کنید.",
     "permit_self_approval": "مجوز را نمی‌توان توسط شخصی که آن را درخواست کرده تأیید کرد.",
@@ -3272,7 +3294,11 @@
     "photo_too_large": "عکس بیش از حد بزرگ است (حداکثر {max_mb} مگابایت). اندازه تصویر را کوچک کنید یا آن را با وضوح کمتر بارگذاری کنید.",
     "user_not_found": "کاربر یافت نشد",
     "form_template_archived": "قالب بایگانی‌شده را نمی‌توان پر کرد.",
-    "calibration_tenant_write_required": "تغییر کالیبراسیون سطح سازمان به مجوز qms.calibration.tenant_write (MANAGER+) نیاز دارد."
+    "calibration_tenant_write_required": "تغییر کالیبراسیون سطح سازمان به مجوز qms.calibration.tenant_write (MANAGER+) نیاز دارد.",
+    "rebar_member_not_found": "این عضو یا شماره میلگرد پیدا نشد.",
+    "rebar_member_exists": "عضوی با این نام از قبل در پروژه وجود دارد.",
+    "rebar_member_foreign_link": "برگه نقشه یا بازرسی به این پروژه تعلق ندارد.",
+    "rebar_bar_taken": "یک شماره میلگرد از قبل به عضو دیگری تعلق دارد."
   },
   "product_specs": {
     "errors": {
@@ -3283,6 +3309,13 @@
       "reject_approved_candidate": "پیش از رد این نامزد، نامزد دیگری را تأیید کنید",
       "attachment_not_of_item": "پیوست به این کالا تعلق ندارد",
       "procure_needs_approval": "فقط مشخصات تأییدشده را می‌توان سفارش‌داده‌شده علامت زد"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "این نسخه قبلاً بررسی، جایگزین یا پس گرفته شده است. برای دیدن نسخه فعلی صفحه را دوباره بارگذاری کنید.",
+      "not_ready": "این قاعده هنوز قابل بررسی نیست. ابتدا خطاهای نمایش‌داده‌شده در کنار آن را برطرف کنید.",
+      "self_review": "این نسخه را خود شما وارد کرده‌اید، پس شخص دومی باید آن را بررسی کند. اگر تنها کار می‌کنید، در مدیریت کاربران حساب دومی با نقش مدیر بسازید و از آن شخص بخواهید قاعده را با منبعش مقایسه کند."
     }
   }
 }

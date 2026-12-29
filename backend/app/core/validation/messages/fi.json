@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Vero ”{tax}” lasketaan välittömistä kustannuksista, joten se ei kata rivejä: {markups}",
+      "suggestion": "Aseta veron perusteeksi «Juokseva summa» ja siirrä se näiden rivien jälkeen, jotta se kattaa myös ne"
+    },
+    "final_price_solvable": {
+      "fail": "Lopullisesta hinnasta laskettavat prosentit ovat yhteensä {percent} %. Mikään hinta ei kata niitä 100 prosentista alkaen.",
+      "suggestion": "Pienennä prosenttia tai laske jokin näistä riveistä suorista kustannuksista."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\" käyttää asteikkoa {card}, versio {version}, joka oli voimassa {date} asti.",
+      "suggestion": "Avaa hinta-asteikot ja käytä nyt voimassa olevaa versiota."
+    },
     "contingency_not_on_profit": {
       "fail": "Riskivaraus ”{markup}” lasketaan pohjasta, joka sisältää jo voittorivin ”{profit}”, joten riskeihin varatulle rahalle lisätään kate",
       "suggestion": "Kohdista tämä rivi välittömiin kustannuksiin, ellei markkinan vakiomenetelmä sijoita riskiä tarkoituksella yleiskulujen ja voiton jälkeen"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Tämä hankintapäätös perustuu {count} tarjoukseen, vähempään kuin kilpailullisen vertailun vaatimat {minimum}",
       "suggestion": "Kirjaa yhden toimittajan hankinnan perustelu tai kutsu lisää tarjoajia"
+    },
+    "quantity_requested_once": {
+      "pass": "Mitään määräluettelon määrää ei ole pyydetty kahdesti.",
+      "fail": "{line}: pyydetty {requested} {unit}, määräluettelossa {quantity} {unit}.",
+      "suggestion": "Poista määrä toisesta pyynnöstä tai peruuta vanhentunut pyyntö."
+    },
+    "bill_fully_requested": {
+      "pass": "Hinnat on pyydetty kaikille määräluettelon riveille.",
+      "fail": "Rivejä, joita ei ole vielä pyydetty kokonaan: {open}/{total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Tuntematon rooli {role}.",
     "menu_not_found": "Yrityksellä ei ole vielä valikkoa.",
     "menu_file_too_large": "Tiedosto on liian suuri valikoksi.",
-    "eot_decision_by_action": "Myönnetyt päivät ja päätös määräajan pidennysvaatimuksesta kirjataan myöntämällä tai hylkäämällä se, ei muokkaamalla vaatimusta."
+    "eot_decision_by_action": "Myönnetyt päivät ja päätös määräajan pidennysvaatimuksesta kirjataan myöntämällä tai hylkäämällä se, ei muokkaamalla vaatimusta.",
+    "offer_mail_needs_issued": "Vain annetun tarjouksen voi lähettää sähköpostilla.",
+    "offer_mail_off": "Sähköpostipalvelinta ei ole määritetty, joten sähköpostia ei lähetetty.",
+    "offer_mail_just_sent": "Tämä tarjous lähetettiin juuri tähän osoitteeseen. Odota minuutti ennen uutta lähetystä.",
+    "offer_mail_limit": "Tarjoussähköposteja on lähetetty liikaa. Yritä myöhemmin uudelleen.",
+    "demo_mail": "Demotilit eivät voi lähettää sähköpostia.",
+    "offer_mail_demo": "Demotilit eivät voi lähettää sähköpostia. Lataa sen sijaan PDF.",
+    "offer_mail_address": "Anna yksi kelvollinen sähköpostiosoite.",
+    "offer_mail_reason_recipient": "Osoite ei ota vastaan postia. Tarkista kirjoitusvirheet.",
+    "offer_mail_reason_unreachable": "Sähköpostipalvelimeen ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+    "offer_mail_reason_settings": "Sähköpostipalvelimen asetukset eivät ole oikein. Kysy ylläpitäjältä.",
+    "offer_mail_reason_refused": "Sähköpostipalvelin ei hyväksynyt viestiä.",
+    "offer_text_changed_again": "Yrityksen teksti muuttui jälleen. Tarkista ensin uusi sanamuoto.",
+    "offer_contact_not_found": "Yhteystietoa ei löytynyt",
+    "offer_text_not_found": "Tekstiä ei löytynyt",
+    "offer_text_limit": "Tarjouksessa voi olla enintään {count} omaa tekstilohkoa.",
+    "offer_text_needs_title": "Oma tekstilohko tarvitsee otsikon."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Vaihtoehto {ordinal} viittaa nimikkeeseen {target}, jota ei ole tarjouksessa.",
     "mixed_currencies": "Tarjouksessa on sekaisin useita valuuttoja.",
     "no_tax_rate": "Maapaketissa ei ole verokantaa maalle {country} päivämäärälle {date}.",
+    "tax_combined": "Tulosteessa on yksi yhdistetty vero {rate} %. Käytä erillisiä veroja {taxes}, jotta jokainen näkyy tarjouksessa.",
     "tax_unnamed": "Jokaisella tarjouksen verolla on oltava oma nimensä.",
     "tax_amounts_mismatch": "Verosummat eivät vastaa tarjouksen veroja.",
     "project_tax_changed": "Projektissa veloitetaan nyt {taxes}. Päivitä tarjous tai säilytä sen oma vero.",

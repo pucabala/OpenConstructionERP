@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "La taxe « {tax} » est calculée sur le coût direct et ne couvre donc pas : {markups}",
+      "suggestion": "Appliquez la taxe au « Total cumulé » et placez-la après ces lignes pour qu'elle les couvre aussi"
+    },
+    "final_price_solvable": {
+      "fail": "Les taux sur le prix final totalisent {percent} %. À partir de 100 %, aucun prix ne peut les couvrir.",
+      "suggestion": "Baissez un taux ou calculez l'une de ces lignes sur le coût direct."
+    },
+    "rate_card_current": {
+      "fail": "« {markup} » utilise le barème {card}, version {version}, valable jusqu'au {date}.",
+      "suggestion": "Ouvrez les barèmes et utilisez la version valable maintenant."
+    },
     "contingency_not_on_profit": {
       "fail": "La provision pour risques « {markup} » est calculée sur une base qui comprend déjà le bénéfice « {profit} » ; une marge est donc appliquée aux fonds réservés aux risques",
       "suggestion": "Appliquez cette ligne au coût direct, sauf si la méthode usuelle du marché place délibérément les risques après les frais généraux et le bénéfice"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Cette attribution repose sur {count} offres, soit moins que les {minimum} nécessaires à une comparaison concurrentielle",
       "suggestion": "Justifiez le recours à un fournisseur unique, ou consultez d'autres soumissionnaires"
+    },
+    "quantity_requested_once": {
+      "pass": "Aucune quantité du bordereau n'est demandée deux fois.",
+      "fail": "{line} : {requested} {unit} demandés, le bordereau en contient {quantity} {unit}.",
+      "suggestion": "Retirez la quantité de l'une des demandes ou annulez la demande devenue inutile."
+    },
+    "bill_fully_requested": {
+      "pass": "Des prix ont été demandés pour toutes les lignes du bordereau.",
+      "fail": "Lignes du bordereau pas encore entièrement demandées : {open} sur {total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Rôle inconnu {role}.",
     "menu_not_found": "L'entreprise n'a pas encore de menu.",
     "menu_file_too_large": "Le fichier est trop volumineux pour un menu.",
-    "eot_decision_by_action": "Les jours accordés et la décision sur une demande de prolongation de délai sont enregistrés en l'accordant ou en la rejetant, pas en modifiant la demande."
+    "eot_decision_by_action": "Les jours accordés et la décision sur une demande de prolongation de délai sont enregistrés en l'accordant ou en la rejetant, pas en modifiant la demande.",
+    "offer_mail_needs_issued": "Seule une offre émise peut être envoyée par e-mail.",
+    "offer_mail_off": "Aucun serveur de messagerie n'est configuré, l'e-mail n'a pas été envoyé.",
+    "offer_mail_just_sent": "Cette offre vient d'être envoyée à cette adresse. Attendez une minute avant de la renvoyer.",
+    "offer_mail_limit": "Trop d'e-mails d'offres ont été envoyés. Réessayez plus tard.",
+    "demo_mail": "Les comptes de démonstration ne peuvent pas envoyer d'e-mails.",
+    "offer_mail_demo": "Les comptes de démonstration ne peuvent pas envoyer d'e-mails. Téléchargez plutôt le PDF.",
+    "offer_mail_address": "Saisissez une seule adresse e-mail valide.",
+    "offer_mail_reason_recipient": "Cette adresse n'accepte pas de courrier. Vérifiez les fautes de frappe.",
+    "offer_mail_reason_unreachable": "Le serveur de messagerie est injoignable. Réessayez plus tard.",
+    "offer_mail_reason_settings": "Les paramètres du serveur de messagerie sont incorrects. Contactez votre administrateur.",
+    "offer_mail_reason_refused": "Le serveur de messagerie n'a pas accepté le message.",
+    "offer_text_changed_again": "Le texte de l'entreprise a encore changé. Vérifiez d'abord la nouvelle rédaction.",
+    "offer_contact_not_found": "Contact introuvable",
+    "offer_text_not_found": "Texte introuvable",
+    "offer_text_limit": "Une offre peut contenir au maximum {count} blocs de texte personnalisés.",
+    "offer_text_needs_title": "Un bloc de texte personnalisé doit avoir un titre."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "La variante {ordinal} renvoie au poste {target}, qui ne figure pas dans le devis.",
     "mixed_currencies": "Le devis mélange plusieurs devises.",
     "no_tax_rate": "Le pack pays ne contient aucun taux de taxe pour {country} au {date}.",
+    "tax_combined": "Une seule taxe combinée de {rate} % est imprimée. Utilisez les taxes séparées {taxes} pour que chacune figure sur l'offre.",
     "tax_unnamed": "Chaque taxe du devis doit avoir son propre nom.",
     "tax_amounts_mismatch": "Les montants de taxe ne correspondent pas aux taxes du devis.",
     "project_tax_changed": "Le projet applique désormais {taxes}. Mettez le devis à jour ou conservez sa propre taxe.",

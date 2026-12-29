@@ -60,6 +60,15 @@
     "no_projects": "暂无项目"
   },
   "boq": {
+    "final_price_too_high": "按最终价格计取的费率合计为 {percent}%。达到 100% 时没有任何价格能够覆盖。",
+    "final_price_amount_not_positive": "取整、最低收费和扣除额必须大于零。",
+    "rate_card_not_found": "该费率表或该行已不存在。",
+    "rate_card_state": "该费率表的状态已改变。请刷新列表。",
+    "rate_card_source_needed": "审核费率表之前请注明费率来源。",
+    "rate_card_same_day": "版本 {version} 已从同一天起生效。请选择其他开始日期。",
+    "rate_card_not_in_force": "这不是在 {date} 有效的已审核版本。",
+    "rate_card_currency": "费率表币种为 {card}，清单币种为 {bill}。档位上限不能用于其他币种。",
+    "final_price_line_rules": "只有针对整份清单的百分比或费率表才能按最终价格计算。税金在其后另加。",
     "title": "工程量清单",
     "position": "清单项",
     "ordinal": "序号",
@@ -2344,6 +2353,7 @@
       "grand_total": "造价计划总额",
       "basis_direct": "按直接费用的 {pct}%",
       "basis_running": "按累计小计的 {pct}%",
+      "basis_final": "按最终价格的 {pct}%",
       "basis_lump": "固定金额",
       "basis_banded": "分档计费",
       "basis_escalation": "指数调价",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "收到报价：{package}",
       "notifications.tendering.bid_received.body": "{company} 已就 {project} 项目的 {package} 提交报价。",
       "notifications.tendering.bid_received_sealed.body": "收到 {project} 项目 {package} 的密封报价。",
+      "notifications.tendering.bid_declined.title": "放弃投标：{package}",
+      "notifications.tendering.bid_declined.body": "{company} 将不对 {project} 的 {package} 提交报价。",
+      "notifications.tendering.bid_declined_sealed.body": "一家受邀单位将不对 {project} 的 {package} 提交报价。",
       "notifications.variation.submitted.title": "工程变更待决定：{code}",
       "notifications.variation.submitted.body": "项目 {project} 的工程变更 {code}“{title}”已提交，等待决定。",
       "notifications.variation.approved.title": "工程变更已批准：{code}",
@@ -2709,6 +2722,12 @@
       "answer_intro": "招标包 {package} 的一项提问已作答，答复适用于所有投标人。",
       "question_label": "问题",
       "answer_label": "答复"
+    },
+    "offer_email": {
+      "intro": "随信附上我们为项目 {project} 提供的报价 {number}。",
+      "validity": "报价有效期至 {date}。",
+      "questions": "如有任何问题,请直接回复此邮件。",
+      "closing": "此致敬礼"
     }
   },
   "property_dev": {
@@ -3254,6 +3273,9 @@
     "timesheet_changed_concurrently": "此工时表刚被其他人更改。请重新加载以查看其当前状态。",
     "document_revision_archived": "此文档已归档。已归档的文档不能添加新修订版。",
     "attachment_too_large": "附件过大(最大 {max_mb} MB)。",
+    "upload_type_not_allowed": "不接受此文件。允许的类型：{allowed}。",
+    "upload_too_many": "文件数量已达上限（{max_files}）。请先删除或替换一个文件。",
+    "upload_locked": "此文件已发送或已审核，无法再更改。",
     "transmittal_item_outside_project": "传送单中的某一项指向不属于本项目的文档或修订版。",
     "permit_window_ended": "该作业许可的作业时段已结束。请为该作业重新开具许可。",
     "permit_self_approval": "作业许可不能由申请人本人批准。",
@@ -3265,7 +3287,11 @@
     "photo_too_large": "照片过大（最大 {max_mb} MB）。请缩小图片或以较低分辨率上传。",
     "user_not_found": "未找到用户",
     "form_template_archived": "已归档的模板无法填写。",
-    "calibration_tenant_write_required": "修改全组织范围的校准需要 qms.calibration.tenant_write（MANAGER 及以上）权限。"
+    "calibration_tenant_write_required": "修改全组织范围的校准需要 qms.calibration.tenant_write（MANAGER 及以上）权限。",
+    "rebar_member_not_found": "未找到该构件或钢筋编号。",
+    "rebar_member_exists": "项目中已存在同名构件。",
+    "rebar_member_foreign_link": "该图纸或检查不属于此项目。",
+    "rebar_bar_taken": "某个钢筋编号已属于其他构件。"
   },
   "product_specs": {
     "errors": {
@@ -3276,6 +3302,13 @@
       "reject_approved_candidate": "请先批准另一个候选项，再拒绝此候选项",
       "attachment_not_of_item": "附件不属于该物品",
       "procure_needs_approval": "只有已批准的规格才能标记为已订购"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "该版本已被审核、取代或撤回。请重新加载页面查看当前版本。",
+      "not_ready": "该规则还不能审核。请先解决旁边显示的错误。",
+      "self_review": "此版本由您录入，因此必须由另一人审核。如果您独自工作，请在用户管理中创建第二个具有经理角色的账户，并由该人将规则与来源核对。"
     }
   }
 }

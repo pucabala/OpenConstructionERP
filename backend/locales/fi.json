@@ -60,6 +60,15 @@
     "no_projects": "Ei projekteja"
   },
   "boq": {
+    "final_price_too_high": "Lopullisesta hinnasta laskettavat prosentit ovat yhteensä {percent} %. Mikään hinta ei kata niitä 100 prosentista alkaen.",
+    "final_price_amount_not_positive": "Pyöristyksen, vähimmäissumman ja vähennyksen on oltava nollaa suurempia.",
+    "rate_card_not_found": "Tätä hinta-asteikkoa tai riviä ei enää ole.",
+    "rate_card_state": "Hinta-asteikon tila on muuttunut. Lataa luettelo uudelleen.",
+    "rate_card_source_needed": "Ilmoita prosenttien lähde ennen asteikon tarkastusta.",
+    "rate_card_same_day": "Versio {version} on jo voimassa samasta päivästä. Valitse toinen alkupäivä.",
+    "rate_card_not_in_force": "Tämä ei ole asteikon tarkastettu versio, joka on voimassa {date}.",
+    "rate_card_currency": "Hinta-asteikko on valuutassa {card}, laskelma valuutassa {bill}. Portaiden rajat eivät päde toisessa valuutassa.",
+    "final_price_line_rules": "Lopullisesta hinnasta voi laskea vain prosentin tai hinta-asteikon koko laskelmalle. Verot lisätään sen alle.",
     "title": "Määräluettelo",
     "position": "Nimike",
     "ordinal": "Järjestysnumero",
@@ -2344,6 +2353,7 @@
       "grand_total": "Kustannussuunnitelman loppusumma",
       "basis_direct": "{pct}% välittömistä kustannuksista",
       "basis_running": "{pct}% kumulatiivisesta välisummasta",
+      "basis_final": "{pct}% lopullisesta hinnasta",
       "basis_lump": "Kiinteä summa",
       "basis_banded": "Porrastettu asteikko",
       "basis_escalation": "Indeksikorotus",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Tarjous vastaanotettu: {package}",
       "notifications.tendering.bid_received.body": "{company} jätti tarjouksen paketista {package} projektissa {project}.",
       "notifications.tendering.bid_received_sealed.body": "Paketista {package} projektissa {project} vastaanotettiin suljettu tarjous.",
+      "notifications.tendering.bid_declined.title": "Tarjouksesta kieltäydytty: {package}",
+      "notifications.tendering.bid_declined.body": "{company} ei jätä tarjousta kohteesta {package} projektissa {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Kutsuttu yritys ei jätä tarjousta kohteesta {package} projektissa {project}.",
       "notifications.variation.submitted.title": "Lisä- ja muutostyö odottaa päätöstä: {code}",
       "notifications.variation.submitted.body": "Lisä- ja muutostyö {code} ”{title}” (projekti: {project}) on toimitettu ja odottaa päätöstä.",
       "notifications.variation.approved.title": "Lisä- ja muutostyö hyväksytty: {code}",
@@ -2718,6 +2731,12 @@
       "answer_intro": "Tarjouspakettia {package} koskevaan kysymykseen on vastattu. Vastaus koskee kaikkia tarjoajia.",
       "question_label": "Kysymys",
       "answer_label": "Vastaus"
+    },
+    "offer_email": {
+      "intro": "Liitteenä on tarjouksemme {number} projektiin {project}.",
+      "validity": "Tarjous on voimassa {date} asti.",
+      "questions": "Jos sinulla on kysyttävää, vastaa tähän viestiin.",
+      "closing": "Ystävällisin terveisin"
     }
   },
   "property_dev": {
@@ -3263,6 +3282,9 @@
     "timesheet_changed_concurrently": "Joku muu muutti juuri tätä tuntilistaa. Lataa se uudelleen nähdäksesi sen nykyisen tilan.",
     "document_revision_archived": "Tämä asiakirja on arkistoitu. Arkistoituihin asiakirjoihin ei voi lisätä uutta revisiota.",
     "attachment_too_large": "Liite on liian suuri (enintään {max_mb} Mt).",
+    "upload_type_not_allowed": "Tätä tiedostoa ei hyväksytä. Sallitut tyypit: {allowed}.",
+    "upload_too_many": "Tiedostojen enimmäismäärä on täynnä ({max_files}). Poista tai korvaa ensin jokin tiedosto.",
+    "upload_locked": "Tämä tiedosto on jo lähetetty tai tarkastettu, eikä sitä voi enää muuttaa.",
     "transmittal_item_outside_project": "Lähetteen rivi viittaa asiakirjaan tai revisioon, joka ei kuulu tähän projektiin.",
     "permit_window_ended": "Tämän luvan työaika on päättynyt. Laadi työlle uusi lupa.",
     "permit_self_approval": "Lupaa ei voi hyväksyä sen hakija.",
@@ -3274,7 +3296,11 @@
     "photo_too_large": "Kuva on liian suuri (enintään {max_mb} Mt). Pienennä kuvaa tai lataa se pienemmällä tarkkuudella.",
     "user_not_found": "Käyttäjää ei löytynyt",
     "form_template_archived": "Arkistoitua mallia ei voi täyttää.",
-    "calibration_tenant_write_required": "Koko organisaation kalibroinnin muuttaminen vaatii oikeuden qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Koko organisaation kalibroinnin muuttaminen vaatii oikeuden qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Tätä rakenneosaa tai tankotunnusta ei löytynyt.",
+    "rebar_member_exists": "Projektissa on jo tämänniminen rakenneosa.",
+    "rebar_member_foreign_link": "Piirustus tai tarkastus ei kuulu tähän projektiin.",
+    "rebar_bar_taken": "Tankotunnus kuuluu jo toiseen rakenneosaan."
   },
   "product_specs": {
     "errors": {
@@ -3285,6 +3311,13 @@
       "reject_approved_candidate": "Hyväksy toinen ehdokas ennen tämän hylkäämistä",
       "attachment_not_of_item": "Liite ei kuulu tähän tuotteeseen",
       "procure_needs_approval": "Vain hyväksytty spesifikaatio voidaan merkitä tilatuksi"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Tämä versio on jo tarkistettu, korvattu tai peruutettu. Lataa sivu uudelleen nähdäksesi nykyisen.",
+      "not_ready": "Tätä sääntöä ei voi vielä tarkistaa. Korjaa ensin sen vieressä näkyvät virheet.",
+      "self_review": "Syötit tämän version itse, joten toisen henkilön on tarkistettava se. Jos työskentelet yksin, luo käyttäjien hallinnassa toinen tili, jolla on päällikön rooli, ja anna kyseisen henkilön verrata sääntöä lähteeseen."
     }
   }
 }

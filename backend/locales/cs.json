@@ -60,6 +60,15 @@
     "no_projects": "Žádné projekty"
   },
   "boq": {
+    "final_price_too_high": "Sazby z konečné ceny činí dohromady {percent} %. Od 100 % je žádná cena nepokryje.",
+    "final_price_amount_not_positive": "Zaokrouhlení, minimum a odpočet musí být částky větší než nula.",
+    "rate_card_not_found": "Tento sazebník nebo položka už neexistuje.",
+    "rate_card_state": "Stav tohoto sazebníku se změnil. Načtěte seznam znovu.",
+    "rate_card_source_needed": "Před kontrolou sazebníku uveďte zdroj sazeb.",
+    "rate_card_same_day": "Verze {version} už platí od stejného dne. Zvolte jiné datum začátku.",
+    "rate_card_not_in_force": "Toto není zkontrolovaná verze sazebníku platná dne {date}.",
+    "rate_card_currency": "Sazebník je v {card}, rozpočet v {bill}. Hranice pásem nelze použít v jiné měně.",
+    "final_price_line_rules": "Z konečné ceny lze počítat jen procento nebo sazebník pro celý rozpočet. Daně se přičítají pod ní.",
     "title": "Výkaz výměr",
     "position": "Položka",
     "ordinal": "Pořadové číslo",
@@ -2344,6 +2353,7 @@
       "grand_total": "Celkem nákladový plán",
       "basis_direct": "{pct}% z přímých nákladů",
       "basis_running": "{pct}% z průběžného mezisoučtu",
+      "basis_final": "{pct}% z konečné ceny",
       "basis_lump": "Paušální částka",
       "basis_banded": "Pásmová sazba",
       "basis_escalation": "Indexace",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Přijata nabídka: {package}",
       "notifications.tendering.bid_received.body": "{company} podala nabídku na {package} v projektu {project}.",
       "notifications.tendering.bid_received_sealed.body": "Byla přijata zapečetěná nabídka na {package} v projektu {project}.",
+      "notifications.tendering.bid_declined.title": "Odmítnutí nabídky: {package}",
+      "notifications.tendering.bid_declined.body": "{company} nepodá nabídku na {package} v projektu {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Oslovená firma nepodá nabídku na {package} v projektu {project}.",
       "notifications.variation.submitted.title": "Vícepráce čekají na rozhodnutí: {code}",
       "notifications.variation.submitted.body": "Vícepráce {code} \"{title}\" k projektu {project} byly předloženy a čekají na rozhodnutí.",
       "notifications.variation.approved.title": "Vícepráce schváleny: {code}",
@@ -2719,6 +2732,12 @@
       "answer_intro": "Na dotaz k zakázce {package} byla zodpovězena odpověď. Odpověď platí pro všechny uchazeče.",
       "question_label": "Dotaz",
       "answer_label": "Odpověď"
+    },
+    "offer_email": {
+      "intro": "V příloze zasíláme naši nabídku {number} k projektu {project}.",
+      "validity": "Nabídka platí do {date}.",
+      "questions": "S případnými dotazy odpovězte na tento e-mail.",
+      "closing": "S pozdravem"
     }
   },
   "property_dev": {
@@ -3264,6 +3283,9 @@
     "timesheet_changed_concurrently": "Tento výkaz práce právě změnil někdo jiný. Načtěte jej znovu, abyste viděli jeho aktuální stav.",
     "document_revision_archived": "Tento dokument je archivován. K archivovaným dokumentům nelze přidat novou revizi.",
     "attachment_too_large": "Příloha je příliš velká (nejvýše {max_mb} MB).",
+    "upload_type_not_allowed": "Tento soubor není přijímán. Povolené typy: {allowed}.",
+    "upload_too_many": "Bylo dosaženo limitu souborů ({max_files}). Nejprve některý soubor odeberte nebo nahraďte.",
+    "upload_locked": "Tento soubor již byl odeslán nebo zkontrolován a nelze jej změnit.",
     "transmittal_item_outside_project": "Položka průvodního listu odkazuje na dokument nebo revizi, která není v tomto projektu.",
     "permit_window_ended": "Pracovní okno tohoto povolení skončilo. Vystavte na práce nové povolení.",
     "permit_self_approval": "Povolení nemůže schválit osoba, která o ně požádala.",
@@ -3275,7 +3297,11 @@
     "photo_too_large": "Fotografie je příliš velká (max. {max_mb} MB). Zmenšete obrázek nebo jej nahrajte v nižším rozlišení.",
     "user_not_found": "Uživatel nenalezen",
     "form_template_archived": "Archivovanou šablonu nelze vyplnit.",
-    "calibration_tenant_write_required": "Změna kalibrace platné pro celého nájemce vyžaduje qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Změna kalibrace platné pro celého nájemce vyžaduje qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Tento prvek nebo položka výztuže nebyla nalezena.",
+    "rebar_member_exists": "Prvek s tímto názvem už v projektu existuje.",
+    "rebar_member_foreign_link": "Výkres nebo kontrola nepatří do tohoto projektu.",
+    "rebar_bar_taken": "Položka výztuže už patří k jinému prvku."
   },
   "product_specs": {
     "errors": {
@@ -3286,6 +3312,13 @@
       "reject_approved_candidate": "Před zamítnutím tohoto kandidáta schvalte jiného",
       "attachment_not_of_item": "Příloha nepatří k této položce",
       "procure_needs_approval": "Jako objednanou lze označit pouze schválenou specifikaci"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Tato verze už byla zkontrolována, nahrazena nebo stažena. Načtěte stránku znovu, abyste viděli aktuální.",
+      "not_ready": "Toto pravidlo zatím nelze zkontrolovat. Nejprve odstraňte chyby zobrazené vedle něj.",
+      "self_review": "Tuto verzi jste zadali vy, proto ji musí zkontrolovat druhá osoba. Pokud pracujete sami, vytvořte ve správě uživatelů druhý účet s rolí manažera a nechte tuto osobu porovnat pravidlo se zdrojem."
     }
   }
 }

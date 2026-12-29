@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Maks „{tax}” arvutatakse otsestelt kuludelt, seega ei hõlma see ridu: {markups}",
+      "suggestion": "Määrake maksu aluseks «Jooksev kogusumma» ja paigutage see nende ridade järele, et see hõlmaks ka neid"
+    },
+    "final_price_solvable": {
+      "fail": "Lõpphinna määrad on kokku {percent}%. Alates 100%-st ei kata neid ükski hind.",
+      "suggestion": "Vähenda määra või arvuta üks neist ridadest otsekulult."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\" kasutab tabelit {card}, versioon {version}, mis kehtis kuni {date}.",
+      "suggestion": "Ava määrade tabelid ja kasuta praegu kehtivat versiooni."
+    },
     "contingency_not_on_profit": {
       "fail": "Ettenägematute kulude rida „{markup}” arvutatakse aluselt, mis sisaldab juba kasumirida „{profit}”, nii et riskideks eraldatud rahale lisatakse kasumimarginaal",
       "suggestion": "Rakendage seda rida otsestele kuludele, välja arvatud juhul, kui turu tavapärane meetod paigutab riski teadlikult üldkulude ja kasumi järele"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "See otsus põhineb {count} pakkumisel, vähem kui konkurentsipõhiseks võrdluseks vajalikud {minimum}",
       "suggestion": "Salvestage, miks ühelt pakkujalt tellimine on põhjendatud, või kutsuge rohkem pakkujaid"
+    },
+    "quantity_requested_once": {
+      "pass": "Ühtegi mahuloendi kogust ei ole küsitud kaks korda.",
+      "fail": "{line}: küsitud {requested} {unit}, mahuloendis on {quantity} {unit}.",
+      "suggestion": "Eemaldage kogus ühest päringust või tühistage aegunud päring."
+    },
+    "bill_fully_requested": {
+      "pass": "Hinnad on küsitud kõigile mahuloendi ridadele.",
+      "fail": "Read, mis ei ole veel täielikult küsitud: {open}/{total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Tundmatu roll {role}.",
     "menu_not_found": "Ettevõttel pole veel menüüd.",
     "menu_file_too_large": "Fail on menüü jaoks liiga suur.",
-    "eot_decision_by_action": "Antud päevad ja otsus tähtaja pikendamise nõude kohta salvestatakse selle rahuldamise või tagasilükkamisega, mitte nõude muutmisega."
+    "eot_decision_by_action": "Antud päevad ja otsus tähtaja pikendamise nõude kohta salvestatakse selle rahuldamise või tagasilükkamisega, mitte nõude muutmisega.",
+    "offer_mail_needs_issued": "E-postiga saab saata ainult väljastatud pakkumise.",
+    "offer_mail_off": "E-posti server ei ole seadistatud, e-kirja ei saadetud.",
+    "offer_mail_just_sent": "See pakkumine saadeti äsja sellele aadressile. Oodake enne uuesti saatmist üks minut.",
+    "offer_mail_limit": "Pakkumiste e-kirju on saadetud liiga palju. Proovige hiljem uuesti.",
+    "demo_mail": "Demokontod ei saa e-kirju saata.",
+    "offer_mail_demo": "Demokontod ei saa e-kirju saata. Laadige selle asemel alla PDF.",
+    "offer_mail_address": "Sisestage üks kehtiv e-posti aadress.",
+    "offer_mail_reason_recipient": "Aadress ei võta kirju vastu. Kontrollige kirjavigu.",
+    "offer_mail_reason_unreachable": "Meiliserveriga ei saanud ühendust. Proovige hiljem uuesti.",
+    "offer_mail_reason_settings": "Meiliserveri seaded ei ole õiged. Pöörduge administraatori poole.",
+    "offer_mail_reason_refused": "Meiliserver ei võtnud kirja vastu.",
+    "offer_text_changed_again": "Ettevõtte tekst muutus uuesti. Kontrollige kõigepealt uut sõnastust.",
+    "offer_contact_not_found": "Kontakti ei leitud",
+    "offer_text_not_found": "Teksti ei leitud",
+    "offer_text_limit": "Pakkumises võib olla kuni {count} oma tekstiplokki.",
+    "offer_text_needs_title": "Oma tekstiplokk vajab pealkirja."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Alternatiiv {ordinal} viitab reale {target}, mida pakkumuses ei ole.",
     "mixed_currencies": "Pakkumuses on segamini mitu valuutat.",
     "no_tax_rate": "Riigipaketis puudub maksumäär riigile {country} kuupäeval {date}.",
+    "tax_combined": "Trükitakse üks koondmaks {rate}%. Kasutage eraldi makse {taxes}, et igaüks oleks pakkumisel näha.",
     "tax_unnamed": "Igal pakkumuse maksul peab olema oma nimetus.",
     "tax_amounts_mismatch": "Maksusummad ei vasta pakkumuse maksudele.",
     "project_tax_changed": "Projektis rakendatakse nüüd {taxes}. Uuendage pakkumust või jätke alles selle oma maks.",

@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Die Steuer \"{tax}\" wird auf die Einzelkosten berechnet und erfasst daher nicht: {markups}",
+      "suggestion": "Die Steuer auf „Laufende Summe“ stellen und hinter diese Zeilen setzen, damit sie auch diese erfasst"
+    },
+    "final_price_solvable": {
+      "fail": "Die Sätze auf den Endpreis ergeben zusammen {percent} %. Ab 100 % kann kein Preis sie decken.",
+      "suggestion": "Senken Sie einen Satz oder berechnen Sie eine dieser Zeilen auf die direkten Kosten."
+    },
+    "rate_card_current": {
+      "fail": "„{markup}“ nutzt die Tarifstaffel {card}, Version {version}, die bis {date} galt.",
+      "suggestion": "Öffnen Sie die Tarifstaffeln und verwenden Sie die jetzt gültige Version."
+    },
     "contingency_not_on_profit": {
       "fail": "Der Risikozuschlag \"{markup}\" wird auf eine Basis berechnet, die bereits die Gewinnposition \"{profit}\" enthält, sodass Gewinn auf zurückgestellte Risikomittel anfällt",
       "suggestion": "Diese Position auf die Einzelkosten beziehen, sofern die im Markt übliche Berechnungsmethode das Risiko nicht bewusst nach Gemeinkosten und Gewinn ansetzt"
@@ -1106,6 +1118,15 @@
     "award_has_competition": {
       "fail": "Diese Vergabe stützt sich auf {count} Angebote, weniger als die {minimum} eines Wettbewerbs",
       "suggestion": "Begründen Sie die freihändige Vergabe schriftlich oder fordern Sie weitere Angebote an"
+    },
+    "quantity_requested_once": {
+      "pass": "Keine Menge des Leistungsverzeichnisses ist doppelt angefragt.",
+      "fail": "{line}: angefragt {requested} {unit}, im Leistungsverzeichnis {quantity} {unit}.",
+      "suggestion": "Nehmen Sie die Menge aus einer der Anfragen heraus oder stornieren Sie die überholte Anfrage."
+    },
+    "bill_fully_requested": {
+      "pass": "Für alle Positionen des Leistungsverzeichnisses sind Preise angefragt.",
+      "fail": "Noch nicht vollständig angefragte Positionen: {open} von {total}."
     }
   },
   "errors": {
@@ -1209,7 +1230,23 @@
     "unknown_role": "Unbekannte Rolle {role}.",
     "menu_not_found": "Das Unternehmen hat noch kein Menü.",
     "menu_file_too_large": "Die Datei ist zu groß für ein Menü.",
-    "eot_decision_by_action": "Die gewährten Tage und die Entscheidung über einen Antrag auf Bauzeitverlängerung werden durch Gewähren oder Ablehnen erfasst, nicht durch Bearbeiten des Antrags."
+    "eot_decision_by_action": "Die gewährten Tage und die Entscheidung über einen Antrag auf Bauzeitverlängerung werden durch Gewähren oder Ablehnen erfasst, nicht durch Bearbeiten des Antrags.",
+    "offer_mail_needs_issued": "Nur ein ausgestelltes Angebot kann per E-Mail gesendet werden.",
+    "offer_mail_off": "Es ist kein Mailserver eingerichtet, die E-Mail wurde nicht gesendet.",
+    "offer_mail_just_sent": "Dieses Angebot wurde gerade an diese Adresse gesendet. Warten Sie eine Minute, bevor Sie es erneut senden.",
+    "offer_mail_limit": "Es wurden zu viele Angebots-E-Mails gesendet. Versuchen Sie es später erneut.",
+    "demo_mail": "Demokonten können keine E-Mails senden.",
+    "offer_mail_demo": "Demokonten können keine E-Mails senden. Laden Sie stattdessen das PDF herunter.",
+    "offer_mail_address": "Geben Sie eine gültige E-Mail-Adresse ein.",
+    "offer_mail_reason_recipient": "Die Adresse nimmt keine E-Mails an. Prüfen Sie sie auf Tippfehler.",
+    "offer_mail_reason_unreachable": "Der Mailserver ist nicht erreichbar. Versuchen Sie es später erneut.",
+    "offer_mail_reason_settings": "Die Einstellungen des Mailservers stimmen nicht. Wenden Sie sich an Ihren Administrator.",
+    "offer_mail_reason_refused": "Der Mailserver hat die Nachricht nicht angenommen.",
+    "offer_text_changed_again": "Der Firmentext wurde erneut geändert. Prüfen Sie zuerst den neuen Wortlaut.",
+    "offer_contact_not_found": "Kontakt nicht gefunden",
+    "offer_text_not_found": "Text nicht gefunden",
+    "offer_text_limit": "Ein Angebot kann höchstens {count} eigene Textblöcke enthalten.",
+    "offer_text_needs_title": "Ein eigener Textblock braucht einen Titel."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Die Alternativposition {ordinal} verweist auf Position {target}, die nicht im Angebot enthalten ist.",
     "mixed_currencies": "Das Angebot mischt mehrere Währungen.",
     "no_tax_rate": "Das Länderpaket enthält keinen Steuersatz für {country} am {date}.",
+    "tax_combined": "Es wird eine zusammengefasste Steuer von {rate} % gedruckt. Verwenden Sie die einzelnen Steuern {taxes}, damit jede im Angebot erscheint.",
     "tax_unnamed": "Jede Steuer im Angebot braucht eine eigene Bezeichnung.",
     "tax_amounts_mismatch": "Die Steuerbeträge passen nicht zu den Steuern des Angebots.",
     "project_tax_changed": "Das Projekt berechnet jetzt {taxes}. Aktualisieren Sie das Angebot oder behalten Sie dessen eigene Steuer bei.",

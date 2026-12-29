@@ -25,8 +25,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import event_bus
-from app.core.i18n import get_locale
+from app.core.i18n import get_locale, t
 from app.core.json_merge import merge_metadata
+from app.core.outsider_uploads import UploadPolicy, check_room, locked
 from app.core.validation.quality_rules import gate_rule_set, warning_findings
 from app.modules.field_diary.models import (
     DiaryActivity,
@@ -856,6 +857,28 @@ class FieldDiaryService:
             uploaded_by=uploaded_by,
         )
         return await self.attachment_repo.create(attachment)
+
+    async def check_attachment_room(self, entry_id: uuid.UUID, policy: UploadPolicy) -> None:
+        """Refuse one file more than the policy lets stand on an entry."""
+        await self.session.get(DiaryEntry, entry_id, with_for_update=True)
+        check_room(policy, len(await self.attachment_repo.list_for_entry(entry_id)))
+
+    async def remove_attachment(self, entry_id: uuid.UUID, attachment_id: uuid.UUID, user_id: uuid.UUID) -> str:
+        """Drop an attachment its uploader takes back while the entry is a draft; returns the storage key.
+
+        Raises:
+            HTTPException 404: Not an attachment of this entry, or somebody else uploaded it.
+            UploadRefusedError: The entry is already submitted or approved.
+        """
+        entry = await self.session.get(DiaryEntry, entry_id, with_for_update=True, populate_existing=True)
+        attachment = await self.attachment_repo.get_by_id(attachment_id)
+        if entry is None or attachment is None or attachment.entry_id != entry_id or attachment.uploaded_by != user_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=t("api_errors.portal_document_not_found"))
+        if entry.status != "draft":
+            raise locked()
+        storage_key = attachment.storage_key
+        await self.attachment_repo.delete(attachment)
+        return storage_key
 
     # ── PIN-gated magic-link auth ─────────────────────────────────────────
 

@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "\"{tax}\" soligʻi bevosita xarajatlardan hisoblanadi, shu sababli quyidagilarni qamrab olmaydi: {markups}",
+      "suggestion": "Soliq bazasini «Yugurib boruvchi jami» qilib belgilang va uni shu satrlardan keyin joylashtiring, shunda u ularni ham qamrab oladi"
+    },
+    "final_price_solvable": {
+      "fail": "Yakuniy narxga hisoblangan stavkalar jami {percent}%. 100% dan boshlab buni hech qanday narx qoplay olmaydi.",
+      "suggestion": "Stavkani kamaytiring yoki shu qatorlardan birini toʻgʻridan-toʻgʻri xarajatga hisoblang."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\" qatori {card} jadvalining {version}-versiyasidan foydalanadi, u {date} gacha amal qilgan.",
+      "suggestion": "Stavkalar jadvallarini oching va hozir amaldagi versiyani ishlating."
+    },
     "contingency_not_on_profit": {
       "fail": "\"{markup}\" tavakkal zaxirasi \"{profit}\" foyda satri allaqachon kiritilgan baza asosida hisoblanadi, shu sababli xavf uchun ajratilgan mablagʻga foyda marjasi qoʻshiladi",
       "suggestion": "Bozorning standart usuli tavakkalni ustama xarajatlar va foydadan keyin ataylab joylashtirmasa, bu satrni bevosita xarajatlarga qoʻllang"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Bu tanlov {count} ta taklifga asoslangan, bu raqobatli taqqoslash uchun zarur boʻlgan {minimum} tadan kam",
       "suggestion": "Bitta manbadan xarid qilish nega asosli ekanini qayd eting yoki koʻproq taklif beruvchilarni taklif qiling"
+    },
+    "quantity_requested_once": {
+      "pass": "Qaydnomadagi hech bir hajm ikki marta soʻralmagan.",
+      "fail": "{line}: soʻralgani {requested} {unit}, qaydnomada {quantity} {unit}.",
+      "suggestion": "Hajmni soʻrovlardan biridan olib tashlang yoki eskirgan soʻrovni bekor qiling."
+    },
+    "bill_fully_requested": {
+      "pass": "Qaydnomaning barcha pozitsiyalari boʻyicha narx soʻralgan.",
+      "fail": "Hali toʻliq soʻralmagan pozitsiyalar: {total} tadan {open}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Nomaʼlum rol {role}.",
     "menu_not_found": "Kompaniyada hali menyu yoʻq.",
     "menu_file_too_large": "Fayl menyu boʻlishi uchun juda katta.",
-    "eot_decision_by_action": "Muddatni uzaytirish talabi bo'yicha berilgan kunlar va qaror talabni tahrirlash orqali emas, uni qondirish yoki rad etish orqali qayd etiladi."
+    "eot_decision_by_action": "Muddatni uzaytirish talabi bo'yicha berilgan kunlar va qaror talabni tahrirlash orqali emas, uni qondirish yoki rad etish orqali qayd etiladi.",
+    "offer_mail_needs_issued": "Faqat chiqarilgan taklifni elektron pochta orqali yuborish mumkin.",
+    "offer_mail_off": "Pochta serveri sozlanmagan, xat yuborilmadi.",
+    "offer_mail_just_sent": "Bu taklif shu manzilga hozirgina yuborildi. Qayta yuborishdan oldin bir daqiqa kuting.",
+    "offer_mail_limit": "Juda ko'p taklif xatlari yuborildi. Keyinroq urinib ko'ring.",
+    "demo_mail": "Demo hisoblar e-pochta yubora olmaydi.",
+    "offer_mail_demo": "Demo hisoblar e-pochta yubora olmaydi. Buning o‘rniga PDF faylni yuklab oling.",
+    "offer_mail_address": "Bitta to‘g‘ri e-pochta manzilini kiriting.",
+    "offer_mail_reason_recipient": "Bu manzil xat qabul qilmaydi. Yozuv xatosi yo‘qligini tekshiring.",
+    "offer_mail_reason_unreachable": "Pochta serveriga ulanib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
+    "offer_mail_reason_settings": "Pochta serveri sozlamalari noto‘g‘ri. Administratorga murojaat qiling.",
+    "offer_mail_reason_refused": "Pochta serveri xabarni qabul qilmadi.",
+    "offer_text_changed_again": "Kompaniya matni yana o'zgardi. Avval yangi matnni tekshiring.",
+    "offer_contact_not_found": "Kontakt topilmadi",
+    "offer_text_not_found": "Matn topilmadi",
+    "offer_text_limit": "Bitta taklifda ko‘pi bilan {count} ta o‘z matn bloki bo‘lishi mumkin.",
+    "offer_text_needs_title": "O‘z matn blokiga sarlavha kerak."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "{ordinal} muqobili taklifda yoʻq {target} pozitsiyasiga havola qiladi.",
     "mixed_currencies": "Taklifda turli valyutalar aralashgan.",
     "no_tax_rate": "Mamlakat paketida {country} uchun {date} sanasiga soliq stavkasi yoʻq.",
+    "tax_combined": "{rate}% li bitta umumiy soliq chop etiladi. Har biri taklifda koʻrinishi uchun alohida soliqlardan foydalaning: {taxes}.",
     "tax_unnamed": "Taklifdagi har bir soliqning oʻz nomi boʻlishi kerak.",
     "tax_amounts_mismatch": "Soliq summalari taklif soliqlariga mos kelmaydi.",
     "project_tax_changed": "Loyiha endi {taxes} hisoblaydi. Taklifni yangilang yoki uning oʻz soligʻini qoldiring.",

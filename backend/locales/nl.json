@@ -60,6 +60,15 @@
     "no_projects": "Nog geen projecten"
   },
   "boq": {
+    "final_price_too_high": "De percentages over de eindprijs komen samen op {percent}%. Vanaf 100% kan geen prijs ze dekken.",
+    "final_price_amount_not_positive": "Afronding, minimum en aftrek moeten bedragen boven nul zijn.",
+    "rate_card_not_found": "Deze tarieftabel of regel bestaat niet meer.",
+    "rate_card_state": "De status van deze tarieftabel is gewijzigd. Laad de lijst opnieuw.",
+    "rate_card_source_needed": "Vermeld de bron van de tarieven voordat de tabel wordt gecontroleerd.",
+    "rate_card_same_day": "Versie {version} geldt al vanaf dezelfde dag. Kies een andere begindatum.",
+    "rate_card_not_in_force": "Dit is niet de gecontroleerde versie van de tarieftabel die geldt op {date}.",
+    "rate_card_currency": "De tarieftabel is in {card}, de begroting in {bill}. Staffelgrenzen gelden niet in een andere valuta.",
+    "final_price_line_rules": "Alleen een percentage of een tarieftabel voor de hele begroting kan over de eindprijs worden berekend. Belastingen komen daaronder.",
     "title": "Hoeveelhedenstaat",
     "position": "Post",
     "ordinal": "Volgnummer",
@@ -2344,6 +2353,7 @@
       "grand_total": "Totaal kostenplan",
       "basis_direct": "{pct} % over de directe kosten",
       "basis_running": "{pct} % over het lopende subtotaal",
+      "basis_final": "{pct} % over de eindprijs",
       "basis_lump": "Vast bedrag",
       "basis_banded": "Staffel",
       "basis_escalation": "Indexering",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "Offerte ontvangen: {package}",
       "notifications.tendering.bid_received.body": "{company} heeft een offerte ingediend voor {package} in project {project}.",
       "notifications.tendering.bid_received_sealed.body": "Er is een verzegelde offerte ontvangen voor {package} in project {project}.",
+      "notifications.tendering.bid_declined.title": "Ziet af van inschrijving: {package}",
+      "notifications.tendering.bid_declined.body": "{company} dient geen offerte in voor {package} op {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "Een uitgenodigd bedrijf dient geen offerte in voor {package} op {project}.",
       "notifications.variation.submitted.title": "Wijziging wacht op beslissing: {code}",
       "notifications.variation.submitted.body": "Wijziging {code} \"{title}\" van project {project} is ingediend en wacht op een beslissing.",
       "notifications.variation.approved.title": "Wijziging goedgekeurd: {code}",
@@ -2689,6 +2702,12 @@
       "answer_intro": "Een vraag over aanbestedingspakket {package} is beantwoord. Het antwoord geldt voor alle inschrijvers.",
       "question_label": "Vraag",
       "answer_label": "Antwoord"
+    },
+    "offer_email": {
+      "intro": "Bijgevoegd vindt u onze offerte {number} voor het project {project}.",
+      "validity": "De offerte is geldig tot en met {date}.",
+      "questions": "Hebt u vragen, beantwoord dan gewoon deze e-mail.",
+      "closing": "Met vriendelijke groet"
     }
   },
   "property_dev": {
@@ -3234,6 +3253,9 @@
     "timesheet_changed_concurrently": "Deze urenstaat is zojuist door iemand anders gewijzigd. Laad hem opnieuw om de huidige status te zien.",
     "document_revision_archived": "Dit document is gearchiveerd. Aan gearchiveerde documenten kan geen nieuwe revisie worden toegevoegd.",
     "attachment_too_large": "De bijlage is te groot (maximaal {max_mb} MB).",
+    "upload_type_not_allowed": "Dit bestand wordt niet geaccepteerd. Toegestane typen: {allowed}.",
+    "upload_too_many": "Het maximale aantal bestanden is bereikt ({max_files}). Verwijder of vervang eerst een bestand.",
+    "upload_locked": "Dit bestand is al verzonden of beoordeeld en kan niet meer worden gewijzigd.",
     "transmittal_item_outside_project": "Een regel van de transmittal verwijst naar een document of revisie buiten dit project.",
     "permit_window_ended": "Het werkvenster van deze vergunning is verstreken. Maak een nieuwe vergunning aan voor het werk.",
     "permit_self_approval": "Een vergunning kan niet worden goedgekeurd door degene die haar heeft aangevraagd.",
@@ -3245,7 +3267,11 @@
     "photo_too_large": "Foto te groot (max. {max_mb} MB). Verklein de afbeelding of upload deze in een lagere resolutie.",
     "user_not_found": "Gebruiker niet gevonden",
     "form_template_archived": "Een gearchiveerd sjabloon kan niet worden ingevuld.",
-    "calibration_tenant_write_required": "Het wijzigen van een organisatiebrede kalibratie vereist qms.calibration.tenant_write (MANAGER+)."
+    "calibration_tenant_write_required": "Het wijzigen van een organisatiebrede kalibratie vereist qms.calibration.tenant_write (MANAGER+).",
+    "rebar_member_not_found": "Dit element of staafmerk is niet gevonden.",
+    "rebar_member_exists": "Er bestaat al een element met deze naam in het project.",
+    "rebar_member_foreign_link": "Het tekeningblad of de inspectie hoort niet bij dit project.",
+    "rebar_bar_taken": "Een staafmerk hoort al bij een ander element."
   },
   "product_specs": {
     "errors": {
@@ -3256,6 +3282,13 @@
       "reject_approved_candidate": "Keur eerst een andere kandidaat goed voordat u deze afwijst",
       "attachment_not_of_item": "De bijlage hoort niet bij dit artikel",
       "procure_needs_approval": "Alleen een goedgekeurde specificatie kan als besteld worden gemarkeerd"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "Deze versie is al gecontroleerd, vervangen of ingetrokken. Laad de pagina opnieuw om de huidige te zien.",
+      "not_ready": "Deze regel kan nog niet worden gecontroleerd. Los eerst de fouten op die ernaast staan.",
+      "self_review": "U hebt deze versie zelf ingevoerd, dus een tweede persoon moet haar controleren. Werkt u alleen, maak dan in het gebruikersbeheer een tweede account met de rol manager aan en laat die persoon de regel met de bron vergelijken."
     }
   }
 }

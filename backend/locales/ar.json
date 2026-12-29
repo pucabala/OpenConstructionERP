@@ -60,6 +60,15 @@
     "no_projects": "لا توجد مشاريع بعد"
   },
   "boq": {
+    "final_price_too_high": "مجموع النسب على السعر النهائي {percent}%. ابتداءً من 100% لا يوجد سعر يغطيها.",
+    "final_price_amount_not_positive": "يجب أن تكون قيم التقريب والحد الأدنى والخصم أكبر من صفر.",
+    "rate_card_not_found": "لم يعد جدول النسب أو البند موجودًا.",
+    "rate_card_state": "تغيّرت حالة جدول النسب. أعد تحميل القائمة.",
+    "rate_card_source_needed": "اذكر مصدر النسب قبل مراجعة الجدول.",
+    "rate_card_same_day": "الإصدار {version} ساري بالفعل من اليوم نفسه. اختر تاريخ بدء آخر.",
+    "rate_card_not_in_force": "هذا ليس الإصدار المراجع من الجدول الساري في {date}.",
+    "rate_card_currency": "الجدول بعملة {card} وجدول الكميات بعملة {bill}. لا تصلح حدود الشرائح لعملة أخرى.",
+    "final_price_line_rules": "لا يُحسب على السعر النهائي إلا نسبة مئوية أو جدول نسب لكامل جدول الكميات. تُضاف الضرائب بعده.",
     "title": "جدول الكميات",
     "position": "بند",
     "ordinal": "رقم التسلسل",
@@ -2344,6 +2353,7 @@
       "grand_total": "إجمالي خطة التكلفة",
       "basis_direct": "{pct}% على التكلفة المباشرة",
       "basis_running": "{pct}% على المجموع التراكمي",
+      "basis_final": "{pct}% على السعر النهائي",
       "basis_lump": "مبلغ مقطوع",
       "basis_banded": "جدول شرائح",
       "basis_escalation": "تعديل بحسب المؤشر",
@@ -2498,6 +2508,9 @@
       "notifications.tendering.bid_received.title": "تم استلام عرض: {package}",
       "notifications.tendering.bid_received.body": "قدّمت {company} عرضًا لحزمة {package} في مشروع {project}.",
       "notifications.tendering.bid_received_sealed.body": "تم استلام عرض مختوم لحزمة {package} في مشروع {project}.",
+      "notifications.tendering.bid_declined.title": "اعتذار عن تقديم عرض: {package}",
+      "notifications.tendering.bid_declined.body": "لن تقدم {company} عرضًا لحزمة {package} في مشروع {project}.",
+      "notifications.tendering.bid_declined_sealed.body": "لن تقدم إحدى الشركات المدعوة عرضًا لحزمة {package} في مشروع {project}.",
       "notifications.variation.submitted.title": "طلب تغيير بانتظار القرار: {code}",
       "notifications.variation.submitted.body": "تم تقديم طلب التغيير {code} \"{title}\" في مشروع {project} وهو بانتظار القرار.",
       "notifications.variation.approved.title": "تمت الموافقة على طلب التغيير: {code}",
@@ -2718,6 +2731,12 @@
       "answer_intro": "تمت الإجابة عن سؤال يخص حزمة المناقصة {package}. وتنطبق الإجابة على جميع المتقدمين.",
       "question_label": "السؤال",
       "answer_label": "الإجابة"
+    },
+    "offer_email": {
+      "intro": "تجدون مرفقًا عرضنا {number} للمشروع {project}.",
+      "validity": "العرض صالح حتى {date}.",
+      "questions": "إذا كانت لديكم أي أسئلة، يكفي الرد على هذه الرسالة.",
+      "closing": "مع أطيب التحيات"
     }
   },
   "property_dev": {
@@ -3263,6 +3282,9 @@
     "timesheet_changed_concurrently": "قام شخص آخر بتغيير ورقة الدوام هذه للتو. أعد تحميلها لرؤية حالتها الحالية.",
     "document_revision_archived": "هذا المستند مؤرشف. لا يمكن إضافة مراجعة جديدة إلى المستندات المؤرشفة.",
     "attachment_too_large": "المرفق كبير جدًا (الحد الأقصى {max_mb} ميغابايت).",
+    "upload_type_not_allowed": "هذا الملف غير مقبول. الأنواع المسموح بها: {allowed}.",
+    "upload_too_many": "تم بلوغ الحد الأقصى لعدد الملفات ({max_files}). أزل ملفًا أو استبدله أولًا.",
+    "upload_locked": "سبق إرسال هذا الملف أو مراجعته ولم يعد من الممكن تغييره.",
     "transmittal_item_outside_project": "أحد بنود الإحالة يشير إلى مستند أو مراجعة ليست في هذا المشروع.",
     "permit_window_ended": "انتهت فترة العمل المحددة في هذا التصريح. أصدر تصريحًا جديدًا للعمل.",
     "permit_self_approval": "لا يمكن اعتماد التصريح من قبل الشخص الذي طلبه.",
@@ -3274,7 +3296,11 @@
     "photo_too_large": "الصورة كبيرة جدًا (الحد الأقصى {max_mb} ميغابايت). صغّر الصورة أو ارفعها بدقة أقل.",
     "user_not_found": "المستخدم غير موجود",
     "form_template_archived": "لا يمكن ملء قالب مؤرشف.",
-    "calibration_tenant_write_required": "تغيير معايرة على مستوى المؤسسة يتطلب الصلاحية qms.calibration.tenant_write (مدير فأعلى)."
+    "calibration_tenant_write_required": "تغيير معايرة على مستوى المؤسسة يتطلب الصلاحية qms.calibration.tenant_write (مدير فأعلى).",
+    "rebar_member_not_found": "لم يتم العثور على هذا العنصر أو رقم السيخ.",
+    "rebar_member_exists": "يوجد بالفعل عنصر بهذا الاسم في المشروع.",
+    "rebar_member_foreign_link": "لوحة الرسم أو الفحص لا ينتمي إلى هذا المشروع.",
+    "rebar_bar_taken": "أحد أرقام الأسياخ مرتبط بالفعل بعنصر آخر."
   },
   "product_specs": {
     "errors": {
@@ -3285,6 +3311,13 @@
       "reject_approved_candidate": "اعتمد مرشحًا آخر قبل رفض هذا المرشح",
       "attachment_not_of_item": "المرفق لا ينتمي إلى هذا الصنف",
       "procure_needs_approval": "لا يمكن وضع علامة \"تم الطلب\" إلا على مواصفة معتمدة"
+    }
+  },
+  "local_charges": {
+    "errors": {
+      "closed": "تمت مراجعة هذا الإصدار أو استبداله أو سحبه بالفعل. أعد تحميل الصفحة لعرض الإصدار الحالي.",
+      "not_ready": "لا يمكن مراجعة هذه القاعدة بعد. عالج أولًا الأخطاء المعروضة بجانبها.",
+      "self_review": "أنت من أدخل هذا الإصدار، لذا يجب أن يراجعه شخص ثانٍ. إذا كنت تعمل بمفردك، فأنشئ حسابًا ثانيًا بدور المدير في إدارة المستخدمين ودع ذلك الشخص يقارن القاعدة بمصدرها."
     }
   }
 }

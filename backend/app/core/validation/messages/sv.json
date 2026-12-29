@@ -76,6 +76,18 @@
     }
   },
   "boq_markup": {
+    "tax_covers_markups": {
+      "fail": "Skatten \"{tax}\" beräknas på direkt kostnad och omfattar därför inte: {markups}",
+      "suggestion": "Ställ in skatten på ”Löpande summa” och placera den efter dessa rader så att den även omfattar dem"
+    },
+    "final_price_solvable": {
+      "fail": "Satserna på slutpriset blir tillsammans {percent} %. Från 100 % kan inget pris täcka dem.",
+      "suggestion": "Sänk en sats eller beräkna en av raderna på direkt kostnad."
+    },
+    "rate_card_current": {
+      "fail": "\"{markup}\" använder taxetabellen {card}, version {version}, som gällde till {date}.",
+      "suggestion": "Öppna taxetabellerna och använd den version som gäller nu."
+    },
     "contingency_not_on_profit": {
       "fail": "Riskpåslaget \"{markup}\" beräknas på ett underlag som redan innehåller vinstpåslaget \"{profit}\", så en marginal läggs på pengar som avsatts för risk",
       "suggestion": "Beräkna denna rad på direkt kostnad, om inte marknadens standardmetod avsiktligt placerar risk efter omkostnader och vinst"
@@ -1088,6 +1100,15 @@
     "award_has_competition": {
       "fail": "Tilldelningen baseras på {count} anbud, färre än de {minimum} som en konkurrensutsatt jämförelse kräver",
       "suggestion": "Dokumentera varför tilldelning till en enda leverantör är motiverad eller bjud in fler anbudsgivare"
+    },
+    "quantity_requested_once": {
+      "pass": "Ingen mängd i mängdförteckningen är förfrågad två gånger.",
+      "fail": "{line}: förfrågat {requested} {unit}, mängdförteckningen innehåller {quantity} {unit}.",
+      "suggestion": "Ta bort mängden från en av förfrågningarna eller annullera den inaktuella förfrågan."
+    },
+    "bill_fully_requested": {
+      "pass": "Priser har begärts för alla poster i mängdförteckningen.",
+      "fail": "Poster som ännu inte är helt förfrågade: {open} av {total}."
     }
   },
   "errors": {
@@ -1191,7 +1212,23 @@
     "unknown_role": "Okänd roll {role}.",
     "menu_not_found": "Företaget har ingen meny ännu.",
     "menu_file_too_large": "Filen är för stor för att vara en meny.",
-    "eot_decision_by_action": "Beviljade dagar och beslutet om ett anspråk på tidsförlängning registreras genom att bevilja eller avslå det, inte genom att redigera anspråket."
+    "eot_decision_by_action": "Beviljade dagar och beslutet om ett anspråk på tidsförlängning registreras genom att bevilja eller avslå det, inte genom att redigera anspråket.",
+    "offer_mail_needs_issued": "Endast en lämnad offert kan skickas med e-post.",
+    "offer_mail_off": "Ingen e-postserver är konfigurerad, så meddelandet skickades inte.",
+    "offer_mail_just_sent": "Offerten har just skickats till den här adressen. Vänta en minut innan du skickar den igen.",
+    "offer_mail_limit": "För många offertmejl har skickats. Försök igen senare.",
+    "demo_mail": "Demokonton kan inte skicka e-post.",
+    "offer_mail_demo": "Demokonton kan inte skicka e-post. Ladda ner PDF-filen i stället.",
+    "offer_mail_address": "Ange en giltig e-postadress.",
+    "offer_mail_reason_recipient": "Adressen tar inte emot e-post. Kontrollera om det finns skrivfel.",
+    "offer_mail_reason_unreachable": "E-postservern kunde inte nås. Försök igen senare.",
+    "offer_mail_reason_settings": "E-postserverns inställningar stämmer inte. Fråga administratören.",
+    "offer_mail_reason_refused": "E-postservern tog inte emot meddelandet.",
+    "offer_text_changed_again": "Företagstexten har ändrats igen. Kontrollera den nya lydelsen först.",
+    "offer_contact_not_found": "Kontakten hittades inte",
+    "offer_text_not_found": "Texten hittades inte",
+    "offer_text_limit": "En offert kan ha högst {count} egna textblock.",
+    "offer_text_needs_title": "Ett eget textblock behöver en rubrik."
   },
   "variations": {
     "boq_lines_are_traced": {
@@ -3455,6 +3492,7 @@
     "alternative_target_missing": "Alternativ {ordinal} hänvisar till post {target}, som inte finns i offerten.",
     "mixed_currencies": "Offerten blandar flera valutor.",
     "no_tax_rate": "Landspaketet saknar skattesats för {country} den {date}.",
+    "tax_combined": "En sammanslagen skatt på {rate} % skrivs ut. Använd de separata skatterna {taxes} så att var och en syns på offerten.",
     "tax_unnamed": "Varje skatt i offerten måste ha ett eget namn.",
     "tax_amounts_mismatch": "Skattebeloppen stämmer inte med offertens skatter.",
     "project_tax_changed": "Projektet debiterar nu {taxes}. Uppdatera offerten eller behåll dess egen skatt.",
